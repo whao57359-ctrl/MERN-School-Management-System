@@ -6,7 +6,6 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recha
 import styled from 'styled-components';
 
 const COLORS = { present: '#4caf50', absent: '#f44336', leave: '#ff9800', late: '#2196f3' };
-const LABELS = { present: '出勤', absent: '缺课', leave: '请假', late: '迟到' };
 
 const AttendanceChart = () => {
     const dispatch = useDispatch();
@@ -18,7 +17,7 @@ const AttendanceChart = () => {
             const childId = selectedStudentId || currentParent.children[0]?.student?._id || currentParent.children[0]?.student;
             if (childId) dispatch(getProgressReport(childId, currentParent._id));
         }
-    }, [dispatch, currentParent]);
+    }, [dispatch, currentParent, selectedStudentId]);
 
     if (loading) return <Box sx={{ p: 4, textAlign: 'center' }}><CircularProgress /></Box>;
     if (!reportData || !reportData.attendanceSummary) return <Typography sx={{ p: 3 }}>暂无出勤数据</Typography>;

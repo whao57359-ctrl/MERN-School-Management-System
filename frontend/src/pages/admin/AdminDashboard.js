@@ -40,10 +40,6 @@ import TeacherDetails from './teacherRelated/TeacherDetails';
 import AddClass from './classRelated/AddClass';
 import ClassDetails from './classRelated/ClassDetails';
 import ShowClasses from './classRelated/ShowClasses';
-import ShowDanceClasses from './danceClassRelated/ShowDanceClasses';
-import AddDanceClass from './danceClassRelated/AddDanceClass';
-import AddSkillCategory from './skillCategoryRelated/AddSkillCategory';
-import AddDanceAction from './danceActionRelated/AddDanceAction';
 import AccountMenu from '../../components/AccountMenu';
 
 const AdminDashboard = () => {

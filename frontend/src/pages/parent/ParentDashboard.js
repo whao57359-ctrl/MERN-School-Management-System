@@ -5,13 +5,12 @@ import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { setSelectedStudentId } from '../../redux/parentRelated/parentSlice';
-import { AppBar, Drawer } from '../../components/styles';
+import { AppBar } from '../../components/styles';
 import ParentSideBar from './ParentSideBar';
 import ParentHomePage from './ParentHomePage';
 import AttendanceChart from './AttendanceChart';
 import SkillReport from './SkillReport';
 import ActionProgress from './ActionProgress';
-import Logout from '../Logout';
 
 const ParentDashboard = () => {
     const [open, setOpen] = useState(true);

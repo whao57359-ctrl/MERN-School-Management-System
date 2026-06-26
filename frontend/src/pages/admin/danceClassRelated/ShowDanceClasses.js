@@ -2,7 +2,7 @@ import React, { useEffect } from "react";
 import { Box, Button, Typography } from "@mui/material";
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { getAllDanceClasses, deleteDanceClass, resetDanceClasses } from '../../../redux/danceClassRelated/danceClassHandle';
+import { getAllDanceClasses, deleteDanceClass } from '../../../redux/danceClassRelated/danceClassHandle';
 import styled from "styled-components";
 import Popup from "../../../components/Popup";
 import { useState } from "react";
@@ -11,7 +11,7 @@ const ShowDanceClasses = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
     const { currentUser } = useSelector(state => state.user);
-    const { danceClassesList, loading, response } = useSelector(state => state.danceClass);
+    const { danceClassesList, response } = useSelector(state => state.danceClass);
 
     const [showPopup, setShowPopup] = useState(false);
     const [message, setMessage] = useState("");

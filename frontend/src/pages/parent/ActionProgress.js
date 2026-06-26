@@ -16,7 +16,7 @@ const ActionProgress = () => {
             const childId = selectedStudentId || currentParent.children[0]?.student?._id || currentParent.children[0]?.student;
             if (childId) dispatch(getProgressReport(childId, currentParent._id));
         }
-    }, [dispatch, currentParent]);
+    }, [dispatch, currentParent, selectedStudentId]);
 
     if (loading) return <Box sx={{ p: 4, textAlign: 'center' }}><CircularProgress /></Box>;
     if (!reportData) return <Typography sx={{ p: 3 }}>暂无数据</Typography>;

@@ -4,7 +4,6 @@ import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { createProgress } from '../../redux/studentProgressRelated/studentProgressHandle';
 import { resetState } from '../../redux/studentProgressRelated/studentProgressSlice';
-import { getClassStudents } from '../../redux/sclassRelated/sclassHandle';
 import { getAllDanceActions } from '../../redux/danceActionRelated/danceActionHandle';
 import { getAllSkillCategories } from '../../redux/skillCategoryRelated/skillCategoryHandle';
 import { getDanceClassStudents } from '../../redux/danceClassRelated/danceClassHandle';
@@ -17,8 +16,7 @@ const SKILL_LABELS = { physical: '体能', flexibility: '软开', coordination: 
 const TrainingRecord = () => {
     const dispatch = useDispatch(); const navigate = useNavigate();
     const { currentUser } = useSelector(s => s.user);
-    const { sclassStudents } = useSelector(s => s.sclass);
-    const { danceClassStudents } = useSelector(s => s.danceClass);
+        const { danceClassStudents } = useSelector(s => s.danceClass);
     const { actionsList } = useSelector(s => s.danceAction);
     const { skillCategoriesList } = useSelector(s => s.skillCategory);
     const { response, error, loading } = useSelector(s => s.studentProgress);
