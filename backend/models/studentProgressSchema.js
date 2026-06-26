@@ -1,0 +1,64 @@
+const mongoose = require("mongoose");
+
+const studentProgressSchema = new mongoose.Schema({
+    student: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'student',
+        required: true,
+    },
+    danceClass: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'danceClass',
+        required: true,
+    },
+    teacher: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'teacher',
+        required: true,
+    },
+    date: {
+        type: Date,
+        required: true,
+        default: Date.now,
+    },
+    attendance: {
+        status: {
+            type: String,
+            enum: ['present', 'absent', 'leave', 'late'],
+            required: true,
+        },
+    },
+    scores: {
+        physical: { type: Number, min: 0, max: 100, default: 0 },
+        flexibility: { type: Number, min: 0, max: 100, default: 0 },
+        coordination: { type: Number, min: 0, max: 100, default: 0 },
+        technique: { type: Number, min: 0, max: 100, default: 0 },
+        performance: { type: Number, min: 0, max: 100, default: 0 },
+    },
+    actions: [{
+        danceAction: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'danceAction',
+        },
+        status: {
+            type: String,
+            enum: ['not_started', 'learning', 'achieved'],
+            default: 'not_started',
+        },
+        note: {
+            type: String,
+            default: '',
+        },
+    }],
+    teacherComment: {
+        type: String,
+        default: '',
+    },
+    school: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'admin',
+        required: true,
+    },
+}, { timestamps: true });
+
+module.exports = mongoose.model("studentProgress", studentProgressSchema);

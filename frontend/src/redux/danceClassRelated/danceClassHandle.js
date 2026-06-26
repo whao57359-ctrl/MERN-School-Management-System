@@ -1,0 +1,76 @@
+import axios from 'axios';
+import {
+    requestStart,
+    getDanceClassesSuccess,
+    getDanceClassStudentsSuccess,
+    getDanceClassDetailsSuccess,
+    done,
+    getDeleteSuccess,
+    requestFailed,
+    resetState,
+} from './danceClassSlice';
+
+const API = process.env.REACT_APP_BASE_URL || 'http://localhost:5001';
+
+export const getAllDanceClasses = (id) => async (dispatch) => {
+    dispatch(requestStart());
+    try {
+        const result = await axios.get(`${API}/DanceClassList/${id}`);
+        if (result.data.message) {
+            dispatch(getDeleteSuccess());
+        } else {
+            dispatch(getDanceClassesSuccess(result.data));
+        }
+    } catch (error) {
+        dispatch(requestFailed(error.message));
+    }
+};
+
+export const getDanceClassStudents = (id) => async (dispatch) => {
+    dispatch(requestStart());
+    try {
+        const result = await axios.get(`${API}/DanceClass/Students/${id}`);
+        if (result.data.message) {
+            dispatch(getDeleteSuccess());
+        } else {
+            dispatch(getDanceClassStudentsSuccess(result.data));
+        }
+    } catch (error) {
+        dispatch(requestFailed(error.message));
+    }
+};
+
+export const getDanceClassDetails = (id) => async (dispatch) => {
+    dispatch(requestStart());
+    try {
+        const result = await axios.get(`${API}/DanceClass/${id}`);
+        dispatch(getDanceClassDetailsSuccess(result.data));
+    } catch (error) {
+        dispatch(requestFailed(error.message));
+    }
+};
+
+export const createDanceClass = (data) => async (dispatch) => {
+    dispatch(requestStart());
+    try {
+        const result = await axios.post(`${API}/DanceClassCreate`, data);
+        dispatch(done(result.data));
+    } catch (error) {
+        dispatch(requestFailed(error.message));
+    }
+};
+
+export const deleteDanceClass = (id) => async (dispatch, getState) => {
+    dispatch(requestStart());
+    try {
+        const adminID = getState().user.currentUser?._id;
+        const result = await axios.delete(`${API}/DanceClass/${id}`, { params: { adminID } });
+        dispatch(done(result.data));
+    } catch (error) {
+        dispatch(requestFailed(error.message));
+    }
+};
+
+export const resetDanceClasses = () => (dispatch) => {
+    dispatch(resetState());
+};

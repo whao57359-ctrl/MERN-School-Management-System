@@ -1,0 +1,123 @@
+const StudentProgress = require('../models/studentProgressSchema.js');
+
+const progressCreate = async (req, res) => {
+    try {
+        const { student, danceClass, teacher, attendance, scores, actions, teacherComment } = req.body;
+        const progress = new StudentProgress({
+            student,
+            danceClass,
+            teacher,
+            date: req.body.date || new Date(),
+            attendance,
+            scores,
+            actions: actions || [],
+            teacherComment: teacherComment || '',
+            school: req.body.adminID,
+        });
+        const result = await progress.save();
+        res.send(result);
+    } catch (err) {
+        res.status(500).json(err);
+    }
+};
+
+const progressListByStudent = async (req, res) => {
+    try {
+        let records = await StudentProgress.find({ student: req.params.studentId })
+            .populate("teacher", "name")
+            .populate("danceClass", "danceClassName danceStyle level")
+            .populate("actions.danceAction", "actionName icon skillCategory")
+            .sort({ date: -1 });
+        res.send(records);
+    } catch (err) {
+        res.status(500).json(err);
+    }
+};
+
+const progressReport = async (req, res) => {
+    try {
+        const { studentId } = req.params;
+        const records = await StudentProgress.find({ student: studentId })
+            .populate("actions.danceAction", "actionName icon skillCategory")
+            .populate("teacher", "name")
+            .sort({ date: 1 });
+
+        if (records.length === 0) {
+            return res.send({ message: '暂无训练记录' });
+        }
+
+        const total = records.length;
+        const presentCount = records.filter((r) => r.attendance.status === 'present').length;
+        const absentCount = records.filter((r) => r.attendance.status === 'absent').length;
+        const leaveCount = records.filter((r) => r.attendance.status === 'leave').length;
+        const lateCount = records.filter((r) => r.attendance.status === 'late').length;
+
+        const attendanceSummary = {
+            present: presentCount,
+            absent: absentCount,
+            leave: leaveCount,
+            late: lateCount,
+            rate: total > 0 ? Math.round((presentCount / total) * 100) : 0,
+        };
+
+        const latest = records[records.length - 1];
+        const radarScores = {
+            physical: latest.scores.physical,
+            flexibility: latest.scores.flexibility,
+            coordination: latest.scores.coordination,
+            technique: latest.scores.technique,
+            performance: latest.scores.performance,
+        };
+
+        const growthTrend = records.map((r) => ({
+            date: r.date,
+            physical: r.scores.physical,
+            flexibility: r.scores.flexibility,
+            coordination: r.scores.coordination,
+            technique: r.scores.technique,
+            performance: r.scores.performance,
+        }));
+
+        const actionMap = {};
+        records.forEach((r) => {
+            r.actions.forEach((a) => {
+                if (a.danceAction && a.danceAction._id) {
+                    const key = a.danceAction._id.toString();
+                    if (!actionMap[key] || actionMap[key].status !== 'achieved') {
+                        actionMap[key] = {
+                            actionName: a.danceAction.actionName,
+                            icon: a.danceAction.icon,
+                            status: a.status,
+                            updatedAt: r.date,
+                        };
+                    }
+                }
+            });
+        });
+
+        const teacherComments = records
+            .filter((r) => r.teacherComment)
+            .map((r) => ({
+                date: r.date,
+                teacher: r.teacher ? r.teacher.name : '',
+                comment: r.teacherComment,
+            }))
+            .slice(-10);
+
+        res.send({
+            attendanceSummary,
+            radarScores,
+            growthTrend,
+            actionChecklist: Object.values(actionMap),
+            teacherComments,
+        });
+    } catch (err) {
+        res.status(500).json(err);
+    }
+};
+
+module.exports = {
+    progressCreate,
+    progressListByStudent,
+    progressReport,
+};
