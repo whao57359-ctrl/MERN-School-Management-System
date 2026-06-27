@@ -16,7 +16,7 @@ const SKILL_LABELS = { physical: '体能', flexibility: '软开', coordination: 
 const TrainingRecord = () => {
     const dispatch = useDispatch(); const navigate = useNavigate();
     const { currentUser } = useSelector(s => s.user);
-        const { danceClassStudents } = useSelector(s => s.danceClass);
+    const { danceClassStudents } = useSelector(s => s.danceClass);
     const { actionsList } = useSelector(s => s.danceAction);
     const { skillCategoriesList } = useSelector(s => s.skillCategory);
     const { response, error, loading } = useSelector(s => s.studentProgress);
@@ -30,12 +30,17 @@ const TrainingRecord = () => {
     const [showPopup, setShowPopup] = useState(false); const [message, setMessage] = useState("");
 
     const classID = typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass?._id : currentUser?.teachSclass;
+    const schoolId = typeof currentUser?.school === "object" ? currentUser.school?._id : currentUser?.school;
 
     useEffect(() => {
-        if (classID) { dispatch(getDanceClassStudents(classID)); }
-        dispatch(getAllDanceActions(currentUser.school || currentUser._id));
-        dispatch(getAllSkillCategories(currentUser.school || currentUser._id));
-    }, [dispatch, classID, currentUser.school, currentUser._id]);
+        if (classID) {
+            dispatch(getDanceClassStudents(classID));
+        }
+        if (schoolId) {
+            dispatch(getAllDanceActions(schoolId));
+            dispatch(getAllSkillCategories(schoolId));
+        }
+    }, [dispatch, classID, schoolId]);
 
     const handleScoreChange = (key, val) => setScores(prev => ({ ...prev, [key]: val }));
 
@@ -60,7 +65,7 @@ const TrainingRecord = () => {
         const actions = Object.entries(checkedActions).map(([id, status]) => ({ danceAction: id, status }));
         dispatch(createProgress({
             student: studentId, danceClass: classID, teacher: currentUser._id,
-            attendance: { status: attendance }, scores, actions, teacherComment, adminID: currentUser.school?._id || currentUser.school || currentUser._id
+            attendance: { status: attendance }, scores, actions, teacherComment, adminID: schoolId || currentUser._id
         }));
     };
 

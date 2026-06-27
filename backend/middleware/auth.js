@@ -1,5 +1,25 @@
 const mongoose = require('mongoose');
+const jwt = require('jsonwebtoken');
 const Parent = require('../models/parentSchema.js');
+
+const verifyJwtFromRequest = (req, res) => {
+    const authHeader = req.headers.authorization || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+
+    if (!token) {
+        return null;
+    }
+
+    if (!process.env.JWT_SECRET) {
+        return res.status(500).send({ message: 'JWT secret is not configured' });
+    }
+
+    try {
+        return jwt.verify(token, process.env.JWT_SECRET);
+    } catch (err) {
+        return res.status(401).send({ message: '无效的身份令牌' });
+    }
+};
 
 // 家长权限硬隔离：验证当前 parent 是否绑定了目标 student
 const parentAuth = async (req, res, next) => {
