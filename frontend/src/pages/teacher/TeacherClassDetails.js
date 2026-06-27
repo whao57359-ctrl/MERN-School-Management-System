@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import * as React from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom'
-import { getClassStudents } from "../../redux/sclassRelated/sclassHandle";
+import { getDanceClassStudents } from "../../redux/danceClassRelated/danceClassHandle";
 import { Paper, Box, Typography, ButtonGroup, Button, Popper, Grow, ClickAwayListener, MenuList, MenuItem } from '@mui/material';
 import { BlackButton, BlueButton} from "../../components/buttonStyles";
 import TableTemplate from "../../components/TableTemplate";
@@ -11,14 +11,20 @@ import { KeyboardArrowDown, KeyboardArrowUp } from "@mui/icons-material";
 const TeacherClassDetails = () => {
     const navigate = useNavigate()
     const dispatch = useDispatch();
-    const { sclassStudents, loading, error, getresponse } = useSelector((state) => state.sclass);
+    const { danceClassStudents, loading, error } = useSelector((state) => state.danceClass);
 
     const { currentUser } = useSelector((state) => state.user);
-    const classID = currentUser.teachSclass?._id
-    const subjectID = currentUser.teachSubject?._id
+    const getId = (value) => {
+        if (!value) return undefined;
+        if (typeof value === "object") return value._id;
+        return value;
+    };
+    const classID = getId(currentUser?.teachSclass);
+    const subjectID = getId(currentUser?.teachSubject);
 
     useEffect(() => {
-        dispatch(getClassStudents(classID));
+        if (!classID) return;
+        dispatch(getDanceClassStudents(classID));
     }, [dispatch, classID])
 
     if (error) {
@@ -30,7 +36,7 @@ const TeacherClassDetails = () => {
         { id: 'rollNum', label: 'Roll Number', minWidth: 100 },
     ]
 
-    const studentRows = sclassStudents.map((student) => {
+    const studentRows = (Array.isArray(danceClassStudents) ? danceClassStudents : []).map((student) => {
         return {
             name: student.name,
             rollNum: student.rollNum,
@@ -152,23 +158,19 @@ const TeacherClassDetails = () => {
                     <Typography variant="h4" align="center" gutterBottom>
                         Class Details
                     </Typography>
-                    {getresponse ? (
-                        <>
+                    <Paper sx={{ width: '100%', overflow: 'hidden' }}>
+                        <Typography variant="h5" gutterBottom>
+                            Students List:
+                        </Typography>
+
+                        {Array.isArray(danceClassStudents) && danceClassStudents.length > 0 ? (
+                            <TableTemplate buttonHaver={StudentsButtonHaver} columns={studentColumns} rows={studentRows} />
+                        ) : (
                             <Box sx={{ display: 'flex', justifyContent: 'flex-end', marginTop: '16px' }}>
                                 No Students Found
                             </Box>
-                        </>
-                    ) : (
-                        <Paper sx={{ width: '100%', overflow: 'hidden' }}>
-                            <Typography variant="h5" gutterBottom>
-                                Students List:
-                            </Typography>
-
-                            {Array.isArray(sclassStudents) && sclassStudents.length > 0 &&
-                                <TableTemplate buttonHaver={StudentsButtonHaver} columns={studentColumns} rows={studentRows} />
-                            }
-                        </Paper>
-                    )}
+                        )}
+                    </Paper>
                 </>
             )}
         </>
