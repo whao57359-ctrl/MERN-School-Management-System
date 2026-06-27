@@ -54,6 +54,14 @@ const studentProgressSchema = new mongoose.Schema({
         type: String,
         default: '',
     },
+    growthFeedback: {
+        trainingContent: { type: String, default: "" },
+        completion: { type: String, default: "" },
+        observedChange: { type: String, default: "" },
+        nextGoal: { type: String, default: "" },
+        parentSupport: { type: String, default: "" },
+        parentMessage: { type: String, default: "" },
+    },
     school: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'admin',
