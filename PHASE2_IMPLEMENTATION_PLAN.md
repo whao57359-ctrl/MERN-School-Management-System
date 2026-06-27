@@ -28,6 +28,60 @@ Parent identity must come from a verified token/session.
 
 Every student-specific route must verify that the target student belongs to the authenticated parent.
 
+## 3.1 P0 Product Constraint: Post-Class Growth Feedback
+
+`课后成长反馈 / 家长成长报告` is a Phase 2 parent-side MVP P0 core feature.
+It is not a generic training log.
+
+The main product loop is:
+
+```text
+老师记录训练
+→ 系统生成课后成长反馈
+→ 家长手机查看
+→ 家长理解孩子变化
+→ 老师下次继续跟踪
+```
+
+The first version must help parents understand the child's change within 30 seconds.
+
+Required P0 fields:
+
+- 今日训练内容
+- 孩子今天的进步
+- 表达力变化
+- 当前问题
+- 下节课目标
+- 家长配合建议
+
+Primary parent personas:
+
+- 自信表达型家长
+- 长期成长型家长
+
+The design should make the following signals obvious:
+
+- 孩子是否更敢表达
+- 孩子是否更敢展示
+- 老师是否持续观察
+- 老师是否持续记录
+- 老师是否有下阶段目标
+
+Product boundaries for the first version:
+
+- Do not make this a generic technical log.
+- Do not build a complex data dashboard in the first version.
+- Do not build AI video analysis in the first version.
+- Do not build complex charts in the first version.
+- The first-version goal is parent understanding, not exhaustive analytics.
+
+Parent-safe requirements:
+
+- Parents can only view feedback for their own children.
+- The backend must not trust `parentId` submitted by the frontend.
+- Parent-side APIs must return only parent-safe and mobile-safe fields.
+- Do not expose other students, other parents, or internal management fields.
+
 ## 4. Phase 2 Backend Implementation Scope
 
 Recommended first backend implementation scope:
