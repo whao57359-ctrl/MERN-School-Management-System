@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const DanceClass = require('../models/danceClassSchema.js');
 
 const getId = (value) => {
@@ -51,6 +52,42 @@ const getMiniappDanceClasses = async (req, res) => {
     }
 };
 
+const getMiniappDanceClassDetail = async (req, res) => {
+    try {
+        const { classId } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(classId)) {
+            return res.status(400).send({ message: '课程标识格式非法' });
+        }
+
+        const school = req.school || req.parent.school;
+        const schoolId = getId(school);
+
+        if (!schoolId) {
+            return res.status(403).send({ message: '缺少学校访问范围' });
+        }
+
+        const danceClass = await DanceClass.findOne({ _id: classId, school: schoolId })
+            .populate('school', 'schoolName name');
+
+        if (!danceClass) {
+            return res.status(404).send({ message: '未找到该课程' });
+        }
+
+        return res.send({
+            success: true,
+            data: {
+                class: serializeDanceClass(danceClass),
+                scope: {
+                    school: serializeSchool(school),
+                },
+            },
+        });
+    } catch (err) {
+        return res.status(500).json(err);
+    }
+};
+
 module.exports = {
     getMiniappDanceClasses,
+    getMiniappDanceClassDetail,
 };
