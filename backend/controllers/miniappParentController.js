@@ -121,6 +121,50 @@ const buildProgressSummary = (records) => {
     };
 };
 
+const buildLatestFeedback = (records) => {
+    const record = records.find((item) => item.teacherComment);
+    if (!record) return null;
+
+    return {
+        date: record.date || null,
+        teacher: serializeTeacher(record.teacher),
+        comment: record.teacherComment,
+    };
+};
+
+const buildCategoryReport = (records) => {
+    const categories = {};
+
+    records.forEach((record) => {
+        (record.actions || []).forEach((item) => {
+            const action = item.danceAction;
+            const category = action && action.skillCategory;
+            const key = category ? getId(category) : 'uncategorized';
+
+            if (!categories[key]) {
+                categories[key] = {
+                    id: category ? getId(category) : null,
+                    name: category && category.skillName ? category.skillName : '',
+                    description: category && category.description ? category.description : '',
+                    totalActions: 0,
+                    completedCount: 0,
+                    inProgressCount: 0,
+                    latestUpdatedAt: null,
+                };
+            }
+
+            categories[key].totalActions += 1;
+            if (item.status === 'achieved') categories[key].completedCount += 1;
+            if (item.status === 'learning') categories[key].inProgressCount += 1;
+            if (!categories[key].latestUpdatedAt) {
+                categories[key].latestUpdatedAt = record.updatedAt || record.date || null;
+            }
+        });
+    });
+
+    return Object.values(categories);
+};
+
 const getMiniappParentMe = async (req, res) => {
     try {
         return res.send({
@@ -208,9 +252,49 @@ const getMiniappParentStudentProgress = async (req, res) => {
     }
 };
 
+const getMiniappParentStudentReport = async (req, res) => {
+    try {
+        const records = await StudentProgress.find({ student: req.student._id })
+            .populate('teacher', 'name')
+            .populate('danceClass', 'danceClassName danceStyle level')
+            .populate({
+                path: 'actions.danceAction',
+                select: 'actionName icon skillCategory difficulty',
+                populate: {
+                    path: 'skillCategory',
+                    select: 'skillName description',
+                },
+            })
+            .sort({ date: -1, updatedAt: -1 });
+
+        return res.send({
+            success: true,
+            data: {
+                parent: {
+                    id: getId(req.parent),
+                    name: req.parent.name || '',
+                },
+                student: serializeStudentRecord(
+                    req.student,
+                    req.parentChild ? req.parentChild.relationship : null
+                ),
+                report: {
+                    summary: buildProgressSummary(records),
+                    latestFeedback: buildLatestFeedback(records),
+                    categories: buildCategoryReport(records),
+                    recentProgress: records.slice(0, 5).map(serializeProgressRecord),
+                },
+            },
+        });
+    } catch (err) {
+        return res.status(500).json(err);
+    }
+};
+
 module.exports = {
     getMiniappParentMe,
     getMiniappParentStudents,
     getMiniappParentStudentDetail,
     getMiniappParentStudentProgress,
+    getMiniappParentStudentReport,
 };
