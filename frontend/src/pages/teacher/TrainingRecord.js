@@ -26,6 +26,14 @@ const TrainingRecord = () => {
     const [scores, setScores] = useState({ physical: 0, flexibility: 0, coordination: 0, technique: 0, performance: 0 });
     const [checkedActions, setCheckedActions] = useState({});
     const [teacherComment, setTeacherComment] = useState("");
+    const [growthFeedback, setGrowthFeedback] = useState({
+        trainingContent: "",
+        completion: "",
+        observedChange: "",
+        nextGoal: "",
+        parentSupport: "",
+        parentMessage: "",
+    });
     const [filterCategory, setFilterCategory] = useState("");
     const [showPopup, setShowPopup] = useState(false); const [message, setMessage] = useState("");
 
@@ -43,6 +51,42 @@ const TrainingRecord = () => {
     }, [dispatch, classID, schoolId]);
 
     const handleScoreChange = (key, val) => setScores(prev => ({ ...prev, [key]: val }));
+
+    const handleGrowthFeedbackChange = (key, value) => {
+        setGrowthFeedback(prev => {
+            const next = { ...prev, [key]: value };
+            return next;
+        });
+    };
+
+    const generateParentMessage = () => {
+        const nextMessage = [
+            "【本节课反馈】",
+            `今天主要练习：${growthFeedback.trainingContent || "可补充本节课练习内容"}`,
+            `完成情况：${growthFeedback.completion || "可补充孩子的完成情况"}`,
+            `老师观察到的变化：${growthFeedback.observedChange || "可补充孩子今天的变化"}`,
+            `下一步目标：${growthFeedback.nextGoal || "可补充下一节课目标"}`,
+            `家长在家可以这样配合：${growthFeedback.parentSupport || "可补充家庭配合建议"}`,
+        ].join("\n\n");
+        setGrowthFeedback(prev => ({ ...prev, parentMessage: nextMessage }));
+    };
+
+    const copyParentMessage = async () => {
+        const text = growthFeedback.parentMessage || "";
+        if (!text) {
+            setMessage("请先生成或填写反馈文案");
+            setShowPopup(true);
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(text);
+            setMessage("反馈文案已复制");
+            setShowPopup(true);
+        } catch (err) {
+            setMessage("复制失败，请手动复制");
+            setShowPopup(true);
+        }
+    };
 
     const handleActionToggle = (actionId) => {
         setCheckedActions(prev => {
@@ -65,12 +109,14 @@ const TrainingRecord = () => {
         const actions = Object.entries(checkedActions).map(([id, status]) => ({ danceAction: id, status }));
         dispatch(createProgress({
             student: studentId, danceClass: classID, teacher: currentUser._id,
-            attendance: { status: attendance }, scores, actions, teacherComment, adminID: schoolId || currentUser._id
+            attendance: { status: attendance }, scores, actions, teacherComment,
+            growthFeedback,
+            adminID: schoolId || currentUser._id
         }));
     };
 
     useEffect(() => {
-        if (response && response._id) { setMessage('录入成功'); setShowPopup(true); dispatch(resetState()); setTimeout(() => navigate(-1), 1500); }
+        if (response && response._id) { setMessage('录入成功，可继续复制文案'); setShowPopup(true); dispatch(resetState()); }
         else if (response && response.message) { setMessage(response.message); setShowPopup(true); dispatch(resetState()); }
         else if (error) { setMessage("网络错误"); setShowPopup(true); }
     }, [response, error, dispatch, navigate]);
@@ -138,6 +184,23 @@ const TrainingRecord = () => {
                         </Box>
                         <TextField label="教师评语" value={teacherComment}
                             onChange={(e) => setTeacherComment(e.target.value)} multiline rows={3} />
+                        <Typography variant="h6" sx={{ mt: 1 }}>课后成长反馈</Typography>
+                        <TextField label="本节课练了什么" value={growthFeedback.trainingContent}
+                            onChange={(e) => handleGrowthFeedbackChange('trainingContent', e.target.value)} multiline minRows={2} />
+                        <TextField label="孩子完成情况" value={growthFeedback.completion}
+                            onChange={(e) => handleGrowthFeedbackChange('completion', e.target.value)} multiline minRows={2} />
+                        <TextField label="老师观察到的一个变化" value={growthFeedback.observedChange}
+                            onChange={(e) => handleGrowthFeedbackChange('observedChange', e.target.value)} multiline minRows={2} />
+                        <TextField label="下一步目标" value={growthFeedback.nextGoal}
+                            onChange={(e) => handleGrowthFeedbackChange('nextGoal', e.target.value)} multiline minRows={2} />
+                        <TextField label="家长在家如何配合" value={growthFeedback.parentSupport}
+                            onChange={(e) => handleGrowthFeedbackChange('parentSupport', e.target.value)} multiline minRows={2} />
+                        <TextField label="可复制给家长的成长反馈文案" value={growthFeedback.parentMessage}
+                            onChange={(e) => handleGrowthFeedbackChange('parentMessage', e.target.value)} multiline minRows={8} />
+                        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                            <Button variant="outlined" onClick={generateParentMessage}>生成反馈文案</Button>
+                            <Button variant="outlined" onClick={copyParentMessage}>复制文案</Button>
+                        </Box>
                         <BlueButton fullWidth size="large" variant="contained" type="submit" disabled={loading}>
                             {loading ? <CircularProgress size={24} color="inherit" /> : "提交记录"}
                         </BlueButton>
