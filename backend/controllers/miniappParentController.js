@@ -1,4 +1,5 @@
 const Parent = require('../models/parentSchema.js');
+const StudentProgress = require('../models/studentProgressSchema.js');
 
 const getId = (value) => {
     if (!value) return null;
@@ -40,6 +41,14 @@ const serializeDanceClass = (danceClass) => {
     };
 };
 
+const serializeTeacher = (teacher) => {
+    if (!teacher) return null;
+    return {
+        id: getId(teacher),
+        name: teacher.name || '',
+    };
+};
+
 const serializeParent = (parent) => ({
     id: getId(parent),
     name: parent.name || '',
@@ -66,6 +75,49 @@ const serializeStudentRecord = (student, relationship) => {
         school: serializeSchool(student.school),
         avatar: student.avatar || null,
         relationship,
+    };
+};
+
+const serializeProgressAction = (item) => {
+    const action = item.danceAction;
+    const category = action && action.skillCategory;
+
+    return {
+        id: getId(action),
+        name: action && action.actionName ? action.actionName : '',
+        icon: action && action.icon ? action.icon : null,
+        category: category ? {
+            id: getId(category),
+            name: category.skillName || '',
+            description: category.description || '',
+        } : null,
+        difficulty: action && action.difficulty ? action.difficulty : null,
+        status: item.status || 'not_started',
+        note: item.note || '',
+    };
+};
+
+const serializeProgressRecord = (record) => ({
+    id: getId(record),
+    date: record.date || null,
+    attendance: record.attendance ? record.attendance.status : null,
+    scores: record.scores || {},
+    danceClass: serializeDanceClass(record.danceClass),
+    teacher: serializeTeacher(record.teacher),
+    teacherNote: record.teacherComment || '',
+    actions: (record.actions || []).map(serializeProgressAction),
+    updatedAt: record.updatedAt || null,
+    createdAt: record.createdAt || null,
+});
+
+const buildProgressSummary = (records) => {
+    const actions = records.flatMap((record) => record.actions || []);
+
+    return {
+        totalRecords: records.length,
+        latestUpdatedAt: records[0] ? records[0].updatedAt || records[0].date || null : null,
+        completedCount: actions.filter((action) => action.status === 'achieved').length,
+        inProgressCount: actions.filter((action) => action.status === 'learning').length,
     };
 };
 
@@ -125,8 +177,40 @@ const getMiniappParentStudentDetail = async (req, res) => {
     }
 };
 
+const getMiniappParentStudentProgress = async (req, res) => {
+    try {
+        const records = await StudentProgress.find({ student: req.student._id })
+            .populate('teacher', 'name')
+            .populate('danceClass', 'danceClassName danceStyle level')
+            .populate({
+                path: 'actions.danceAction',
+                select: 'actionName icon skillCategory difficulty',
+                populate: {
+                    path: 'skillCategory',
+                    select: 'skillName description',
+                },
+            })
+            .sort({ date: -1, updatedAt: -1 });
+
+        return res.send({
+            success: true,
+            data: {
+                student: serializeStudentRecord(
+                    req.student,
+                    req.parentChild ? req.parentChild.relationship : null
+                ),
+                summary: buildProgressSummary(records),
+                progress: records.map(serializeProgressRecord),
+            },
+        });
+    } catch (err) {
+        return res.status(500).json(err);
+    }
+};
+
 module.exports = {
     getMiniappParentMe,
     getMiniappParentStudents,
     getMiniappParentStudentDetail,
+    getMiniappParentStudentProgress,
 };
