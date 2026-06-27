@@ -30,7 +30,7 @@ const { skillCategoryCreate, skillCategoryList, getSkillCategoryDetail, deleteSk
 const { danceActionCreate, danceActionList, danceActionsByCategory, deleteDanceAction } = require('../controllers/danceAction-controller.js');
 const { parentRegister, parentLogIn, getParents, bindChild, unbindChild } = require('../controllers/parent-controller.js');
 const { getMiniappParentMe, getMiniappParentStudents, getMiniappParentStudentDetail, getMiniappParentStudentProgress, getMiniappParentStudentReport } = require('../controllers/miniappParentController.js');
-const { getMiniappDanceClasses, getMiniappDanceClassDetail } = require('../controllers/miniappDanceController.js');
+const { getMiniappDanceClasses, getMiniappDanceClassDetail, getMiniappSkillCategories } = require('../controllers/miniappDanceController.js');
 const { progressCreate, progressListByStudent, progressReport } = require('../controllers/studentProgress-controller.js');
 const { parentAuth, requireRole } = require('../middleware/auth.js');
 const { requireParent, requireParentOwnedStudent } = require('../middleware/miniappParentAuth.js');
@@ -165,6 +165,7 @@ router.get('/miniapp/parent/students/:studentId/report', requireParent, requireP
 // Miniapp Dance
 router.get('/miniapp/dance/classes', requireParent, getMiniappDanceClasses);
 router.get('/miniapp/dance/classes/:classId', requireParent, getMiniappDanceClassDetail);
+router.get('/miniapp/dance/skill-categories', requireParent, getMiniappSkillCategories);
 
 // StudentProgress
 router.post('/ProgressCreate', requireRole("Admin", "Teacher"), progressCreate);

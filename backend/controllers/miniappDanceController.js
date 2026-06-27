@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const DanceClass = require('../models/danceClassSchema.js');
+const SkillCategory = require('../models/skillCategorySchema.js');
 
 const getId = (value) => {
     if (!value) return null;
@@ -23,6 +24,15 @@ const serializeDanceClass = (danceClass) => ({
     school: serializeSchool(danceClass.school),
     createdAt: danceClass.createdAt || null,
     updatedAt: danceClass.updatedAt || null,
+});
+
+const serializeSkillCategory = (category) => ({
+    id: getId(category),
+    name: category.skillName || '',
+    description: category.description || '',
+    school: serializeSchool(category.school),
+    createdAt: category.createdAt || null,
+    updatedAt: category.updatedAt || null,
 });
 
 const getMiniappDanceClasses = async (req, res) => {
@@ -87,7 +97,35 @@ const getMiniappDanceClassDetail = async (req, res) => {
     }
 };
 
+const getMiniappSkillCategories = async (req, res) => {
+    try {
+        const school = req.school || req.parent.school;
+        const schoolId = getId(school);
+
+        if (!schoolId) {
+            return res.status(403).send({ message: '缺少学校访问范围' });
+        }
+
+        const categories = await SkillCategory.find({ school: schoolId })
+            .populate('school', 'schoolName name')
+            .sort({ createdAt: -1 });
+
+        return res.send({
+            success: true,
+            data: {
+                categories: categories.map(serializeSkillCategory),
+                scope: {
+                    school: serializeSchool(school),
+                },
+            },
+        });
+    } catch (err) {
+        return res.status(500).json(err);
+    }
+};
+
 module.exports = {
     getMiniappDanceClasses,
     getMiniappDanceClassDetail,
+    getMiniappSkillCategories,
 };
