@@ -237,3 +237,103 @@ Recommendation:
 - Do not tag yet if strict browser-level proof is required.
 - Next recommended step is a manual browser QA pass.
 - If API + route-shell validation is accepted as sufficient, Phase 1 can proceed to checkpoint creation.
+
+## 12. Phase 1 Manual Browser QA Final Pass
+
+Baseline:
+
+- Branch: `phase-1-bootstrap-from-ref`
+- Commit: `276602c fix: remove teacher dashboard undefined requests`
+- Working tree before QA: clean
+- Validation level: manual browser QA + TrainingRecord final submission test
+
+Manual browser QA result:
+
+| Area | Result |
+|---|---|
+| Admin | Pass |
+| Teacher dashboard | Pass |
+| Teacher training record | Pass |
+| Parent | Pass |
+| Student | Pass |
+| P0 | None |
+
+Admin:
+
+- Admin login worked.
+- Admin dashboard opened without white screen.
+- `/Admin/teachers` rendered without the previous runtime crash.
+- No `SeeNotice` / `ShowTeachers` blocking crash was observed.
+
+Teacher dashboard:
+
+- Teacher dashboard rendered successfully.
+- `Class Students` displayed `2`.
+- `Class undefined` no longer appeared.
+- `未分配科目` was shown, which matches the current seed state where `teachSubject` is not assigned.
+- No `/undefined` 500 request remained.
+- No `sclassHandle.js` 500 remained after commit `276602c`.
+
+Teacher training record final submission:
+
+| Item | Result |
+|---|---|
+| TrainingRecord page | Pass |
+| Student dropdown | Pass |
+| Actions list | Pass |
+| Skill categories | Pass |
+| All-zero score guard | Pass |
+| ProgressCreate submit | Pass |
+| Parent report after submit | Pass |
+| Console 500 | None |
+| Undefined URL | None |
+| Object URL | None |
+| P0 | None |
+
+Details:
+
+- `/Teacher/training-record` opened successfully.
+- Student dropdown showed the expected students.
+- Dance actions and skill categories loaded.
+- All-zero score submission was blocked.
+- After changing scores and selecting at least one action, `POST /ProgressCreate` succeeded.
+- No `undefined` URL was observed.
+- No `[object Object]` URL was observed.
+- Parent report reflected the new `小明` training record.
+- Database training record count reached 5 after the final smoke insert.
+- One non-blocking browser console parse/source-location warning appeared after submit, but it did not block insert, report refresh, or page use.
+
+Parent:
+
+- `/Parentlogin` was directly accessible.
+- Parent dashboard loaded successfully.
+- Current parent `小明妈妈 / 13800138000` showed both `小明` and `小红`.
+- The two-child display matches the current seed binding and is not a data-scope violation.
+- Attendance, score, and teacher comment content were visible.
+
+Student:
+
+- Student login worked.
+- Student dashboard, profile, and attendance opened successfully.
+- Subject data remains sparse/empty and is tracked as a lower-priority follow-up.
+
+Remaining P1:
+
+1. `/chooseasguest` lacks a Parent entry.
+2. Parent logout click behavior needs follow-up.
+3. Parent route displays as `/dashboard` instead of `/Parent/dashboard`.
+4. Subject pages remain sparse because subject seed/data is incomplete.
+5. Legacy `sclass` and newer `danceClass` concepts still coexist in parts of the codebase.
+
+Remaining P2:
+
+1. Browserslist warning during build.
+2. Minor UX / empty-state polish.
+3. Non-blocking browser console parse/source-location warning after TrainingRecord submit.
+4. Possible stale-login/cache empty-state behavior observed before localStorage/sessionStorage was cleared.
+
+Final Phase 1 QA conclusion:
+
+- P0 is clear on the validated manual browser QA and API surface.
+- Admin, Teacher dashboard, TrainingRecord, Parent, and Student core smoke flows are usable.
+- Phase 1 is ready for checkpoint and tag after this validation document update is committed.
