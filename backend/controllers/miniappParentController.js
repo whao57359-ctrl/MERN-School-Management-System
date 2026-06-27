@@ -52,6 +52,10 @@ const serializeStudent = (child) => {
     const student = child.student;
     if (!student) return null;
 
+    return serializeStudentRecord(student, child.relationship || null);
+};
+
+const serializeStudentRecord = (student, relationship) => {
     return {
         id: getId(student),
         name: student.name || '',
@@ -61,7 +65,7 @@ const serializeStudent = (child) => {
         danceClass: serializeDanceClass(student.danceClass),
         school: serializeSchool(student.school),
         avatar: student.avatar || null,
-        relationship: child.relationship || null,
+        relationship,
     };
 };
 
@@ -105,7 +109,24 @@ const getMiniappParentStudents = async (req, res) => {
     }
 };
 
+const getMiniappParentStudentDetail = async (req, res) => {
+    try {
+        return res.send({
+            success: true,
+            data: {
+                student: serializeStudentRecord(
+                    req.student,
+                    req.parentChild ? req.parentChild.relationship : null
+                ),
+            },
+        });
+    } catch (err) {
+        return res.status(500).json(err);
+    }
+};
+
 module.exports = {
     getMiniappParentMe,
     getMiniappParentStudents,
+    getMiniappParentStudentDetail,
 };

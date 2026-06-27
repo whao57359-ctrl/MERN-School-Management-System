@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const Parent = require('../models/parentSchema.js');
+const Student = require('../models/studentSchema.js');
 
 const getBearerToken = (req) => {
     const authHeader = req.headers.authorization || '';
@@ -61,4 +62,42 @@ const requireParent = async (req, res, next) => {
     }
 };
 
-module.exports = { requireParent };
+const requireParentOwnedStudent = async (req, res, next) => {
+    try {
+        const studentId = req.params.studentId;
+        if (!studentId || !mongoose.Types.ObjectId.isValid(studentId)) {
+            return res.status(400).send({ message: '学员标识格式非法' });
+        }
+
+        if (!req.parent || !req.parent.children) {
+            return res.status(401).send({ message: '未提供家长身份' });
+        }
+
+        const boundChild = req.parent.children.find((child) => {
+            return child.student && child.student.toString() === studentId;
+        });
+
+        if (!boundChild) {
+            return res.status(403).send({ message: '无权访问该学员数据' });
+        }
+
+        const student = await Student.findById(studentId)
+            .select('name rollNum sclassName danceClass school avatar')
+            .populate('school', 'schoolName name')
+            .populate('sclassName', 'sclassName')
+            .populate('danceClass', 'danceClassName danceStyle level');
+
+        if (!student) {
+            return res.status(404).send({ message: '未找到该学员' });
+        }
+
+        req.student = student;
+        req.parentChild = boundChild;
+
+        return next();
+    } catch (err) {
+        return res.status(500).json(err);
+    }
+};
+
+module.exports = { requireParent, requireParentOwnedStudent };
