@@ -6,7 +6,8 @@ import Students from "../../assets/img1.png";
 import Lessons from "../../assets/subjects.svg";
 import Tests from "../../assets/assignment.svg";
 import Time from "../../assets/time.svg";
-import { getClassStudents, getSubjectDetails } from '../../redux/sclassRelated/sclassHandle';
+import { getSubjectDetails } from '../../redux/sclassRelated/sclassHandle';
+import { getDanceClassStudents } from '../../redux/danceClassRelated/danceClassHandle';
 import { useDispatch, useSelector } from 'react-redux';
 import { useEffect } from 'react';
 
@@ -14,18 +15,27 @@ const TeacherHomePage = () => {
     const dispatch = useDispatch();
 
     const { currentUser } = useSelector((state) => state.user);
-    const { subjectDetails, sclassStudents } = useSelector((state) => state.sclass);
+    const { subjectDetails } = useSelector((state) => state.sclass);
+    const { danceClassStudents } = useSelector((state) => state.danceClass);
 
-    const classID = currentUser.teachSclass?._id
-    const subjectID = currentUser.teachSubject?._id
+    const classID = typeof currentUser?.teachSclass === "object"
+        ? currentUser.teachSclass?._id
+        : currentUser?.teachSclass;
+    const subjectID = typeof currentUser?.teachSubject === "object"
+        ? currentUser.teachSubject?._id
+        : currentUser?.teachSubject;
 
     useEffect(() => {
-        dispatch(getSubjectDetails(subjectID, "Subject"));
-        dispatch(getClassStudents(classID));
+        if (subjectID) {
+            dispatch(getSubjectDetails(subjectID, "Subject"));
+        }
+        if (classID) {
+            dispatch(getDanceClassStudents(classID));
+        }
     }, [dispatch, subjectID, classID]);
 
-    const numberOfStudents = sclassStudents && sclassStudents.length;
-    const numberOfSessions = subjectDetails && subjectDetails.sessions
+    const numberOfStudents = Array.isArray(danceClassStudents) ? danceClassStudents.length : 0;
+    const numberOfSessions = subjectDetails?.sessions || 0;
 
     return (
         <>
@@ -44,7 +54,7 @@ const TeacherHomePage = () => {
                         <StyledPaper>
                             <img src={Lessons} alt="Lessons" />
                             <Title>
-                                Total Lessons
+                                {subjectID ? "Total Lessons" : "未分配科目"}
                             </Title>
                             <Data start={0} end={numberOfSessions} duration={5} />
                         </StyledPaper>

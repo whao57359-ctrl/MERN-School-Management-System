@@ -11,7 +11,12 @@ import { useSelector } from 'react-redux';
 
 const TeacherSideBar = () => {
     const { currentUser } = useSelector((state) => state.user);
-    const sclassName = currentUser.teachSclass
+    const className = typeof currentUser?.teachSclass === "object"
+        ? currentUser.teachSclass?.sclassName ||
+          currentUser.teachSclass?.className ||
+          currentUser.teachSclass?.name
+        : null;
+    const classLabel = className || "已分配班级";
 
     const location = useLocation();
     return (
@@ -27,7 +32,7 @@ const TeacherSideBar = () => {
                     <ListItemIcon>
                         <ClassOutlinedIcon color={location.pathname.startsWith("/Teacher/class") ? 'primary' : 'inherit'} />
                     </ListItemIcon>
-                    <ListItemText primary={`Class ${sclassName.sclassName}`} />
+                    <ListItemText primary={`Class ${classLabel}`} />
                 </ListItemButton>
                 <ListItemButton component={Link} to="/Teacher/complain">
                     <ListItemIcon>
