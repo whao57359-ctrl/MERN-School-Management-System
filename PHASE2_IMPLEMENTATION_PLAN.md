@@ -2,7 +2,21 @@
 
 ## 1. Purpose
 
-This document sequences the first implementation tasks for the parent-safe backend API layer required by the planned WeChat Mini Program MVP.
+This document sequences the first implementation tasks for Phase 2.
+
+The current first objective is a local runnable classroom test version within 5 days:
+
+```text
+老师选择学生
+→ 记录本节课训练内容
+→ 填写课后成长反馈字段
+→ 系统生成一段家长可读反馈文案
+→ 页面提供复制按钮或清晰可复制文本
+→ 老师手动发送到微信群
+→ 系统保存本次反馈，方便下次课继续查看
+```
+
+The WeChat Mini Program and formal parent-side release are intentionally deferred until the local classroom loop is usable.
 
 This is a planning-only document. No backend code, schema, auth middleware, frontend code, miniapp code, tests, or dependencies are changed in this task.
 
@@ -20,17 +34,30 @@ This is a planning-only document. No backend code, schema, auth middleware, fron
 
 ## 3. Implementation Principle
 
-Implement parent-safe backend APIs before creating the miniapp frontend.
+Prioritize a local runnable teacher-operated version before miniapp frontend work.
 
-Do not expose generic student/progress routes to the miniapp.
+The first 5-day goal is not a large complete system. It is a classroom-tested loop where the teacher can record training, generate parent-readable growth feedback, copy it, and manually send it to the parent WeChat group.
 
-Parent identity must come from a verified token/session.
+Do not prioritize:
 
-Every student-specific route must verify that the target student belongs to the authenticated parent.
+- WeChat Mini Program scaffolding
+- Complex parent-side login or release workflow
+- Complex permission systems
+- Data dashboards
+- AI video analysis
+- Broad all-in-one system design
+
+For the later parent-side release, implement parent-safe backend APIs before creating the miniapp frontend.
+
+Do not expose generic student/progress routes to the miniapp when miniapp work resumes.
+
+Parent identity must come from a verified token/session for parent-facing APIs.
+
+Every parent-facing student-specific route must verify that the target student belongs to the authenticated parent.
 
 ## 3.1 P0 Product Constraint: Post-Class Growth Feedback
 
-`课后成长反馈 / 家长成长报告` is a Phase 2 parent-side MVP P0 core feature.
+`课后成长反馈 / 家长成长报告` is a Phase 2 P0 core feature.
 It is not a generic training log.
 
 The main product loop is:
@@ -38,12 +65,13 @@ The main product loop is:
 ```text
 老师记录训练
 → 系统生成课后成长反馈
-→ 家长手机查看
+→ 老师复制反馈文案
+→ 老师手动发送到微信群
 → 家长理解孩子变化
 → 老师下次继续跟踪
 ```
 
-The first version must help parents understand the child's change within 30 seconds.
+The first local version must help parents understand the child's change within 30 seconds after the teacher sends the copied feedback text.
 
 Required P0 fields:
 
@@ -82,20 +110,77 @@ Parent-safe requirements:
 - Parent-side APIs must return only parent-safe and mobile-safe fields.
 - Do not expose other students, other parents, or internal management fields.
 
+## 3.2 Five-Day Local Test Version Priority
+
+Phase 2 current priority is a 5-day local runnable test version for real classroom use during the summer intensive course period.
+
+Acceptable first-stage simplifications:
+
+- Local runtime is acceptable.
+- Teacher-operated workflow is acceptable.
+- Teacher manually copies feedback text.
+- Teacher manually sends feedback to the parent WeChat group.
+- No formal miniapp is required yet.
+- No parent login is required yet.
+- No online deployment is required yet.
+- No complex permission system is required yet.
+
+Local MVP page / workflow recommendation:
+
+1. Select a student.
+2. Record this lesson's training content.
+3. Fill in the six P0 growth feedback fields.
+4. Generate a parent-readable feedback paragraph.
+5. Show a copy button or a clearly copyable text area.
+6. Save the feedback record for the next lesson.
+7. Show recent feedback history for continuity.
+
+The generated text should explain child growth, not merely list technical training items.
+
+Avoid output like:
+
+```text
+今天练了恰恰、基本步、换重心。
+```
+
+Prefer parent-readable growth feedback like:
+
+```text
+孩子今天能开始把“听音乐、数节奏、身体动作”结合起来，单独展示时也更敢表现，说明独立完成动作的信心正在建立。
+```
+
+The local MVP should keep data structures aligned with future expansion to:
+
+- Parent-side viewing
+- Mini Program display
+- Parent-safe APIs
+- Recent three-class growth changes
+- Stage-level growth reports
+
 ## 4. Phase 2 Backend Implementation Scope
 
-Recommended first backend implementation scope:
+Current 5-day local runnable implementation scope:
 
-1. Parent-safe auth guard design implementation
-2. Parent profile endpoint
-3. Bound children endpoint
-4. Parent-owned student detail endpoint
-5. Parent-owned progress overview endpoint
-6. Parent-owned progress report endpoint
-7. Read-only dance content endpoints with school scope decision
-8. Manual QA checklist
+1. Local teacher-operated student selector.
+2. Local lesson training input.
+3. Six-field post-class growth feedback form.
+4. Parent-readable feedback text generator.
+5. Copy button or clearly copyable text area.
+6. Save feedback records for future review.
+7. Recent feedback history for continuity across lessons.
+8. Manual classroom QA with real teacher workflow.
 
-Miniapp frontend scaffolding is not included yet. The backend safety boundary should pass review and QA before any miniapp client work starts.
+Deferred implementation scope:
+
+1. WeChat Mini Program frontend.
+2. Parent login and formal parent-side release flow.
+3. Complex permission system.
+4. Complex dashboards and analytics.
+5. AI video analysis.
+
+Backend and API work should remain compatible with future parent-safe API and miniapp expansion, but it is no longer the first delivery target for the next 5 days.
+
+Miniapp frontend scaffolding is not included in the 5-day local test version.
 
 ## 5. Proposed Implementation Branch
 
@@ -134,7 +219,63 @@ These are future expected changes, not changes made now.
 
 ## 7. Implementation Sequence
 
-### Step 1: Add token-derived parent guard
+### Step 1: Build local teacher-operated feedback workflow
+
+Goal:
+
+- Let the teacher select a student after class.
+- Let the teacher enter training content and the six P0 growth feedback fields.
+- Generate a parent-readable feedback paragraph.
+- Provide a copy button or a clearly copyable text area.
+- Save the feedback for the next lesson.
+
+Expected output:
+
+- A local runnable page or workflow usable in a real classroom test.
+- Saved feedback records that can later map to parent-safe APIs and miniapp display.
+
+Risk:
+
+- If this becomes a generic training log, it will miss the parent value.
+
+Recommendation:
+
+- Optimize for 30-second parent understanding and teacher speed after class.
+
+### Step 2: Preserve future growth-report data shape
+
+Goal:
+
+- Keep fields compatible with future parent-side display.
+- Preserve the six P0 fields as first-class data.
+- Support recent three-class growth changes and stage-level reports later.
+
+Expected output:
+
+- A local data shape that can later back parent-safe APIs.
+
+Risk:
+
+- A one-off demo data shape may create rework when miniapp resumes.
+
+Recommendation:
+
+- Keep naming and structure close to future `growthFeedback` / `parentGrowthReport` concepts.
+
+### Step 3: Run local classroom QA
+
+Goal:
+
+- Verify the teacher can complete the loop after real classes.
+- Verify the generated text is parent-readable and copyable.
+- Verify saved feedback can be reviewed before the next lesson.
+
+Expected output:
+
+- Notes from real classroom use.
+- Minimal fixes for the local loop.
+
+### Step 4: Add token-derived parent guard
 
 Goal:
 
@@ -156,7 +297,7 @@ Recommendation:
 - Prefer additive middleware over modifying existing behavior broadly.
 - Keep legacy Web behavior intact unless a separate compatibility review approves a broader change.
 
-### Step 2: Add parent profile endpoint
+### Step 5: Add parent profile endpoint
 
 Goal:
 
@@ -167,7 +308,7 @@ Candidate endpoint:
 
 - `GET /miniapp/parent/me`
 
-### Step 3: Add bound children endpoint
+### Step 6: Add bound children endpoint
 
 Goal:
 
@@ -177,7 +318,7 @@ Candidate endpoint:
 
 - `GET /miniapp/parent/students`
 
-### Step 4: Add parent-owned student detail endpoint
+### Step 7: Add parent-owned student detail endpoint
 
 Goal:
 
@@ -187,7 +328,7 @@ Candidate endpoint:
 
 - `GET /miniapp/parent/students/:studentId`
 
-### Step 5: Add parent-owned progress overview endpoint
+### Step 8: Add parent-owned progress overview endpoint
 
 Goal:
 
@@ -197,7 +338,7 @@ Candidate endpoint:
 
 - `GET /miniapp/parent/students/:studentId/progress`
 
-### Step 6: Add parent-owned progress report endpoint
+### Step 9: Add parent-owned progress report endpoint
 
 Goal:
 
@@ -208,7 +349,7 @@ Candidate endpoint:
 
 - `GET /miniapp/parent/students/:studentId/report`
 
-### Step 7: Add read-only dance content endpoints
+### Step 10: Add read-only dance content endpoints
 
 Goal:
 
@@ -222,7 +363,7 @@ Candidate endpoints:
 - `GET /miniapp/dance/actions`
 - `GET /miniapp/dance/actions/:actionId`
 
-### Step 8: Manual QA
+### Step 11: Parent-safe API QA
 
 Goal:
 
@@ -345,6 +486,11 @@ Expected output:
 - Bound children list loads.
 - Single child flow works.
 - Multiple child selector flow works.
+- Local teacher can select a student after class.
+- Local teacher can fill the six P0 growth feedback fields.
+- Local page generates parent-readable feedback text.
+- Local page provides copyable feedback text for WeChat group sending.
+- Saved feedback can be reviewed before the next lesson.
 - Student progress overview loads.
 - Progress report loads.
 - Empty progress state displays correctly.
@@ -370,7 +516,8 @@ Expected output:
 - Do not expose generic student/progress APIs directly to miniapp.
 - Do not change database schema unless later reviewed.
 - Do not remove existing routes before compatibility review.
-- Do not start miniapp scaffolding before parent-safe backend passes QA.
+- Do not start miniapp scaffolding before the 5-day local teacher feedback loop has been tested.
+- Do not let the local version become a one-off demo that cannot later support parent-safe APIs.
 
 ## 13. Risk Register
 
@@ -400,8 +547,8 @@ These are future commits, not to be created now.
 
 Preferred next task:
 
-Push the current planning branch to GitHub after user enables proxy/TUN if needed, so the Phase 2 planning documents are backed up remotely before coding starts.
+Create the local teacher-operated post-class growth feedback workflow plan for the 5-day classroom test version.
 
-Alternative next task if not pushing yet:
+Alternative next task:
 
-Create a read-only pre-implementation audit report to confirm current branch, commit chain, and document set.
+Audit the current frontend/backend to identify the smallest local runnable path for student selection, six-field feedback entry, feedback text generation, copy action, and saved feedback history.
