@@ -21,10 +21,12 @@ const ShowTeachers = () => {
     const dispatch = useDispatch();
     const { teachersList, loading, error, response } = useSelector((state) => state.teacher);
     const { currentUser } = useSelector((state) => state.user);
+    const adminId = currentUser?._id;
 
     useEffect(() => {
-        dispatch(getAllTeachers(currentUser._id));
-    }, [currentUser._id, dispatch]);
+        if (!adminId) return;
+        dispatch(getAllTeachers(adminId));
+    }, [adminId, dispatch]);
 
     const [showPopup, setShowPopup] = useState(false);
     const [message, setMessage] = useState("");
@@ -60,13 +62,15 @@ const ShowTeachers = () => {
         { id: 'teachSclass', label: 'Class', minWidth: 170 },
     ];
 
-    const rows = teachersList.map((teacher) => {
+    const teachers = Array.isArray(teachersList) ? teachersList : [];
+
+    const rows = teachers.map((teacher) => {
         return {
             name: teacher.name,
             teachSubject: teacher.teachSubject?.subName || null,
-            teachSclass: teacher.teachSclass.sclassName,
-            teachSclassID: teacher.teachSclass._id,
-            id: teacher._id,
+            teachSclass: teacher.teachSclass?.sclassName || "未分配班级",
+            teachSclassID: teacher.teachSclass?._id,
+            id: teacher?._id,
         };
     });
 
@@ -102,7 +106,13 @@ const ShowTeachers = () => {
                         </StyledTableRow>
                     </TableHead>
                     <TableBody>
-                        {rows
+                        {rows.length === 0 ? (
+                            <StyledTableRow>
+                                <StyledTableCell colSpan={4} align="center">
+                                    暂无教师数据
+                                </StyledTableCell>
+                            </StyledTableRow>
+                        ) : rows
                             .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
                             .map((row) => {
                                 return (
