@@ -258,9 +258,6 @@ const GrowthReportPreview = ({
                     </Stack>
                 </Box>
 
-                <ReportSection title="节奏说明（老师需要时可截图保留）">
-                    {RHYTHM_EXPLANATION}
-                </ReportSection>
             </Stack>
         </Paper>
     );
@@ -299,6 +296,7 @@ const TrainingRecord = () => {
     const behaviorRows = buildBehaviorRows(recentRecords);
     const studentName = selectedStudent?.name || "该学员";
     const parentFriendlySummary = buildParentSummary(studentName, recentRecords, behaviorRows);
+    const weChatReportText = buildWeChatReportText({ studentName, growthFeedback });
 
     useEffect(() => {
         if (classID) {
@@ -326,32 +324,23 @@ const TrainingRecord = () => {
     };
 
     const generateParentMessage = () => {
-        const nextMessage = [
-            "【本节课反馈】",
-            `今天【${studentName}】主要练习了：${growthFeedback.trainingContent || "可补充本节课练习内容"}`,
-            `完成情况：${growthFeedback.completion || "可补充孩子的完成情况"}`,
-            `老师观察到的变化：${growthFeedback.observedChange || "可补充孩子今天的变化"}`,
-            `最近三次课变化：${parentFriendlySummary}`,
-            `节奏说明：${RHYTHM_EXPLANATION}`,
-            `下一步目标：${growthFeedback.nextGoal || "可补充下一节课目标"}`,
-            `家长在家可以这样配合：${growthFeedback.parentSupport || "可补充家庭配合建议"}`,
-        ].join("\n\n");
-        setGrowthFeedback(prev => ({ ...prev, parentMessage: nextMessage }));
+        setGrowthFeedback(prev => ({ ...prev, parentMessage: weChatReportText }));
+        setMessage("微信直发文案已生成");
+        setShowPopup(true);
     };
 
     const copyParentMessage = async () => {
-        const text = growthFeedback.parentMessage || "";
-        if (!text) {
-            setMessage("请先生成或填写反馈文案");
+        if (!selectedStudent) {
+            setMessage("请先选择学员");
             setShowPopup(true);
             return;
         }
         try {
-            await navigator.clipboard.writeText(text);
-            setMessage("反馈文案已复制");
+            await navigator.clipboard.writeText(weChatReportText);
+            setMessage("微信文字已复制");
             setShowPopup(true);
         } catch (err) {
-            setMessage("复制失败，请手动复制");
+            setMessage("复制失败，请手动复制微信文字");
             setShowPopup(true);
         }
     };
@@ -362,12 +351,8 @@ const TrainingRecord = () => {
             setShowPopup(true);
             return;
         }
-        const text = buildWeChatReportText({
-            studentName,
-            growthFeedback,
-        });
         try {
-            await navigator.clipboard.writeText(text);
+            await navigator.clipboard.writeText(weChatReportText);
             setMessage("微信文字已复制");
             setShowPopup(true);
         } catch (err) {
@@ -398,7 +383,7 @@ const TrainingRecord = () => {
         dispatch(createProgress({
             student: studentId, danceClass: classID, teacher: currentUser._id,
             attendance: { status: attendance }, scores, actions, teacherComment,
-            growthFeedback,
+            growthFeedback: { ...growthFeedback, parentMessage: weChatReportText },
             adminID: schoolId || currentUser._id
         }));
     };
@@ -550,11 +535,11 @@ const TrainingRecord = () => {
                             onChange={(e) => handleGrowthFeedbackChange('nextGoal', e.target.value)} multiline minRows={2} />
                         <TextField label="家长在家如何配合" value={growthFeedback.parentSupport}
                             onChange={(e) => handleGrowthFeedbackChange('parentSupport', e.target.value)} multiline minRows={2} />
-                        <TextField label="可复制给家长的成长反馈文案" value={growthFeedback.parentMessage}
-                            onChange={(e) => handleGrowthFeedbackChange('parentMessage', e.target.value)} multiline minRows={8} />
+                        <TextField label="微信直发文案（与下方预览一致）" value={weChatReportText}
+                            multiline minRows={8} InputProps={{ readOnly: true }} />
                         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                            <Button variant="outlined" onClick={generateParentMessage}>生成反馈文案</Button>
-                            <Button variant="outlined" onClick={copyParentMessage}>复制文案</Button>
+                            <Button variant="outlined" onClick={generateParentMessage}>生成微信文案</Button>
+                            <Button variant="outlined" onClick={copyParentMessage}>复制微信文案</Button>
                         </Box>
                         <GrowthReportPreview
                             studentName={studentName}
