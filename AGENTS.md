@@ -22,6 +22,37 @@ If present, read these files before making project-level decisions:
 - `PERSONA.md`
 - `MEMORY-INDEX.md`
 
+## Current Baseline
+
+- Branch: `codex/phase-2-parent-safe-api`
+- Accepted commit: `f486231 feat: finalize phase 2 v1c input cleanup`
+- Accepted tag: `v0.2-phase2-v1c-accepted`
+- Current stage: Phase 2 V1.0-C accepted 后真实课堂试用 / 反馈收集阶段
+
+## GPT-Codex Handoff Marker Protocol
+
+For dance school management system / Codex collaboration, every new handoff prompt must start with:
+
+```text
+【建议 GPT 对话标题】
+```
+
+Title format:
+
+```text
+项目名｜阶段｜任务类型｜接收方
+```
+
+Required routing markers:
+
+- GPT to Codex execution task: `【任务转发至Codex执行｜NEXT=CODEX_EXECUTE】`
+- Codex execution result to GPT review: `【任务转发至GPT检阅｜NEXT=GPT_REVIEW】`
+- Obsidian archive handoff: `【任务转发至Obsidian归档｜NEXT=OBSIDIAN_ARCHIVE】`
+- Pause for user decision: `【暂停推进，等待用户决策｜NEXT=USER_DECISION】`
+- New chat handoff when context is too long: `【上下文过长，生成新对话接力｜NEXT=NEW_CHAT_HANDOFF】`
+
+Codex final responses for project tasks must include a final handoff marker with project, stage, branch, start commit, final commit, modified files, code/frontend/backend/API/schema/build/commit/tag/push status, final git status, next receiver, and receiver action. The final routing line must match the actual next receiver.
+
 ## Available Codex Skills
 
 ### project-checkpoint
@@ -58,3 +89,4 @@ Never:
 * hide errors
 * install dependencies without request
 * modify unrelated files
+* modify frontend/backend/API/schema/model/package/dependencies unless the explicit task says so
