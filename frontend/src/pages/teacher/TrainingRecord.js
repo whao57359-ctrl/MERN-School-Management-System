@@ -98,35 +98,42 @@ const safeReportText = (value, fallback) => {
     return trimmed || fallback;
 };
 
-const buildGrowthReportText = ({ studentName, growthFeedback, recentRecords, behaviorRows, parentFriendlySummary }) => {
-    const recentText = recentRecords.length > 0
-        ? recentRecords.map((record, index) => `${index + 1}. ${formatRecordDate(record.date)}：${buildRecordSummary(record)}`).join("\n")
-        : "暂无足够历史记录，本次报告先展示当前课堂反馈。";
-    const behaviorText = behaviorRows.map((row) => `${row.metric}：${row.level}`).join("；");
-
+const buildWeChatReportText = ({ growthFeedback }) => {
     return [
-        `${studentName}同学本节课成长报告`,
+        "【课后成长反馈】",
         "",
-        `今日训练内容：${safeReportText(growthFeedback.trainingContent, "老师会补充本节课练习内容。")}`,
-        `完成情况：${safeReportText(growthFeedback.completion, "老师会补充孩子的完成情况。")}`,
-        `老师观察到的变化：${safeReportText(growthFeedback.observedChange, "老师会补充孩子今天的变化。")}`,
+        "孩子今天主要练习：",
+        safeReportText(growthFeedback.trainingContent, "本节课练习内容待补充。"),
         "",
-        "最近成长趋势：",
-        recentText,
-        `表达行为观察：${behaviorText}`,
-        `节奏说明：${RHYTHM_EXPLANATION}`,
-        `家长友好总结：${parentFriendlySummary}`,
+        "今天表现好的地方：",
+        safeReportText(growthFeedback.observedChange || growthFeedback.completion, "今天课堂中的积极表现待补充。"),
         "",
-        `下次目标：${safeReportText(growthFeedback.nextGoal, "老师会补充下一节课目标。")}`,
-        `家长配合建议：${safeReportText(growthFeedback.parentSupport, "老师会补充家庭配合建议。")}`,
-        `老师想对家长说：${safeReportText(growthFeedback.parentMessage, "老师会补充想对家长说的话。")}`,
+        "还可以继续加强：",
+        safeReportText(growthFeedback.completion, "继续把今天练习的内容做得更稳定。"),
+        "",
+        "下次小目标：",
+        safeReportText(growthFeedback.nextGoal, "下次课堂目标待补充。"),
+        "",
+        "家长可以这样配合：",
+        safeReportText(growthFeedback.parentSupport, "在家多鼓励孩子说一说、试一试，不需要做专业训练。"),
     ].join("\n");
 };
 
 const ReportSection = ({ title, children }) => (
-    <Box sx={{ p: 1.5, borderLeft: '4px solid #8bb6a3', bgcolor: '#fbfdfb' }}>
+    <Box sx={{ p: 1.5, borderLeft: '4px solid #8bb6a3', bgcolor: '#fbfdfb', borderRadius: 1 }}>
         <Typography variant="subtitle2" sx={{ mb: 0.5, color: '#2f5f4d' }}>{title}</Typography>
         <Typography variant="body2" sx={{ whiteSpace: 'pre-line' }}>{children}</Typography>
+    </Box>
+);
+
+const OutputRow = ({ label, children }) => (
+    <Box>
+        <Typography variant="caption" sx={{ color: '#6f5b34', fontWeight: 700 }}>
+            {label}
+        </Typography>
+        <Typography variant="body2" sx={{ mt: 0.25, whiteSpace: 'pre-line' }}>
+            {children}
+        </Typography>
     </Box>
 );
 
@@ -143,41 +150,52 @@ const GrowthReportPreview = ({
     const reportTitle = selectedStudent ? `${studentName}同学本节课成长报告` : "请选择学员后生成成长报告";
 
     return (
-        <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, bgcolor: '#fffdf8', borderColor: '#e6d7bd' }}>
-            <Stack spacing={2}>
+        <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, mt: 1, bgcolor: '#fffdf8', borderColor: '#d8bf8a' }}>
+            <Stack spacing={2.25}>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1.5, flexWrap: 'wrap', alignItems: 'flex-start' }}>
                     <Box>
                         <Typography variant="overline" sx={{ color: '#8a6b35', letterSpacing: 0 }}>
-                            完整图文成长报告预览
+                            课后成长报告已生成
                         </Typography>
                         <Typography variant="h5" sx={{ fontWeight: 700 }}>
-                            {reportTitle}
+                            家长可读版报告
                         </Typography>
                         <Typography variant="body2" color="text.secondary">
-                            {selectedStudent ? `报告日期：${reportDate}` : '选择学生后会自动带入姓名和最近成长记录'}
+                            {selectedStudent ? `${reportTitle} · ${reportDate}` : '选择学生后会自动带入姓名和最近成长记录'}
                         </Typography>
                     </Box>
                     <Stack direction="row" gap={1} flexWrap="wrap">
-                        <Chip label="内部测试 V1.0-A" size="small" sx={{ bgcolor: '#edf7f1', color: '#2f5f4d' }} />
+                        <Chip label="内部测试 V1.0-B" size="small" sx={{ bgcolor: '#edf7f1', color: '#2f5f4d' }} />
                         <Button variant="outlined" size="small" onClick={onCopyReport} disabled={!selectedStudent}>
-                            复制报告文字
+                            复制微信文字
                         </Button>
                     </Stack>
                 </Box>
 
                 <Divider />
 
-                <ReportSection title="今日训练内容">
-                    {safeReportText(growthFeedback.trainingContent, "老师填写后，这里会展示本节课练习内容。")}
-                </ReportSection>
-
-                <ReportSection title="完成情况">
-                    {safeReportText(growthFeedback.completion, "老师填写后，这里会展示孩子完成情况。")}
-                </ReportSection>
-
-                <ReportSection title="老师观察到的变化">
-                    {safeReportText(growthFeedback.observedChange, "老师填写后，这里会展示课堂观察到的变化。")}
-                </ReportSection>
+                <Box sx={{ p: 2, bgcolor: 'white', border: '1px solid #eadbbd', borderRadius: 1 }}>
+                    <Stack spacing={1.5}>
+                        <OutputRow label="学生">
+                            {selectedStudent ? studentName : "请选择学员"}
+                        </OutputRow>
+                        <OutputRow label="本节课练习内容">
+                            {safeReportText(growthFeedback.trainingContent, "老师填写后，这里会展示本节课练习内容。")}
+                        </OutputRow>
+                        <OutputRow label="今天表现好的地方">
+                            {safeReportText(growthFeedback.observedChange || growthFeedback.completion, "老师填写后，这里会展示孩子今天值得肯定的表现。")}
+                        </OutputRow>
+                        <OutputRow label="还需要加强的地方">
+                            {safeReportText(growthFeedback.completion, "继续把今天练习的内容做得更稳定。")}
+                        </OutputRow>
+                        <OutputRow label="下周小目标">
+                            {safeReportText(growthFeedback.nextGoal, "老师填写后，这里会展示下一节课目标。")}
+                        </OutputRow>
+                        <OutputRow label="家长配合建议">
+                            {safeReportText(growthFeedback.parentSupport, "老师填写后，这里会展示家长在家可以怎样配合。")}
+                        </OutputRow>
+                    </Stack>
+                </Box>
 
                 <Box sx={{ p: 1.5, bgcolor: '#f7fbff', border: '1px solid #dce9f7', borderRadius: 1 }}>
                     <Typography variant="subtitle2" sx={{ mb: 1 }}>最近成长趋势</Typography>
@@ -220,20 +238,8 @@ const GrowthReportPreview = ({
                     {parentFriendlySummary}
                 </ReportSection>
 
-                <ReportSection title="节奏说明">
+                <ReportSection title="节奏说明（老师需要时可截图保留）">
                     {RHYTHM_EXPLANATION}
-                </ReportSection>
-
-                <ReportSection title="下次目标">
-                    {safeReportText(growthFeedback.nextGoal, "老师填写后，这里会展示下一节课目标。")}
-                </ReportSection>
-
-                <ReportSection title="家长配合建议">
-                    {safeReportText(growthFeedback.parentSupport, "老师填写后，这里会展示家长在家可以怎样配合。")}
-                </ReportSection>
-
-                <ReportSection title="老师想对家长说">
-                    {safeReportText(growthFeedback.parentMessage, "生成或填写反馈文案后，这里会展示老师想对家长说的话。")}
                 </ReportSection>
             </Stack>
         </Paper>
@@ -336,19 +342,15 @@ const TrainingRecord = () => {
             setShowPopup(true);
             return;
         }
-        const text = buildGrowthReportText({
-            studentName,
+        const text = buildWeChatReportText({
             growthFeedback,
-            recentRecords,
-            behaviorRows,
-            parentFriendlySummary,
         });
         try {
             await navigator.clipboard.writeText(text);
-            setMessage("完整成长报告已复制");
+            setMessage("微信文字已复制");
             setShowPopup(true);
         } catch (err) {
-            setMessage("复制失败，请手动复制报告内容");
+            setMessage("复制失败，请手动复制微信文字");
             setShowPopup(true);
         }
     };
