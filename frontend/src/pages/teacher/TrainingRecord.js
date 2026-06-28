@@ -98,24 +98,30 @@ const safeReportText = (value, fallback) => {
     return trimmed || fallback;
 };
 
-const buildWeChatReportText = ({ growthFeedback }) => {
+const withSentenceEnd = (text) => {
+    const value = safeReportText(text, "");
+    if (!value) return "";
+    return /[。！？!?]$/.test(value) ? value : `${value}。`;
+};
+
+const buildWeChatReportText = ({ studentName, growthFeedback }) => {
+    const childName = studentName && studentName !== "该学员" ? studentName : "孩子";
+    const training = withSentenceEnd(safeReportText(growthFeedback.trainingContent, "本节课的基础练习内容"));
+    const positive = withSentenceEnd(safeReportText(growthFeedback.observedChange || growthFeedback.completion, "课堂上能看到孩子愿意跟着老师尝试，也比一开始更放松了一些"));
+    const steadyPoint = withSentenceEnd(safeReportText(growthFeedback.completion, "动作稳定性和节奏熟悉度还可以继续慢慢加强"));
+    const nextGoal = withSentenceEnd(safeReportText(growthFeedback.nextGoal, "下次课继续把今天练过的内容做得更稳定"));
+    const parentSupport = withSentenceEnd(safeReportText(growthFeedback.parentSupport, "在家可以轻松地和孩子聊一聊今天学了什么，给孩子一点鼓励就很好"));
+
     return [
         "【课后成长反馈】",
         "",
-        "孩子今天主要练习：",
-        safeReportText(growthFeedback.trainingContent, "本节课练习内容待补充。"),
+        `今天这节课，${childName}主要练习了${training}整体看下来，孩子在课堂上是有投入的，尤其是${positive}这一点很值得肯定。`,
         "",
-        "今天表现好的地方：",
-        safeReportText(growthFeedback.observedChange || growthFeedback.completion, "今天课堂中的积极表现待补充。"),
+        `接下来还可以继续关注：${steadyPoint}这部分不用着急，我们会在后面的课里继续带着孩子慢慢稳定下来。`,
         "",
-        "还可以继续加强：",
-        safeReportText(growthFeedback.completion, "继续把今天练习的内容做得更稳定。"),
+        `下次课的小目标是：${nextGoal}`,
         "",
-        "下次小目标：",
-        safeReportText(growthFeedback.nextGoal, "下次课堂目标待补充。"),
-        "",
-        "家长可以这样配合：",
-        safeReportText(growthFeedback.parentSupport, "在家多鼓励孩子说一说、试一试，不需要做专业训练。"),
+        `家里这几天可以简单配合一下：${parentSupport}不用练太久，重点是让孩子保持熟悉感和信心。`,
     ].join("\n");
 };
 
@@ -148,6 +154,7 @@ const GrowthReportPreview = ({
 }) => {
     const reportDate = new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" });
     const reportTitle = selectedStudent ? `${studentName}同学本节课成长报告` : "请选择学员后生成成长报告";
+    const weChatReportText = buildWeChatReportText({ studentName, growthFeedback });
 
     return (
         <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, mt: 1, bgcolor: '#fffdf8', borderColor: '#d8bf8a' }}>
@@ -186,7 +193,7 @@ const GrowthReportPreview = ({
                             {safeReportText(growthFeedback.observedChange || growthFeedback.completion, "老师填写后，这里会展示孩子今天值得肯定的表现。")}
                         </OutputRow>
                         <OutputRow label="还需要加强的地方">
-                            {safeReportText(growthFeedback.completion, "继续把今天练习的内容做得更稳定。")}
+                            {safeReportText(growthFeedback.completion, "接下来继续把今天练习的内容做得更稳定。")}
                         </OutputRow>
                         <OutputRow label="下周小目标">
                             {safeReportText(growthFeedback.nextGoal, "老师填写后，这里会展示下一节课目标。")}
@@ -196,6 +203,10 @@ const GrowthReportPreview = ({
                         </OutputRow>
                     </Stack>
                 </Box>
+
+                <ReportSection title="微信直发文案预览">
+                    {weChatReportText}
+                </ReportSection>
 
                 <Box sx={{ p: 1.5, bgcolor: '#f7fbff', border: '1px solid #dce9f7', borderRadius: 1 }}>
                     <Typography variant="subtitle2" sx={{ mb: 1 }}>最近成长趋势</Typography>
@@ -343,6 +354,7 @@ const TrainingRecord = () => {
             return;
         }
         const text = buildWeChatReportText({
+            studentName,
             growthFeedback,
         });
         try {
