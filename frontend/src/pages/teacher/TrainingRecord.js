@@ -92,6 +92,154 @@ const buildParentSummary = (studentName, records, behaviorRows) => {
     return `最近三次课里，${studentName}还在持续观察中。下节课会继续看发声、节奏和完整展示是否更稳定。`;
 };
 
+const safeReportText = (value, fallback) => {
+    if (typeof value !== "string") return fallback;
+    const trimmed = value.trim();
+    return trimmed || fallback;
+};
+
+const buildGrowthReportText = ({ studentName, growthFeedback, recentRecords, behaviorRows, parentFriendlySummary }) => {
+    const recentText = recentRecords.length > 0
+        ? recentRecords.map((record, index) => `${index + 1}. ${formatRecordDate(record.date)}：${buildRecordSummary(record)}`).join("\n")
+        : "暂无足够历史记录，本次报告先展示当前课堂反馈。";
+    const behaviorText = behaviorRows.map((row) => `${row.metric}：${row.level}`).join("；");
+
+    return [
+        `${studentName}同学本节课成长报告`,
+        "",
+        `今日训练内容：${safeReportText(growthFeedback.trainingContent, "老师会补充本节课练习内容。")}`,
+        `完成情况：${safeReportText(growthFeedback.completion, "老师会补充孩子的完成情况。")}`,
+        `老师观察到的变化：${safeReportText(growthFeedback.observedChange, "老师会补充孩子今天的变化。")}`,
+        "",
+        "最近成长趋势：",
+        recentText,
+        `表达行为观察：${behaviorText}`,
+        `节奏说明：${RHYTHM_EXPLANATION}`,
+        `家长友好总结：${parentFriendlySummary}`,
+        "",
+        `下次目标：${safeReportText(growthFeedback.nextGoal, "老师会补充下一节课目标。")}`,
+        `家长配合建议：${safeReportText(growthFeedback.parentSupport, "老师会补充家庭配合建议。")}`,
+        `老师想对家长说：${safeReportText(growthFeedback.parentMessage, "老师会补充想对家长说的话。")}`,
+    ].join("\n");
+};
+
+const ReportSection = ({ title, children }) => (
+    <Box sx={{ p: 1.5, borderLeft: '4px solid #8bb6a3', bgcolor: '#fbfdfb' }}>
+        <Typography variant="subtitle2" sx={{ mb: 0.5, color: '#2f5f4d' }}>{title}</Typography>
+        <Typography variant="body2" sx={{ whiteSpace: 'pre-line' }}>{children}</Typography>
+    </Box>
+);
+
+const GrowthReportPreview = ({
+    studentName,
+    selectedStudent,
+    growthFeedback,
+    recentRecords,
+    behaviorRows,
+    parentFriendlySummary,
+    onCopyReport,
+}) => {
+    const reportDate = new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" });
+    const reportTitle = selectedStudent ? `${studentName}同学本节课成长报告` : "请选择学员后生成成长报告";
+
+    return (
+        <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, bgcolor: '#fffdf8', borderColor: '#e6d7bd' }}>
+            <Stack spacing={2}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1.5, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+                    <Box>
+                        <Typography variant="overline" sx={{ color: '#8a6b35', letterSpacing: 0 }}>
+                            完整图文成长报告预览
+                        </Typography>
+                        <Typography variant="h5" sx={{ fontWeight: 700 }}>
+                            {reportTitle}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                            {selectedStudent ? `报告日期：${reportDate}` : '选择学生后会自动带入姓名和最近成长记录'}
+                        </Typography>
+                    </Box>
+                    <Stack direction="row" gap={1} flexWrap="wrap">
+                        <Chip label="内部测试 V1.0-A" size="small" sx={{ bgcolor: '#edf7f1', color: '#2f5f4d' }} />
+                        <Button variant="outlined" size="small" onClick={onCopyReport} disabled={!selectedStudent}>
+                            复制报告文字
+                        </Button>
+                    </Stack>
+                </Box>
+
+                <Divider />
+
+                <ReportSection title="今日训练内容">
+                    {safeReportText(growthFeedback.trainingContent, "老师填写后，这里会展示本节课练习内容。")}
+                </ReportSection>
+
+                <ReportSection title="完成情况">
+                    {safeReportText(growthFeedback.completion, "老师填写后，这里会展示孩子完成情况。")}
+                </ReportSection>
+
+                <ReportSection title="老师观察到的变化">
+                    {safeReportText(growthFeedback.observedChange, "老师填写后，这里会展示课堂观察到的变化。")}
+                </ReportSection>
+
+                <Box sx={{ p: 1.5, bgcolor: '#f7fbff', border: '1px solid #dce9f7', borderRadius: 1 }}>
+                    <Typography variant="subtitle2" sx={{ mb: 1 }}>最近成长趋势</Typography>
+                    {selectedStudent ? (
+                        recentRecords.length > 0 ? (
+                            <Stack spacing={1}>
+                                {recentRecords.map((record, index) => (
+                                    <Box key={record._id || `${record.date}-${index}`} sx={{ pl: 1.5, borderLeft: '3px solid #7aa6d8' }}>
+                                        <Typography variant="caption" color="text.secondary">
+                                            第 {index + 1} 次 · {formatRecordDate(record.date)}
+                                        </Typography>
+                                        <Typography variant="body2">
+                                            {buildRecordSummary(record)}
+                                        </Typography>
+                                    </Box>
+                                ))}
+                            </Stack>
+                        ) : (
+                            <Typography variant="body2" color="text.secondary">
+                                暂无足够历史记录，本次报告先展示当前课堂反馈。
+                            </Typography>
+                        )
+                    ) : (
+                        <Typography variant="body2" color="text.secondary">
+                            请选择学生后查看最近成长趋势。
+                        </Typography>
+                    )}
+                </Box>
+
+                <Box sx={{ p: 1.5, bgcolor: '#fcfbff', border: '1px solid #e7e0f2', borderRadius: 1 }}>
+                    <Typography variant="subtitle2" sx={{ mb: 1 }}>表达行为观察</Typography>
+                    <Stack direction="row" flexWrap="wrap" gap={1}>
+                        {behaviorRows.map((row) => (
+                            <Chip key={row.metric} label={`${row.metric} · ${row.level}`} size="small" variant="outlined" />
+                        ))}
+                    </Stack>
+                </Box>
+
+                <ReportSection title="家长能看懂的总结">
+                    {parentFriendlySummary}
+                </ReportSection>
+
+                <ReportSection title="节奏说明">
+                    {RHYTHM_EXPLANATION}
+                </ReportSection>
+
+                <ReportSection title="下次目标">
+                    {safeReportText(growthFeedback.nextGoal, "老师填写后，这里会展示下一节课目标。")}
+                </ReportSection>
+
+                <ReportSection title="家长配合建议">
+                    {safeReportText(growthFeedback.parentSupport, "老师填写后，这里会展示家长在家可以怎样配合。")}
+                </ReportSection>
+
+                <ReportSection title="老师想对家长说">
+                    {safeReportText(growthFeedback.parentMessage, "生成或填写反馈文案后，这里会展示老师想对家长说的话。")}
+                </ReportSection>
+            </Stack>
+        </Paper>
+    );
+};
+
 const TrainingRecord = () => {
     const dispatch = useDispatch(); const navigate = useNavigate();
     const { currentUser } = useSelector(s => s.user);
@@ -178,6 +326,29 @@ const TrainingRecord = () => {
             setShowPopup(true);
         } catch (err) {
             setMessage("复制失败，请手动复制");
+            setShowPopup(true);
+        }
+    };
+
+    const copyGrowthReport = async () => {
+        if (!selectedStudent) {
+            setMessage("请先选择学员");
+            setShowPopup(true);
+            return;
+        }
+        const text = buildGrowthReportText({
+            studentName,
+            growthFeedback,
+            recentRecords,
+            behaviorRows,
+            parentFriendlySummary,
+        });
+        try {
+            await navigator.clipboard.writeText(text);
+            setMessage("完整成长报告已复制");
+            setShowPopup(true);
+        } catch (err) {
+            setMessage("复制失败，请手动复制报告内容");
             setShowPopup(true);
         }
     };
@@ -362,6 +533,15 @@ const TrainingRecord = () => {
                             <Button variant="outlined" onClick={generateParentMessage}>生成反馈文案</Button>
                             <Button variant="outlined" onClick={copyParentMessage}>复制文案</Button>
                         </Box>
+                        <GrowthReportPreview
+                            studentName={studentName}
+                            selectedStudent={selectedStudent}
+                            growthFeedback={growthFeedback}
+                            recentRecords={recentRecords}
+                            behaviorRows={behaviorRows}
+                            parentFriendlySummary={parentFriendlySummary}
+                            onCopyReport={copyGrowthReport}
+                        />
                         <BlueButton fullWidth size="large" variant="contained" type="submit" disabled={loading}>
                             {loading ? <CircularProgress size={24} color="inherit" /> : "提交记录"}
                         </BlueButton>
