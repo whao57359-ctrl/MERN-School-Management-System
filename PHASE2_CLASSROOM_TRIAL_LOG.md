@@ -178,3 +178,29 @@ P1 项目只有在真实试用证明它是反馈闭环的必要条件时，才�
 
 是否进入任何 P1：
 ```
+
+## Day 1 Trial Result
+
+| Item | Result |
+|---|---|
+| Trial classes | 1 |
+| Trial students | 6 |
+| Average teacher input time | 5 min |
+| Hardest field | 动作内容 |
+| Most edited message part | 学生姓名 |
+| Most understandable parent signal | 打分 |
+| Least understood parent part | 节奏到底该怎么数 |
+| Keep P0? | Yes |
+| Any P1 item should be brought forward? | Yes, but only P1-A minimal visualization |
+
+### Day 1 Conclusion
+
+P0 remains valid. The classroom feedback loop can continue.
+
+The next product pressure is not full P1 expansion. The real pressure is:
+
+- helping the teacher describe 动作内容 faster
+- reducing manual edits around student names
+- showing parent-friendly scoring / levels
+- explaining how rhythm should be counted
+- showing recent class-to-class change more clearly

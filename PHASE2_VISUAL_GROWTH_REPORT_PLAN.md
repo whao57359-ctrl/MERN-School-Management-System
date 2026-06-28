@@ -245,3 +245,23 @@ P1-A 不能破坏 P0 闭环。任何可视化设计都必须让老师更容易�
 - 是否可以不引入图表库
 - 是否可以不做图片导出
 - 是否可以不扩小程序接口
+
+## Day 1 Evidence
+
+Day 1 user testing supports entering P1-A, but not full P1.
+
+Evidence:
+
+- 1 class tested
+- 6 students tested
+- average teacher input time was about 5 minutes
+- hardest field was 动作内容
+- most edited generated message part was 学生姓名
+- parents understood 打分 most easily
+- parents had difficulty understanding 节奏到底该怎么数
+
+Product interpretation:
+
+- P0 should remain unchanged
+- P1-A should focus on recent change, scoring / levels, rhythm explanation, and teacher input assistance
+- full P1 features such as image export, weekly visual reports, CSV import, mini-program display, and full parent portal should remain postponed
