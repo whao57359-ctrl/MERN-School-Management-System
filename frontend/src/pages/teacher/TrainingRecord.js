@@ -1,11 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { Box, Button, Chip, CircularProgress, Divider, FormControl, InputLabel, MenuItem, Paper, Select, Slider, Stack, TextField, Typography } from "@mui/material";
+import { Box, Button, Chip, CircularProgress, Divider, MenuItem, Paper, Slider, Stack, TextField, Typography } from "@mui/material";
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { createProgress, getProgressByStudent } from '../../redux/studentProgressRelated/studentProgressHandle';
 import { resetState } from '../../redux/studentProgressRelated/studentProgressSlice';
-import { getAllDanceActions } from '../../redux/danceActionRelated/danceActionHandle';
-import { getAllSkillCategories } from '../../redux/skillCategoryRelated/skillCategoryHandle';
 import { getDanceClassStudents } from '../../redux/danceClassRelated/danceClassHandle';
 import { BlueButton } from "../../components/buttonStyles";
 import Popup from "../../components/Popup";
@@ -201,12 +199,20 @@ const getCourseItemLabel = (item) => (
         : `舞蹈基础 · ${item.category} · ${item.name}`
 );
 
-const joinSelectedText = (items) => items.filter(Boolean).join("、");
+const getTextSeed = (parts) => parts.join("|").split("").reduce((sum, char) => sum + char.charCodeAt(0), 0);
+
+const pickBySeed = (items, seed) => items[seed % items.length];
+
+const joinSelectedText = (items) => {
+    const cleanItems = items.filter(Boolean);
+    if (cleanItems.length <= 2) return cleanItems.join("和");
+    return `${cleanItems.slice(0, -1).join("、")}和${cleanItems[cleanItems.length - 1]}`;
+};
 
 const buildCombinedFeedbackText = (manualText, selectedValues) => {
     const selected = Array.isArray(selectedValues) ? selectedValues.filter(Boolean) : [selectedValues].filter(Boolean);
     const manual = safeReportText(manualText, "");
-    return [joinSelectedText(selected), manual].filter(Boolean).join("；");
+    return [joinSelectedText(selected), manual].filter(Boolean).join("，");
 };
 
 const buildCourseContentText = (selectedCourseItems, manualText) => {
@@ -248,14 +254,38 @@ const getProfessionalObservationTarget = (selectedCourseItems) => {
     return selectedCourseItems[0];
 };
 
-const buildProfessionalObservation = (selectedCourseItems) => {
+const buildProfessionalObservation = (selectedCourseItems, growthFeedback = {}) => {
     const item = getProfessionalObservationTarget(selectedCourseItems);
+    const seed = getTextSeed([
+        ...selectedCourseItems.map(getCourseItemLabel),
+        growthFeedback.observedChange || "",
+        growthFeedback.nextGoal || "",
+        growthFeedback.parentSupport || "",
+    ]);
+
     if (!item) {
-        return "今天这节课，老师主要观察孩子在课堂投入和动作完成度上的状态。这个阶段不急着追求动作难度，更重要的是让孩子逐渐建立节奏、身体控制和表达的基础。";
+        return pickBySeed([
+            "今天这节课，老师主要观察孩子在课堂投入和动作完成度上的状态。这个阶段不急着追求动作难度，更重要的是让孩子逐渐建立节奏、身体控制和表达的基础。",
+            "这节课老师更关注孩子能不能稳定进入课堂状态。对现在这个阶段来说，先把节奏、身体控制和表达基础慢慢搭起来，比一下子追求难动作更重要。",
+            "今天老师看的不是单个动作有多难，而是孩子能不能跟着课堂节奏完成练习。这个基础稳定后，后面学习新动作会更顺。"
+        ], seed);
     }
 
     const subject = item.branch === "latin" ? `${item.dance}里的${item.name}` : `${item.category}里的${item.name}`;
-    return `今天练到的${subject}，${withSentenceEnd(item.parentExplanation)}${withSentenceEnd(item.growthMeaning)}`;
+    const openings = [
+        `今天练到的${subject}，老师主要看的是动作背后的基础能力。`,
+        `这节课有个小点可以和家长说一下：${subject}不只是把动作做出来。`,
+        `从老师观察看，${subject}对孩子现在的阶段是比较有帮助的。`,
+        `今天的${subject}，重点不是追求难度，而是看孩子能不能慢慢做稳定。`,
+    ];
+    const bridges = [
+        "换句话说，",
+        "放到孩子现在的阶段来看，",
+        "对孩子来说，",
+        "后面继续练的时候，",
+    ];
+
+    return `${pickBySeed(openings, seed)}${withSentenceEnd(item.parentExplanation)}${pickBySeed(bridges, seed + 1)}${withSentenceEnd(item.growthMeaning)}`;
 };
 
 const buildWeChatReportText = ({ studentName, growthFeedback, selectedCourseItems = [] }) => {
@@ -265,7 +295,7 @@ const buildWeChatReportText = ({ studentName, growthFeedback, selectedCourseItem
     const steadyPoint = withSentenceEnd(safeReportText(growthFeedback.completion, "动作稳定性和节奏熟悉度还可以继续慢慢加强"));
     const nextGoal = inlineReportText(growthFeedback.nextGoal, "今天练过的内容");
     const parentSupport = withSentenceEnd(safeReportText(growthFeedback.parentSupport, "在家可以轻松地和孩子聊一聊今天学了什么，给孩子一点鼓励就很好"));
-    const professionalObservation = buildProfessionalObservation(selectedCourseItems);
+    const professionalObservation = buildProfessionalObservation(selectedCourseItems, growthFeedback);
 
     return [
         "【课后成长反馈】",
@@ -431,14 +461,11 @@ const TrainingRecord = () => {
     const dispatch = useDispatch(); const navigate = useNavigate();
     const { currentUser } = useSelector(s => s.user);
     const { danceClassStudents } = useSelector(s => s.danceClass);
-    const { actionsList } = useSelector(s => s.danceAction);
-    const { skillCategoriesList } = useSelector(s => s.skillCategory);
     const { progressList, response, error, loading } = useSelector(s => s.studentProgress);
 
     const [studentId, setStudentId] = useState("");
     const [attendance, setAttendance] = useState("present");
     const [scores, setScores] = useState({ physical: 0, flexibility: 0, coordination: 0, technique: 0, performance: 0 });
-    const [checkedActions, setCheckedActions] = useState({});
     const [teacherComment, setTeacherComment] = useState("");
     const [courseBranch, setCourseBranch] = useState("latin");
     const [courseDance, setCourseDance] = useState(LATIN_DANCES[0]);
@@ -448,8 +475,8 @@ const TrainingRecord = () => {
         completion: "",
         observedChange: [],
         improvement: [],
-        nextGoal: "",
-        parentSupport: "",
+        nextGoal: [],
+        parentSupport: [],
     });
     const [growthFeedback, setGrowthFeedback] = useState({
         trainingContent: "",
@@ -459,7 +486,6 @@ const TrainingRecord = () => {
         parentSupport: "",
         parentMessage: "",
     });
-    const [filterCategory, setFilterCategory] = useState("");
     const [showPopup, setShowPopup] = useState(false); const [message, setMessage] = useState("");
 
     const classID = typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass?._id : currentUser?.teachSclass;
@@ -491,11 +517,7 @@ const TrainingRecord = () => {
         if (classID) {
             dispatch(getDanceClassStudents(classID));
         }
-        if (schoolId) {
-            dispatch(getAllDanceActions(schoolId));
-            dispatch(getAllSkillCategories(schoolId));
-        }
-    }, [dispatch, classID, schoolId]);
+    }, [dispatch, classID]);
 
     useEffect(() => {
         if (studentId) {
@@ -582,14 +604,6 @@ const TrainingRecord = () => {
         }
     };
 
-    const handleActionToggle = (actionId) => {
-        setCheckedActions(prev => {
-            const current = prev[actionId] || 'not_started';
-            const next = current === 'not_started' ? 'learning' : current === 'learning' ? 'achieved' : 'not_started';
-            return { ...prev, [actionId]: next };
-        });
-    };
-
     const submitHandler = (e) => {
         e.preventDefault();
         if (!studentId) { setMessage('请选择学员'); setShowPopup(true); return; }
@@ -600,10 +614,9 @@ const TrainingRecord = () => {
             setShowPopup(true);
             return;
         }
-        const actions = Object.entries(checkedActions).map(([id, status]) => ({ danceAction: id, status }));
         dispatch(createProgress({
             student: studentId, danceClass: classID, teacher: currentUser._id,
-            attendance: { status: attendance }, scores, actions, teacherComment,
+            attendance: { status: attendance }, scores, actions: [], teacherComment,
             growthFeedback: { ...reportGrowthFeedback, parentMessage: weChatReportText },
             adminID: schoolId || currentUser._id
         }));
@@ -621,15 +634,6 @@ const TrainingRecord = () => {
         else if (response && response.message) { setMessage(response.message); setShowPopup(true); dispatch(resetState()); }
         else if (error && error !== '暂无训练记录') { setMessage("网络错误"); setShowPopup(true); }
     }, [response, error, dispatch, navigate, studentId]);
-
-    const filteredActions = filterCategory
-        ? (actionsList || []).filter((action) => {
-            const catId = typeof action.skillCategory === 'object'
-                ? action.skillCategory?._id
-                : action.skillCategory;
-            return catId === filterCategory;
-        })
-        : actionsList;
 
     return (
         <StyledContainer>
@@ -745,36 +749,6 @@ const TrainingRecord = () => {
                                 </Box>
                             </Stack>
                         </Paper>
-                        <FormControl fullWidth margin="normal" size="small">
-                            <InputLabel>动作分类</InputLabel>
-                            <Select value={filterCategory} label="动作分类"
-                                onChange={(e) => setFilterCategory(e.target.value)}>
-                                <MenuItem value="">全部动作</MenuItem>
-                                {skillCategoriesList?.map((cat) => (
-                                    <MenuItem key={cat._id} value={cat._id}>{cat.skillName}</MenuItem>
-                                ))}
-                            </Select>
-                        </FormControl>
-                        <Typography variant="subtitle1">动作达成 (点击切换状态)</Typography>
-                        <Typography variant="caption" color="text.secondary">
-                            动作内容填写辅助示例：伦巴基本步、恰恰时间步、原地律动、方形步、手位配合、音乐启动停止
-                        </Typography>
-                        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                        {filteredActions && filteredActions.length > 0
-                            ? filteredActions.map(action => {
-                                const actionStatus = checkedActions[action._id] || 'not_started';
-                                const color = actionStatus === 'achieved' ? '#4caf50' : actionStatus === 'learning' ? '#ff9800' : '#e0e0e0';
-                                return (
-                                    <Button key={action._id} variant="outlined" size="small"
-                                        sx={{ borderColor: color, color: color }}
-                                        onClick={() => handleActionToggle(action._id)}>
-                                        {action.icon} {action.actionName} [{actionStatus === 'not_started' ? '未开始' : actionStatus === 'learning' ? '学习' : '达成'}]
-                                    </Button>
-                                );
-                            })
-                                : <Typography variant="body2" color="text.secondary">当前分类下暂无动作</Typography>
-                        }
-                        </Box>
                         <Paper variant="outlined" sx={{ p: 2, bgcolor: '#f8fbff', borderColor: '#d9e4f2' }}>
                             <Stack spacing={1.5}>
                                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
@@ -870,7 +844,7 @@ const TrainingRecord = () => {
                             <QuickButtonGroup
                                 options={QA_PRESETS.nextGoal}
                                 selectedValues={qaSelections.nextGoal}
-                                onToggle={(option) => toggleSingleQa("nextGoal", option)}
+                                onToggle={(option) => toggleMultiQa("nextGoal", option)}
                             />
                         </Box>
                         <TextField label="下一步目标补充" value={growthFeedback.nextGoal}
@@ -880,7 +854,7 @@ const TrainingRecord = () => {
                             <QuickButtonGroup
                                 options={QA_PRESETS.parentSupport}
                                 selectedValues={qaSelections.parentSupport}
-                                onToggle={(option) => toggleSingleQa("parentSupport", option)}
+                                onToggle={(option) => toggleMultiQa("parentSupport", option)}
                             />
                         </Box>
                         <TextField label="家长在家如何配合补充" value={growthFeedback.parentSupport}
