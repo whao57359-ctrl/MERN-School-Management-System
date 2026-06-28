@@ -92,6 +92,21 @@ const buildParentSummary = (studentName, records, behaviorRows) => {
     return `最近三次课里，${studentName}还在持续观察中。下节课会继续看发声、节奏和完整展示是否更稳定。`;
 };
 
+const buildSmallChangeSummary = (studentName, records, behaviorRows) => {
+    const visibleRows = behaviorRows.filter((row) => row.level !== "未观察到");
+    const focusMetrics = visibleRows.slice(0, 2).map((row) => row.metric);
+
+    if (records.length === 0) {
+        return `${studentName}的课堂变化还在继续观察中，本次先以今天的表现为主。`;
+    }
+
+    if (focusMetrics.length > 0) {
+        return `这几次课能看到${studentName}有一些稳定的小变化，尤其是在${focusMetrics.join("、")}方面，比之前更愿意尝试。这个变化不用写得很重，但对当前阶段是有意义的。`;
+    }
+
+    return `这几次课能看到${studentName}还在慢慢适应课堂节奏。先把发声、节奏和完整展示这些小点稳定下来，会更容易建立信心。`;
+};
+
 const safeReportText = (value, fallback) => {
     if (typeof value !== "string") return fallback;
     const trimmed = value.trim();
@@ -104,12 +119,14 @@ const withSentenceEnd = (text) => {
     return /[。！？!?]$/.test(value) ? value : `${value}。`;
 };
 
+const inlineReportText = (value, fallback) => safeReportText(value, fallback).replace(/[。！？!?]+$/, "");
+
 const buildWeChatReportText = ({ studentName, growthFeedback }) => {
     const childName = studentName && studentName !== "该学员" ? studentName : "孩子";
     const training = withSentenceEnd(safeReportText(growthFeedback.trainingContent, "本节课的基础练习内容"));
     const positive = withSentenceEnd(safeReportText(growthFeedback.observedChange || growthFeedback.completion, "课堂上能看到孩子愿意跟着老师尝试，也比一开始更放松了一些"));
     const steadyPoint = withSentenceEnd(safeReportText(growthFeedback.completion, "动作稳定性和节奏熟悉度还可以继续慢慢加强"));
-    const nextGoal = withSentenceEnd(safeReportText(growthFeedback.nextGoal, "下次课继续把今天练过的内容做得更稳定"));
+    const nextGoal = inlineReportText(growthFeedback.nextGoal, "今天练过的内容");
     const parentSupport = withSentenceEnd(safeReportText(growthFeedback.parentSupport, "在家可以轻松地和孩子聊一聊今天学了什么，给孩子一点鼓励就很好"));
 
     return [
@@ -119,7 +136,7 @@ const buildWeChatReportText = ({ studentName, growthFeedback }) => {
         "",
         `接下来还可以继续关注：${steadyPoint}这部分不用着急，我们会在后面的课里继续带着孩子慢慢稳定下来。`,
         "",
-        `下次课的小目标是：${nextGoal}`,
+        `下次课我们可以先把小目标放在${nextGoal}上，不用一下子追求很多，先把这个点稳定下来，孩子会更有信心。`,
         "",
         `家里这几天可以简单配合一下：${parentSupport}不用练太久，重点是让孩子保持熟悉感和信心。`,
     ].join("\n");
@@ -149,12 +166,12 @@ const GrowthReportPreview = ({
     growthFeedback,
     recentRecords,
     behaviorRows,
-    parentFriendlySummary,
     onCopyReport,
 }) => {
     const reportDate = new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" });
     const reportTitle = selectedStudent ? `${studentName}同学本节课成长报告` : "请选择学员后生成成长报告";
     const weChatReportText = buildWeChatReportText({ studentName, growthFeedback });
+    const smallChangeSummary = buildSmallChangeSummary(studentName, recentRecords, behaviorRows);
 
     return (
         <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, mt: 1, bgcolor: '#fffdf8', borderColor: '#d8bf8a' }}>
@@ -209,20 +226,16 @@ const GrowthReportPreview = ({
                 </ReportSection>
 
                 <Box sx={{ p: 1.5, bgcolor: '#f7fbff', border: '1px solid #dce9f7', borderRadius: 1 }}>
-                    <Typography variant="subtitle2" sx={{ mb: 1 }}>最近成长趋势</Typography>
+                    <Typography variant="subtitle2" sx={{ mb: 1 }}>这段时间的小变化</Typography>
                     {selectedStudent ? (
                         recentRecords.length > 0 ? (
                             <Stack spacing={1}>
-                                {recentRecords.map((record, index) => (
-                                    <Box key={record._id || `${record.date}-${index}`} sx={{ pl: 1.5, borderLeft: '3px solid #7aa6d8' }}>
-                                        <Typography variant="caption" color="text.secondary">
-                                            第 {index + 1} 次 · {formatRecordDate(record.date)}
-                                        </Typography>
-                                        <Typography variant="body2">
-                                            {buildRecordSummary(record)}
-                                        </Typography>
-                                    </Box>
-                                ))}
+                                <Typography variant="body2">
+                                    {smallChangeSummary}
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                    详细记录仍以上方“最近三次课成长趋势卡片”为准。
+                                </Typography>
                             </Stack>
                         ) : (
                             <Typography variant="body2" color="text.secondary">
@@ -244,10 +257,6 @@ const GrowthReportPreview = ({
                         ))}
                     </Stack>
                 </Box>
-
-                <ReportSection title="家长能看懂的总结">
-                    {parentFriendlySummary}
-                </ReportSection>
 
                 <ReportSection title="节奏说明（老师需要时可截图保留）">
                     {RHYTHM_EXPLANATION}
@@ -553,7 +562,6 @@ const TrainingRecord = () => {
                             growthFeedback={growthFeedback}
                             recentRecords={recentRecords}
                             behaviorRows={behaviorRows}
-                            parentFriendlySummary={parentFriendlySummary}
                             onCopyReport={copyGrowthReport}
                         />
                         <BlueButton fullWidth size="large" variant="contained" type="submit" disabled={loading}>
