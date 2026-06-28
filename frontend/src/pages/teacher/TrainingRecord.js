@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { Box, Button, CircularProgress, FormControl, InputLabel, MenuItem, Select, Slider, Stack, TextField, Typography } from "@mui/material";
+import { Box, Button, Chip, CircularProgress, Divider, FormControl, InputLabel, MenuItem, Paper, Select, Slider, Stack, TextField, Typography } from "@mui/material";
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { createProgress } from '../../redux/studentProgressRelated/studentProgressHandle';
+import { createProgress, getProgressByStudent } from '../../redux/studentProgressRelated/studentProgressHandle';
 import { resetState } from '../../redux/studentProgressRelated/studentProgressSlice';
 import { getAllDanceActions } from '../../redux/danceActionRelated/danceActionHandle';
 import { getAllSkillCategories } from '../../redux/skillCategoryRelated/skillCategoryHandle';
@@ -12,6 +12,85 @@ import Popup from "../../components/Popup";
 import styled from "styled-components";
 
 const SKILL_LABELS = { physical: '体能', flexibility: '软开', coordination: '协调', technique: '动作', performance: '表现力' };
+const RHYTHM_EXPLANATION = "节奏不是要求孩子数得很专业，而是看孩子能不能跟着音乐或老师的口令，知道什么时候开始、什么时候停、什么时候换动作。";
+const BEHAVIOR_RULES = {
+    "敢发声": ["开口", "发声", "回答", "主动说", "主动表达", "喊", "说出", "表达"],
+    "敢数节奏": ["节奏", "数拍", "跟拍", "拍子", "口令", "开始", "停止", "换动作"],
+    "敢跳": ["跳", "跟着", "参与", "不退缩", "敢动", "主动练", "舞动"],
+    "敢完整展示": ["完整", "连贯", "一段", "组合", "从头到尾", "完成展示", "展示完整"],
+    "敢表演": ["表演", "上前", "站到前面", "面对同学", "面对家长", "被看见", "展示"],
+};
+
+const getRecordStudentId = (record) => {
+    const student = record?.student;
+    if (!student) return "";
+    if (typeof student === "object") return String(student._id || "");
+    return String(student);
+};
+
+const formatRecordDate = (date) => {
+    if (!date) return "暂无日期";
+    const parsed = new Date(date);
+    if (Number.isNaN(parsed.getTime())) return String(date).slice(0, 10);
+    return parsed.toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" });
+};
+
+const buildRecordText = (record) => {
+    const feedback = record?.growthFeedback || {};
+    return [
+        feedback.trainingContent,
+        feedback.completion,
+        feedback.observedChange,
+        feedback.nextGoal,
+        feedback.parentSupport,
+        feedback.parentMessage,
+        record?.teacherComment,
+    ].filter(Boolean).join(" ");
+};
+
+const buildRecordSummary = (record) => {
+    const feedback = record?.growthFeedback || {};
+    const parts = [
+        feedback.trainingContent ? `练习：${feedback.trainingContent}` : "",
+        feedback.completion ? `完成：${feedback.completion}` : "",
+        feedback.observedChange ? `变化：${feedback.observedChange}` : "",
+        record?.teacherComment ? `评语：${record.teacherComment}` : "",
+    ].filter(Boolean);
+
+    return parts.length > 0 ? parts.join("；") : "暂无可用摘要";
+};
+
+const detectBehaviorLevel = (records, keywords) => {
+    const hitCount = (records || []).reduce((count, record) => {
+        const text = buildRecordText(record);
+        return count + (keywords.some((keyword) => text.includes(keyword)) ? 1 : 0);
+    }, 0);
+
+    if (hitCount >= 3) return "稳定表现";
+    if (hitCount === 2) return "明显进步";
+    if (hitCount === 1) return "开始出现";
+    return "未观察到";
+};
+
+const buildBehaviorRows = (records) => Object.entries(BEHAVIOR_RULES).map(([metric, keywords]) => ({
+    metric,
+    level: detectBehaviorLevel(records, keywords),
+}));
+
+const buildParentSummary = (studentName, records, behaviorRows) => {
+    const visibleRows = behaviorRows.filter((row) => row.level !== "未观察到");
+    const focusMetrics = visibleRows.slice(0, 2).map((row) => row.metric);
+
+    if (records.length === 0) {
+        return `${studentName} 目前还没有可复用的历史记录，完成第一次提交后会自动生成最近三次课观察。`;
+    }
+
+    if (focusMetrics.length > 0) {
+        return `最近三次课里，${studentName}在${focusMetrics.join("、")}上开始有变化。下节课继续重点观察表达和完整展示是否更稳定。`;
+    }
+
+    return `最近三次课里，${studentName}还在持续观察中。下节课会继续看发声、节奏和完整展示是否更稳定。`;
+};
 
 const TrainingRecord = () => {
     const dispatch = useDispatch(); const navigate = useNavigate();
@@ -19,7 +98,7 @@ const TrainingRecord = () => {
     const { danceClassStudents } = useSelector(s => s.danceClass);
     const { actionsList } = useSelector(s => s.danceAction);
     const { skillCategoriesList } = useSelector(s => s.skillCategory);
-    const { response, error, loading } = useSelector(s => s.studentProgress);
+    const { progressList, response, error, loading } = useSelector(s => s.studentProgress);
 
     const [studentId, setStudentId] = useState("");
     const [attendance, setAttendance] = useState("present");
@@ -39,6 +118,13 @@ const TrainingRecord = () => {
 
     const classID = typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass?._id : currentUser?.teachSclass;
     const schoolId = typeof currentUser?.school === "object" ? currentUser.school?._id : currentUser?.school;
+    const selectedStudent = (danceClassStudents || []).find((student) => String(student._id) === String(studentId));
+    const recentRecords = (progressList || [])
+        .filter((record) => String(getRecordStudentId(record)) === String(studentId))
+        .slice(0, 3);
+    const behaviorRows = buildBehaviorRows(recentRecords);
+    const studentName = selectedStudent?.name || "该学员";
+    const parentFriendlySummary = buildParentSummary(studentName, recentRecords, behaviorRows);
 
     useEffect(() => {
         if (classID) {
@@ -49,6 +135,12 @@ const TrainingRecord = () => {
             dispatch(getAllSkillCategories(schoolId));
         }
     }, [dispatch, classID, schoolId]);
+
+    useEffect(() => {
+        if (studentId) {
+            dispatch(getProgressByStudent(studentId));
+        }
+    }, [dispatch, studentId]);
 
     const handleScoreChange = (key, val) => setScores(prev => ({ ...prev, [key]: val }));
 
@@ -62,9 +154,11 @@ const TrainingRecord = () => {
     const generateParentMessage = () => {
         const nextMessage = [
             "【本节课反馈】",
-            `今天主要练习：${growthFeedback.trainingContent || "可补充本节课练习内容"}`,
+            `今天【${studentName}】主要练习了：${growthFeedback.trainingContent || "可补充本节课练习内容"}`,
             `完成情况：${growthFeedback.completion || "可补充孩子的完成情况"}`,
             `老师观察到的变化：${growthFeedback.observedChange || "可补充孩子今天的变化"}`,
+            `最近三次课变化：${parentFriendlySummary}`,
+            `节奏说明：${RHYTHM_EXPLANATION}`,
             `下一步目标：${growthFeedback.nextGoal || "可补充下一节课目标"}`,
             `家长在家可以这样配合：${growthFeedback.parentSupport || "可补充家庭配合建议"}`,
         ].join("\n\n");
@@ -116,10 +210,17 @@ const TrainingRecord = () => {
     };
 
     useEffect(() => {
-        if (response && response._id) { setMessage('录入成功，可继续复制文案'); setShowPopup(true); dispatch(resetState()); }
+        if (response && response._id) {
+            setMessage('录入成功，可继续复制文案');
+            setShowPopup(true);
+            dispatch(resetState());
+            if (studentId) {
+                dispatch(getProgressByStudent(studentId));
+            }
+        }
         else if (response && response.message) { setMessage(response.message); setShowPopup(true); dispatch(resetState()); }
-        else if (error) { setMessage("网络错误"); setShowPopup(true); }
-    }, [response, error, dispatch, navigate]);
+        else if (error && error !== '暂无训练记录') { setMessage("网络错误"); setShowPopup(true); }
+    }, [response, error, dispatch, navigate, studentId]);
 
     const filteredActions = filterCategory
         ? (actionsList || []).filter((action) => {
@@ -166,6 +267,9 @@ const TrainingRecord = () => {
                             </Select>
                         </FormControl>
                         <Typography variant="subtitle1">动作达成 (点击切换状态)</Typography>
+                        <Typography variant="caption" color="text.secondary">
+                            动作内容填写辅助示例：伦巴基本步、恰恰时间步、原地律动、方形步、手位配合、音乐启动停止
+                        </Typography>
                         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                         {filteredActions && filteredActions.length > 0
                             ? filteredActions.map(action => {
@@ -179,9 +283,66 @@ const TrainingRecord = () => {
                                     </Button>
                                 );
                             })
-                            : <Typography variant="body2" color="text.secondary">当前分类下暂无动作</Typography>
+                                : <Typography variant="body2" color="text.secondary">当前分类下暂无动作</Typography>
                         }
                         </Box>
+                        <Paper variant="outlined" sx={{ p: 2, bgcolor: '#f8fbff', borderColor: '#d9e4f2' }}>
+                            <Stack spacing={1.5}>
+                                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                                    <Box>
+                                        <Typography variant="h6">最近三次课成长趋势卡片</Typography>
+                                        <Typography variant="body2" color="text.secondary">
+                                            {selectedStudent ? `${selectedStudent.name} · 辅助观察` : '请选择学生后查看最近三次课趋势'}
+                                        </Typography>
+                                    </Box>
+                                    <Chip label="辅助观察" size="small" variant="outlined" />
+                                </Box>
+                                <Divider />
+                                {selectedStudent ? (
+                                    recentRecords.length > 0 ? (
+                                        recentRecords.map((record, index) => (
+                                            <Box key={record._id || `${record.date}-${index}`} sx={{ p: 1.5, borderRadius: 1, bgcolor: 'white', border: '1px solid #e6eef7' }}>
+                                                <Typography variant="subtitle2">
+                                                    第 {index + 1} 次 · {formatRecordDate(record.date)}
+                                                </Typography>
+                                                <Typography variant="body2" sx={{ mt: 0.5 }}>
+                                                    关键摘要：{buildRecordSummary(record)}
+                                                </Typography>
+                                            </Box>
+                                        ))
+                                    ) : (
+                                        <Typography variant="body2" color="text.secondary">
+                                            该学生暂无最近三次课记录，完成第一次提交后会自动生成趋势卡片。
+                                        </Typography>
+                                    )
+                                ) : (
+                                    <Typography variant="body2" color="text.secondary">
+                                        请选择学生后查看最近三次课成长趋势。
+                                    </Typography>
+                                )}
+                                <Divider />
+                                <Box>
+                                    <Typography variant="subtitle2" sx={{ mb: 1 }}>表达行为等级（辅助观察）</Typography>
+                                    <Stack direction="row" flexWrap="wrap" gap={1}>
+                                        {behaviorRows.map((row) => (
+                                            <Chip key={row.metric} label={`${row.metric} · ${row.level}`} variant="outlined" size="small" />
+                                        ))}
+                                    </Stack>
+                                </Box>
+                                <Box>
+                                    <Typography variant="subtitle2">节奏说明</Typography>
+                                    <Typography variant="body2" color="text.secondary">
+                                        {RHYTHM_EXPLANATION}
+                                    </Typography>
+                                </Box>
+                                <Box>
+                                    <Typography variant="subtitle2">家长友好总结文案</Typography>
+                                    <Typography variant="body2">
+                                        {parentFriendlySummary}
+                                    </Typography>
+                                </Box>
+                            </Stack>
+                        </Paper>
                         <TextField label="教师评语" value={teacherComment}
                             onChange={(e) => setTeacherComment(e.target.value)} multiline rows={3} />
                         <Typography variant="h6" sx={{ mt: 1 }}>课后成长反馈</Typography>
