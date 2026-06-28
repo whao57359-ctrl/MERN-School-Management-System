@@ -466,7 +466,6 @@ const TrainingRecord = () => {
     const [studentId, setStudentId] = useState("");
     const [attendance, setAttendance] = useState("present");
     const [scores, setScores] = useState({ physical: 0, flexibility: 0, coordination: 0, technique: 0, performance: 0 });
-    const [teacherComment, setTeacherComment] = useState("");
     const [courseBranch, setCourseBranch] = useState("latin");
     const [courseDance, setCourseDance] = useState(LATIN_DANCES[0]);
     const [courseCategory, setCourseCategory] = useState(LATIN_CATEGORIES[0]);
@@ -616,7 +615,7 @@ const TrainingRecord = () => {
         }
         dispatch(createProgress({
             student: studentId, danceClass: classID, teacher: currentUser._id,
-            attendance: { status: attendance }, scores, actions: [], teacherComment,
+            attendance: { status: attendance }, scores, actions: [], teacherComment: "",
             growthFeedback: { ...reportGrowthFeedback, parentMessage: weChatReportText },
             adminID: schoolId || currentUser._id
         }));
@@ -806,8 +805,6 @@ const TrainingRecord = () => {
                                 </Box>
                             </Stack>
                         </Paper>
-                        <TextField label="教师评语" value={teacherComment}
-                            onChange={(e) => setTeacherComment(e.target.value)} multiline rows={3} />
                         <Typography variant="h6" sx={{ mt: 1 }}>课后成长反馈</Typography>
                         <TextField label="本节课手动补充" value={growthFeedback.trainingContent}
                             onChange={(e) => handleGrowthFeedbackChange('trainingContent', e.target.value)} multiline minRows={2} />
