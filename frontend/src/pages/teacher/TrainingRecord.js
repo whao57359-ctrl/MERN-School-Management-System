@@ -316,6 +316,41 @@ const buildWeChatReportText = ({ studentName, growthFeedback, selectedCourseItem
     ].join("\n");
 };
 
+const isInvalidCardText = (value) => /undefined|null|nan|\[object object\]|object object/i.test(value);
+
+const cleanCardText = (value, fallback) => {
+    if (typeof value !== "string") return fallback;
+    const trimmed = value.trim();
+    if (!trimmed || isInvalidCardText(trimmed)) return fallback;
+    return trimmed;
+};
+
+const compactCardText = (value, fallback, maxLength = 72) => {
+    const text = cleanCardText(value, fallback).replace(/\s+/g, " ");
+    if (text.length <= maxLength) return text;
+    return `${text.slice(0, maxLength)}...`;
+};
+
+const buildScreenshotCourseTags = (selectedCourseItems, growthFeedback) => {
+    const selectedTags = (selectedCourseItems || [])
+        .map((item) => cleanCardText(item?.name, ""))
+        .filter(Boolean);
+    const feedbackTags = cleanCardText(growthFeedback?.trainingContent, "")
+        .split(/[，,、。；;\s]+/)
+        .map((item) => cleanCardText(item, ""))
+        .filter((item) => item.length >= 2 && item.length <= 12);
+    const fallbackTags = ["课堂专注", "节奏练习", "动作稳定"];
+
+    return Array.from(new Set([...selectedTags, ...feedbackTags, ...fallbackTags])).slice(0, 6);
+};
+
+const buildScreenshotCourseType = (selectedCourseItems) => {
+    const firstItem = selectedCourseItems?.[0];
+    if (!firstItem) return "舞蹈成长课";
+    if (firstItem.branch === "latin") return `${firstItem.dance} · ${firstItem.category}`;
+    return `舞蹈基础 · ${firstItem.category}`;
+};
+
 const ReportSection = ({ title, children }) => (
     <Box sx={{ p: 1.5, borderLeft: '4px solid #8bb6a3', bgcolor: '#fbfdfb', borderRadius: 1 }}>
         <Typography variant="subtitle2" sx={{ mb: 0.5, color: '#2f5f4d' }}>{title}</Typography>
@@ -354,6 +389,141 @@ const QuickButtonGroup = ({ options, selectedValues, onToggle }) => {
                 );
             })}
         </Stack>
+    );
+};
+
+const ScreenshotReportSection = ({ title, children }) => (
+    <Box>
+        <Typography variant="caption" sx={{ color: '#8a6b35', fontWeight: 700 }}>
+            {title}
+        </Typography>
+        <Typography variant="body2" sx={{ mt: 0.5, lineHeight: 1.8, color: '#30281d' }}>
+            {children}
+        </Typography>
+    </Box>
+);
+
+const ScreenshotGrowthReportCard = ({
+    studentName,
+    selectedStudent,
+    growthFeedback,
+    selectedCourseItems,
+    teacherName,
+    organizationName,
+}) => {
+    const reportDate = new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" });
+    const displayName = selectedStudent ? cleanCardText(studentName, "孩子") : "请选择学员";
+    const courseType = buildScreenshotCourseType(selectedCourseItems);
+    const courseTags = buildScreenshotCourseTags(selectedCourseItems, growthFeedback);
+    const progressText = compactCardText(
+        growthFeedback?.observedChange || growthFeedback?.completion,
+        "本节课老师已记录孩子的课堂表现，能看到孩子在课堂参与中继续积累稳定感。"
+    );
+    const professionalObservation = compactCardText(
+        buildProfessionalObservation(selectedCourseItems || [], growthFeedback || {}),
+        "老师会继续观察孩子的节奏、身体控制和表达状态，帮助孩子把基础慢慢稳定下来。",
+        94
+    );
+    const nextGoal = compactCardText(
+        growthFeedback?.nextGoal,
+        "下节课继续把课堂参与和节奏练习稳定下来。"
+    );
+    const parentSupport = compactCardText(
+        growthFeedback?.parentSupport,
+        "在家可以轻松和孩子聊一聊今天练了什么，给孩子一点鼓励就很好。"
+    );
+    const displayOrganization = cleanCardText(organizationName, "舞蹈课堂");
+    const displayTeacher = cleanCardText(teacherName, "老师");
+
+    return (
+        <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, mt: 1, bgcolor: '#f8fbff', borderColor: '#d9e6f2' }}>
+            <Stack spacing={2}>
+                <Box>
+                    <Typography variant="overline" sx={{ color: '#5b7896', letterSpacing: 0 }}>
+                        可截图成长报告卡片
+                    </Typography>
+                    <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                        手机截图友好版
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                        可直接截图后发给家长，不需要额外导出。
+                    </Typography>
+                </Box>
+
+                <Box sx={{ display: 'flex', justifyContent: 'center' }}>
+                    <Box
+                        sx={{
+                            width: '100%',
+                            maxWidth: 390,
+                            bgcolor: '#fffaf0',
+                            border: '1px solid #ead8b8',
+                            borderRadius: 2,
+                            boxShadow: '0 10px 28px rgba(91, 68, 34, 0.14)',
+                            overflow: 'hidden',
+                        }}
+                    >
+                        <Box sx={{ p: 2.25, bgcolor: '#fff3db', borderBottom: '1px solid #ecd9b8' }}>
+                            <Typography variant="caption" sx={{ color: '#8a6b35', fontWeight: 700 }}>
+                                {reportDate} · {courseType}
+                            </Typography>
+                            <Typography variant="h5" sx={{ mt: 0.75, fontWeight: 800, color: '#2f2a22' }}>
+                                本节课成长小结
+                            </Typography>
+                            <Typography variant="body2" sx={{ mt: 0.75, color: '#6b5840' }}>
+                                {displayName}同学
+                            </Typography>
+                        </Box>
+
+                        <Stack spacing={1.8} sx={{ p: 2.25 }}>
+                            <Box>
+                                <Typography variant="caption" sx={{ color: '#8a6b35', fontWeight: 700 }}>
+                                    本节课练了什么
+                                </Typography>
+                                <Stack direction="row" flexWrap="wrap" gap={0.75} sx={{ mt: 0.75 }}>
+                                    {courseTags.map((tag) => (
+                                        <Chip
+                                            key={tag}
+                                            label={tag}
+                                            size="small"
+                                            sx={{
+                                                bgcolor: '#edf7f1',
+                                                color: '#2f5f4d',
+                                                borderRadius: '6px',
+                                                maxWidth: '100%',
+                                            }}
+                                        />
+                                    ))}
+                                </Stack>
+                            </Box>
+
+                            <Divider />
+
+                            <ScreenshotReportSection title="今天进步最明显的地方">
+                                {progressText}
+                            </ScreenshotReportSection>
+
+                            <ScreenshotReportSection title="老师专业观察">
+                                {professionalObservation}
+                            </ScreenshotReportSection>
+
+                            <ScreenshotReportSection title="下节课小目标">
+                                {nextGoal}
+                            </ScreenshotReportSection>
+
+                            <ScreenshotReportSection title="家长配合建议">
+                                {parentSupport}
+                            </ScreenshotReportSection>
+                        </Stack>
+
+                        <Box sx={{ px: 2.25, py: 1.5, bgcolor: '#fbf7ef', borderTop: '1px solid #ecd9b8' }}>
+                            <Typography variant="caption" sx={{ color: '#7a684f' }}>
+                                {displayOrganization} · {displayTeacher} | 持续记录孩子的成长
+                            </Typography>
+                        </Box>
+                    </Box>
+                </Box>
+            </Stack>
+        </Paper>
     );
 };
 
@@ -500,6 +670,10 @@ const TrainingRecord = () => {
     const behaviorRows = buildBehaviorRows(recentRecords);
     const studentName = selectedStudent?.name || "该学员";
     const parentFriendlySummary = buildParentSummary(studentName, recentRecords, behaviorRows);
+    const teacherName = currentUser?.name || currentUser?.teacherName || "";
+    const organizationName = typeof currentUser?.school === "object"
+        ? (currentUser.school?.name || currentUser.school?.schoolName || currentUser.school?.title || "")
+        : "";
     const visibleCourseItems = COURSE_CONTENT_PRESETS.filter((item) => {
         if (courseBranch === "latin") {
             return item.branch === "latin" && item.dance === courseDance && item.category === courseCategory;
@@ -875,6 +1049,16 @@ const TrainingRecord = () => {
                             selectedCourseItems={selectedCourseItems}
                             onCopyReport={copyGrowthReport}
                         />
+                        {selectedStudent && (
+                            <ScreenshotGrowthReportCard
+                                studentName={studentName}
+                                selectedStudent={selectedStudent}
+                                growthFeedback={reportGrowthFeedback}
+                                selectedCourseItems={selectedCourseItems}
+                                teacherName={teacherName}
+                                organizationName={organizationName}
+                            />
+                        )}
                         <BlueButton fullWidth size="large" variant="contained" type="submit" disabled={loading}>
                             {loading ? <CircularProgress size={24} color="inherit" /> : "提交记录"}
                         </BlueButton>
