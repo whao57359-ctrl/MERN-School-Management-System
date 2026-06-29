@@ -3,6 +3,7 @@ const StudentProgress = require('../models/studentProgressSchema.js');
 const progressCreate = async (req, res) => {
     try {
         const { student, danceClass, teacher, attendance, scores, actions, teacherComment } = req.body;
+        const courseTime = req.body.courseTime || req.body.date || new Date();
         const rawGrowthFeedback = req.body.growthFeedback || {};
         const growthFeedback = {
             trainingContent: rawGrowthFeedback.trainingContent || "",
@@ -16,7 +17,10 @@ const progressCreate = async (req, res) => {
             student,
             danceClass,
             teacher,
-            date: req.body.date || new Date(),
+            date: courseTime,
+            studentName: req.body.studentName || "",
+            className: req.body.className || "",
+            courseTime,
             attendance,
             scores,
             actions: actions || [],

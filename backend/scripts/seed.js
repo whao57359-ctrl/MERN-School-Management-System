@@ -91,11 +91,18 @@ async function seed() {
   // 5. 教师
   const salt = await bcrypt.genSalt(10);
   const hashedPass = await bcrypt.hash('123456', salt);
-  const teacher = await Teacher.create({
-    name: '陈老师', email: 'teacher@dance.com', password: hashedPass,
-    role: 'Teacher', school: admin._id, teachSclass: dc._id,
-  });
-  console.log('Created Teacher:', teacher._id);
+  const createOrUpdateTeacher = async ({ name, email, password }) => {
+    const teacherPassword = await bcrypt.hash(password, salt);
+    return Teacher.findOneAndUpdate(
+      { email },
+      { name, email, password: teacherPassword, role: 'Teacher', school: admin._id, teachSclass: dc._id },
+      { new: true, upsert: true, setDefaultsOnInsert: true }
+    );
+  };
+  const teacher = await createOrUpdateTeacher({ name: '陈老师', email: 'teacher@dance.com', password: '123456' });
+  const teacher01 = await createOrUpdateTeacher({ name: '课堂测试教师01', email: 'teacher01', password: 'Teacher123456' });
+  const teacher02 = await createOrUpdateTeacher({ name: '课堂测试教师02', email: 'teacher02', password: 'Teacher123456' });
+  console.log('Created/updated Teachers:', teacher._id, teacher01._id, teacher02._id);
 
   // 6. 学员
   const s1 = await Student.create({ name: '小明', rollNum: 1, password: hashedPass, sclassName: legacyClass._id, danceClass: dc._id, school: admin._id });
@@ -121,6 +128,8 @@ async function seed() {
   console.log('\nSeed completed successfully.');
   console.log('Admin login: admin@dance.com / 123456');
   console.log('Teacher login: teacher@dance.com / 123456');
+  console.log('Teacher test login 1: teacher01 / Teacher123456');
+  console.log('Teacher test login 2: teacher02 / Teacher123456');
   console.log('Parent login: 13800138000 / 123456');
   await mongoose.disconnect();
 }

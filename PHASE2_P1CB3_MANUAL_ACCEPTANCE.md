@@ -1,0 +1,181 @@
+# Phase 2 P1-C-B-3 Manual Acceptance
+
+## Reason
+
+P1-C-B-2 已完成可视化成长报告二次小修。本轮进入移动端课堂试用增强，目标是在手机浏览器课堂试用中完成测试教师登录、课堂信息录入、家长报告展示和成长图片本地保存。
+
+## Baseline
+
+- Branch: `codex/phase-2-parent-safe-api`
+- Start commit: `793f60c fix: improve phase 2 p1c visual report layout`
+- Accepted tag before this task: `v0.2-phase2-p1cb2-accepted`
+
+## Scope
+
+Modified files:
+
+- `backend/scripts/seed.js`
+- `backend/models/studentProgressSchema.js`
+- `backend/controllers/studentProgress-controller.js`
+- `frontend/src/pages/teacher/TrainingRecord.js`
+- `frontend/package.json`
+- `frontend/package-lock.json`
+- `PHASE2_P1CB3_MANUAL_ACCEPTANCE.md`
+
+## Test Teacher Accounts
+
+Local seed now creates or updates these teacher test accounts:
+
+- `teacher01 / Teacher123456`
+- `teacher02 / Teacher123456`
+
+Notes:
+
+- Existing `teacher@dance.com / 123456` is kept.
+- The seed helper uses `findOneAndUpdate(..., upsert: true)` for teacher accounts.
+- This remains local seed data only, not a production account system.
+
+## Classroom Trial Fields
+
+Added fields:
+
+- `studentName`
+- `className`
+- `courseTime`
+
+Behavior:
+
+- The teacher can enter or edit student name, class name, and course time on the training record page.
+- Course time defaults to the current local date and time.
+- Student name defaults from the selected student when available.
+- Class name defaults from the current teacher/student class context when available, otherwise `少儿拉丁课堂`.
+- These fields are sent to `ProgressCreate`.
+- These fields are stored on `studentProgress`.
+
+## Parent Text Report
+
+The parent-readable WeChat text report now includes:
+
+- Student name
+- Class name
+- Course time
+- Existing training content
+- Teacher professional observation
+- Next goal
+- Parent support suggestion
+
+## Visual Growth Report Card
+
+The visual card now includes:
+
+- Student name
+- Class name
+- Course time
+- 图 2 · 训练内容构成
+- 图 3 · 近几节课五维成长全面图
+- 老师一句话观察
+
+The export ref is attached only to the visual card itself. The save button sits outside the exported node.
+
+## PNG Save
+
+Added dependency:
+
+- `html-to-image@^1.11.13`
+
+Button:
+
+- `保存成长图片`
+
+Behavior:
+
+- Exports only the current visual growth report card as PNG.
+- Does not export the save button.
+- Uses `pixelRatio: 2` for clearer mobile output.
+- File name format: `成长报告-学生-班级-日期.png`.
+- Shows loading state while exporting.
+- Shows a clear failure message if export/download fails.
+
+## Prohibited Items Confirmed
+
+- No miniapp.
+- No production deployment.
+- No parent portal.
+- No permission system rewrite.
+- No registration system.
+- No student profile management backend.
+- No template backend.
+- No cloud image storage.
+- No image upload.
+- No copy-image-to-clipboard feature.
+- No ECharts / Chart.js / Recharts changes.
+- No chart system rewrite.
+- No unrelated page changes.
+- No tag.
+- No push.
+
+## Verification
+
+Backend syntax check:
+
+```bash
+node --check backend/controllers/studentProgress-controller.js && node --check backend/models/studentProgressSchema.js && node --check backend/scripts/seed.js
+```
+
+Result:
+
+```text
+Passed. No syntax errors reported.
+```
+
+Frontend build:
+
+```bash
+cd frontend
+npm run build
+```
+
+Result:
+
+```text
+Passed. react-scripts build compiled successfully.
+
+Note: build output included the existing Browserslist caniuse-lite outdated warning.
+```
+
+Dependency install:
+
+```bash
+cd frontend
+npm install html-to-image
+```
+
+Result:
+
+```text
+Added 1 package. npm audit still reports existing vulnerabilities; no audit fix was run.
+```
+
+## Manual Acceptance Checklist
+
+- [ ] Run local seed and confirm `teacher01 / Teacher123456` can log in.
+- [ ] Confirm `teacher02 / Teacher123456` can log in.
+- [ ] Open `http://192.168.31.86:3000` from a phone browser while local services are running.
+- [ ] Open the teacher training record page.
+- [ ] Select a student.
+- [ ] Confirm student name is filled and can be edited.
+- [ ] Confirm class name is filled and can be edited.
+- [ ] Confirm course time defaults to current local date/time and can be edited.
+- [ ] Select classroom content and set five-dimension scores.
+- [ ] Confirm the parent text report includes student name, class name, and course time.
+- [ ] Confirm the visual growth report card includes student name, class name, and course time.
+- [ ] Confirm 图 2 and 图 3 still render.
+- [ ] Tap `保存成长图片`.
+- [ ] Confirm the saved PNG is clear.
+- [ ] Confirm the PNG includes student name, class name, course time, 图 2, 图 3, and teacher feedback.
+- [ ] Confirm the PNG does not include the `保存成长图片` button.
+- [ ] Confirm no `undefined`, `null`, `NaN`, or `[object Object]` appears.
+
+## Next Recommended Step
+
+Do browser/manual acceptance on desktop and phone before creating an accepted tag. Do not expand to miniapp, parent portal, cloud storage, or new chart libraries until classroom trial feedback proves the need.

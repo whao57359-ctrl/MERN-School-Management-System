@@ -21,6 +21,18 @@ const studentProgressSchema = new mongoose.Schema({
         required: true,
         default: Date.now,
     },
+    studentName: {
+        type: String,
+        default: '',
+    },
+    className: {
+        type: String,
+        default: '',
+    },
+    courseTime: {
+        type: Date,
+        default: Date.now,
+    },
     attendance: {
         status: {
             type: String,

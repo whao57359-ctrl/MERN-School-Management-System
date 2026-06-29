@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Box, Button, Chip, CircularProgress, Divider, MenuItem, Paper, Slider, Stack, TextField, Typography } from "@mui/material";
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
@@ -8,6 +8,7 @@ import { getDanceClassStudents } from '../../redux/danceClassRelated/danceClassH
 import { BlueButton } from "../../components/buttonStyles";
 import Popup from "../../components/Popup";
 import styled from "styled-components";
+import { toPng } from "html-to-image";
 
 const SKILL_LABELS = { physical: '体能', flexibility: '软开', coordination: '协调', technique: '动作', performance: '表现力' };
 const RHYTHM_EXPLANATION = "节奏不是要求孩子数得很专业，而是看孩子能不能跟着音乐或老师的口令，知道什么时候开始、什么时候停、什么时候换动作。";
@@ -123,6 +124,47 @@ const formatRecordDate = (date) => {
     const parsed = new Date(date);
     if (Number.isNaN(parsed.getTime())) return String(date).slice(0, 10);
     return parsed.toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" });
+};
+
+const toDateTimeLocalValue = (date = new Date()) => {
+    const parsed = date instanceof Date ? date : new Date(date);
+    const safeDate = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+    const localDate = new Date(safeDate.getTime() - (safeDate.getTimezoneOffset() * 60000));
+    return localDate.toISOString().slice(0, 16);
+};
+
+const formatCourseTime = (value) => {
+    if (!value) return "未填写";
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) return String(value);
+    return parsed.toLocaleString("zh-CN", {
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+    });
+};
+
+const sanitizeFilenamePart = (value, fallback) => {
+    const clean = cleanCardText(String(value || ""), fallback)
+        .replace(/[\\/:*?"<>|#%{}$!'@+`=]/g, "")
+        .replace(/\s+/g, "");
+    return clean || fallback;
+};
+
+const getDefaultClassName = (currentUser, selectedStudent) => {
+    const teacherClass = typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass : null;
+    const studentDanceClass = typeof selectedStudent?.danceClass === "object" ? selectedStudent.danceClass : null;
+    const studentSclass = typeof selectedStudent?.sclassName === "object" ? selectedStudent.sclassName : null;
+
+    return (
+        teacherClass?.danceClassName ||
+        teacherClass?.sclassName ||
+        studentDanceClass?.danceClassName ||
+        studentSclass?.sclassName ||
+        "少儿拉丁课堂"
+    );
 };
 
 const buildRecordText = (record) => {
@@ -317,7 +359,7 @@ const buildProfessionalObservation = (selectedCourseItems, growthFeedback = {}) 
     return `${pickBySeed(openings, seed)}${withSentenceEnd(item.parentExplanation)}${pickBySeed(bridges, seed + 1)}${withSentenceEnd(item.growthMeaning)}`;
 };
 
-const buildWeChatReportText = ({ studentName, growthFeedback, selectedCourseItems = [] }) => {
+const buildWeChatReportText = ({ studentName, growthFeedback, selectedCourseItems = [], reportMeta = {} }) => {
     const childName = studentName && studentName !== "该学员" ? studentName : "孩子";
     const training = withSentenceEnd(safeReportText(growthFeedback.trainingContent, "本节课的基础练习内容"));
     const positive = withSentenceEnd(safeReportText(growthFeedback.observedChange || growthFeedback.completion, "课堂上能看到孩子愿意跟着老师尝试，也比一开始更放松了一些"));
@@ -325,10 +367,17 @@ const buildWeChatReportText = ({ studentName, growthFeedback, selectedCourseItem
     const nextGoal = inlineReportText(growthFeedback.nextGoal, "今天练过的内容");
     const parentSupport = withSentenceEnd(safeReportText(growthFeedback.parentSupport, "在家可以轻松地和孩子聊一聊今天学了什么，给孩子一点鼓励就很好"));
     const professionalObservation = buildProfessionalObservation(selectedCourseItems, growthFeedback);
+    const metaLine = [
+        reportMeta.studentName ? `学生：${reportMeta.studentName}` : "",
+        reportMeta.className ? `班级：${reportMeta.className}` : "",
+        reportMeta.courseTime ? `上课时间：${formatCourseTime(reportMeta.courseTime)}` : "",
+    ].filter(Boolean).join("｜");
 
     return [
         "【课后成长反馈】",
         "",
+        metaLine,
+        metaLine ? "" : null,
         `今天这节课，${childName}主要练习了${training}整体看下来，孩子在课堂上是有投入的，尤其是${positive}这一点很值得肯定。`,
         "",
         `老师专业观察：${professionalObservation}`,
@@ -338,7 +387,7 @@ const buildWeChatReportText = ({ studentName, growthFeedback, selectedCourseItem
         `下次课我们可以先把小目标放在${nextGoal}上，不用一下子追求很多，先把这个点练清楚，孩子会更有信心。`,
         "",
         `家里这几天可以简单配合一下：${parentSupport}不用练太久，重点是让孩子保持熟悉感和信心。`,
-    ].join("\n");
+    ].filter((line) => line !== null).join("\n");
 };
 
 const isInvalidCardText = (value) => /undefined|null|nan|\[object object\]|object object/i.test(value);
@@ -745,9 +794,12 @@ const ScreenshotGrowthReportCard = ({
     visualRecords,
     teacherName,
     organizationName,
+    reportMeta,
+    exportRef,
 }) => {
-    const reportDate = new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" });
     const displayName = selectedStudent ? cleanCardText(studentName, "孩子") : "请选择学员";
+    const displayClassName = cleanCardText(reportMeta?.className, "少儿拉丁课堂");
+    const displayCourseTime = formatCourseTime(reportMeta?.courseTime);
     const courseType = buildScreenshotCourseType(selectedCourseItems);
     const courseTags = buildScreenshotCourseTags(selectedCourseItems, growthFeedback);
     const abilityRows = buildVisualAbilityRows({ scores, growthFeedback, selectedCourseItems });
@@ -785,6 +837,7 @@ const ScreenshotGrowthReportCard = ({
 
                 <Box sx={{ display: 'flex', justifyContent: 'center' }}>
                     <Box
+                        ref={exportRef}
                         sx={{
                             width: '100%',
                             maxWidth: 390,
@@ -797,13 +850,13 @@ const ScreenshotGrowthReportCard = ({
                     >
                         <Box sx={{ p: 2.25, bgcolor: '#fff3db', borderBottom: '1px solid #ecd9b8' }}>
                             <Typography variant="caption" sx={{ color: '#8a6b35', fontWeight: 700 }}>
-                                {reportDate} · {courseType}
+                                {displayCourseTime} · {courseType}
                             </Typography>
                             <Typography variant="h5" sx={{ mt: 0.75, fontWeight: 800, color: '#2f2a22' }}>
                                 可视化成长报告
                             </Typography>
                             <Typography variant="body2" sx={{ mt: 0.75, color: '#6b5840' }}>
-                                {displayName}同学
+                                {displayName}同学 · {displayClassName}
                             </Typography>
                         </Box>
 
@@ -898,10 +951,11 @@ const GrowthReportPreview = ({
     behaviorRows,
     selectedCourseItems,
     onCopyReport,
+    reportMeta,
 }) => {
     const reportDate = new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" });
     const reportTitle = selectedStudent ? `${studentName}同学本节课成长报告` : "请选择学员后生成成长报告";
-    const weChatReportText = buildWeChatReportText({ studentName, growthFeedback, selectedCourseItems });
+    const weChatReportText = buildWeChatReportText({ studentName, growthFeedback, selectedCourseItems, reportMeta });
     const smallChangeSummary = buildSmallChangeSummary(studentName, recentRecords, behaviorRows);
 
     return (
@@ -933,6 +987,12 @@ const GrowthReportPreview = ({
                     <Stack spacing={1.5}>
                         <OutputRow label="学生">
                             {selectedStudent ? studentName : "请选择学员"}
+                        </OutputRow>
+                        <OutputRow label="班级">
+                            {cleanCardText(reportMeta?.className, "请填写班级")}
+                        </OutputRow>
+                        <OutputRow label="上课时间">
+                            {formatCourseTime(reportMeta?.courseTime)}
                         </OutputRow>
                         <OutputRow label="本节课练习内容">
                             {safeReportText(growthFeedback.trainingContent, "老师填写后，这里会展示本节课练习内容。")}
@@ -996,11 +1056,17 @@ const GrowthReportPreview = ({
 
 const TrainingRecord = () => {
     const dispatch = useDispatch(); const navigate = useNavigate();
+    const reportCardRef = useRef(null);
     const { currentUser } = useSelector(s => s.user);
     const { danceClassStudents } = useSelector(s => s.danceClass);
     const { progressList, response, error, loading } = useSelector(s => s.studentProgress);
 
     const [studentId, setStudentId] = useState("");
+    const [classroomInfo, setClassroomInfo] = useState({
+        studentName: "",
+        className: "",
+        courseTime: toDateTimeLocalValue(),
+    });
     const [attendance, setAttendance] = useState("present");
     const [scores, setScores] = useState({ physical: 0, flexibility: 0, coordination: 0, technique: 0, performance: 0 });
     const [courseBranch, setCourseBranch] = useState("latin");
@@ -1022,6 +1088,7 @@ const TrainingRecord = () => {
         parentSupport: "",
         parentMessage: "",
     });
+    const [savingImage, setSavingImage] = useState(false);
     const [showPopup, setShowPopup] = useState(false); const [message, setMessage] = useState("");
 
     const classID = typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass?._id : currentUser?.teachSclass;
@@ -1034,7 +1101,12 @@ const TrainingRecord = () => {
     const visualRecords = studentRecords
         .slice(0, 8);
     const behaviorRows = buildBehaviorRows(recentRecords);
-    const studentName = selectedStudent?.name || "该学员";
+    const studentName = cleanCardText(classroomInfo.studentName, selectedStudent?.name || "该学员");
+    const reportMeta = {
+        studentName,
+        className: cleanCardText(classroomInfo.className, getDefaultClassName(currentUser, selectedStudent)),
+        courseTime: classroomInfo.courseTime,
+    };
     const parentFriendlySummary = buildParentSummary(studentName, recentRecords, behaviorRows);
     const teacherName = currentUser?.name || currentUser?.teacherName || "";
     const organizationName = typeof currentUser?.school === "object"
@@ -1057,7 +1129,7 @@ const TrainingRecord = () => {
         nextGoal: buildCombinedFeedbackText(growthFeedback.nextGoal, qaSelections.nextGoal),
         parentSupport: buildCombinedFeedbackText(growthFeedback.parentSupport, qaSelections.parentSupport),
     };
-    const weChatReportText = buildWeChatReportText({ studentName, growthFeedback: reportGrowthFeedback, selectedCourseItems });
+    const weChatReportText = buildWeChatReportText({ studentName, growthFeedback: reportGrowthFeedback, selectedCourseItems, reportMeta });
 
     useEffect(() => {
         if (classID) {
@@ -1071,7 +1143,23 @@ const TrainingRecord = () => {
         }
     }, [dispatch, studentId]);
 
+    useEffect(() => {
+        setClassroomInfo(prev => {
+            const defaultClassName = getDefaultClassName(currentUser, selectedStudent);
+            return {
+                ...prev,
+                studentName: selectedStudent?.name || prev.studentName,
+                className: prev.className || defaultClassName,
+                courseTime: prev.courseTime || toDateTimeLocalValue(),
+            };
+        });
+    }, [currentUser, selectedStudent]);
+
     const handleScoreChange = (key, val) => setScores(prev => ({ ...prev, [key]: val }));
+
+    const handleClassroomInfoChange = (key, value) => {
+        setClassroomInfo(prev => ({ ...prev, [key]: value }));
+    };
 
     const handleGrowthFeedbackChange = (key, value) => {
         setGrowthFeedback(prev => {
@@ -1152,11 +1240,48 @@ const TrainingRecord = () => {
         }
     };
 
+    const saveGrowthImage = async () => {
+        if (!selectedStudent) {
+            setMessage("请先选择学员");
+            setShowPopup(true);
+            return;
+        }
+        if (!reportCardRef.current) {
+            setMessage("成长报告卡片还没有生成，暂时无法保存图片");
+            setShowPopup(true);
+            return;
+        }
+
+        setSavingImage(true);
+        try {
+            const dataUrl = await toPng(reportCardRef.current, {
+                cacheBust: true,
+                pixelRatio: 2,
+                backgroundColor: "#fffaf0",
+            });
+            const link = document.createElement("a");
+            const datePart = sanitizeFilenamePart(formatRecordDate(reportMeta.courseTime), "未填写日期");
+            link.download = `成长报告-${sanitizeFilenamePart(reportMeta.studentName, "学生")}-${sanitizeFilenamePart(reportMeta.className, "班级")}-${datePart}.png`;
+            link.href = dataUrl;
+            link.click();
+            setMessage("成长图片已开始保存");
+            setShowPopup(true);
+        } catch (err) {
+            setMessage("保存成长图片失败，请稍后重试或检查手机浏览器下载权限");
+            setShowPopup(true);
+        } finally {
+            setSavingImage(false);
+        }
+    };
+
     const submitHandler = (e) => {
         e.preventDefault();
         if (!studentId) { setMessage('请选择学员'); setShowPopup(true); return; }
         if (!classID) { setMessage('无法确定舞蹈班级'); setShowPopup(true); return; }
         if (!currentUser?._id) { setMessage('教师身份异常'); setShowPopup(true); return; }
+        if (!reportMeta.studentName || reportMeta.studentName === "该学员") { setMessage('请填写学生姓名'); setShowPopup(true); return; }
+        if (!reportMeta.className) { setMessage('请填写班级'); setShowPopup(true); return; }
+        if (!reportMeta.courseTime) { setMessage('请填写上课时间'); setShowPopup(true); return; }
         if (Object.values(scores).every((score) => Number(score) === 0)) {
             setMessage('请至少调整一项评分');
             setShowPopup(true);
@@ -1164,6 +1289,10 @@ const TrainingRecord = () => {
         }
         dispatch(createProgress({
             student: studentId, danceClass: classID, teacher: currentUser._id,
+            studentName: reportMeta.studentName,
+            className: reportMeta.className,
+            courseTime: reportMeta.courseTime,
+            date: reportMeta.courseTime,
             attendance: { status: attendance }, scores, actions: [], teacherComment: "",
             growthFeedback: { ...reportGrowthFeedback, parentMessage: weChatReportText },
             adminID: schoolId || currentUser._id
@@ -1195,6 +1324,39 @@ const TrainingRecord = () => {
                                 <MenuItem key={s._id} value={s._id}>{s.name}</MenuItem>
                             ))}
                         </TextField>
+                        <Paper variant="outlined" sx={{ p: 2, bgcolor: '#fffdf8', borderColor: '#eadbbd' }}>
+                            <Stack spacing={1.5}>
+                                <Box>
+                                    <Typography variant="h6">课堂试用信息</Typography>
+                                    <Typography variant="body2" color="text.secondary">
+                                        这些信息会进入家长文字报告和可保存的成长图片。
+                                    </Typography>
+                                </Box>
+                                <TextField
+                                    label="学生姓名"
+                                    value={classroomInfo.studentName}
+                                    onChange={(e) => handleClassroomInfoChange("studentName", e.target.value)}
+                                    required
+                                    fullWidth
+                                />
+                                <TextField
+                                    label="班级"
+                                    value={classroomInfo.className}
+                                    onChange={(e) => handleClassroomInfoChange("className", e.target.value)}
+                                    required
+                                    fullWidth
+                                />
+                                <TextField
+                                    label="上课时间"
+                                    type="datetime-local"
+                                    value={classroomInfo.courseTime}
+                                    onChange={(e) => handleClassroomInfoChange("courseTime", e.target.value)}
+                                    required
+                                    fullWidth
+                                    InputLabelProps={{ shrink: true }}
+                                />
+                            </Stack>
+                        </Paper>
                         <TextField label="出勤" select value={attendance}
                             onChange={(e) => setAttendance(e.target.value)} required>
                             {[{ k: 'present', v: '出勤' }, { k: 'absent', v: '缺课' },
@@ -1426,18 +1588,31 @@ const TrainingRecord = () => {
                             behaviorRows={behaviorRows}
                             selectedCourseItems={selectedCourseItems}
                             onCopyReport={copyGrowthReport}
+                            reportMeta={reportMeta}
                         />
                         {selectedStudent && (
-                            <ScreenshotGrowthReportCard
-                                studentName={studentName}
-                                selectedStudent={selectedStudent}
-                                growthFeedback={reportGrowthFeedback}
-                                selectedCourseItems={selectedCourseItems}
-                                scores={scores}
-                                visualRecords={visualRecords}
-                                teacherName={teacherName}
-                                organizationName={organizationName}
-                            />
+                            <Stack spacing={1.25}>
+                                <ScreenshotGrowthReportCard
+                                    studentName={studentName}
+                                    selectedStudent={selectedStudent}
+                                    growthFeedback={reportGrowthFeedback}
+                                    selectedCourseItems={selectedCourseItems}
+                                    scores={scores}
+                                    visualRecords={visualRecords}
+                                    teacherName={teacherName}
+                                    organizationName={organizationName}
+                                    reportMeta={reportMeta}
+                                    exportRef={reportCardRef}
+                                />
+                                <Button
+                                    variant="contained"
+                                    onClick={saveGrowthImage}
+                                    disabled={savingImage}
+                                    sx={{ alignSelf: { xs: 'stretch', sm: 'flex-start' } }}
+                                >
+                                    {savingImage ? <CircularProgress size={20} color="inherit" /> : "保存成长图片"}
+                                </Button>
+                            </Stack>
                         )}
                         <BlueButton fullWidth size="large" variant="contained" type="submit" disabled={loading}>
                             {loading ? <CircularProgress size={24} color="inherit" /> : "提交记录"}
