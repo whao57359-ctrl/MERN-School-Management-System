@@ -351,6 +351,130 @@ const buildScreenshotCourseType = (selectedCourseItems) => {
     return `舞蹈基础 · ${firstItem.category}`;
 };
 
+const clampScore = (value, fallback = 0) => {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return fallback;
+    return Math.max(0, Math.min(100, Math.round(number)));
+};
+
+const textHasAny = (text, keywords) => keywords.some((keyword) => text.includes(keyword));
+
+const buildVisualText = (growthFeedback, selectedCourseItems) => [
+    growthFeedback?.trainingContent,
+    growthFeedback?.completion,
+    growthFeedback?.observedChange,
+    growthFeedback?.nextGoal,
+    growthFeedback?.parentSupport,
+    ...(selectedCourseItems || []).map(getCourseItemLabel),
+].filter(Boolean).join(" ");
+
+const buildSignalScore = (baseScore, text, keywords) => {
+    const safeBase = clampScore(baseScore);
+    if (!textHasAny(text, keywords)) return safeBase;
+    return Math.max(safeBase, 72);
+};
+
+const getAbilityLevelLabel = (score) => {
+    if (score >= 80) return "稳定";
+    if (score >= 65) return "进步中";
+    if (score >= 45) return "继续观察";
+    if (score > 0) return "刚开始";
+    return "待记录";
+};
+
+const buildVisualAbilityRows = ({ scores = {}, growthFeedback = {}, selectedCourseItems = [] }) => {
+    const text = buildVisualText(growthFeedback, selectedCourseItems);
+    const coordination = clampScore(scores.coordination);
+    const technique = clampScore(scores.technique);
+    const physical = clampScore(scores.physical);
+
+    return [
+        { label: "软开度", value: clampScore(scores.flexibility), note: "软开总分" },
+        { label: "节奏感", value: buildSignalScore(coordination, text, ["节奏", "数拍", "跟拍", "音乐", "拍子"]), note: "由协调评分和节奏记录推导" },
+        { label: "专注度", value: buildSignalScore(Math.round((physical + coordination) / 2), text, ["注意力", "专注", "听口令", "课堂状态"]), note: "由课堂观察推导" },
+        { label: "表现力", value: clampScore(scores.performance), note: "表现力评分" },
+        { label: "动作稳定性", value: buildSignalScore(technique, text, ["稳定", "完整", "重心", "熟练", "减少提醒"]), note: "由动作评分和完成情况推导" },
+        { label: "配合度", value: buildSignalScore(coordination, text, ["配合", "双人", "等待", "回应", "集体"]), note: "由协调评分和配合记录推导" },
+    ];
+};
+
+const TRAINING_COMPOSITION_RULES = [
+    { key: "basic", label: "基本功", color: "#5b8def", keywords: ["基本步", "基本功", "站姿", "体态", "手位", "脚掌", "课堂习惯", "乐理"] },
+    { key: "rhythm", label: "节奏训练", color: "#43a680", keywords: ["节奏", "音乐", "数拍", "跟拍", "拍子", "重音", "停顿"] },
+    { key: "combo", label: "组合动作", color: "#d18a35", keywords: ["组合", "成品舞", "套路", "衔接", "规定组合", "片段"] },
+    { key: "show", label: "展示练习", color: "#b66bd6", keywords: ["展示", "表现", "表演", "表达", "自信", "舞台", "眼神", "亮相"] },
+    { key: "flexibility", label: "软开度", color: "#e06f7e", keywords: ["软开", "柔韧", "拉伸", "身体打开", "延展"] },
+    { key: "control", label: "身体控制", color: "#6d8b3d", keywords: ["身体控制", "重心", "协调", "核心", "胯部", "脚踝", "膝盖", "配合"] },
+];
+
+const getCompositionKeyForText = (text) => {
+    const rule = TRAINING_COMPOSITION_RULES.find((item) => textHasAny(text, item.keywords));
+    return rule?.key || "basic";
+};
+
+const buildTrainingComposition = (selectedCourseItems, growthFeedback) => {
+    const counts = TRAINING_COMPOSITION_RULES.reduce((result, item) => ({ ...result, [item.key]: 0 }), {});
+
+    (selectedCourseItems || []).forEach((item) => {
+        const text = getCourseItemLabel(item);
+        counts[getCompositionKeyForText(text)] += 1;
+    });
+
+    if ((selectedCourseItems || []).length === 0) {
+        const rawText = cleanCardText(growthFeedback?.trainingContent, "");
+        const hasManualText = rawText && !rawText.includes("本节课的基础练习内容");
+        if (hasManualText) {
+            TRAINING_COMPOSITION_RULES.forEach((rule) => {
+                if (textHasAny(rawText, rule.keywords)) {
+                    counts[rule.key] += 1;
+                }
+            });
+        }
+    }
+
+    const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
+    if (total === 0) return { total: 0, segments: [] };
+
+    const segments = TRAINING_COMPOSITION_RULES
+        .map((rule) => ({
+            ...rule,
+            count: counts[rule.key],
+            percent: Math.round((counts[rule.key] / total) * 100),
+        }))
+        .filter((item) => item.count > 0);
+
+    return { total, segments };
+};
+
+const buildConicGradient = (segments) => {
+    let cursor = 0;
+    const parts = segments.map((segment) => {
+        const start = cursor;
+        const end = cursor + segment.percent;
+        cursor = end;
+        return `${segment.color} ${start}% ${end}%`;
+    });
+    return `conic-gradient(${parts.join(", ")})`;
+};
+
+const buildFlexibilityTrend = (records = []) => records
+    .filter((record) => Number.isFinite(Number(record?.scores?.flexibility)))
+    .slice(0, 8)
+    .reverse()
+    .map((record) => ({
+        date: formatRecordDate(record.date).slice(5),
+        value: clampScore(record.scores.flexibility),
+    }));
+
+const buildTrendPoints = (trend) => {
+    if (trend.length < 2) return "";
+    return trend.map((item, index) => {
+        const x = trend.length === 1 ? 160 : 18 + (index * (284 / (trend.length - 1)));
+        const y = 92 - (item.value * 0.72);
+        return `${x},${Math.max(18, Math.min(92, y))}`;
+    }).join(" ");
+};
+
 const ReportSection = ({ title, children }) => (
     <Box sx={{ p: 1.5, borderLeft: '4px solid #8bb6a3', bgcolor: '#fbfdfb', borderRadius: 1 }}>
         <Typography variant="subtitle2" sx={{ mb: 0.5, color: '#2f5f4d' }}>{title}</Typography>
@@ -392,22 +516,136 @@ const QuickButtonGroup = ({ options, selectedValues, onToggle }) => {
     );
 };
 
-const ScreenshotReportSection = ({ title, children }) => (
+const AbilityBar = ({ item }) => (
     <Box>
-        <Typography variant="caption" sx={{ color: '#8a6b35', fontWeight: 700 }}>
-            {title}
-        </Typography>
-        <Typography variant="body2" sx={{ mt: 0.5, lineHeight: 1.8, color: '#30281d' }}>
-            {children}
-        </Typography>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, mb: 0.5 }}>
+            <Typography variant="caption" sx={{ color: '#3c3327', fontWeight: 700 }}>
+                {item.label}
+            </Typography>
+            <Typography variant="caption" sx={{ color: '#6b5840' }}>
+                {item.value > 0 ? `${item.value} · ${getAbilityLevelLabel(item.value)}` : "待记录"}
+            </Typography>
+        </Box>
+        <Box sx={{ height: 8, bgcolor: '#efe6d8', borderRadius: 99, overflow: 'hidden' }}>
+            <Box sx={{ width: `${item.value}%`, height: '100%', bgcolor: '#5b8def', borderRadius: 99 }} />
+        </Box>
     </Box>
 );
+
+const TrainingCompositionVisual = ({ composition }) => {
+    if (composition.total === 0) {
+        return (
+            <Box sx={{ p: 1.5, bgcolor: '#fbf7ef', borderRadius: 1, border: '1px dashed #dbc9aa' }}>
+                <Typography variant="body2" sx={{ color: '#6b5840' }}>
+                    选择课堂内容后，这里会形成本节课训练内容构成。
+                </Typography>
+            </Box>
+        );
+    }
+
+    return (
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '96px 1fr', sm: '116px 1fr' }, gap: 1.5, alignItems: 'center' }}>
+            <Box
+                sx={{
+                    width: { xs: 88, sm: 104 },
+                    height: { xs: 88, sm: 104 },
+                    borderRadius: '50%',
+                    background: buildConicGradient(composition.segments),
+                    position: 'relative',
+                    mx: 'auto',
+                }}
+            >
+                <Box
+                    sx={{
+                        position: 'absolute',
+                        inset: 18,
+                        borderRadius: '50%',
+                        bgcolor: '#fffaf0',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        textAlign: 'center',
+                    }}
+                >
+                    <Typography variant="caption" sx={{ color: '#6b5840', fontWeight: 700 }}>
+                        {composition.total} 项
+                    </Typography>
+                </Box>
+            </Box>
+            <Stack spacing={0.75}>
+                {composition.segments.map((segment) => (
+                    <Box key={segment.key}>
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
+                            <Typography variant="caption" sx={{ color: '#3c3327', fontWeight: 700 }}>
+                                <Box component="span" sx={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', bgcolor: segment.color, mr: 0.75 }} />
+                                {segment.label}
+                            </Typography>
+                            <Typography variant="caption" sx={{ color: '#6b5840' }}>
+                                {segment.percent}%
+                            </Typography>
+                        </Box>
+                        <Box sx={{ height: 5, bgcolor: '#efe6d8', borderRadius: 99, overflow: 'hidden', mt: 0.35 }}>
+                            <Box sx={{ width: `${segment.percent}%`, height: '100%', bgcolor: segment.color }} />
+                        </Box>
+                    </Box>
+                ))}
+            </Stack>
+        </Box>
+    );
+};
+
+const FlexibilityTrendVisual = ({ trend }) => {
+    if (trend.length < 2) {
+        return (
+            <Box sx={{ p: 1.5, bgcolor: '#fbf7ef', borderRadius: 1, border: '1px dashed #dbc9aa' }}>
+                <Typography variant="body2" sx={{ color: '#6b5840' }}>
+                    继续记录几次课后，这里会形成软开度进步曲线。
+                </Typography>
+            </Box>
+        );
+    }
+
+    const points = buildTrendPoints(trend);
+    const first = trend[0];
+    const last = trend[trend.length - 1];
+    const delta = last.value - first.value;
+
+    return (
+        <Box>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, mb: 0.75 }}>
+                <Typography variant="caption" sx={{ color: '#6b5840' }}>
+                    最近 {trend.length} 次记录
+                </Typography>
+                <Typography variant="caption" sx={{ color: delta >= 0 ? '#2f7d58' : '#9a5a35', fontWeight: 700 }}>
+                    {delta >= 0 ? `+${delta}` : delta}
+                </Typography>
+            </Box>
+            <Box sx={{ border: '1px solid #ecd9b8', borderRadius: 1, bgcolor: '#fffdf8', overflow: 'hidden' }}>
+                <svg viewBox="0 0 320 110" width="100%" height="116" role="img" aria-label="软开度进步曲线">
+                    <line x1="18" y1="92" x2="302" y2="92" stroke="#ead8b8" strokeWidth="1" />
+                    <line x1="18" y1="20" x2="18" y2="92" stroke="#ead8b8" strokeWidth="1" />
+                    <polyline points={points} fill="none" stroke="#e06f7e" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+                    {trend.map((item, index) => {
+                        const [x, y] = points.split(" ")[index].split(",");
+                        return <circle key={`${item.date}-${index}`} cx={x} cy={y} r="4" fill="#e06f7e" stroke="#fffaf0" strokeWidth="2" />;
+                    })}
+                </svg>
+            </Box>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 0.5 }}>
+                <Typography variant="caption" sx={{ color: '#8a6b35' }}>{first.date}</Typography>
+                <Typography variant="caption" sx={{ color: '#8a6b35' }}>{last.date}</Typography>
+            </Box>
+        </Box>
+    );
+};
 
 const ScreenshotGrowthReportCard = ({
     studentName,
     selectedStudent,
     growthFeedback,
     selectedCourseItems,
+    scores,
+    visualRecords,
     teacherName,
     organizationName,
 }) => {
@@ -415,22 +653,20 @@ const ScreenshotGrowthReportCard = ({
     const displayName = selectedStudent ? cleanCardText(studentName, "孩子") : "请选择学员";
     const courseType = buildScreenshotCourseType(selectedCourseItems);
     const courseTags = buildScreenshotCourseTags(selectedCourseItems, growthFeedback);
-    const progressText = compactCardText(
-        growthFeedback?.observedChange || growthFeedback?.completion,
-        "本节课老师已记录孩子的课堂表现，能看到孩子在课堂参与中继续积累稳定感。"
-    );
+    const abilityRows = buildVisualAbilityRows({ scores, growthFeedback, selectedCourseItems });
+    const composition = buildTrainingComposition(selectedCourseItems, growthFeedback);
+    const flexibilityTrend = buildFlexibilityTrend(visualRecords);
+    const strongestAbility = abilityRows.reduce((best, item) => (item.value > best.value ? item : best), abilityRows[0]);
+    const progressText = compactCardText(growthFeedback?.observedChange || growthFeedback?.completion, `${displayName}本节课的课堂表现已记录。`, 42);
     const professionalObservation = compactCardText(
         buildProfessionalObservation(selectedCourseItems || [], growthFeedback || {}),
         "老师会继续观察孩子的节奏、身体控制和表达状态，帮助孩子把基础慢慢稳定下来。",
-        94
+        58
     );
     const nextGoal = compactCardText(
         growthFeedback?.nextGoal,
-        "下节课继续把课堂参与和节奏练习稳定下来。"
-    );
-    const parentSupport = compactCardText(
-        growthFeedback?.parentSupport,
-        "在家可以轻松和孩子聊一聊今天练了什么，给孩子一点鼓励就很好。"
+        "下节课继续把课堂参与和节奏练习稳定下来。",
+        34
     );
     const displayOrganization = cleanCardText(organizationName, "舞蹈课堂");
     const displayTeacher = cleanCardText(teacherName, "老师");
@@ -446,7 +682,7 @@ const ScreenshotGrowthReportCard = ({
                         手机截图友好版
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                        可直接截图后发给家长，不需要额外导出。
+                        以数据图表为主，可直接手动截图后发给家长。
                     </Typography>
                 </Box>
 
@@ -467,20 +703,20 @@ const ScreenshotGrowthReportCard = ({
                                 {reportDate} · {courseType}
                             </Typography>
                             <Typography variant="h5" sx={{ mt: 0.75, fontWeight: 800, color: '#2f2a22' }}>
-                                本节课成长小结
+                                可视化成长报告
                             </Typography>
                             <Typography variant="body2" sx={{ mt: 0.75, color: '#6b5840' }}>
                                 {displayName}同学
                             </Typography>
                         </Box>
 
-                        <Stack spacing={1.8} sx={{ p: 2.25 }}>
+                        <Stack spacing={1.65} sx={{ p: 2.25 }}>
                             <Box>
                                 <Typography variant="caption" sx={{ color: '#8a6b35', fontWeight: 700 }}>
-                                    本节课练了什么
+                                    本阶段成长关键词
                                 </Typography>
                                 <Stack direction="row" flexWrap="wrap" gap={0.75} sx={{ mt: 0.75 }}>
-                                    {courseTags.map((tag) => (
+                                    {[strongestAbility?.label, ...courseTags].filter(Boolean).slice(0, 6).map((tag) => (
                                         <Chip
                                             key={tag}
                                             label={tag}
@@ -498,21 +734,51 @@ const ScreenshotGrowthReportCard = ({
 
                             <Divider />
 
-                            <ScreenshotReportSection title="今天进步最明显的地方">
-                                {progressText}
-                            </ScreenshotReportSection>
+                            <Box>
+                                <Typography variant="caption" sx={{ color: '#8a6b35', fontWeight: 700 }}>
+                                    图 1 · 当前能力结构
+                                </Typography>
+                                <Stack spacing={0.9} sx={{ mt: 0.9 }}>
+                                    {abilityRows.map((item) => <AbilityBar key={item.label} item={item} />)}
+                                </Stack>
+                            </Box>
 
-                            <ScreenshotReportSection title="老师专业观察">
-                                {professionalObservation}
-                            </ScreenshotReportSection>
+                            <Divider />
 
-                            <ScreenshotReportSection title="下节课小目标">
-                                {nextGoal}
-                            </ScreenshotReportSection>
+                            <Box>
+                                <Typography variant="caption" sx={{ color: '#8a6b35', fontWeight: 700 }}>
+                                    图 2 · 训练内容构成
+                                </Typography>
+                                <Box sx={{ mt: 0.9 }}>
+                                    <TrainingCompositionVisual composition={composition} />
+                                </Box>
+                                <Typography variant="caption" sx={{ display: 'block', mt: 0.75, color: '#8a6b35' }}>
+                                    占比表示本节课记录中的训练内容构成，不代表能力高低。
+                                </Typography>
+                            </Box>
 
-                            <ScreenshotReportSection title="家长配合建议">
-                                {parentSupport}
-                            </ScreenshotReportSection>
+                            <Divider />
+
+                            <Box>
+                                <Typography variant="caption" sx={{ color: '#8a6b35', fontWeight: 700 }}>
+                                    图 3 · 软开总分趋势
+                                </Typography>
+                                <Box sx={{ mt: 0.9 }}>
+                                    <FlexibilityTrendVisual trend={flexibilityTrend} />
+                                </Box>
+                            </Box>
+
+                            <Box sx={{ p: 1.35, bgcolor: '#fbf7ef', borderRadius: 1, border: '1px solid #ecd9b8' }}>
+                                <Typography variant="caption" sx={{ color: '#8a6b35', fontWeight: 700 }}>
+                                    老师一句话观察
+                                </Typography>
+                                <Typography variant="body2" sx={{ mt: 0.45, lineHeight: 1.7, color: '#30281d' }}>
+                                    {progressText} 下一步重点：{nextGoal}
+                                </Typography>
+                                <Typography variant="caption" sx={{ display: 'block', mt: 0.7, color: '#7a684f' }}>
+                                    {professionalObservation}
+                                </Typography>
+                            </Box>
                         </Stack>
 
                         <Box sx={{ px: 2.25, py: 1.5, bgcolor: '#fbf7ef', borderTop: '1px solid #ecd9b8' }}>
@@ -664,9 +930,12 @@ const TrainingRecord = () => {
     const classID = typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass?._id : currentUser?.teachSclass;
     const schoolId = typeof currentUser?.school === "object" ? currentUser.school?._id : currentUser?.school;
     const selectedStudent = (danceClassStudents || []).find((student) => String(student._id) === String(studentId));
-    const recentRecords = (progressList || [])
-        .filter((record) => String(getRecordStudentId(record)) === String(studentId))
+    const studentRecords = (progressList || [])
+        .filter((record) => String(getRecordStudentId(record)) === String(studentId));
+    const recentRecords = studentRecords
         .slice(0, 3);
+    const visualRecords = studentRecords
+        .slice(0, 8);
     const behaviorRows = buildBehaviorRows(recentRecords);
     const studentName = selectedStudent?.name || "该学员";
     const parentFriendlySummary = buildParentSummary(studentName, recentRecords, behaviorRows);
@@ -1055,6 +1324,8 @@ const TrainingRecord = () => {
                                 selectedStudent={selectedStudent}
                                 growthFeedback={reportGrowthFeedback}
                                 selectedCourseItems={selectedCourseItems}
+                                scores={scores}
+                                visualRecords={visualRecords}
                                 teacherName={teacherName}
                                 organizationName={organizationName}
                             />
