@@ -179,3 +179,87 @@ Added 1 package. npm audit still reports existing vulnerabilities; no audit fix 
 ## Next Recommended Step
 
 Do browser/manual acceptance on desktop and phone before creating an accepted tag. Do not expand to miniapp, parent portal, cloud storage, or new chart libraries until classroom trial feedback proves the need.
+
+## Hotfix: Non-Destructive Test Teacher Seed
+
+Start commit:
+
+- `b1536ca feat: add phase 2 p1cb3 mobile trial enhancements`
+
+Added script:
+
+- `backend/scripts/seedTestTeachers.js`
+
+Purpose:
+
+- Add or update `teacher01 / Teacher123456`.
+- Add or update `teacher02 / Teacher123456`.
+- Do not clear, delete, or reset existing database records.
+
+Implementation notes:
+
+- The script connects through the existing backend `.env` `MONGO_URL`.
+- It uses the current teacher login field: `email`.
+- It uses the existing project password approach: `bcrypt.genSalt(10)` + `bcrypt.hash(...)`.
+- It reuses existing teacher context from `teacher@dance.com` for `school` and `teachSclass`.
+- It uses `findOneAndUpdate(..., upsert: true)` for `teacher01` and `teacher02`.
+
+Safety confirmations:
+
+- Destructive `backend/scripts/seed.js` executed: No.
+- Database cleared: No.
+- Students deleted: No.
+- Training records deleted: No.
+- Login system changed: No.
+- Auth changed: No.
+- Teacher schema changed: No.
+- Frontend changed: No.
+- Tag created: No.
+- Push executed: No.
+
+Verification:
+
+```bash
+cd backend
+node --check scripts/seedTestTeachers.js
+node scripts/seedTestTeachers.js
+```
+
+Result:
+
+```text
+Passed.
+Connected to MongoDB.
+Using teacher context from existing teacher teacher@dance.com.
+Upserted teacher01.
+Upserted teacher02.
+Test teacher records present: 2/2.
+Disconnected from MongoDB.
+```
+
+Login API verification:
+
+```bash
+POST http://localhost:5001/TeacherLogin
+```
+
+Result:
+
+```text
+teacher01 / Teacher123456: Passed. Response role is Teacher and token is present.
+teacher02 / Teacher123456: Passed. Response role is Teacher and token is present.
+```
+
+Manual acceptance steps:
+
+- [ ] Log in with `teacher01 / Teacher123456`.
+- [ ] Log in with `teacher02 / Teacher123456`.
+- [ ] Open `http://192.168.31.86:3000` from a phone browser.
+- [ ] Enter the training record page.
+- [ ] Record student name, class name, and course time.
+- [ ] Select classroom content and set five-dimension scores.
+- [ ] Submit a training record.
+- [ ] Check the parent text report.
+- [ ] Check the visual growth report card.
+- [ ] Tap `保存成长图片`.
+- [ ] Confirm the PNG is clear, not misaligned, does not include the save button, and has no `undefined`, `null`, `NaN`, or `[object Object]`.
