@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
     CssBaseline,
     Box,
@@ -7,6 +7,8 @@ import {
     Typography,
     Divider,
     IconButton,
+    useMediaQuery,
+    useTheme,
 } from '@mui/material';
 import MenuIcon from '@mui/icons-material/Menu';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
@@ -27,24 +29,32 @@ import TrainingRecord from './TrainingRecord';
 
 const TeacherDashboard = () => {
     const [open, setOpen] = useState(true);
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
     const toggleDrawer = () => {
         setOpen(!open);
     };
+
+    useEffect(() => {
+        if (isMobile) {
+            setOpen(false);
+        }
+    }, [isMobile]);
 
     return (
         <>
             <Box sx={{ display: 'flex' }}>
                 <CssBaseline />
-                <AppBar open={open} position='absolute'>
-                    <Toolbar sx={{ pr: '24px' }}>
+                <AppBar open={!isMobile && open} position='absolute'>
+                    <Toolbar sx={{ pr: { xs: 1, sm: '24px' } }}>
                         <IconButton
                             edge="start"
                             color="inherit"
                             aria-label="open drawer"
                             onClick={toggleDrawer}
                             sx={{
-                                marginRight: '36px',
-                                ...(open && { display: 'none' }),
+                                marginRight: { xs: 1, sm: '36px' },
+                                ...(!isMobile && open && { display: 'none' }),
                             }}
                         >
                             <MenuIcon />
@@ -54,14 +64,20 @@ const TeacherDashboard = () => {
                             variant="h6"
                             color="inherit"
                             noWrap
-                            sx={{ flexGrow: 1 }}
+                            sx={{ flexGrow: 1, fontSize: { xs: '1rem', sm: '1.25rem' } }}
                         >
                             Teacher Dashboard
                         </Typography>
                         <AccountMenu />
                     </Toolbar>
                 </AppBar>
-                <Drawer variant="permanent" open={open} sx={open ? styles.drawerStyled : styles.hideDrawer}>
+                <Drawer
+                    variant={isMobile ? "temporary" : "permanent"}
+                    open={open}
+                    onClose={toggleDrawer}
+                    ModalProps={{ keepMounted: true }}
+                    sx={open ? styles.drawerStyled : styles.hideDrawer}
+                >
                     <Toolbar sx={styles.toolBarStyled}>
                         <IconButton onClick={toggleDrawer}>
                             <ChevronLeftIcon />
@@ -108,6 +124,9 @@ const styles = {
         flexGrow: 1,
         height: '100vh',
         overflow: 'auto',
+        width: { xs: '100%', sm: 'auto' },
+        minWidth: 0,
+        px: { xs: 1, sm: 0 },
     },
     toolBarStyled: {
         display: 'flex',
@@ -116,7 +135,10 @@ const styles = {
         px: [1],
     },
     drawerStyled: {
-        display: "flex"
+        display: "flex",
+        '& .MuiDrawer-paper': {
+            position: { xs: 'fixed', sm: 'relative' },
+        },
     },
     hideDrawer: {
         display: 'flex',

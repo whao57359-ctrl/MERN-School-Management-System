@@ -132,8 +132,8 @@ router.delete("/SubjectsClass/:id", deleteSubjectsByClass)
 // DanceClass
 router.post('/DanceClassCreate', requireRole("Admin"), danceClassCreate);
 router.get('/DanceClassList/:id', danceClassList);
-router.get('/DanceClass/:id', getDanceClassDetail);
 router.get('/DanceClass/Students/:id', getDanceClassStudents);
+router.get('/DanceClass/:id', getDanceClassDetail);
 router.delete('/DanceClass/:id', requireRole("Admin"), deleteDanceClass);
 
 // SkillCategory

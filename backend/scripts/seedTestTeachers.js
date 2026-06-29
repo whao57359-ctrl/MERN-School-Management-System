@@ -8,11 +8,13 @@ const bcrypt = require('bcrypt');
 require('../models/adminSchema');
 require('../models/danceClassSchema');
 require('../models/sclassSchema');
+require('../models/subjectSchema');
 require('../models/teacherSchema');
 
 const Admin = mongoose.model('admin');
 const DanceClass = mongoose.model('danceClass');
 const Sclass = mongoose.model('sclass');
+const Subject = mongoose.model('subject');
 const Teacher = mongoose.model('teacher');
 
 const TEST_TEACHERS = [
@@ -21,11 +23,12 @@ const TEST_TEACHERS = [
 ];
 
 const getTeacherContext = async () => {
-  const referenceTeacher = await Teacher.findOne({ school: { $exists: true }, teachSclass: { $exists: true } });
+  const referenceTeacher = await Teacher.findOne({ school: { $exists: true }, teachSclass: { $exists: true } }).populate('teachSubject', 'subName sessions');
   if (referenceTeacher) {
     return {
       school: referenceTeacher.school,
       teachSclass: referenceTeacher.teachSclass,
+      teachSubject: referenceTeacher.teachSubject?._id || referenceTeacher.teachSubject || null,
       source: `existing teacher ${referenceTeacher.email}`,
     };
   }
@@ -42,8 +45,39 @@ const getTeacherContext = async () => {
   return {
     school: admin._id,
     teachSclass,
+    teachSubject: null,
     source: danceClass ? 'first danceClass' : 'first legacy sclass',
   };
+};
+
+const ensureTrialSubject = async (context) => {
+  if (context.teachSubject) {
+    return context.teachSubject;
+  }
+
+  const legacyClass = await Sclass.findOne({ school: context.school });
+  if (!legacyClass?._id) {
+    throw new Error('Cannot create trial subject: missing legacy class context.');
+  }
+
+  const subject = await Subject.findOneAndUpdate(
+    {
+      subName: '少儿拉丁课堂试用',
+      sclassName: legacyClass._id,
+      school: context.school,
+    },
+    {
+      subName: '少儿拉丁课堂试用',
+      subCode: 'LATIN_TRIAL',
+      sessions: '24',
+      sclassName: legacyClass._id,
+      school: context.school,
+    },
+    { new: true, upsert: true, setDefaultsOnInsert: true }
+  );
+
+  console.log(`Using trial subject: ${subject.subName} (${subject._id})`);
+  return subject._id;
 };
 
 const upsertTestTeacher = async ({ name, email, password }, context) => {
@@ -59,6 +93,7 @@ const upsertTestTeacher = async ({ name, email, password }, context) => {
       role: 'Teacher',
       school: context.school,
       teachSclass: context.teachSclass,
+      teachSubject: context.teachSubject,
     },
     { new: true, upsert: true, setDefaultsOnInsert: true }
   ).select('name email role school teachSclass');
@@ -74,6 +109,7 @@ const main = async () => {
 
   const context = await getTeacherContext();
   console.log(`Using teacher context from: ${context.source}`);
+  context.teachSubject = await ensureTrialSubject(context);
 
   for (const account of TEST_TEACHERS) {
     const teacher = await upsertTestTeacher(account, context);

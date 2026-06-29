@@ -3,7 +3,7 @@ import * as React from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom'
 import { getDanceClassStudents } from "../../redux/danceClassRelated/danceClassHandle";
-import { Paper, Box, Typography, ButtonGroup, Button, Popper, Grow, ClickAwayListener, MenuList, MenuItem } from '@mui/material';
+import { Alert, Paper, Box, Typography, ButtonGroup, Button, Popper, Grow, ClickAwayListener, MenuList, MenuItem, CircularProgress, Stack } from '@mui/material';
 import { BlackButton, BlueButton} from "../../components/buttonStyles";
 import TableTemplate from "../../components/TableTemplate";
 import { KeyboardArrowDown, KeyboardArrowUp } from "@mui/icons-material";
@@ -60,10 +60,16 @@ const TeacherClassDetails = () => {
             }
         };
 
-        const handleAttendance = () => {
+    const handleAttendance = () => {
+            if (!subjectID) {
+                return;
+            }
             navigate(`/Teacher/class/student/attendance/${row.id}/${subjectID}`)
         }
         const handleMarks = () => {
+            if (!subjectID) {
+                return;
+            }
             navigate(`/Teacher/class/student/marks/${row.id}/${subjectID}`)
         };
 
@@ -84,7 +90,7 @@ const TeacherClassDetails = () => {
             setOpen(false);
         };
         return (
-            <>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ xs: "stretch", sm: "center" }}>
                 <BlueButton
                     variant="contained"
                     onClick={() =>
@@ -94,8 +100,8 @@ const TeacherClassDetails = () => {
                     View
                 </BlueButton>
                 <React.Fragment>
-                    <ButtonGroup variant="contained" ref={anchorRef} aria-label="split button">
-                        <Button onClick={handleClick}>{options[selectedIndex]}</Button>
+                    <ButtonGroup variant="contained" ref={anchorRef} aria-label="split button" fullWidth>
+                        <Button onClick={handleClick} disabled={!subjectID}>{options[selectedIndex]}</Button>
                         <BlackButton
                             size="small"
                             aria-controls={open ? 'split-button-menu' : undefined}
@@ -145,35 +151,55 @@ const TeacherClassDetails = () => {
                         )}
                     </Popper>
                 </React.Fragment>
-            </>
+            </Stack>
         );
     };
 
     return (
-        <>
+        <Box sx={{ width: '100%', maxWidth: '100%', p: { xs: 1, sm: 3 } }}>
             {loading ? (
-                <div>Loading...</div>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 3 }}>
+                    <CircularProgress size={22} />
+                    <Typography variant="body2">Loading class students...</Typography>
+                </Box>
             ) : (
-                <>
-                    <Typography variant="h4" align="center" gutterBottom>
+                <Stack spacing={2}>
+                    <Typography variant="h4" align="center" gutterBottom sx={{ fontSize: { xs: '1.5rem', sm: '2.125rem' } }}>
                         Class Details
                     </Typography>
-                    <Paper sx={{ width: '100%', overflow: 'hidden' }}>
-                        <Typography variant="h5" gutterBottom>
+                    {!classID && (
+                        <Alert severity="warning">
+                            当前老师账号没有分配班级，请先补齐老师班级信息。
+                        </Alert>
+                    )}
+                    {error && (
+                        <Alert severity="error">
+                            班级数据加载失败：{String(error)}
+                        </Alert>
+                    )}
+                    {!subjectID && (
+                        <Alert severity="warning">
+                            当前老师账号没有配置科目，暂时不能使用 Take Attendance / Provide Marks。
+                        </Alert>
+                    )}
+                    <Paper sx={{ width: '100%', overflowX: 'auto', p: { xs: 1.5, sm: 2 } }}>
+                        <Typography variant="h5" gutterBottom sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' } }}>
                             Students List:
                         </Typography>
 
                         {Array.isArray(danceClassStudents) && danceClassStudents.length > 0 ? (
-                            <TableTemplate buttonHaver={StudentsButtonHaver} columns={studentColumns} rows={studentRows} />
+                            <Box sx={{ minWidth: { xs: 560, sm: 'auto' } }}>
+                                <TableTemplate buttonHaver={StudentsButtonHaver} columns={studentColumns} rows={studentRows} />
+                            </Box>
                         ) : (
-                            <Box sx={{ display: 'flex', justifyContent: 'flex-end', marginTop: '16px' }}>
+                            <Box sx={{ display: 'flex', justifyContent: { xs: 'flex-start', sm: 'flex-end' }, marginTop: '16px' }}>
                                 No Students Found
                             </Box>
                         )}
                     </Paper>
-                </>
+                </Stack>
             )}
-        </>
+        </Box>
     );
 };
 

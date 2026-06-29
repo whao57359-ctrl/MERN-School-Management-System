@@ -263,3 +263,111 @@ Manual acceptance steps:
 - [ ] Check the visual growth report card.
 - [ ] Tap `保存成长图片`.
 - [ ] Confirm the PNG is clear, not misaligned, does not include the save button, and has no `undefined`, `null`, `NaN`, or `[object Object]`.
+
+## Hotfix-2: Teacher Mobile Class View and Loading Fix
+
+Start commit:
+
+- `0ba8de8 fix: add non destructive test teacher seed`
+
+Problems fixed:
+
+1. Teacher dashboard on phone was unusable because the permanent drawer squeezed the main content.
+2. Teacher class student list could get stuck or fail because `/DanceClass/Students/:id` was matched by `/DanceClass/:id`.
+3. `teacher01` and `teacher02` had no `teachSubject`, so attendance/marks routes could receive `undefined` as the subject id.
+
+Modified files:
+
+- `backend/routes/route.js`
+- `backend/scripts/seedTestTeachers.js`
+- `frontend/src/pages/teacher/TeacherDashboard.js`
+- `frontend/src/pages/teacher/TeacherClassDetails.js`
+- `PHASE2_P1CB3_MANUAL_ACCEPTANCE.md`
+
+Mobile layout fix:
+
+- Teacher dashboard now uses a temporary drawer on small screens.
+- The app bar no longer reserves drawer width on mobile.
+- Main content gets full mobile viewport width with `minWidth: 0`.
+- Class Details title is smaller on mobile.
+- Student table is wrapped in horizontal scroll for narrow screens.
+- Row action buttons stack vertically on mobile.
+
+View loading fix:
+
+- Real cause: backend route order placed `/DanceClass/:id` before `/DanceClass/Students/:id`, so `GET /DanceClass/Students/<classId>` was incorrectly parsed as class detail id `Students`.
+- Fix: `/DanceClass/Students/:id` now appears before `/DanceClass/:id`.
+- Verification: `GET /DanceClass/Students/:classId` returned an array with 2 students and no CastError.
+
+Take attendance loading fix:
+
+- Real cause: test teachers had no `teachSubject`, so teacher pages could navigate with `subjectID=undefined`.
+- Fix: `seedTestTeachers.js` now non-destructively upserts a local trial subject and assigns it to `teacher01` and `teacher02`.
+- Class page now disables attendance/marks actions and shows a warning when a teacher account has no subject, instead of navigating into a broken state.
+
+Safety confirmations:
+
+- Destructive `backend/scripts/seed.js` executed: No.
+- Database cleared: No.
+- Students deleted: No.
+- Training records deleted: No.
+- Frontend PNG save logic changed: No.
+- TrainingRecord / growth report logic changed: No.
+- Tag created: No.
+- Push executed: No.
+
+Verification:
+
+```bash
+node --check backend/routes/route.js && node --check backend/scripts/seedTestTeachers.js
+cd backend && node scripts/seedTestTeachers.js
+```
+
+Result:
+
+```text
+Passed.
+Connected to MongoDB.
+Using teacher context from existing teacher teacher@dance.com.
+Using trial subject: 少儿拉丁课堂试用.
+Upserted teacher01.
+Upserted teacher02.
+Test teacher records present: 2/2.
+Disconnected from MongoDB.
+```
+
+API verification:
+
+```text
+POST /TeacherLogin teacher01: Passed. teachSubject returned.
+POST /TeacherLogin teacher02: Passed. teachSubject returned.
+GET /DanceClass/Students/:classId: Passed. Returned 2 students.
+```
+
+Frontend build:
+
+```bash
+cd frontend
+npm run build
+```
+
+Result:
+
+```text
+Passed. react-scripts build compiled successfully.
+
+Note: build output included the existing Browserslist caniuse-lite outdated warning.
+```
+
+Manual acceptance steps:
+
+- [ ] Phone: open `http://192.168.31.86:3000`.
+- [ ] Log in with `teacher01 / Teacher123456`.
+- [ ] Confirm the teacher dashboard is not squeezed by the drawer.
+- [ ] Open Class.
+- [ ] Confirm Students List shows students and can scroll on narrow screen.
+- [ ] Tap View and confirm it does not stay on permanent loading.
+- [ ] Tap Take Attendance and confirm it opens the attendance form.
+- [ ] Repeat with `teacher02 / Teacher123456`.
+- [ ] Open Training Record and confirm student name / class name / course time still work.
+- [ ] Save growth image and confirm PNG output still works.
