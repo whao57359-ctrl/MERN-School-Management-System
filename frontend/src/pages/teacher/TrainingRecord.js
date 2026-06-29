@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Box, Button, Chip, CircularProgress, Divider, MenuItem, Paper, Snackbar, Stack, TextField, Typography } from "@mui/material";
+import ReactDOM from "react-dom";
+import { Alert, Box, Button, Chip, CircularProgress, Divider, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { createProgress, getProgressByStudent } from '../../redux/studentProgressRelated/studentProgressHandle';
@@ -150,6 +151,12 @@ const sanitizeFilenamePart = (value, fallback) => {
         .replace(/[\\/:*?"<>|#%{}$!'@+`=]/g, "")
         .replace(/\s+/g, "");
     return clean || fallback;
+};
+
+const dataUrlToFile = async (dataUrl, filename) => {
+    const response = await fetch(dataUrl);
+    const blob = await response.blob();
+    return new File([blob], filename, { type: blob.type || "image/png" });
 };
 
 const copyTextToClipboard = async (text) => {
@@ -704,14 +711,18 @@ const FIVE_DIMENSION_GROWTH_FIELDS = [
 const buildFiveDimensionGrowthTrend = (records = []) => {
     const orderedRecords = records
         .filter((record) => record?.scores)
-        .slice(0, 5)
-        .reverse();
+        .slice()
+        .sort((a, b) => getRecordTimestamp(a) - getRecordTimestamp(b));
+    const dates = orderedRecords.map((record) => formatRecordDate(record.date || record.courseTime).slice(5));
+    const dateLabels = dates.length > 5 && dates.length > 0
+        ? [dates[0], dates[dates.length - 1]]
+        : dates;
 
     const series = FIVE_DIMENSION_GROWTH_FIELDS.map((field) => ({
         ...field,
         values: orderedRecords
             .map((record, recordIndex) => ({
-                date: formatRecordDate(record.date).slice(5),
+                date: formatRecordDate(record.date || record.courseTime).slice(5),
                 recordIndex,
                 value: Number.isFinite(Number(record?.scores?.[field.key])) ? clampScore(record.scores[field.key]) : null,
             }))
@@ -720,7 +731,10 @@ const buildFiveDimensionGrowthTrend = (records = []) => {
 
     return {
         series,
-        dates: orderedRecords.map((record) => formatRecordDate(record.date).slice(5)),
+        dates,
+        dateLabels,
+        showAllDates: dates.length <= 5,
+        recordCount: orderedRecords.length,
     };
 };
 
@@ -764,6 +778,109 @@ const OutputRow = ({ label, children }) => (
     </Box>
 );
 
+const NOTICE_STYLES = {
+    success: { background: "#1f7a4d", border: "#155f3a" },
+    error: { background: "#b3261e", border: "#8f1d17" },
+    warning: { background: "#9a5b00", border: "#7a4700" },
+    info: { background: "#24518f", border: "#183b69" },
+};
+
+const GlobalMobileNotice = ({ notice, onClose }) => {
+    if (!notice.open || typeof document === "undefined") return null;
+    const style = NOTICE_STYLES[notice.severity] || NOTICE_STYLES.info;
+
+    return ReactDOM.createPortal(
+        <Box
+            sx={{
+                position: "fixed",
+                top: 12,
+                left: 12,
+                right: 12,
+                zIndex: 2147483647,
+                pointerEvents: "none",
+                display: "flex",
+                justifyContent: "center",
+            }}
+        >
+            <Box
+                role="status"
+                sx={{
+                    width: "100%",
+                    maxWidth: 520,
+                    p: 1.25,
+                    borderRadius: 1,
+                    color: "white",
+                    bgcolor: style.background,
+                    border: `1px solid ${style.border}`,
+                    boxShadow: "0 12px 32px rgba(0,0,0,0.32)",
+                    pointerEvents: "auto",
+                    display: "flex",
+                    gap: 1,
+                    alignItems: "flex-start",
+                    justifyContent: "space-between",
+                }}
+            >
+                <Typography variant="body2" sx={{ fontWeight: 700, lineHeight: 1.6 }}>
+                    {notice.message}
+                </Typography>
+                <Button
+                    type="button"
+                    size="small"
+                    onClick={onClose}
+                    sx={{ minWidth: 0, color: "white", borderColor: "rgba(255,255,255,0.7)", p: 0.25 }}
+                >
+                    关闭
+                </Button>
+            </Box>
+        </Box>,
+        document.body
+    );
+};
+
+const GrowthImagePreview = ({ dataUrl, onClose }) => {
+    if (!dataUrl || typeof document === "undefined") return null;
+
+    return ReactDOM.createPortal(
+        <Box
+            sx={{
+                position: "fixed",
+                inset: 0,
+                zIndex: 2147483646,
+                bgcolor: "rgba(19, 16, 12, 0.86)",
+                p: { xs: 1.5, sm: 3 },
+                display: "flex",
+                flexDirection: "column",
+                gap: 1.25,
+            }}
+        >
+            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1 }}>
+                <Typography variant="body2" sx={{ color: "white", fontWeight: 700 }}>
+                    长按图片可保存，或使用浏览器分享菜单
+                </Typography>
+                <Button type="button" variant="contained" size="small" onClick={onClose}>
+                    关闭
+                </Button>
+            </Box>
+            <Box sx={{ flex: 1, overflow: "auto", display: "flex", justifyContent: "center", alignItems: "flex-start" }}>
+                <Box
+                    component="img"
+                    src={dataUrl}
+                    alt="成长报告预览"
+                    sx={{
+                        width: "100%",
+                        maxWidth: 430,
+                        height: "auto",
+                        bgcolor: "#fffaf0",
+                        borderRadius: 1,
+                        boxShadow: "0 14px 40px rgba(0,0,0,0.42)",
+                    }}
+                />
+            </Box>
+        </Box>,
+        document.body
+    );
+};
+
 const QuickButtonGroup = ({ options, selectedValues, onToggle }) => {
     const selectedList = Array.isArray(selectedValues) ? selectedValues : [selectedValues].filter(Boolean);
 
@@ -773,6 +890,7 @@ const QuickButtonGroup = ({ options, selectedValues, onToggle }) => {
                 const selected = selectedList.includes(option);
                 return (
                     <Button
+                        type="button"
                         key={option}
                         variant={selected ? "contained" : "outlined"}
                         size="small"
@@ -812,10 +930,11 @@ const ScoreButtonControl = ({ label, value, onChange }) => {
                     </Typography>
                 </Box>
                 <Stack direction="row" flexWrap="wrap" gap={1} sx={wrapRowSx}>
-                    <Button variant="outlined" size="small" onClick={() => adjust(-5)} sx={touchButtonSx}>-5</Button>
-                    <Button variant="outlined" size="small" onClick={() => adjust(5)} sx={touchButtonSx}>+5</Button>
+                    <Button type="button" variant="outlined" size="small" onClick={() => adjust(-5)} sx={touchButtonSx}>-5</Button>
+                    <Button type="button" variant="outlined" size="small" onClick={() => adjust(5)} sx={touchButtonSx}>+5</Button>
                     {[40, 60, 80, 100].map((preset) => (
                         <Button
+                            type="button"
                             key={preset}
                             variant={score === preset ? "contained" : "outlined"}
                             size="small"
@@ -933,7 +1052,7 @@ const FiveDimensionGrowthVisual = ({ growthTrend }) => {
             <Box sx={{ border: '1px solid #ecd9b8', borderRadius: 1, bgcolor: '#fffdf8', overflow: 'hidden', p: 1 }}>
                 <Stack spacing={0.85}>
                     {growthTrend.series.map((line) => {
-                        const points = buildTrackPoints(line.values, growthTrend.dates.length);
+                        const points = buildTrackPoints(line.values, growthTrend.recordCount);
                         return (
                             <Box key={line.key} sx={{ display: 'grid', gridTemplateColumns: '70px 1fr', gap: 0.75, alignItems: 'center' }}>
                                 <Typography variant="caption" sx={{ color: '#3c3327', fontWeight: 700 }}>
@@ -944,7 +1063,9 @@ const FiveDimensionGrowthVisual = ({ growthTrend }) => {
                                     <polyline points={points} fill="none" stroke={line.color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
                                     {line.values.map((item, index) => {
                                         const [x, y] = points.split(" ")[index].split(",");
-                                        return <circle key={`${line.key}-${item.date}-${index}`} cx={x} cy={y} r="4" fill={line.color} stroke="#fffdf8" strokeWidth="2" />;
+                                        return growthTrend.recordCount <= 12
+                                            ? <circle key={`${line.key}-${item.date}-${index}`} cx={x} cy={y} r="4" fill={line.color} stroke="#fffdf8" strokeWidth="2" />
+                                            : null;
                                     })}
                                 </svg>
                             </Box>
@@ -955,7 +1076,7 @@ const FiveDimensionGrowthVisual = ({ growthTrend }) => {
             <Box sx={{ display: 'grid', gridTemplateColumns: '70px 1fr', gap: 0.75, mt: 0.6 }}>
                 <Typography variant="caption" sx={{ color: '#8a6b35' }}>日期</Typography>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 0.5 }}>
-                    {growthTrend.dates.map((date, index) => (
+                    {growthTrend.dateLabels.map((date, index) => (
                         <Typography key={`${date}-${index}`} variant="caption" sx={{ color: '#8a6b35', fontSize: 10 }}>
                             {date}
                         </Typography>
@@ -1135,7 +1256,7 @@ const GrowthReportPreview = ({
                     </Box>
                     <Stack direction="row" gap={1} flexWrap="wrap" sx={wrapRowSx}>
                         <Chip label="内部测试 V1.0-C" size="small" sx={{ ...chipWrapSx, bgcolor: '#edf7f1', color: '#2f5f4d' }} />
-                        <Button variant="outlined" size="small" onClick={onCopyReport} disabled={!selectedStudent} sx={touchButtonSx}>
+                        <Button type="button" variant="outlined" size="small" onClick={onCopyReport} disabled={!selectedStudent} sx={touchButtonSx}>
                             复制微信文字
                         </Button>
                     </Stack>
@@ -1214,6 +1335,7 @@ const TrainingRecord = () => {
     const [courseContinuationMessage, setCourseContinuationMessage] = useState("");
     const [continuationAttemptKey, setContinuationAttemptKey] = useState("");
     const [savingImage, setSavingImage] = useState(false);
+    const [previewImageUrl, setPreviewImageUrl] = useState("");
     const [notice, setNotice] = useState({ open: false, message: "", severity: "info" });
 
     const classID = typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass?._id : currentUser?.teachSclass;
@@ -1226,8 +1348,7 @@ const TrainingRecord = () => {
     ), [progressList, studentId]);
     const recentRecords = studentRecords
         .slice(0, 3);
-    const visualRecords = studentRecords
-        .slice(0, 8);
+    const visualRecords = studentRecords;
     const behaviorRows = buildBehaviorRows(recentRecords);
     const studentName = cleanCardText(classroomInfo.studentName, selectedStudent?.name || "该学员");
     const reportMeta = {
@@ -1263,6 +1384,14 @@ const TrainingRecord = () => {
     const showNotice = useCallback((message, severity = "info") => {
         setNotice({ open: true, message, severity });
     }, []);
+
+    useEffect(() => {
+        if (!notice.open) return undefined;
+        const timer = window.setTimeout(() => {
+            setNotice(prev => ({ ...prev, open: false }));
+        }, 4200);
+        return () => window.clearTimeout(timer);
+    }, [notice.open, notice.message]);
 
     useEffect(() => {
         if (classID) {
@@ -1350,6 +1479,28 @@ const TrainingRecord = () => {
         });
     };
 
+    const getGrowthImageFilename = () => {
+        const datePart = sanitizeFilenamePart(formatRecordDate(reportMeta.courseTime), "未填写日期");
+        return `成长报告-${sanitizeFilenamePart(reportMeta.studentName, "学生")}-${sanitizeFilenamePart(reportMeta.className, "班级")}-${datePart}.png`;
+    };
+
+    const generateGrowthImageDataUrl = async () => {
+        if (!selectedStudent) {
+            showNotice("请先选择学员", "warning");
+            return "";
+        }
+        if (!reportCardRef.current) {
+            showNotice("成长报告卡片还没有生成，暂时无法保存图片", "warning");
+            return "";
+        }
+
+        return toPng(reportCardRef.current, {
+            cacheBust: true,
+            pixelRatio: 2,
+            backgroundColor: "#fffaf0",
+        });
+    };
+
     const copyGrowthReport = async () => {
         if (!selectedStudent) {
             showNotice("请先选择学员", "warning");
@@ -1364,29 +1515,60 @@ const TrainingRecord = () => {
         }
     };
 
-    const saveGrowthImage = async () => {
-        if (!selectedStudent) {
-            showNotice("请先选择学员", "warning");
-            return;
-        }
-        if (!reportCardRef.current) {
-            showNotice("成长报告卡片还没有生成，暂时无法保存图片", "warning");
-            return;
-        }
-
+    const previewGrowthImage = async () => {
         setSavingImage(true);
         try {
-            const dataUrl = await toPng(reportCardRef.current, {
-                cacheBust: true,
-                pixelRatio: 2,
-                backgroundColor: "#fffaf0",
-            });
+            const dataUrl = await generateGrowthImageDataUrl();
+            if (!dataUrl) return;
+            setPreviewImageUrl(dataUrl);
+            showNotice("图片已生成，可长按预览图保存", "success");
+        } catch (err) {
+            showNotice("图片生成失败，请稍后重试或使用系统截图", "error");
+        } finally {
+            setSavingImage(false);
+        }
+    };
+
+    const saveGrowthImage = async () => {
+        setSavingImage(true);
+        try {
+            const dataUrl = await generateGrowthImageDataUrl();
+            if (!dataUrl) return;
+
+            const filename = getGrowthImageFilename();
+            const file = await dataUrlToFile(dataUrl, filename);
+            let canShareFile = false;
+            try {
+                canShareFile = Boolean(navigator.share && navigator.canShare?.({ files: [file] }));
+            } catch (shareCheckError) {
+                canShareFile = false;
+            }
+
+            if (canShareFile) {
+                try {
+                    await navigator.share({
+                        files: [file],
+                        title: "成长报告",
+                        text: "成长报告图片已生成，可在系统分享菜单中保存或发送。",
+                    });
+                    showNotice("已打开系统分享，请在分享菜单中保存图片", "success");
+                    return;
+                } catch (shareError) {
+                    if (shareError?.name === "AbortError") {
+                        showNotice("已取消分享，可使用显示图片后长按保存", "info");
+                        return;
+                    }
+                }
+            }
+
             const link = document.createElement("a");
-            const datePart = sanitizeFilenamePart(formatRecordDate(reportMeta.courseTime), "未填写日期");
-            link.download = `成长报告-${sanitizeFilenamePart(reportMeta.studentName, "学生")}-${sanitizeFilenamePart(reportMeta.className, "班级")}-${datePart}.png`;
+            link.download = filename;
             link.href = dataUrl;
+            document.body.appendChild(link);
             link.click();
-            showNotice("成长图片已生成，请在浏览器下载记录中查看", "success");
+            document.body.removeChild(link);
+            setPreviewImageUrl(dataUrl);
+            showNotice("图片已生成下载；如未进入相册，请长按预览图保存", "success");
         } catch (err) {
             showNotice("图片生成失败，请稍后重试或使用系统截图", "error");
         } finally {
@@ -1444,16 +1626,6 @@ const TrainingRecord = () => {
                                 </MenuItem>
                             ))}
                         </TextField>
-                        <Box sx={{ p: 1.25, borderRadius: 1, bgcolor: '#fffdf8', border: '1px solid #eadbbd' }}>
-                            <Typography variant="caption" sx={{ color: '#8a6b35', fontWeight: 700 }}>
-                                当前录入对象
-                            </Typography>
-                            <Typography variant="body2" sx={{ mt: 0.35 }}>
-                                {selectedStudent
-                                    ? `${reportMeta.className}（${formatCourseTime(reportMeta.courseTime)}）- ${reportMeta.studentName}`
-                                    : "请选择学员"}
-                            </Typography>
-                        </Box>
                         <TextField label="出勤" select value={attendance}
                             onChange={(e) => setAttendance(e.target.value)} required>
                             {[{ k: 'present', v: '出勤' }, { k: 'absent', v: '缺课' },
@@ -1481,6 +1653,7 @@ const TrainingRecord = () => {
                                     <Typography variant="subtitle2" sx={{ mb: 1, color: '#24518f' }}>类型</Typography>
                                     <Stack direction="row" flexWrap="wrap" gap={1} sx={wrapRowSx}>
                                         <Button
+                                            type="button"
                                             variant={courseBranch === "latin" ? "contained" : "outlined"}
                                             size="small"
                                             onClick={() => handleCourseBranchChange("latin")}
@@ -1489,6 +1662,7 @@ const TrainingRecord = () => {
                                             拉丁
                                         </Button>
                                         <Button
+                                            type="button"
                                             variant={courseBranch === "foundation" ? "contained" : "outlined"}
                                             size="small"
                                             onClick={() => handleCourseBranchChange("foundation")}
@@ -1497,6 +1671,7 @@ const TrainingRecord = () => {
                                             舞蹈基础
                                         </Button>
                                         <Button
+                                            type="button"
                                             variant={courseBranch === "physical" ? "contained" : "outlined"}
                                             size="small"
                                             onClick={() => handleCourseBranchChange("physical")}
@@ -1512,6 +1687,7 @@ const TrainingRecord = () => {
                                         <Stack direction="row" flexWrap="wrap" gap={1} sx={{ mb: 1, ...wrapRowSx }}>
                                             {LATIN_DANCES.map((dance) => (
                                                 <Button
+                                                    type="button"
                                                     key={dance}
                                                     variant={courseDance === dance ? "contained" : "outlined"}
                                                     size="small"
@@ -1526,6 +1702,7 @@ const TrainingRecord = () => {
                                     <Stack direction="row" flexWrap="wrap" gap={1} sx={wrapRowSx}>
                                         {getCourseCategories(courseBranch).map((category) => (
                                             <Button
+                                                type="button"
                                                 key={category}
                                                 variant={courseCategory === category ? "contained" : "outlined"}
                                                 size="small"
@@ -1544,6 +1721,7 @@ const TrainingRecord = () => {
                                             const selected = selectedCourseItems.some((selectedItem) => selectedItem.id === item.id);
                                             return (
                                                 <Button
+                                                    type="button"
                                                     key={item.id}
                                                     variant={selected ? "contained" : "outlined"}
                                                     size="small"
@@ -1650,42 +1828,40 @@ const TrainingRecord = () => {
                                     exportRef={reportCardRef}
                                 />
                                 <Button
+                                    type="button"
+                                    variant="outlined"
+                                    onClick={previewGrowthImage}
+                                    disabled={savingImage}
+                                    sx={[touchButtonSx, { alignSelf: { xs: 'stretch', sm: 'flex-start' } }]}
+                                >
+                                    {savingImage ? <CircularProgress size={20} color="inherit" /> : "显示成长图片"}
+                                </Button>
+                                <Button
+                                    type="button"
                                     variant="contained"
                                     onClick={saveGrowthImage}
                                     disabled={savingImage}
                                     sx={[touchButtonSx, { alignSelf: { xs: 'stretch', sm: 'flex-start' } }]}
                                 >
-                                    {savingImage ? <CircularProgress size={20} color="inherit" /> : "保存成长图片"}
+                                    {savingImage ? <CircularProgress size={20} color="inherit" /> : "保存/分享图片"}
                                 </Button>
                             </Stack>
                         )}
                         <BlueButton fullWidth size="large" variant="contained" type="submit" disabled={loading}>
                             {loading ? <CircularProgress size={24} color="inherit" /> : "提交记录"}
                         </BlueButton>
-                        <Button variant="outlined" onClick={() => navigate(-1)} sx={touchButtonSx}>返回</Button>
+                        <Button type="button" variant="outlined" onClick={() => navigate(-1)} sx={touchButtonSx}>返回</Button>
                     </Stack>
                 </form>
             </StyledBox>
-            <Snackbar
-                open={notice.open}
-                autoHideDuration={3600}
+            <GlobalMobileNotice
+                notice={notice}
                 onClose={() => setNotice(prev => ({ ...prev, open: false }))}
-                anchorOrigin={{ vertical: "top", horizontal: "center" }}
-                sx={{
-                    zIndex: 20000,
-                    top: { xs: 12, sm: 24 },
-                    width: { xs: 'calc(100% - 16px)', sm: 'auto' },
-                }}
-            >
-                <Alert
-                    onClose={() => setNotice(prev => ({ ...prev, open: false }))}
-                    severity={notice.severity}
-                    variant="filled"
-                    sx={{ width: "100%", boxShadow: '0 8px 24px rgba(0,0,0,0.24)' }}
-                >
-                    {notice.message}
-                </Alert>
-            </Snackbar>
+            />
+            <GrowthImagePreview
+                dataUrl={previewImageUrl}
+                onClose={() => setPreviewImageUrl("")}
+            />
         </StyledContainer>
     );
 };

@@ -163,7 +163,7 @@ Hotfix-1 still does not handle:
 ## Hotfix-1 Manual Acceptance Addendum
 
 - [ ] Confirm `课堂试用信息` is no longer visible.
-- [ ] Confirm `当前录入对象` still clearly shows the selected class, time, and student.
+- [ ] Hotfix-1 only: confirm `当前录入对象` still clearly shows the selected class, time, and student. Superseded by Hotfix-2, where this box is removed.
 - [ ] Select a student with previous records and confirm previous lesson content is only auto-filled when a reliable preset match exists.
 - [ ] Confirm auto-filled previous lesson chips can be deleted and new chips can be added.
 - [ ] Confirm deleting all auto-filled chips does not immediately refill them again.
@@ -174,3 +174,50 @@ Hotfix-1 still does not handle:
 - [ ] Confirm expression behavior multi-select still exists in the input area.
 - [ ] Confirm image save success/failure notice is visible on phone.
 - [ ] Confirm submit success/failure notice is visible on phone.
+
+## Hotfix-2 Scope
+
+P1-C-B-5 Hotfix-2 addresses additional real phone feedback after Hotfix-1.
+
+Hotfix-2 changes:
+
+- Removed the visible `当前录入对象` box.
+- Kept the student selector display as `班级（上课时间）- 学生姓名`.
+- Kept `reportMeta`, submit payload, image filename, and WeChat text data intact.
+- Kept the Hotfix-1 WeChat text structure unchanged.
+- Updated the five-dimension growth chart:
+  - Uses all valid history records with scores.
+  - Shows every date when valid record count is 5 or fewer.
+  - Uses all points but only first/last date labels when valid record count is greater than 5.
+  - Reduces dense point markers for longer histories so the chart reads more like a continuous wave.
+- Replaced the regular MUI Snackbar with a `ReactDOM.createPortal` global mobile notice mounted directly to `document.body`.
+- Global notice uses fixed positioning and maximum z-index to avoid Teacher Dashboard or drawer stacking/overflow issues.
+- Added a portal-based image preview layer mounted to `document.body`.
+- Split image actions into:
+  - `显示成长图片`: generate a preview that can be long-pressed and saved.
+  - `保存/分享图片`: use Web Share API with image file when supported, otherwise fall back to browser download.
+- Clarified that mobile web cannot guarantee automatic saving to the phone album.
+- Added explicit `type="button"` to non-submit buttons inside the form.
+- Kept only the main submit button as `type="submit"`.
+
+Hotfix-2 still does not handle:
+
+- Weekly class schedule model.
+- Fixed weekday plus start/end time display.
+- Backend/API/schema/model changes.
+- New dependencies.
+- Accepted tag or push.
+
+## Hotfix-2 Manual Acceptance Addendum
+
+- [ ] Confirm `当前录入对象` box is no longer visible.
+- [ ] Confirm selecting a student still shows `班级（上课时间）- 学生姓名` in the student selector.
+- [ ] Confirm WeChat text keeps the Hotfix-1 numbered section format.
+- [ ] With 5 or fewer valid history records, confirm Chart 3 shows each available date.
+- [ ] With more than 5 valid history records, confirm Chart 3 uses the full line but only shows first and last dates.
+- [ ] Confirm save/share/copy/submit validation notices appear above Teacher Dashboard and are readable on phone.
+- [ ] Tap `显示成长图片` and confirm a full-screen image preview appears above the dashboard.
+- [ ] Confirm the preview explains long-press save/share behavior.
+- [ ] Tap `保存/分享图片` and confirm supported phones open share sheet, or unsupported browsers fall back to download/preview.
+- [ ] Confirm the UI does not promise automatic saving to the system album.
+- [ ] Submit one intentional test record and confirm the submit result notice is visible without the page jumping away from the result.
