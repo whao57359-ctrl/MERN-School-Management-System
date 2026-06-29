@@ -371,3 +371,76 @@ Manual acceptance steps:
 - [ ] Repeat with `teacher02 / Teacher123456`.
 - [ ] Open Training Record and confirm student name / class name / course time still work.
 - [ ] Save growth image and confirm PNG output still works.
+
+## Hotfix-3: Teacher Mobile Dashboard Interaction Fix
+
+Start commit:
+
+- `591b19f fix: improve teacher mobile class view loading`
+
+Problem fixed:
+
+- Phone manual acceptance found that the Teacher Dashboard looked normal, but the left hamburger did not open the drawer and the main page body could not be interacted with normally.
+- The likely interaction fault was mobile and desktop drawers sharing one `open` state while the mobile `temporary` drawer still used the desktop drawer hide/show styling.
+- This could leave the mobile drawer modal/backdrop behavior out of sync with the visible layout and block page interaction.
+
+Modified files:
+
+- `frontend/src/pages/teacher/TeacherDashboard.js`
+- `PHASE2_P1CB3_MANUAL_ACCEPTANCE.md`
+
+Fix:
+
+- Teacher Dashboard now uses separate drawer states:
+  - `desktopOpen` for the desktop permanent drawer.
+  - `mobileOpen` for the phone temporary drawer.
+- Phone hamburger explicitly calls `setMobileOpen(true)`.
+- Phone temporary drawer uses the base MUI `Drawer`, not the desktop styled drawer.
+- Phone drawer `onClose` explicitly calls `setMobileOpen(false)`.
+- Phone temporary drawer z-index is raised above the AppBar so the close button and drawer body can receive clicks.
+- Desktop permanent drawer keeps the existing styled drawer behavior.
+- Main content remains full-width on phone and is not covered by a hidden drawer layout layer.
+
+Safety confirmations:
+
+- Backend changed: No.
+- `TeacherClassDetails.js` changed: No.
+- `TrainingRecord.js` changed: No.
+- Growth report core logic changed: No.
+- PNG save logic changed: No.
+- New dependency added: No.
+- Destructive `backend/scripts/seed.js` executed: No.
+- Database cleared: No.
+- Students deleted: No.
+- Training records deleted: No.
+- Tag created: No.
+- Push executed: No.
+
+Manual acceptance steps:
+
+- [ ] Phone: open `http://192.168.31.86:3000`.
+- [ ] If already logged in as `teacher01` or `teacher02`, log out and log in again.
+- [ ] Log in with `teacher01 / Teacher123456`.
+- [ ] Tap the left hamburger and confirm the drawer opens.
+- [ ] Tap outside the drawer or the drawer close button and confirm the drawer closes.
+- [ ] Confirm the page body is clickable after the drawer closes.
+- [ ] Tap Class / assigned class and confirm the class page opens.
+- [ ] Tap View and confirm it does not stay on permanent loading.
+- [ ] Tap Take Attendance and confirm it does not stay on permanent loading.
+- [ ] Repeat with `teacher02 / Teacher123456`.
+
+Browser verification notes:
+
+- Phone viewport dashboard hamburger click opens the drawer.
+- Drawer close button closes the drawer.
+- After drawer close, no visible backdrop remains and the main page body receives pointer events again.
+- Class entry opens `/Teacher/class`.
+- Student list shows 2 students and does not stay on `Loading class students...`.
+- View opens the student detail page and does not stay on `Loading class students...`.
+- Take Attendance navigation uses real student and subject ids, not `undefined`.
+
+Remaining blocker:
+
+- Take Attendance still stays on the reused `StudentAttendance` page `Loading...` state after navigation.
+- This is outside the Teacher Dashboard drawer interaction fix and points to `frontend/src/pages/admin/studentRelated/StudentAttendance.js`, which was not in the Hotfix-3 allowed edit list.
+- P1-C-B-3 should not be accepted or tagged until that separate loading blocker is fixed and manually verified.

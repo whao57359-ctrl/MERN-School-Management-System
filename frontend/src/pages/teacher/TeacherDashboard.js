@@ -7,6 +7,7 @@ import {
     Typography,
     Divider,
     IconButton,
+    Drawer as MuiDrawer,
     useMediaQuery,
     useTheme,
 } from '@mui/material';
@@ -16,7 +17,7 @@ import TeacherSideBar from './TeacherSideBar';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import Logout from '../Logout'
 import AccountMenu from '../../components/AccountMenu';
-import { AppBar, Drawer } from '../../components/styles';
+import { AppBar, Drawer as DesktopDrawer } from '../../components/styles';
 import StudentAttendance from '../admin/studentRelated/StudentAttendance';
 
 import TeacherClassDetails from './TeacherClassDetails';
@@ -28,33 +29,62 @@ import StudentExamMarks from '../admin/studentRelated/StudentExamMarks';
 import TrainingRecord from './TrainingRecord';
 
 const TeacherDashboard = () => {
-    const [open, setOpen] = useState(true);
+    const [desktopOpen, setDesktopOpen] = useState(true);
+    const [mobileOpen, setMobileOpen] = useState(false);
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-    const toggleDrawer = () => {
-        setOpen(!open);
+    const toggleDesktopDrawer = () => {
+        setDesktopOpen((previousOpen) => !previousOpen);
+    };
+    const handleMobileDrawerOpen = () => {
+        setMobileOpen(true);
+    };
+    const handleMobileDrawerClose = () => {
+        setMobileOpen(false);
     };
 
     useEffect(() => {
-        if (isMobile) {
-            setOpen(false);
+        if (!isMobile) {
+            setMobileOpen(false);
         }
     }, [isMobile]);
+
+    const drawerContent = (onNavigate) => (
+        <>
+            <Toolbar sx={styles.toolBarStyled}>
+                {isMobile ? (
+                    <IconButton onClick={handleMobileDrawerClose} aria-label="close drawer">
+                        <ChevronLeftIcon />
+                    </IconButton>
+                ) : (
+                    <IconButton onClick={toggleDesktopDrawer} aria-label="close drawer">
+                        <ChevronLeftIcon />
+                    </IconButton>
+                )}
+            </Toolbar>
+            <Divider />
+            <List component="nav" onClick={onNavigate}>
+                <TeacherSideBar />
+            </List>
+        </>
+    );
 
     return (
         <>
             <Box sx={{ display: 'flex' }}>
                 <CssBaseline />
-                <AppBar open={!isMobile && open} position='absolute'>
+                <AppBar open={!isMobile && desktopOpen} position='absolute'>
                     <Toolbar sx={{ pr: { xs: 1, sm: '24px' } }}>
                         <IconButton
                             edge="start"
                             color="inherit"
                             aria-label="open drawer"
-                            onClick={toggleDrawer}
+                            onClick={isMobile ? handleMobileDrawerOpen : toggleDesktopDrawer}
                             sx={{
                                 marginRight: { xs: 1, sm: '36px' },
-                                ...(!isMobile && open && { display: 'none' }),
+                                minWidth: 44,
+                                minHeight: 44,
+                                ...(!isMobile && desktopOpen && { display: 'none' }),
                             }}
                         >
                             <MenuIcon />
@@ -71,23 +101,22 @@ const TeacherDashboard = () => {
                         <AccountMenu />
                     </Toolbar>
                 </AppBar>
-                <Drawer
-                    variant={isMobile ? "temporary" : "permanent"}
-                    open={open}
-                    onClose={toggleDrawer}
+                <MuiDrawer
+                    variant="temporary"
+                    open={mobileOpen}
+                    onClose={handleMobileDrawerClose}
                     ModalProps={{ keepMounted: true }}
-                    sx={open ? styles.drawerStyled : styles.hideDrawer}
+                    sx={styles.mobileDrawer}
                 >
-                    <Toolbar sx={styles.toolBarStyled}>
-                        <IconButton onClick={toggleDrawer}>
-                            <ChevronLeftIcon />
-                        </IconButton>
-                    </Toolbar>
-                    <Divider />
-                    <List component="nav">
-                        <TeacherSideBar />
-                    </List>
-                </Drawer>
+                    {drawerContent(handleMobileDrawerClose)}
+                </MuiDrawer>
+                <DesktopDrawer
+                    variant="permanent"
+                    open={desktopOpen}
+                    sx={styles.desktopDrawer}
+                >
+                    {drawerContent()}
+                </DesktopDrawer>
                 <Box component="main" sx={styles.boxStyled}>
                     <Toolbar />
                     <Routes>
@@ -127,6 +156,8 @@ const styles = {
         width: { xs: '100%', sm: 'auto' },
         minWidth: 0,
         px: { xs: 1, sm: 0 },
+        position: 'relative',
+        zIndex: 0,
     },
     toolBarStyled: {
         display: 'flex',
@@ -134,16 +165,15 @@ const styles = {
         justifyContent: 'flex-end',
         px: [1],
     },
-    drawerStyled: {
-        display: "flex",
+    mobileDrawer: {
+        display: { xs: 'block', sm: 'none' },
+        zIndex: (theme) => theme.zIndex.drawer + 2,
         '& .MuiDrawer-paper': {
-            position: { xs: 'fixed', sm: 'relative' },
+            boxSizing: 'border-box',
+            width: 240,
         },
     },
-    hideDrawer: {
-        display: 'flex',
-        '@media (max-width: 600px)': {
-            display: 'none',
-        },
+    desktopDrawer: {
+        display: { xs: 'none', sm: 'block' },
     },
 }
