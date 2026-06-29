@@ -120,3 +120,57 @@ Headless/browser automation is not used as acceptance evidence.
 ## Acceptance Rule
 
 P1-C-B-5 can only be accepted after user real phone/browser manual verification. Do not create an accepted tag until the user confirms the checklist passes.
+
+## Hotfix-1 Scope
+
+P1-C-B-5 Hotfix-1 addresses real phone feedback after the first P1-C-B-5 implementation.
+
+Hotfix-1 changes:
+
+- Removed the visible `课堂试用信息` Paper block and read-only TextFields.
+- Kept internal student, class, course time, `reportMeta`, submit payload, image filename, and WeChat text data.
+- Kept a compact `当前录入对象` display so the teacher can confirm `班级（上课时间）- 学生姓名`.
+- Added best-effort previous lesson continuation:
+  - Only runs when `selectedCourseItems` is empty.
+  - Does not overwrite teacher-selected items.
+  - Only reads the latest valid existing student record.
+  - Only matches against existing `COURSE_CONTENT_PRESETS`.
+  - Deduplicates matched preset items.
+  - Does nothing when no reliable match is found.
+  - Does not change backend/API/schema/model.
+- Added colored quick-feedback sections for completion, good performance, expression behavior, improvement, next goal, and parent support.
+- Kept the existing successful WeChat copy chain.
+- Reworked WeChat text with clear numbered sections:
+  - `1️⃣ 老师专业观察`
+  - `2️⃣ 今天练习内容`
+  - `3️⃣ 小变化`
+  - `4️⃣ 下节课目标`
+  - `5️⃣ 家长配合建议`
+- Removed the visual image card's standalone `表达行为观察` block.
+- Kept expression behavior multi-select in the input area.
+- Kept expression behavior available in WeChat text.
+- Replaced the old page `Popup` feedback with fixed MUI `Snackbar` + `Alert`.
+- Unified success/failure/warning feedback for copy, image save, submit, and validation.
+
+Hotfix-1 still does not handle:
+
+- Weekly class schedule model.
+- Fixed weekday plus start/end time display.
+- Backend/API/schema/model changes.
+- New dependencies.
+- Accepted tag or push.
+
+## Hotfix-1 Manual Acceptance Addendum
+
+- [ ] Confirm `课堂试用信息` is no longer visible.
+- [ ] Confirm `当前录入对象` still clearly shows the selected class, time, and student.
+- [ ] Select a student with previous records and confirm previous lesson content is only auto-filled when a reliable preset match exists.
+- [ ] Confirm auto-filled previous lesson chips can be deleted and new chips can be added.
+- [ ] Confirm deleting all auto-filled chips does not immediately refill them again.
+- [ ] Confirm quick feedback areas have distinct background colors.
+- [ ] Confirm `复制微信文字` still succeeds.
+- [ ] Confirm WeChat text has numbered section labels and no `undefined/null/NaN/[object Object]`.
+- [ ] Confirm the visual image card no longer has a standalone `表达行为观察` block.
+- [ ] Confirm expression behavior multi-select still exists in the input area.
+- [ ] Confirm image save success/failure notice is visible on phone.
+- [ ] Confirm submit success/failure notice is visible on phone.

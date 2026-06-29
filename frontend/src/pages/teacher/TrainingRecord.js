@@ -1,12 +1,11 @@
-import React, { useEffect, useRef, useState } from "react";
-import { Box, Button, Chip, CircularProgress, Divider, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Alert, Box, Button, Chip, CircularProgress, Divider, MenuItem, Paper, Snackbar, Stack, TextField, Typography } from "@mui/material";
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { createProgress, getProgressByStudent } from '../../redux/studentProgressRelated/studentProgressHandle';
 import { resetState } from '../../redux/studentProgressRelated/studentProgressSlice';
 import { getDanceClassStudents } from '../../redux/danceClassRelated/danceClassHandle';
 import { BlueButton } from "../../components/buttonStyles";
-import Popup from "../../components/Popup";
 import styled from "styled-components";
 import { toPng } from "html-to-image";
 
@@ -216,6 +215,15 @@ const COURSE_TYPE_STYLES = {
     other: { label: "其他", bgcolor: "#f4f5f7", borderColor: "#c9ccd3", color: "#545962" },
 };
 
+const QUICK_FEEDBACK_GROUP_STYLES = {
+    completion: { bgcolor: "#eef8ff", borderColor: "#b9def4", color: "#245d7c" },
+    observedChange: { bgcolor: "#effaf3", borderColor: "#b9e2c6", color: "#2f6a45" },
+    expressionBehavior: { bgcolor: "#f7f0ff", borderColor: "#d7bdea", color: "#654087" },
+    improvement: { bgcolor: "#fff5e8", borderColor: "#edc894", color: "#8a520c" },
+    nextGoal: { bgcolor: "#eef3ff", borderColor: "#becff2", color: "#2f4f91" },
+    parentSupport: { bgcolor: "#fffbea", borderColor: "#e5d48b", color: "#735f16" },
+};
+
 const getCourseItemStyleKey = (item) => {
     if (item?.branch === "latin") return "latin";
     if (item?.branch === "physical") return "physical";
@@ -367,6 +375,35 @@ const buildCourseContentText = (selectedCourseItems) => {
     return parts.join("，同时也练习了");
 };
 
+const getRecordTimestamp = (record) => {
+    const parsed = new Date(record?.date || record?.courseTime || record?.createdAt || 0);
+    return Number.isNaN(parsed.getTime()) ? 0 : parsed.getTime();
+};
+
+const buildCourseMatchText = (record) => {
+    const feedback = record?.growthFeedback || {};
+    return [
+        feedback.trainingContent,
+        feedback.parentMessage,
+        record?.teacherComment,
+    ].filter(Boolean).join(" ");
+};
+
+const matchCourseItemsFromRecord = (record) => {
+    const text = buildCourseMatchText(record);
+    if (!text || text.includes("本节课的基础练习内容")) return [];
+
+    const matched = COURSE_CONTENT_PRESETS.filter((item) => {
+        if (!item?.name || !text.includes(item.name)) return false;
+        if (item.branch === "latin") return text.includes(item.dance);
+        if (item.branch === "physical") return text.includes("体能训练") || text.includes(item.category);
+        if (item.branch === "foundation") return text.includes("舞蹈基础") || text.includes(item.category);
+        return false;
+    });
+
+    return Array.from(new Map(matched.map((item) => [item.id, item])).values());
+};
+
 const buildExpressionBehaviorText = (selectedBehaviors = [], behaviorRows = []) => {
     const selected = selectedBehaviors.filter(Boolean);
     if (selected.length > 0) return joinSelectedText(selected);
@@ -468,6 +505,7 @@ const buildWeChatReportText = ({ studentName, growthFeedback, selectedCourseItem
     const professionalObservation = buildProfessionalObservation(selectedCourseItems, growthFeedback);
     const expressionLine = safeReportText(growthFeedback.expressionBehavior, "");
     const smallChangeLine = safeReportText(growthFeedback.smallChangeSummary, "");
+    const expressionText = expressionLine ? `表达行为上，今天能看到${expressionLine}，这类小表现会继续在课堂里慢慢积累。` : "";
     const metaLine = [
         reportMeta.studentName ? `学生：${reportMeta.studentName}` : "",
         reportMeta.className ? `班级：${reportMeta.className}` : "",
@@ -479,18 +517,19 @@ const buildWeChatReportText = ({ studentName, growthFeedback, selectedCourseItem
         "",
         metaLine,
         metaLine ? "" : null,
+        "1️⃣ 老师专业观察",
+        professionalObservation,
+        "",
+        "2️⃣ 今天练习内容",
         `今天这节课，${childName}主要练习了${training}整体看下来，孩子在课堂上是有投入的，尤其是${positive}这一点很值得肯定。`,
         "",
-        `老师专业观察：${professionalObservation}`,
-        expressionLine ? "" : null,
-        expressionLine ? `表达行为观察：今天能看到${expressionLine}，这类小表现会继续在课堂里慢慢积累。` : null,
-        smallChangeLine ? "" : null,
-        smallChangeLine ? `最近的小变化：${smallChangeLine}` : null,
+        "3️⃣ 小变化",
+        [smallChangeLine, expressionText].filter(Boolean).join("\n") || `这节课先以今天的课堂表现为主，后面会继续观察${childName}的小变化。`,
         "",
-        `接下来还可以继续关注：${steadyPoint}这部分不用着急，我们会在后面的课里继续带着孩子慢慢练清楚。`,
+        "4️⃣ 下节课目标",
+        `接下来还可以继续关注：${steadyPoint}下次课我们可以先把小目标放在${nextGoal}上，不用一下子追求很多，先把这个点练清楚，孩子会更有信心。`,
         "",
-        `下次课我们可以先把小目标放在${nextGoal}上，不用一下子追求很多，先把这个点练清楚，孩子会更有信心。`,
-        "",
+        "5️⃣ 家长配合建议",
         `家里这几天可以简单配合一下：${parentSupport}不用练太久，重点是让孩子保持熟悉感和信心。`,
     ].filter((line) => line !== null).join("\n");
 };
@@ -502,12 +541,6 @@ const cleanCardText = (value, fallback) => {
     const trimmed = value.trim();
     if (!trimmed || isInvalidCardText(trimmed)) return fallback;
     return trimmed;
-};
-
-const compactCardText = (value, fallback, maxLength = 72) => {
-    const text = cleanCardText(value, fallback).replace(/\s+/g, " ");
-    if (text.length <= maxLength) return text;
-    return text.slice(0, maxLength);
 };
 
 const buildScreenshotCourseTags = (selectedCourseItems, growthFeedback) => {
@@ -754,6 +787,17 @@ const QuickButtonGroup = ({ options, selectedValues, onToggle }) => {
     );
 };
 
+const QuickFeedbackSection = ({ title, tone, children }) => {
+    const style = QUICK_FEEDBACK_GROUP_STYLES[tone] || QUICK_FEEDBACK_GROUP_STYLES.completion;
+
+    return (
+        <Box sx={{ p: 1.5, borderRadius: 1, bgcolor: style.bgcolor, border: `1px solid ${style.borderColor}` }}>
+            <Typography variant="subtitle2" sx={{ mb: 1, color: style.color }}>{title}</Typography>
+            {children}
+        </Box>
+    );
+};
+
 const ScoreButtonControl = ({ label, value, onChange }) => {
     const score = clampScore(value);
     const adjust = (delta) => onChange(clampScore(score + delta));
@@ -946,8 +990,6 @@ const ScreenshotGrowthReportCard = ({
     const composition = buildTrainingComposition(selectedCourseItems, growthFeedback);
     const fiveDimensionGrowthTrend = buildFiveDimensionGrowthTrend(visualRecords);
     const strongestAbility = abilityRows.reduce((best, item) => (item.value > best.value ? item : best), abilityRows[0]);
-    const expressionBehavior = cleanCardText(growthFeedback?.expressionBehavior, "继续观察课堂表达");
-    const nextGoal = compactCardText(growthFeedback?.nextGoal, "继续把课堂参与和动作完成度练得更清楚", 34);
     const displayOrganization = cleanCardText(organizationName, "舞蹈课堂");
     const displayTeacher = cleanCardText(teacherName, "老师");
 
@@ -1048,18 +1090,6 @@ const ScreenshotGrowthReportCard = ({
                                 <Box sx={{ mt: 0.9 }}>
                                     <FiveDimensionGrowthVisual growthTrend={fiveDimensionGrowthTrend} />
                                 </Box>
-                            </Box>
-
-                            <Box sx={{ p: 1.35, bgcolor: '#fcfbff', borderRadius: 1, border: '1px solid #e2d7f1' }}>
-                                <Typography variant="caption" sx={{ color: '#8a6b35', fontWeight: 700 }}>
-                                    表达行为观察
-                                </Typography>
-                                <Typography variant="body2" sx={{ mt: 0.45, lineHeight: 1.7, color: '#30281d' }}>
-                                    {expressionBehavior}
-                                </Typography>
-                                <Typography variant="caption" sx={{ display: 'block', mt: 0.7, color: '#7a684f' }}>
-                                    下一步重点：{clarifyVisualReportText(nextGoal)}
-                                </Typography>
                             </Box>
                         </Stack>
 
@@ -1181,14 +1211,19 @@ const TrainingRecord = () => {
         parentSupport: [],
         expressionBehavior: [],
     });
+    const [courseContinuationMessage, setCourseContinuationMessage] = useState("");
+    const [continuationAttemptKey, setContinuationAttemptKey] = useState("");
     const [savingImage, setSavingImage] = useState(false);
-    const [showPopup, setShowPopup] = useState(false); const [message, setMessage] = useState("");
+    const [notice, setNotice] = useState({ open: false, message: "", severity: "info" });
 
     const classID = typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass?._id : currentUser?.teachSclass;
     const schoolId = typeof currentUser?.school === "object" ? currentUser.school?._id : currentUser?.school;
     const selectedStudent = (danceClassStudents || []).find((student) => String(student._id) === String(studentId));
-    const studentRecords = (progressList || [])
-        .filter((record) => String(getRecordStudentId(record)) === String(studentId));
+    const studentRecords = useMemo(() => (
+        (progressList || [])
+            .filter((record) => String(getRecordStudentId(record)) === String(studentId))
+            .sort((a, b) => getRecordTimestamp(b) - getRecordTimestamp(a))
+    ), [progressList, studentId]);
     const recentRecords = studentRecords
         .slice(0, 3);
     const visualRecords = studentRecords
@@ -1225,6 +1260,10 @@ const TrainingRecord = () => {
     };
     const weChatReportText = buildWeChatReportText({ studentName, growthFeedback: reportGrowthFeedback, selectedCourseItems, reportMeta });
 
+    const showNotice = useCallback((message, severity = "info") => {
+        setNotice({ open: true, message, severity });
+    }, []);
+
     useEffect(() => {
         if (classID) {
             dispatch(getDanceClassStudents(classID));
@@ -1236,6 +1275,32 @@ const TrainingRecord = () => {
             dispatch(getProgressByStudent(studentId));
         }
     }, [dispatch, studentId]);
+
+    useEffect(() => {
+        setSelectedCourseItems([]);
+        setCourseContinuationMessage("");
+        setContinuationAttemptKey("");
+    }, [studentId]);
+
+    useEffect(() => {
+        if (!studentId || selectedCourseItems.length > 0) return;
+
+        const latestCourseRecord = studentRecords.find((record) => {
+            const text = buildCourseMatchText(record);
+            return text && !text.includes("本节课的基础练习内容");
+        });
+        if (!latestCourseRecord) return;
+
+        const recordKey = String(latestCourseRecord._id || latestCourseRecord.date || latestCourseRecord.courseTime || "");
+        if (!recordKey || continuationAttemptKey === recordKey) return;
+
+        setContinuationAttemptKey(recordKey);
+        const matchedItems = matchCourseItemsFromRecord(latestCourseRecord);
+        if (matchedItems.length > 0) {
+            setSelectedCourseItems(matchedItems);
+            setCourseContinuationMessage("已延续上节课内容，可删除、增加或更改");
+        }
+    }, [continuationAttemptKey, selectedCourseItems.length, studentId, studentRecords]);
 
     useEffect(() => {
         setClassroomInfo(prev => {
@@ -1287,30 +1352,25 @@ const TrainingRecord = () => {
 
     const copyGrowthReport = async () => {
         if (!selectedStudent) {
-            setMessage("请先选择学员");
-            setShowPopup(true);
+            showNotice("请先选择学员", "warning");
             return;
         }
         try {
             const copied = await copyTextToClipboard(weChatReportText);
             if (!copied) throw new Error("copy failed");
-            setMessage("微信文字已复制，可以粘贴到微信");
-            setShowPopup(true);
+            showNotice("微信文字已复制，可以粘贴到微信", "success");
         } catch (err) {
-            setMessage("复制失败，请长按预览文字手动复制");
-            setShowPopup(true);
+            showNotice("复制失败，请长按预览文字手动复制", "error");
         }
     };
 
     const saveGrowthImage = async () => {
         if (!selectedStudent) {
-            setMessage("请先选择学员");
-            setShowPopup(true);
+            showNotice("请先选择学员", "warning");
             return;
         }
         if (!reportCardRef.current) {
-            setMessage("成长报告卡片还没有生成，暂时无法保存图片");
-            setShowPopup(true);
+            showNotice("成长报告卡片还没有生成，暂时无法保存图片", "warning");
             return;
         }
 
@@ -1326,11 +1386,9 @@ const TrainingRecord = () => {
             link.download = `成长报告-${sanitizeFilenamePart(reportMeta.studentName, "学生")}-${sanitizeFilenamePart(reportMeta.className, "班级")}-${datePart}.png`;
             link.href = dataUrl;
             link.click();
-            setMessage("成长图片已生成下载，请在浏览器下载记录中查看");
-            setShowPopup(true);
+            showNotice("成长图片已生成，请在浏览器下载记录中查看", "success");
         } catch (err) {
-            setMessage("保存成长图片失败，可能是浏览器下载权限限制；请重试或在浏览器下载记录中查看");
-            setShowPopup(true);
+            showNotice("图片生成失败，请稍后重试或使用系统截图", "error");
         } finally {
             setSavingImage(false);
         }
@@ -1338,15 +1396,14 @@ const TrainingRecord = () => {
 
     const submitHandler = (e) => {
         e.preventDefault();
-        if (!studentId) { setMessage('请选择学员'); setShowPopup(true); return; }
-        if (!classID) { setMessage('无法确定舞蹈班级'); setShowPopup(true); return; }
-        if (!currentUser?._id) { setMessage('教师身份异常'); setShowPopup(true); return; }
-        if (!reportMeta.studentName || reportMeta.studentName === "该学员") { setMessage('请填写学生姓名'); setShowPopup(true); return; }
-        if (!reportMeta.className) { setMessage('请填写班级'); setShowPopup(true); return; }
-        if (!reportMeta.courseTime) { setMessage('请填写上课时间'); setShowPopup(true); return; }
+        if (!studentId) { showNotice('请选择学员', "warning"); return; }
+        if (!classID) { showNotice('无法确定舞蹈班级', "error"); return; }
+        if (!currentUser?._id) { showNotice('教师身份异常', "error"); return; }
+        if (!reportMeta.studentName || reportMeta.studentName === "该学员") { showNotice('请先选择有效学员', "warning"); return; }
+        if (!reportMeta.className) { showNotice('无法确定班级，请刷新后重试', "error"); return; }
+        if (!reportMeta.courseTime) { showNotice('无法确定上课时间，请刷新后重试', "error"); return; }
         if (Object.values(scores).every((score) => Number(score) === 0)) {
-            setMessage('请至少调整一项评分');
-            setShowPopup(true);
+            showNotice('请至少调整一项评分', "warning");
             return;
         }
         dispatch(createProgress({
@@ -1363,16 +1420,15 @@ const TrainingRecord = () => {
 
     useEffect(() => {
         if (response && response._id) {
-            setMessage('录入成功，可继续复制文案');
-            setShowPopup(true);
+            showNotice('训练记录已提交', "success");
             dispatch(resetState());
             if (studentId) {
                 dispatch(getProgressByStudent(studentId));
             }
         }
-        else if (response && response.message) { setMessage(response.message); setShowPopup(true); dispatch(resetState()); }
-        else if (error && error !== '暂无训练记录') { setMessage("网络错误"); setShowPopup(true); }
-    }, [response, error, dispatch, navigate, studentId]);
+        else if (response && response.message) { showNotice(response.message, "warning"); dispatch(resetState()); }
+        else if (error && error !== '暂无训练记录') { showNotice("提交失败，请检查网络后重试", "error"); }
+    }, [response, error, dispatch, showNotice, studentId]);
 
     return (
         <StyledContainer>
@@ -1388,37 +1444,16 @@ const TrainingRecord = () => {
                                 </MenuItem>
                             ))}
                         </TextField>
-                        <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: '#fffdf8', borderColor: '#eadbbd', maxWidth: '100%', overflowX: 'hidden' }}>
-                            <Stack spacing={1.5}>
-                                <Box>
-                                    <Typography variant="h6">课堂试用信息</Typography>
-                                    <Typography variant="body2" color="text.secondary">
-                                        这些信息会进入家长文字报告和可保存的成长图片。
-                                    </Typography>
-                                </Box>
-                                <TextField
-                                    label="学生姓名"
-                                    value={classroomInfo.studentName}
-                                    required
-                                    fullWidth
-                                    InputProps={{ readOnly: true }}
-                                />
-                                <TextField
-                                    label="班级"
-                                    value={classroomInfo.className}
-                                    required
-                                    fullWidth
-                                    InputProps={{ readOnly: true }}
-                                />
-                                <TextField
-                                    label="上课时间"
-                                    value={formatCourseTime(classroomInfo.courseTime)}
-                                    required
-                                    fullWidth
-                                    InputProps={{ readOnly: true }}
-                                />
-                            </Stack>
-                        </Paper>
+                        <Box sx={{ p: 1.25, borderRadius: 1, bgcolor: '#fffdf8', border: '1px solid #eadbbd' }}>
+                            <Typography variant="caption" sx={{ color: '#8a6b35', fontWeight: 700 }}>
+                                当前录入对象
+                            </Typography>
+                            <Typography variant="body2" sx={{ mt: 0.35 }}>
+                                {selectedStudent
+                                    ? `${reportMeta.className}（${formatCourseTime(reportMeta.courseTime)}）- ${reportMeta.studentName}`
+                                    : "请选择学员"}
+                            </Typography>
+                        </Box>
                         <TextField label="出勤" select value={attendance}
                             onChange={(e) => setAttendance(e.target.value)} required>
                             {[{ k: 'present', v: '出勤' }, { k: 'absent', v: '缺课' },
@@ -1524,6 +1559,11 @@ const TrainingRecord = () => {
                                 <Divider />
                                 <Box>
                                     <Typography variant="subtitle2" sx={{ mb: 1 }}>已选课堂内容</Typography>
+                                    {courseContinuationMessage && (
+                                        <Alert severity="info" variant="outlined" sx={{ mb: 1 }}>
+                                            {courseContinuationMessage}
+                                        </Alert>
+                                    )}
                                     {selectedCourseItems.length > 0 ? (
                                         <Stack direction="row" flexWrap="wrap" gap={1} sx={wrapRowSx}>
                                             {selectedCourseItems.map((item) => (
@@ -1544,54 +1584,48 @@ const TrainingRecord = () => {
                                 </Box>
                             </Stack>
                         </Paper>
-                        <Box>
-                            <Typography variant="subtitle2" sx={{ mb: 1 }}>完成情况快捷按钮</Typography>
+                        <QuickFeedbackSection title="完成情况快捷按钮" tone="completion">
                             <QuickButtonGroup
                                 options={QA_PRESETS.completion}
                                 selectedValues={qaSelections.completion}
                                 onToggle={(option) => toggleSingleQa("completion", option)}
                             />
-                        </Box>
-                        <Box>
-                            <Typography variant="subtitle2" sx={{ mb: 1 }}>今天表现好的地方</Typography>
+                        </QuickFeedbackSection>
+                        <QuickFeedbackSection title="今天表现好的地方" tone="observedChange">
                             <QuickButtonGroup
                                 options={QA_PRESETS.observedChange}
                                 selectedValues={qaSelections.observedChange}
                                 onToggle={(option) => toggleMultiQa("observedChange", option)}
                             />
-                        </Box>
-                        <Box>
-                            <Typography variant="subtitle2" sx={{ mb: 1 }}>表达行为观察</Typography>
+                        </QuickFeedbackSection>
+                        <QuickFeedbackSection title="表达行为观察" tone="expressionBehavior">
                             <QuickButtonGroup
                                 options={QA_PRESETS.expressionBehavior}
                                 selectedValues={qaSelections.expressionBehavior}
                                 onToggle={(option) => toggleMultiQa("expressionBehavior", option)}
                             />
-                        </Box>
-                        <Box>
-                            <Typography variant="subtitle2" sx={{ mb: 1 }}>还需要加强的地方</Typography>
+                        </QuickFeedbackSection>
+                        <QuickFeedbackSection title="还需要加强的地方" tone="improvement">
                             <QuickButtonGroup
                                 options={QA_PRESETS.improvement}
                                 selectedValues={qaSelections.improvement}
                                 onToggle={(option) => toggleMultiQa("improvement", option)}
                             />
-                        </Box>
-                        <Box>
-                            <Typography variant="subtitle2" sx={{ mb: 1 }}>下次课小目标</Typography>
+                        </QuickFeedbackSection>
+                        <QuickFeedbackSection title="下次课小目标" tone="nextGoal">
                             <QuickButtonGroup
                                 options={QA_PRESETS.nextGoal}
                                 selectedValues={qaSelections.nextGoal}
                                 onToggle={(option) => toggleMultiQa("nextGoal", option)}
                             />
-                        </Box>
-                        <Box>
-                            <Typography variant="subtitle2" sx={{ mb: 1 }}>家长配合建议</Typography>
+                        </QuickFeedbackSection>
+                        <QuickFeedbackSection title="家长配合建议" tone="parentSupport">
                             <QuickButtonGroup
                                 options={QA_PRESETS.parentSupport}
                                 selectedValues={qaSelections.parentSupport}
                                 onToggle={(option) => toggleMultiQa("parentSupport", option)}
                             />
-                        </Box>
+                        </QuickFeedbackSection>
                         <GrowthReportPreview
                             studentName={studentName}
                             selectedStudent={selectedStudent}
@@ -1632,7 +1666,26 @@ const TrainingRecord = () => {
                     </Stack>
                 </form>
             </StyledBox>
-            <Popup message={message} setShowPopup={setShowPopup} showPopup={showPopup} />
+            <Snackbar
+                open={notice.open}
+                autoHideDuration={3600}
+                onClose={() => setNotice(prev => ({ ...prev, open: false }))}
+                anchorOrigin={{ vertical: "top", horizontal: "center" }}
+                sx={{
+                    zIndex: 20000,
+                    top: { xs: 12, sm: 24 },
+                    width: { xs: 'calc(100% - 16px)', sm: 'auto' },
+                }}
+            >
+                <Alert
+                    onClose={() => setNotice(prev => ({ ...prev, open: false }))}
+                    severity={notice.severity}
+                    variant="filled"
+                    sx={{ width: "100%", boxShadow: '0 8px 24px rgba(0,0,0,0.24)' }}
+                >
+                    {notice.message}
+                </Alert>
+            </Snackbar>
         </StyledContainer>
     );
 };
