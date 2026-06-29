@@ -21,11 +21,12 @@ const BEHAVIOR_RULES = {
 const LATIN_DANCES = ["恰恰", "伦巴", "桑巴", "斗牛", "牛仔"];
 const LATIN_CATEGORIES = ["基本步", "复杂花步", "竞赛技巧", "竞技组合", "情绪表达", "音乐节奏"];
 const FOUNDATION_CATEGORIES = ["站姿体态", "乐理常识", "节奏感", "协调性", "身体控制", "表达基础", "课堂习惯", "表现力与舞台感", "双人配合", "组合与成品舞"];
+const PHYSICAL_CATEGORIES = ["静态体能", "动态体能", "舞蹈专项体能"];
 const QA_PRESETS = {
     completion: ["很好", "基本完成", "需要带练", "还在熟悉", "状态一般", "有明显进步"],
     observedChange: ["注意力集中", "更敢表达", "节奏更稳", "动作更完整", "身体更协调", "记动作更快", "愿意展示", "课堂状态好"],
-    improvement: ["节奏稳定", "动作细节", "重心控制", "身体协调", "表达自信", "注意力保持", "动作记忆", "力量控制"],
-    nextGoal: ["稳定节奏", "完整完成", "加强重心", "提升表达", "巩固旧动作", "连接组合", "提高熟练度", "减少提醒"],
+    improvement: ["节奏更清楚", "动作细节", "重心控制", "身体协调", "表达自信", "注意力保持", "动作记忆", "力量控制"],
+    nextGoal: ["节奏更清楚", "完整完成", "加强重心", "提升表达", "巩固旧动作", "连接组合", "提高熟练度", "减少提醒"],
     parentSupport: ["简单复习即可", "听音乐数拍", "鼓励展示", "不用加压", "复习动作顺序", "练习站姿", "跟口令练", "观察兴趣"],
 };
 
@@ -48,53 +49,66 @@ const createFoundationItems = (category, names, parentExplanation, growthMeaning
     growthMeaning,
 }));
 
+const createPhysicalItems = (category, names, parentExplanation, growthMeaning) => names.map((name) => ({
+    id: `physical-${category}-${name}`,
+    branch: "physical",
+    category,
+    name,
+    parentExplanation,
+    growthMeaning,
+}));
+
 const COURSE_CONTENT_PRESETS = [
     // V1.0-D 静态动作补充：优先补齐真实课堂里会高频点选的动作名称。
-    ...createLatinItems("恰恰", "基本步", ["时间步", "前进锁步", "后退锁步", "原地换重心", "前进后退步", "旁步控制"], "这些动作主要帮助孩子练习移动中的节奏稳定和重心控制。", "对孩子来说，能边移动边保持节奏，是从会做动作到会跳舞的重要一步。"),
+    ...createLatinItems("恰恰", "基本步", ["时间步", "前进锁步", "后退锁步", "原地换重心", "前进后退步", "旁步控制"], "这些动作主要帮助孩子练习移动中的节奏更清楚和重心控制。", "对孩子来说，能边移动边保持节奏，是从会做动作到会跳舞的重要一步。"),
     ...createLatinItems("恰恰", "复杂花步", ["纽约步", "手接手", "定点转", "开式扭胯", "阿里曼娜", "螺旋转", "闭式扭胯", "影子位基础动作"], "这些花步会让孩子在方向变化中保持身体和脚步配合。", "能把变化动作连接起来，说明孩子开始理解动作之间的关系。"),
-    ...createLatinItems("恰恰", "竞赛技巧", ["脚踝推地", "膝盖弹性", "胯部延迟", "重心速度"], "这些技巧不是追求难度，而是让动作更清楚、更有节奏感。", "这些基础稳定后，孩子后面学组合会更轻松。"),
+    ...createLatinItems("恰恰", "竞赛技巧", ["脚踝推地", "膝盖弹性", "胯部延迟", "重心速度"], "这些技巧不是追求难度，而是让动作更清楚、更有节奏感。", "这些基础更清楚后，孩子后面学组合会更轻松。"),
     ...createLatinItems("恰恰", "竞技组合", ["基础组合", "铜牌组合", "银牌组合", "短组合记忆", "动作衔接", "规定组合完成"], "组合练习会把单个动作串起来，训练孩子的动作记忆和连接能力。", "孩子能完成一小段组合，就更容易建立课堂信心。"),
     ...createLatinItems("恰恰", "情绪表达", ["眼神方向", "手臂延展", "表情自信", "表情管理", "自信展示"], "表达练习会帮助孩子把动作跳出来，而不是只记住脚步。", "孩子愿意展示自己，是表现力慢慢建立的开始。"),
-    ...createLatinItems("恰恰", "音乐节奏", ["2-3-4&1", "重音识别", "切分节奏", "启动停顿", "节拍识别", "数拍进入", "音乐停顿", "快慢节奏变化", "动作与音乐同步", "听音乐完成组合", "节奏延迟", "重拍表达"], "节奏练习帮助孩子知道什么时候开始、什么时候停、什么时候换动作。", "节奏稳定后，孩子跳舞会更有安全感。"),
+    ...createLatinItems("恰恰", "音乐节奏", ["2-3-4&1", "重音识别", "切分节奏", "启动停顿", "节拍识别", "数拍进入", "音乐停顿", "快慢节奏变化", "动作与音乐同步", "听音乐完成组合", "节奏延迟", "重拍表达"], "节奏练习帮助孩子知道什么时候开始、什么时候停、什么时候换动作。", "节奏更清楚后，孩子跳舞会更有安全感。"),
 
     ...createLatinItems("伦巴", "基本步", ["基本步", "库克拉恰", "前进走步", "后退走步", "方步", "原地换重心"], "伦巴基本步速度不快，但会训练孩子把重心换清楚。", "能慢下来做清楚，说明孩子开始有身体控制意识。"),
-    ...createLatinItems("伦巴", "复杂花步", ["纽约步", "手接手", "定点转", "阿里曼娜", "螺旋转", "影子位基础动作"], "这些动作会训练孩子在转身和方向变化里保持稳定。", "孩子能连接这些变化，动作就会更完整。"),
+    ...createLatinItems("伦巴", "复杂花步", ["纽约步", "手接手", "定点转", "阿里曼娜", "螺旋转", "影子位基础动作"], "这些动作会训练孩子在转身和方向变化里保持控制。", "孩子能连接这些变化，动作就会更完整。"),
     ...createLatinItems("伦巴", "竞赛技巧", ["胯部延迟", "重心转移", "脚掌控制", "身体延展"], "这些技巧让孩子理解动作不是只看脚，而是全身一起配合。", "身体控制更清楚后，孩子的动作会更细腻。"),
-    ...createLatinItems("伦巴", "竞技组合", ["基础组合", "铜牌组合", "银牌组合", "成品舞片段", "完整套路展示", "组合流畅度"], "组合练习帮助孩子把节奏、方向和情绪连在一起。", "能完成组合，说明孩子的记忆和稳定性在进步。"),
+    ...createLatinItems("伦巴", "竞技组合", ["基础组合", "铜牌组合", "银牌组合", "成品舞片段", "完整套路展示", "组合流畅度"], "组合练习帮助孩子把节奏、方向和情绪连在一起。", "能完成组合，说明孩子的记忆和完成度在进步。"),
     ...createLatinItems("伦巴", "情绪表达", ["呼吸感", "眼神交流", "手臂线条", "完整表演", "亮相动作"], "伦巴表达不是夸张表演，而是让动作更有呼吸和方向。", "孩子愿意抬头表达，会让舞蹈更有完整感。"),
-    ...createLatinItems("伦巴", "音乐节奏", ["慢快快", "重音识别", "延迟启动", "音乐停顿", "基础节奏稳定"], "音乐节奏练习让孩子学会听到节奏后再行动。", "这能帮助孩子从跟动作变成跟音乐跳。"),
+    ...createLatinItems("伦巴", "音乐节奏", ["慢快快", "重音识别", "延迟启动", "音乐停顿", "基础节奏更清楚"], "音乐节奏练习让孩子学会听到节奏后再行动。", "这能帮助孩子从跟动作变成跟音乐跳。"),
 
     ...createLatinItems("桑巴", "基本步", ["基本弹动", "桑巴走步", "博塔佛戈", "沃尔塔", "原地换重心", "旁步控制"], "桑巴基础会训练膝盖、脚踝和重心的弹性配合。", "孩子找到弹动感觉后，身体会更放松，也更容易跟上音乐。"),
     ...createLatinItems("桑巴", "复杂花步", ["影子博塔佛戈", "交叉沃尔塔", "桑巴锁步", "开式扭胯", "闭式扭胯"], "这些动作会训练孩子在移动中保持弹性和方向。", "移动时还能保持节奏，是很重要的协调进步。"),
-    ...createLatinItems("桑巴", "竞赛技巧", ["膝盖弹性", "身体反弹", "重心转换", "脚下速度", "核心稳定"], "这些技巧让孩子知道桑巴不是简单上下跳，而是身体整体配合。", "弹性稳定后，孩子的动作会更轻松自然。"),
+    ...createLatinItems("桑巴", "竞赛技巧", ["膝盖弹性", "身体反弹", "重心转换", "脚下速度", "核心控制"], "这些技巧让孩子知道桑巴不是简单上下跳，而是身体整体配合。", "弹性更清楚后，孩子的动作会更轻松自然。"),
     ...createLatinItems("桑巴", "竞技组合", ["基础组合", "铜牌组合", "银牌组合", "短组合记忆", "动作衔接", "规定组合完成"], "组合练习会训练孩子连续动作中的体力和节奏保持。", "孩子能跟住一段组合，说明课堂专注和节奏能力在提高。"),
     ...createLatinItems("桑巴", "情绪表达", ["身体弹性", "热情状态", "手臂打开", "表演状态保持", "自信展示"], "桑巴表达帮助孩子把身体打开，感受更明亮的舞蹈状态。", "孩子敢把状态跳出来，是表现力发展的好信号。"),
     ...createLatinItems("桑巴", "音乐节奏", ["1 a 2", "弹动节奏", "重音识别", "连续节奏保持", "数拍进入", "节拍识别"], "桑巴节奏练习会帮助孩子在快节奏里保持清楚的拍点。", "节奏连续后，孩子会更容易完成整段动作。"),
 
     ...createLatinItems("斗牛", "基本步", ["斗牛基本步", "原地步", "行进步", "结束造型", "方步"], "斗牛基础会训练身体架型、方向感和动作收住的能力。", "孩子能把身体立起来，舞台上的力量感会更清楚。"),
     ...createLatinItems("斗牛", "复杂花步", ["披风动作", "侧行造型", "转身造型", "螺旋转"], "这些动作会训练孩子在造型变化中保持身体线条。", "孩子知道动作开始和结束，展示会更完整。"),
-    ...createLatinItems("斗牛", "竞赛技巧", ["身体架型", "重心推进", "脚步力量", "线条控制", "身体打开"], "这些技巧让孩子理解斗牛需要稳定、有方向的身体状态。", "架型稳定后，孩子会更敢把动作展示出来。"),
+    ...createLatinItems("斗牛", "竞赛技巧", ["身体架型", "重心推进", "脚步力量", "线条控制", "身体打开"], "这些技巧让孩子理解斗牛需要有控制、有方向的身体状态。", "架型更清楚后，孩子会更敢把动作展示出来。"),
     ...createLatinItems("斗牛", "竞技组合", ["基础组合", "铜牌组合", "造型展示段落", "完整套路展示", "结尾造型"], "组合练习帮助孩子把步伐、造型和音乐段落连起来。", "能完成段落展示，说明孩子的记忆和舞台感在成长。"),
     ...createLatinItems("斗牛", "情绪表达", ["眼神坚定", "身体张力", "手臂线条", "舞台站姿", "结尾定格"], "表达练习会让孩子学会用眼神和身体线条表现动作。", "这能帮助孩子从完成动作走向主动展示。"),
     ...createLatinItems("斗牛", "音乐节奏", ["进行曲节奏", "重音启动", "停顿造型", "段落变化", "音乐停顿"], "斗牛节奏强调启动、停顿和造型的清楚表达。", "孩子能听懂段落变化，展示会更有层次。"),
 
-    ...createLatinItems("牛仔", "基本步", ["基本弹跳", "换步", "追步", "踢腿", "原地换重心"], "牛仔基础会训练孩子在快节奏里保持轻巧和稳定。", "脚下反应变快后，孩子会更容易跟住音乐。"),
+    ...createLatinItems("牛仔", "基本步", ["基本弹跳", "换步", "追步", "踢腿", "原地换重心"], "牛仔基础会训练孩子在快节奏里保持轻巧和有控制。", "脚下反应变快后，孩子会更容易跟住音乐。"),
     ...createLatinItems("牛仔", "复杂花步", ["美式旋转", "鸡走步", "甩腿组合", "换位配合"], "这些动作训练孩子在快速变化中保持协调。", "孩子能完成变化动作，说明反应和身体控制都在进步。"),
     ...createLatinItems("牛仔", "竞赛技巧", ["脚踝弹性", "膝盖放松", "快速换重心", "身体轻巧", "方向配合"], "这些技巧让牛仔动作更轻、更有弹性。", "身体更轻巧后，孩子跳快节奏也会更有信心。"),
     ...createLatinItems("牛仔", "竞技组合", ["基础组合", "铜牌组合", "快节奏展示段落", "集体配合"], "组合练习会训练孩子在快音乐中保持动作顺序。", "能跟住组合，说明孩子的专注和节奏反应在提升。"),
     ...createLatinItems("牛仔", "情绪表达", ["表情明亮", "动作俏皮", "手臂配合", "自信展示"], "牛仔表达帮助孩子把活力和动作一起表现出来。", "孩子愿意展示活力，是舞台状态慢慢建立的表现。"),
     ...createLatinItems("牛仔", "音乐节奏", ["快节奏跟拍", "弹跳节奏", "重音识别", "连续启动", "数拍进入"], "快节奏练习帮助孩子在音乐里找到清楚的拍点。", "节奏跟稳后，孩子会更敢完成连续动作。"),
 
-    ...createFoundationItems("站姿体态", ["站姿", "收腹", "立背", "肩膀放松", "头位", "手位"], "站姿体态不是简单站直，而是让孩子学会身体放松又稳定。", "体态稳定后，后面的移动、转身和展示都会更容易。"),
+    ...createFoundationItems("站姿体态", ["站姿", "收腹", "立背", "肩膀放松", "头位", "手位"], "站姿体态不是简单站直，而是让孩子学会身体放松又有控制。", "体态更清楚后，后面的移动、转身和展示都会更容易。"),
     ...createFoundationItems("乐理常识", ["强弱拍", "节拍数", "音乐段落", "起拍", "收拍", "重音", "节拍识别", "数拍进入", "音乐停顿", "重拍表达"], "乐理常识帮助孩子听懂音乐里的开始、重音和段落变化。", "听得更清楚后，孩子就更容易跟音乐完成动作。"),
-    ...createFoundationItems("节奏感", ["跟拍", "抢拍", "拖拍", "切分", "停顿", "节奏稳定", "快慢节奏变化", "动作与音乐同步", "听音乐完成组合", "节奏延迟"], "节奏感不是要求孩子马上数得很专业，而是知道什么时候开始、什么时候停、什么时候换动作。", "这个能力稳定以后，孩子跳舞会更有安全感，也更容易跟上老师和音乐。"),
+    ...createFoundationItems("节奏感", ["跟拍", "抢拍", "拖拍", "切分", "停顿", "节奏更清楚", "快慢节奏变化", "动作与音乐同步", "听音乐完成组合", "节奏延迟"], "节奏感不是要求孩子马上数得很专业，而是知道什么时候开始、什么时候停、什么时候换动作。", "这个能力练清楚以后，孩子跳舞会更有安全感，也更容易跟上老师和音乐。"),
     ...createFoundationItems("协调性", ["手脚配合", "上下身配合", "方向转换", "左右协调", "动作连接", "方向配合", "换位配合", "等待与回应"], "协调性练习让孩子学会多个身体部位一起配合。", "协调更清楚后，孩子做组合会更完整。"),
-    ...createFoundationItems("身体控制", ["重心控制", "核心控制", "脚踝控制", "膝盖弹性", "胯部控制", "重心转换", "身体律动", "胯部律动", "旋转控制"], "身体控制帮助孩子知道力量放在哪里、重心怎么移动。", "这个基础稳定后，孩子学新动作会更稳，也更不容易慌。"),
+    ...createFoundationItems("身体控制", ["重心控制", "核心控制", "脚踝控制", "膝盖弹性", "胯部控制", "重心转换", "身体律动", "胯部律动", "旋转控制"], "身体控制帮助孩子知道力量放在哪里、重心怎么移动。", "这个基础更清楚后，孩子学新动作会更稳，也更不容易慌。"),
     ...createFoundationItems("表达基础", ["敢发声", "敢展示", "敢看老师", "敢表演", "舞台自信", "眼神方向", "表情管理"], "表达基础不是要求孩子马上表演得很夸张，而是愿意抬头、回应和展示。", "孩子愿意被看见，会慢慢建立课堂表现力。"),
-    ...createFoundationItems("课堂习惯", ["注意力", "听口令", "排队", "独立完成", "课堂纪律"], "课堂习惯帮助孩子更稳定地进入学习状态。", "这些习惯稳定后，孩子会更容易吸收课堂内容。"),
+    ...createFoundationItems("课堂习惯", ["注意力", "听口令", "排队", "独立完成", "课堂纪律"], "课堂习惯帮助孩子更清楚地进入学习状态。", "这些习惯更清楚后，孩子会更容易吸收课堂内容。"),
     ...createFoundationItems("表现力与舞台感", ["手位展示", "身体打开", "舞台站姿", "结尾定格", "自信展示", "完整表演", "表演状态保持", "亮相动作"], "表现力与舞台感帮助孩子把动作跳出来，也把状态带出来。", "孩子愿意站出来展示，会让家长更容易看见成长。"),
-    ...createFoundationItems("双人配合", ["手位连接", "引带跟随", "距离保持", "转身配合", "方向配合", "双人节奏统一", "造型配合", "换位配合", "等待与回应"], "双人配合帮助孩子学会跟随、回应和和同伴保持一致。", "这些能力稳定后，孩子在双人舞里会更有默契。"),
+    ...createFoundationItems("双人配合", ["手位连接", "引带跟随", "距离保持", "转身配合", "方向配合", "双人节奏统一", "造型配合", "换位配合", "等待与回应"], "双人配合帮助孩子学会跟随、回应和和同伴保持一致。", "这些能力更清楚后，孩子在双人舞里会更有默契。"),
     ...createFoundationItems("组合与成品舞", ["短组合记忆", "动作衔接", "规定组合完成", "成品舞片段", "完整套路展示", "队形变化", "集体配合", "开场动作", "结尾造型", "组合流畅度"], "组合与成品舞帮助孩子把单个动作串成更完整的展示。", "能完成一段组合，说明孩子对动作和节奏的整体感更强了。"),
+
+    ...createPhysicalItems("静态体能", ["平板支撑", "靠墙蹲", "静态保持", "核心保持", "控腿", "定点保持"], "静态体能帮助孩子在不移动时保持身体控制和力量感。", "这类练习能让孩子在做动作时更容易站住、收住，也更有安全感。"),
+    ...createPhysicalItems("动态体能", ["跳跃", "跑动", "高抬腿", "开合跳", "快速移动", "连续练习"], "动态体能帮助孩子在移动和连续练习中保持反应和体力。", "体能跟上后，孩子完成组合时会更轻松，也更愿意持续练习。"),
+    ...createPhysicalItems("舞蹈专项体能", ["核心力量", "脚踝力量", "爆发力", "转体控制", "胯部控制", "连续组合耐力", "拉丁专项体能"], "舞蹈专项体能会服务于具体舞蹈动作，不是单独追求运动量。", "专项体能变好后，孩子做拉丁动作时会更有控制，也更容易完成连续组合。"),
 ];
 
 const getRecordStudentId = (record) => {
@@ -142,7 +156,7 @@ const detectBehaviorLevel = (records, keywords) => {
         return count + (keywords.some((keyword) => text.includes(keyword)) ? 1 : 0);
     }, 0);
 
-    if (hitCount >= 3) return "稳定表现";
+    if (hitCount >= 3) return "表现清楚";
     if (hitCount === 2) return "明显进步";
     if (hitCount === 1) return "开始出现";
     return "未观察到";
@@ -162,10 +176,10 @@ const buildParentSummary = (studentName, records, behaviorRows) => {
     }
 
     if (focusMetrics.length > 0) {
-        return `最近三次课里，${studentName}在${focusMetrics.join("、")}上开始有变化。下节课继续重点观察表达和完整展示是否更稳定。`;
+        return `最近三次课里，${studentName}在${focusMetrics.join("、")}上开始有变化。下节课继续重点观察表达和完整展示是否更清楚。`;
     }
 
-    return `最近三次课里，${studentName}还在持续观察中。下节课会继续看发声、节奏和完整展示是否更稳定。`;
+    return `最近三次课里，${studentName}还在持续观察中。下节课会继续看发声、节奏和完整展示是否更清楚。`;
 };
 
 const buildSmallChangeSummary = (studentName, records, behaviorRows) => {
@@ -177,10 +191,10 @@ const buildSmallChangeSummary = (studentName, records, behaviorRows) => {
     }
 
     if (focusMetrics.length > 0) {
-        return `这几次课能看到${studentName}有一些稳定的小变化，尤其是在${focusMetrics.join("、")}方面，比之前更愿意尝试。这个变化不用写得很重，但对当前阶段是有意义的。`;
+        return `这几次课能看到${studentName}有一些清楚的小变化，尤其是在${focusMetrics.join("、")}方面，比之前更愿意尝试。这个变化不用写得很重，但对当前阶段是有意义的。`;
     }
 
-    return `这几次课能看到${studentName}还在慢慢适应课堂节奏。先把发声、节奏和完整展示这些小点稳定下来，会更容易建立信心。`;
+    return `这几次课能看到${studentName}还在慢慢适应课堂节奏。先把发声、节奏和完整展示这些小点练清楚，会更容易建立信心。`;
 };
 
 const safeReportText = (value, fallback) => {
@@ -200,7 +214,9 @@ const inlineReportText = (value, fallback) => safeReportText(value, fallback).re
 const getCourseItemLabel = (item) => (
     item.branch === "latin"
         ? `${item.dance} · ${item.category} · ${item.name}`
-        : `舞蹈基础 · ${item.category} · ${item.name}`
+        : item.branch === "physical"
+            ? `体能训练 · ${item.category} · ${item.name}`
+            : `舞蹈基础 · ${item.category} · ${item.name}`
 );
 
 const getTextSeed = (parts) => parts.join("|").split("").reduce((sum, char) => sum + char.charCodeAt(0), 0);
@@ -229,6 +245,9 @@ const buildCourseContentText = (selectedCourseItems, manualText) => {
     const foundationItems = selectedCourseItems
         .filter((item) => item.branch === "foundation")
         .map((item) => item.name);
+    const physicalItems = selectedCourseItems
+        .filter((item) => item.branch === "physical")
+        .map((item) => item.name);
     const parts = [];
 
     if (latinItems.length > 0) {
@@ -236,6 +255,9 @@ const buildCourseContentText = (selectedCourseItems, manualText) => {
     }
     if (foundationItems.length > 0) {
         parts.push(`舞蹈基础里的${foundationItems.join("、")}`);
+    }
+    if (physicalItems.length > 0) {
+        parts.push(`体能训练里的${physicalItems.join("、")}`);
     }
     if (manual) {
         parts.push(manual);
@@ -249,6 +271,9 @@ const getProfessionalObservationTarget = (selectedCourseItems) => {
         item.branch === "foundation" && ["表现力与舞台感", "双人配合", "组合与成品舞", "节奏感", "身体控制", "表达基础"].includes(item.category)
     ));
     if (foundationPriority) return foundationPriority;
+
+    const physicalPriority = selectedCourseItems.find((item) => item.branch === "physical");
+    if (physicalPriority) return physicalPriority;
 
     const latinPriority = selectedCourseItems.find((item) => (
         item.branch === "latin" && ["基本步", "竞赛技巧"].includes(item.category)
@@ -270,8 +295,8 @@ const buildProfessionalObservation = (selectedCourseItems, growthFeedback = {}) 
     if (!item) {
         return pickBySeed([
             "今天这节课，老师主要观察孩子在课堂投入和动作完成度上的状态。这个阶段不急着追求动作难度，更重要的是让孩子逐渐建立节奏、身体控制和表达的基础。",
-            "这节课老师更关注孩子能不能稳定进入课堂状态。对现在这个阶段来说，先把节奏、身体控制和表达基础慢慢搭起来，比一下子追求难动作更重要。",
-            "今天老师看的不是单个动作有多难，而是孩子能不能跟着课堂节奏完成练习。这个基础稳定后，后面学习新动作会更顺。"
+            "这节课老师更关注孩子能不能清楚进入课堂状态。对现在这个阶段来说，先把节奏、身体控制和表达基础慢慢搭起来，比一下子追求难动作更重要。",
+            "今天老师看的不是单个动作有多难，而是孩子能不能跟着课堂节奏完成练习。这个基础更清楚后，后面学习新动作会更顺。"
         ], seed);
     }
 
@@ -280,7 +305,7 @@ const buildProfessionalObservation = (selectedCourseItems, growthFeedback = {}) 
         `今天练到的${subject}，老师主要看的是动作背后的基础能力。`,
         `这节课有个小点可以和家长说一下：${subject}不只是把动作做出来。`,
         `从老师观察看，${subject}对孩子现在的阶段是比较有帮助的。`,
-        `今天的${subject}，重点不是追求难度，而是看孩子能不能慢慢做稳定。`,
+        `今天的${subject}，重点不是追求难度，而是看孩子能不能慢慢做清楚。`,
     ];
     const bridges = [
         "换句话说，",
@@ -296,7 +321,7 @@ const buildWeChatReportText = ({ studentName, growthFeedback, selectedCourseItem
     const childName = studentName && studentName !== "该学员" ? studentName : "孩子";
     const training = withSentenceEnd(safeReportText(growthFeedback.trainingContent, "本节课的基础练习内容"));
     const positive = withSentenceEnd(safeReportText(growthFeedback.observedChange || growthFeedback.completion, "课堂上能看到孩子愿意跟着老师尝试，也比一开始更放松了一些"));
-    const steadyPoint = withSentenceEnd(safeReportText(growthFeedback.completion, "动作稳定性和节奏熟悉度还可以继续慢慢加强"));
+    const steadyPoint = withSentenceEnd(safeReportText(growthFeedback.completion, "动作完成度和节奏熟悉度还可以继续慢慢加强"));
     const nextGoal = inlineReportText(growthFeedback.nextGoal, "今天练过的内容");
     const parentSupport = withSentenceEnd(safeReportText(growthFeedback.parentSupport, "在家可以轻松地和孩子聊一聊今天学了什么，给孩子一点鼓励就很好"));
     const professionalObservation = buildProfessionalObservation(selectedCourseItems, growthFeedback);
@@ -308,9 +333,9 @@ const buildWeChatReportText = ({ studentName, growthFeedback, selectedCourseItem
         "",
         `老师专业观察：${professionalObservation}`,
         "",
-        `接下来还可以继续关注：${steadyPoint}这部分不用着急，我们会在后面的课里继续带着孩子慢慢稳定下来。`,
+        `接下来还可以继续关注：${steadyPoint}这部分不用着急，我们会在后面的课里继续带着孩子慢慢练清楚。`,
         "",
-        `下次课我们可以先把小目标放在${nextGoal}上，不用一下子追求很多，先把这个点稳定下来，孩子会更有信心。`,
+        `下次课我们可以先把小目标放在${nextGoal}上，不用一下子追求很多，先把这个点练清楚，孩子会更有信心。`,
         "",
         `家里这几天可以简单配合一下：${parentSupport}不用练太久，重点是让孩子保持熟悉感和信心。`,
     ].join("\n");
@@ -350,7 +375,14 @@ const buildScreenshotCourseType = (selectedCourseItems) => {
     const firstItem = selectedCourseItems?.[0];
     if (!firstItem) return "舞蹈成长课";
     if (firstItem.branch === "latin") return `${firstItem.dance} · ${firstItem.category}`;
+    if (firstItem.branch === "physical") return `体能训练 · ${firstItem.category}`;
     return `舞蹈基础 · ${firstItem.category}`;
+};
+
+const getCourseCategories = (branch) => {
+    if (branch === "latin") return LATIN_CATEGORIES;
+    if (branch === "physical") return PHYSICAL_CATEGORIES;
+    return FOUNDATION_CATEGORIES;
 };
 
 const clampScore = (value, fallback = 0) => {
@@ -401,39 +433,42 @@ const buildVisualAbilityRows = ({ scores = {}, growthFeedback = {}, selectedCour
 };
 
 const TRAINING_COMPOSITION_RULES = [
-    { key: "staticPhysical", label: "体能训练 · 静态", color: "#4c7f9b", keywords: ["静态体能", "平板支撑", "靠墙蹲", "静态保持", "核心保持", "控腿", "定点保持"] },
-    { key: "dynamicPhysical", label: "体能训练 · 动态", color: "#4aa3a1", keywords: ["动态体能", "跳跃", "跑动", "高抬腿", "开合跳", "快速移动", "连续练习"] },
-    { key: "dancePhysical", label: "体能训练 · 专项", color: "#7b72c9", keywords: ["舞蹈专项体能", "拉丁专项", "爆发", "转体", "核心", "脚踝", "胯部控制", "连续组合耐力"] },
-    { key: "basic", label: "基本功", color: "#5b8def", keywords: ["基本步", "基本功", "站姿", "体态", "手位", "脚掌", "课堂习惯", "乐理"] },
-    { key: "rhythm", label: "节奏训练", color: "#43a680", keywords: ["节奏", "音乐", "数拍", "跟拍", "拍子", "重音", "停顿"] },
-    { key: "combo", label: "组合动作", color: "#d18a35", keywords: ["组合", "成品舞", "套路", "衔接", "规定组合", "片段"] },
-    { key: "show", label: "展示练习", color: "#b66bd6", keywords: ["展示", "表现", "表演", "表达", "自信", "舞台", "眼神", "亮相"] },
-    { key: "flexibility", label: "软开度", color: "#e06f7e", keywords: ["软开", "柔韧", "拉伸", "身体打开", "延展"] },
-    { key: "control", label: "身体控制", color: "#6d8b3d", keywords: ["身体控制", "重心", "协调", "核心", "胯部", "脚踝", "膝盖", "配合"] },
+    { key: "latin", label: "拉丁舞动作", color: "#5b8def", keywords: ["恰恰", "伦巴", "桑巴", "牛仔", "斗牛", "拉丁", "基本步", "方步", "纽约步", "手接手", "定点转", "库克拉恰", "walk", "lock step"] },
+    { key: "foundation", label: "舞蹈基础", color: "#43a680", keywords: ["舞蹈基础", "站姿体态", "收腹", "立背", "肩膀放松", "头位", "手位", "乐理常识", "节奏感", "协调性", "身体控制"] },
+    { key: "physical", label: "体能训练", color: "#d18a35", keywords: ["体能训练", "静态体能", "动态体能", "舞蹈专项体能", "平板支撑", "靠墙蹲", "核心保持", "控腿", "跳跃", "高抬腿", "开合跳", "爆发力", "脚踝力量", "连续组合耐力", "快速移动", "拉丁专项体能"] },
+    { key: "expression", label: "表现与配合", color: "#b66bd6", keywords: ["表达基础", "表现力与舞台感", "双人配合", "组合与成品舞", "舞台感", "表现力", "配合", "成品舞", "展示", "表演", "自信", "眼神", "亮相"] },
+    { key: "other", label: "其他课堂训练", color: "#8c8f98", keywords: [] },
 ];
 
-const getCompositionKeyForText = (text) => {
-    const rule = TRAINING_COMPOSITION_RULES.find((item) => textHasAny(text, item.keywords));
-    return rule?.key || "basic";
+const getCompositionKeyForCourseItem = (item) => {
+    if (item.branch === "physical") return "physical";
+    if (item.branch === "latin") return "latin";
+    if (["表达基础", "表现力与舞台感", "双人配合", "组合与成品舞"].includes(item.category)) return "expression";
+    if (item.branch === "foundation") return "foundation";
+    return "other";
 };
 
 const buildTrainingComposition = (selectedCourseItems, growthFeedback) => {
     const counts = TRAINING_COMPOSITION_RULES.reduce((result, item) => ({ ...result, [item.key]: 0 }), {});
 
     (selectedCourseItems || []).forEach((item) => {
-        const text = getCourseItemLabel(item);
-        counts[getCompositionKeyForText(text)] += 1;
+        counts[getCompositionKeyForCourseItem(item)] += 1;
     });
 
     if ((selectedCourseItems || []).length === 0) {
         const rawText = cleanCardText(growthFeedback?.trainingContent, "");
         const hasManualText = rawText && !rawText.includes("本节课的基础练习内容");
         if (hasManualText) {
+            let matched = false;
             TRAINING_COMPOSITION_RULES.forEach((rule) => {
                 if (textHasAny(rawText, rule.keywords)) {
                     counts[rule.key] += 1;
+                    matched = true;
                 }
             });
+            if (!matched) {
+                counts.other += 1;
+            }
         }
     }
 
@@ -486,36 +521,40 @@ const buildFiveDimensionGrowthTrend = (records = []) => {
     const series = FIVE_DIMENSION_GROWTH_FIELDS.map((field) => ({
         ...field,
         values: orderedRecords
-            .filter((record) => Number.isFinite(Number(record?.scores?.[field.key])))
-            .map((record) => ({
+            .map((record, recordIndex) => ({
                 date: formatRecordDate(record.date).slice(5),
-                value: clampScore(record.scores[field.key]),
-            })),
+                recordIndex,
+                value: Number.isFinite(Number(record?.scores?.[field.key])) ? clampScore(record.scores[field.key]) : null,
+            }))
+            .filter((item) => item.value !== null),
     })).filter((field) => field.values.length >= 2);
 
     return {
         series,
-        firstDate: orderedRecords.length > 0 ? formatRecordDate(orderedRecords[0].date).slice(5) : "",
-        lastDate: orderedRecords.length > 0 ? formatRecordDate(orderedRecords[orderedRecords.length - 1].date).slice(5) : "",
+        dates: orderedRecords.map((record) => formatRecordDate(record.date).slice(5)),
     };
 };
 
-const buildTrendPoints = (trend) => {
+const buildTrackPoints = (trend, totalRecords) => {
     if (trend.length < 2) return "";
+    const values = trend.map((item) => item.value);
+    const minValue = Math.min(...values);
+    const maxValue = Math.max(...values);
+    const spread = Math.max(1, maxValue - minValue);
     return trend.map((item, index) => {
-        const x = trend.length === 1 ? 160 : 18 + (index * (284 / (trend.length - 1)));
-        const y = 92 - (item.value * 0.72);
-        return `${x},${Math.max(18, Math.min(92, y))}`;
+        const x = totalRecords <= 1 ? 160 : 18 + (item.recordIndex * (284 / (totalRecords - 1)));
+        const y = 30 - (((item.value - minValue) / spread) * 18);
+        return `${x},${Math.max(8, Math.min(32, y))}`;
     }).join(" ");
 };
 
 const clarifyVisualReportText = (text) => cleanCardText(text, "")
-    .replace(/动作稳定性/g, "动作完成度")
-    .replace(/稳定性/g, "完成度")
+    .replace(/动作完成度/g, "动作完成度")
+    .replace(/完成度/g, "完成度")
     .replace(/动作稳定/g, "动作完成")
     .replace(/稳定节奏/g, "节奏更清楚")
-    .replace(/节奏稳定/g, "节奏更清楚")
-    .replace(/更稳定/g, "更清楚")
+    .replace(/节奏更清楚/g, "节奏更清楚")
+    .replace(/更清楚/g, "更清楚")
     .replace(/稳定/g, "清楚");
 
 const ReportSection = ({ title, children }) => (
@@ -652,45 +691,47 @@ const FiveDimensionGrowthVisual = ({ growthTrend }) => {
         <Box>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, mb: 0.75 }}>
                 <Typography variant="caption" sx={{ color: '#6b5840' }}>
-                    最近几节课五维评分
+                    每个维度独占一条轨道
                 </Typography>
                 <Typography variant="caption" sx={{ color: '#8a6b35' }}>
                     仅展示已有历史字段
                 </Typography>
             </Box>
-            <Box sx={{ border: '1px solid #ecd9b8', borderRadius: 1, bgcolor: '#fffdf8', overflow: 'hidden' }}>
-                <svg viewBox="0 0 320 122" width="100%" height="126" role="img" aria-label="五维成长状态图">
-                    <line x1="18" y1="92" x2="302" y2="92" stroke="#ead8b8" strokeWidth="1" />
-                    <line x1="18" y1="20" x2="18" y2="92" stroke="#ead8b8" strokeWidth="1" />
-                    {[25, 50, 75].map((value) => (
-                        <line key={value} x1="18" y1={92 - (value * 0.72)} x2="302" y2={92 - (value * 0.72)} stroke="#f1e5cf" strokeWidth="1" />
-                    ))}
+            <Box sx={{ border: '1px solid #ecd9b8', borderRadius: 1, bgcolor: '#fffdf8', overflow: 'hidden', p: 1 }}>
+                <Stack spacing={0.85}>
                     {growthTrend.series.map((line) => {
-                        const points = buildTrendPoints(line.values);
+                        const points = buildTrackPoints(line.values, growthTrend.dates.length);
                         return (
-                            <g key={line.key}>
-                                <polyline points={points} fill="none" stroke={line.color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                                {line.values.map((item, index) => {
-                                    const [x, y] = points.split(" ")[index].split(",");
-                                    return <circle key={`${line.key}-${item.date}-${index}`} cx={x} cy={y} r="3.5" fill={line.color} stroke="#fffaf0" strokeWidth="2" />;
-                                })}
-                            </g>
+                            <Box key={line.key} sx={{ display: 'grid', gridTemplateColumns: '70px 1fr', gap: 0.75, alignItems: 'center' }}>
+                                <Typography variant="caption" sx={{ color: '#3c3327', fontWeight: 700 }}>
+                                    {line.label}
+                                </Typography>
+                                <svg viewBox="0 0 320 40" width="100%" height="34" role="img" aria-label={`${line.label}成长轨道`}>
+                                    <line x1="18" y1="30" x2="302" y2="30" stroke="#ead8b8" strokeWidth="1.5" strokeLinecap="round" />
+                                    <polyline points={points} fill="none" stroke={line.color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                                    {line.values.map((item, index) => {
+                                        const [x, y] = points.split(" ")[index].split(",");
+                                        return <circle key={`${line.key}-${item.date}-${index}`} cx={x} cy={y} r="4" fill={line.color} stroke="#fffdf8" strokeWidth="2" />;
+                                    })}
+                                </svg>
+                            </Box>
                         );
                     })}
-                </svg>
+                </Stack>
             </Box>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 0.5 }}>
-                <Typography variant="caption" sx={{ color: '#8a6b35' }}>{growthTrend.firstDate}</Typography>
-                <Typography variant="caption" sx={{ color: '#8a6b35' }}>{growthTrend.lastDate}</Typography>
+            <Box sx={{ display: 'grid', gridTemplateColumns: '70px 1fr', gap: 0.75, mt: 0.6 }}>
+                <Typography variant="caption" sx={{ color: '#8a6b35' }}>日期</Typography>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 0.5 }}>
+                    {growthTrend.dates.map((date, index) => (
+                        <Typography key={`${date}-${index}`} variant="caption" sx={{ color: '#8a6b35', fontSize: 10 }}>
+                            {date}
+                        </Typography>
+                    ))}
+                </Box>
             </Box>
-            <Stack direction="row" flexWrap="wrap" gap={0.75} sx={{ mt: 0.75 }}>
-                {growthTrend.series.map((line) => (
-                    <Typography key={line.key} variant="caption" sx={{ color: '#6b5840' }}>
-                        <Box component="span" sx={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', bgcolor: line.color, mr: 0.5 }} />
-                        {line.label}
-                    </Typography>
-                ))}
-            </Stack>
+            <Typography variant="caption" sx={{ display: 'block', mt: 0.6, color: '#7a684f' }}>
+                每条轨道只表示该维度最近记录的起伏，不展示单点具体分值。
+            </Typography>
         </Box>
     );
 };
@@ -900,7 +941,7 @@ const GrowthReportPreview = ({
                             {safeReportText(growthFeedback.observedChange || growthFeedback.completion, "老师填写后，这里会展示孩子今天值得肯定的表现。")}
                         </OutputRow>
                         <OutputRow label="还需要加强的地方">
-                            {safeReportText(growthFeedback.completion, "接下来继续把今天练习的内容做得更稳定。")}
+                            {safeReportText(growthFeedback.completion, "接下来继续把今天练习的内容做得更清楚。")}
                         </OutputRow>
                         <OutputRow label="下周小目标">
                             {safeReportText(growthFeedback.nextGoal, "老师填写后，这里会展示下一节课目标。")}
@@ -1003,6 +1044,9 @@ const TrainingRecord = () => {
         if (courseBranch === "latin") {
             return item.branch === "latin" && item.dance === courseDance && item.category === courseCategory;
         }
+        if (courseBranch === "physical") {
+            return item.branch === "physical" && item.category === courseCategory;
+        }
         return item.branch === "foundation" && item.category === courseCategory;
     });
     const reportGrowthFeedback = {
@@ -1041,6 +1085,8 @@ const TrainingRecord = () => {
         if (branch === "latin") {
             setCourseDance(LATIN_DANCES[0]);
             setCourseCategory(LATIN_CATEGORIES[0]);
+        } else if (branch === "physical") {
+            setCourseCategory(PHYSICAL_CATEGORIES[0]);
         } else {
             setCourseCategory(FOUNDATION_CATEGORIES[0]);
         }
@@ -1185,6 +1231,13 @@ const TrainingRecord = () => {
                                     >
                                         舞蹈基础
                                     </Button>
+                                    <Button
+                                        variant={courseBranch === "physical" ? "contained" : "outlined"}
+                                        size="small"
+                                        onClick={() => handleCourseBranchChange("physical")}
+                                    >
+                                        体能训练
+                                    </Button>
                                 </Stack>
                                 {courseBranch === "latin" && (
                                     <Stack direction="row" flexWrap="wrap" gap={1}>
@@ -1201,7 +1254,7 @@ const TrainingRecord = () => {
                                     </Stack>
                                 )}
                                 <Stack direction="row" flexWrap="wrap" gap={1}>
-                                    {(courseBranch === "latin" ? LATIN_CATEGORIES : FOUNDATION_CATEGORIES).map((category) => (
+                                    {getCourseCategories(courseBranch).map((category) => (
                                         <Button
                                             key={category}
                                             variant={courseCategory === category ? "contained" : "outlined"}
