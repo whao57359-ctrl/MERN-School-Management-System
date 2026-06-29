@@ -221,3 +221,27 @@ Hotfix-2 still does not handle:
 - [ ] Tap `保存/分享图片` and confirm supported phones open share sheet, or unsupported browsers fall back to download/preview.
 - [ ] Confirm the UI does not promise automatic saving to the system album.
 - [ ] Submit one intentional test record and confirm the submit result notice is visible without the page jumping away from the result.
+
+## Hotfix-2 Real Phone Acceptance Notes (2026-06-29)
+
+User real phone verification result for Hotfix-2 commit `78962df`.
+
+Core path acceptance:
+
+- `显示成长图片` works correctly and can serve as the primary image save path for now.
+- Global portal notice layer is visible and no longer blocked by Teacher Dashboard or drawer.
+- Submit result notice is visible through the global notice layer.
+- WeChat copy, five-dimension chart range expansion, chart date truncation, `当前录入对象` removal, and express-behavior multi-select cleanup all passed real phone check.
+
+Known deferrals:
+
+- `保存/分享图片` still fails to load content on the test phone. This will be addressed in a future "Mobile image save/share to album experience improvement" task. The `显示成长图片` flow is the recommended save path for this iteration.
+- After submitting a training record the page still bounces once. Because the result notice is now reliably visible through the global portal layer, this bounce is treated as acceptable for this iteration.
+
+Decision:
+
+- Core mobile growth report path is acceptable with known deferrals.
+- Do not mark this iteration as "all issues resolved."
+- Do not mark accepted unless explicitly confirmed by GPT.
+- Do not tag.
+- Do not push.
