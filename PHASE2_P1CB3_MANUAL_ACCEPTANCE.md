@@ -528,3 +528,41 @@ Acceptance note:
 
 - Codex did not use browser automation as accepted/tag evidence for Hotfix-4.
 - P1-C-B-3 accepted status must wait for user manual verification on real browser or phone.
+
+## Final Manual Acceptance Record
+
+Recorded after user real phone/browser manual acceptance.
+
+Baseline commit:
+
+- `6f8e53f fix: load teacher attendance page from route params`
+
+Manual acceptance result:
+
+- Mobile hamburger can open the drawer.
+- Drawer can close.
+- Main body remains interactive after drawer close.
+- Class entry is clickable.
+- View opens the student detail page and no longer stays on `Loading class students...`.
+- Take Attendance opens.
+- Take Attendance URL uses real `studentID` and `subjectID`, with no `undefined`.
+- `StudentAttendance` page no longer stays on `Loading...`.
+- The page displays student name, subject name, Attendance Status, date, and Submit button.
+- Attendance statistics page can display the attendance table and pie chart.
+
+Known non-blocking issue:
+
+- After tapping Submit, there is no obvious feedback or no visible reaction.
+- Attendance write behavior is not the focus of the current phase.
+- Do not continue fixing Submit in Phase 2 P1-C-B-3.
+- This does not block the P1-C-B-3 mobile navigation and loading-chain acceptance.
+
+Acceptance boundary:
+
+- Business code changed in this record: No.
+- Submit fixed: No.
+- Attendance system expanded: No.
+- Tag created: No.
+- Push executed: No.
+- Browser automation used as acceptance evidence: No.
+- P1-C-B-3 mobile navigation and loading-chain manual acceptance: Passed with known non-blocking Submit feedback issue.
