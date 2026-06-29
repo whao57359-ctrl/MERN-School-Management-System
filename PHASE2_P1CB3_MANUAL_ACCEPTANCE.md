@@ -429,18 +429,102 @@ Manual acceptance steps:
 - [ ] Tap Take Attendance and confirm it does not stay on permanent loading.
 - [ ] Repeat with `teacher02 / Teacher123456`.
 
-Browser verification notes:
+Manual acceptance reminder:
 
-- Phone viewport dashboard hamburger click opens the drawer.
-- Drawer close button closes the drawer.
-- After drawer close, no visible backdrop remains and the main page body receives pointer events again.
-- Class entry opens `/Teacher/class`.
-- Student list shows 2 students and does not stay on `Loading class students...`.
-- View opens the student detail page and does not stay on `Loading class students...`.
-- Take Attendance navigation uses real student and subject ids, not `undefined`.
+- [ ] Phone viewport dashboard hamburger click opens the drawer.
+- [ ] Drawer close button closes the drawer.
+- [ ] After drawer close, no visible backdrop remains and the main page body receives pointer events again.
+- [ ] Class entry opens `/Teacher/class`.
+- [ ] Student list shows students and does not stay on `Loading class students...`.
+- [ ] View opens the student detail page and does not stay on `Loading class students...`.
+- [ ] Take Attendance navigation uses real student and subject ids, not `undefined`.
 
 Remaining blocker:
 
 - Take Attendance still stays on the reused `StudentAttendance` page `Loading...` state after navigation.
 - This is outside the Teacher Dashboard drawer interaction fix and points to `frontend/src/pages/admin/studentRelated/StudentAttendance.js`, which was not in the Hotfix-3 allowed edit list.
 - P1-C-B-3 should not be accepted or tagged until that separate loading blocker is fixed and manually verified.
+
+## Hotfix-4: Teacher Attendance Page Route Params Loading Fix
+
+Start commit:
+
+- `b1e0fe7 fix: restore teacher mobile dashboard interactions`
+
+Problem fixed:
+
+- Teacher Class `Take Attendance` navigated to a valid URL with real `studentID` and `subjectID`, but the reused `StudentAttendance` page stayed on `Loading...`.
+- The page was not relying on `location.state`; it read URL params.
+- The issue was the loading effect depending on the whole `params` object, which can retrigger the student fetch after render and keep the global user loading state active.
+
+Modified files:
+
+- `frontend/src/pages/admin/studentRelated/StudentAttendance.js`
+- `PHASE2_P1CB3_MANUAL_ACCEPTANCE.md`
+
+Fix:
+
+- `StudentAttendance` now derives stable route values from `id`, `studentID`, and `subjectID`.
+- The student-loading effect depends on those stable param values instead of the entire `params` object.
+- Teacher subject mode still reads `studentID` and `subjectID` from the URL.
+- Admin student mode still reads `id` from the URL and keeps subject selection behavior.
+- Missing route params now show an explicit error instead of falling into an unclear loading state.
+- Student load failures now show an explicit error instead of an empty form or indefinite loading.
+
+Safety confirmations:
+
+- Backend changed: No.
+- Routes changed: No.
+- `TeacherDashboard.js` changed: No.
+- `TeacherClassDetails.js` changed: No.
+- `TrainingRecord.js` changed: No.
+- Growth report core logic changed: No.
+- PNG save logic changed: No.
+- New dependency added: No.
+- Destructive `backend/scripts/seed.js` executed: No.
+- Database cleared: No.
+- Students deleted: No.
+- Training records deleted: No.
+- Tag created: No.
+- Push executed: No.
+
+Verification:
+
+```bash
+cd frontend
+npm run build
+```
+
+Result:
+
+```text
+Passed. react-scripts build compiled successfully.
+
+Note: build output included the existing Browserslist caniuse-lite outdated warning.
+```
+
+Manual acceptance checklist:
+
+- [ ] Phone: open `http://192.168.31.86:3000`.
+- [ ] If already logged in as `teacher01` or `teacher02`, log out and log in again.
+- [ ] Log in with `teacher01 / Teacher123456`.
+- [ ] Confirm Teacher Dashboard opens normally.
+- [ ] Tap hamburger and confirm the drawer opens.
+- [ ] Close the drawer and confirm the page body is clickable.
+- [ ] Open Class and confirm the student list does not stay on `Loading class students...`.
+- [ ] Tap View and confirm the student detail page opens.
+- [ ] Return to Class.
+- [ ] Tap Take Attendance.
+- [ ] Confirm the attendance page does not stay on `Loading...`.
+- [ ] Confirm the URL does not contain `undefined`.
+- [ ] Confirm the page shows student name, subject name, attendance status, date, and submit button.
+- [ ] Confirm browser console has no red errors.
+- [ ] Confirm Network has no related 4xx/5xx for Student / Subject / Attendance requests.
+- [ ] Repeat with `teacher02 / Teacher123456`.
+- [ ] Desktop: confirm the permanent drawer still shows Home and Class.
+- [ ] Desktop: confirm Class, View, and Take Attendance do not regress.
+
+Acceptance note:
+
+- Codex did not use browser automation as accepted/tag evidence for Hotfix-4.
+- P1-C-B-3 accepted status must wait for user manual verification on real browser or phone.

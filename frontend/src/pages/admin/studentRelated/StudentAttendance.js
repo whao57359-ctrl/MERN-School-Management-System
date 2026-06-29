@@ -6,6 +6,7 @@ import { getSubjectList } from '../../../redux/sclassRelated/sclassHandle';
 import { updateStudentFields } from '../../../redux/studentRelated/studentHandle';
 
 import {
+    Alert,
     Box, InputLabel,
     MenuItem, Select,
     Typography, Stack,
@@ -16,10 +17,12 @@ import Popup from '../../../components/Popup';
 
 const StudentAttendance = ({ situation }) => {
     const dispatch = useDispatch();
-    const { currentUser, userDetails, loading } = useSelector((state) => state.user);
+    const { currentUser, userDetails, loading, error: userError } = useSelector((state) => state.user);
     const { subjectsList } = useSelector((state) => state.sclass);
-    const { response, error, statestatus } = useSelector((state) => state.student);
+    const { response, error: studentError, statestatus } = useSelector((state) => state.student);
     const params = useParams()
+    const { id, studentID: routeStudentID, subjectID: routeSubjectID } = params;
+    const targetStudentID = situation === "Subject" ? routeStudentID : id;
 
     const [studentID, setStudentID] = useState("");
     const [subjectName, setSubjectName] = useState("");
@@ -32,18 +35,15 @@ const StudentAttendance = ({ situation }) => {
     const [loader, setLoader] = useState(false)
 
     useEffect(() => {
-        if (situation === "Student") {
-            setStudentID(params.id);
-            const stdID = params.id
-            dispatch(getUserDetails(stdID, "Student"));
+        if (!targetStudentID) return;
+
+        setStudentID(targetStudentID);
+        dispatch(getUserDetails(targetStudentID, "Student"));
+
+        if (situation === "Subject" && routeSubjectID) {
+            setChosenSubName(routeSubjectID);
         }
-        else if (situation === "Subject") {
-            const { studentID, subjectID } = params
-            setStudentID(studentID);
-            dispatch(getUserDetails(studentID, "Student"));
-            setChosenSubName(subjectID);
-        }
-    }, [situation, dispatch, params]);
+    }, [situation, dispatch, targetStudentID, routeSubjectID]);
 
     useEffect(() => {
         if (userDetails && userDetails.sclassName && situation === "Student") {
@@ -73,7 +73,7 @@ const StudentAttendance = ({ situation }) => {
             setShowPopup(true)
             setMessage(response)
         }
-        else if (error) {
+        else if (studentError) {
             setLoader(false)
             setShowPopup(true)
             setMessage("error")
@@ -83,11 +83,31 @@ const StudentAttendance = ({ situation }) => {
             setShowPopup(true)
             setMessage("Done Successfully")
         }
-    }, [response, statestatus, error])
+    }, [response, statestatus, studentError])
+
+    const routeError = !targetStudentID || (situation === "Subject" && !routeSubjectID);
+    const userErrorMessage = userError?.message || userError?.response?.data?.message || String(userError || "");
+    const teacherSubjectName = currentUser?.teachSubject?.subName || currentUser?.teachSubject?.name;
 
     return (
         <>
-            {loading
+            {routeError
+                ?
+                <Box sx={{ p: 3 }}>
+                    <Alert severity="error">
+                        Attendance page route is missing student or subject information.
+                    </Alert>
+                </Box>
+                :
+                userError
+                    ?
+                    <Box sx={{ p: 3 }}>
+                        <Alert severity="error">
+                            Student data failed to load: {userErrorMessage}
+                        </Alert>
+                    </Box>
+                    :
+                    loading
                 ?
                 <>
                     <div>Loading...</div>
@@ -112,11 +132,11 @@ const StudentAttendance = ({ situation }) => {
                         >
                             <Stack spacing={1} sx={{ mb: 3 }}>
                                 <Typography variant="h4">
-                                    Student Name: {userDetails.name}
+                                    Student Name: {userDetails?.name || ""}
                                 </Typography>
-                                {currentUser.teachSubject &&
+                                {teacherSubjectName &&
                                     <Typography variant="h4">
-                                        Subject Name: {currentUser.teachSubject?.subName}
+                                        Subject Name: {teacherSubjectName}
                                     </Typography>
                                 }
                             </Stack>
