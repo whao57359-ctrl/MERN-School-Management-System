@@ -153,6 +153,61 @@ const sanitizeFilenamePart = (value, fallback) => {
     return clean || fallback;
 };
 
+const copyTextToClipboard = async (text) => {
+    if (navigator.clipboard?.writeText) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return true;
+        } catch (err) {
+            // Fall through to the textarea path for mobile HTTP browsers.
+        }
+    }
+
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.top = "-1000px";
+    textarea.style.left = "-1000px";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    textarea.setSelectionRange(0, textarea.value.length);
+
+    try {
+        return document.execCommand("copy");
+    } finally {
+        document.body.removeChild(textarea);
+    }
+};
+
+const touchButtonSx = {
+    minWidth: 0,
+    minHeight: { xs: 42, sm: 32 },
+    px: { xs: 1.25, sm: 1.5 },
+    py: { xs: 0.75, sm: 0.5 },
+    lineHeight: 1.25,
+    whiteSpace: "normal",
+    textAlign: "center",
+};
+
+const chipWrapSx = {
+    maxWidth: "100%",
+    minHeight: { xs: 32, sm: 24 },
+    "& .MuiChip-label": {
+        whiteSpace: "normal",
+        overflow: "visible",
+        textOverflow: "clip",
+        py: { xs: 0.4, sm: 0 },
+    },
+};
+
+const wrapRowSx = {
+    width: "100%",
+    overflowX: "hidden",
+};
+
 const getDefaultClassName = (currentUser, selectedStudent) => {
     const teacherClass = typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass : null;
     const studentDanceClass = typeof selectedStudent?.danceClass === "object" ? selectedStudent.danceClass : null;
@@ -628,7 +683,7 @@ const QuickButtonGroup = ({ options, selectedValues, onToggle }) => {
     const selectedList = Array.isArray(selectedValues) ? selectedValues : [selectedValues].filter(Boolean);
 
     return (
-        <Stack direction="row" flexWrap="wrap" gap={1}>
+        <Stack direction="row" flexWrap="wrap" gap={1} sx={wrapRowSx}>
             {options.map((option) => {
                 const selected = selectedList.includes(option);
                 return (
@@ -637,7 +692,7 @@ const QuickButtonGroup = ({ options, selectedValues, onToggle }) => {
                         variant={selected ? "contained" : "outlined"}
                         size="small"
                         onClick={() => onToggle(option)}
-                        sx={{ minWidth: 0 }}
+                        sx={touchButtonSx}
                     >
                         {option}
                     </Button>
@@ -865,13 +920,14 @@ const ScreenshotGrowthReportCard = ({
                                 <Typography variant="caption" sx={{ color: '#8a6b35', fontWeight: 700 }}>
                                     本阶段成长关键词
                                 </Typography>
-                                <Stack direction="row" flexWrap="wrap" gap={0.75} sx={{ mt: 0.75 }}>
+                                <Stack direction="row" flexWrap="wrap" gap={0.75} sx={{ mt: 0.75, ...wrapRowSx }}>
                                     {[strongestAbility?.label, ...courseTags].filter(Boolean).slice(0, 6).map((tag) => (
                                         <Chip
                                             key={tag}
                                             label={tag}
                                             size="small"
                                             sx={{
+                                                ...chipWrapSx,
                                                 bgcolor: '#edf7f1',
                                                 color: '#2f5f4d',
                                                 borderRadius: '6px',
@@ -973,9 +1029,9 @@ const GrowthReportPreview = ({
                             {selectedStudent ? `${reportTitle} · ${reportDate}` : '选择学生后会自动带入姓名和最近成长记录'}
                         </Typography>
                     </Box>
-                    <Stack direction="row" gap={1} flexWrap="wrap">
-                        <Chip label="内部测试 V1.0-C" size="small" sx={{ bgcolor: '#edf7f1', color: '#2f5f4d' }} />
-                        <Button variant="outlined" size="small" onClick={onCopyReport} disabled={!selectedStudent}>
+                    <Stack direction="row" gap={1} flexWrap="wrap" sx={wrapRowSx}>
+                        <Chip label="内部测试 V1.0-C" size="small" sx={{ ...chipWrapSx, bgcolor: '#edf7f1', color: '#2f5f4d' }} />
+                        <Button variant="outlined" size="small" onClick={onCopyReport} disabled={!selectedStudent} sx={touchButtonSx}>
                             复制微信文字
                         </Button>
                     </Stack>
@@ -1042,9 +1098,9 @@ const GrowthReportPreview = ({
 
                 <Box sx={{ p: 1.5, bgcolor: '#fcfbff', border: '1px solid #e7e0f2', borderRadius: 1 }}>
                     <Typography variant="subtitle2" sx={{ mb: 1 }}>表达行为观察</Typography>
-                    <Stack direction="row" flexWrap="wrap" gap={1}>
+                    <Stack direction="row" flexWrap="wrap" gap={1} sx={wrapRowSx}>
                         {behaviorRows.map((row) => (
-                            <Chip key={row.metric} label={`${row.metric} · ${row.level}`} size="small" variant="outlined" />
+                            <Chip key={row.metric} label={`${row.metric} · ${row.level}`} size="small" variant="outlined" sx={chipWrapSx} />
                         ))}
                     </Stack>
                 </Box>
@@ -1215,7 +1271,8 @@ const TrainingRecord = () => {
             return;
         }
         try {
-            await navigator.clipboard.writeText(weChatReportText);
+            const copied = await copyTextToClipboard(weChatReportText);
+            if (!copied) throw new Error("copy failed");
             setMessage("微信文字已复制");
             setShowPopup(true);
         } catch (err) {
@@ -1231,7 +1288,8 @@ const TrainingRecord = () => {
             return;
         }
         try {
-            await navigator.clipboard.writeText(weChatReportText);
+            const copied = await copyTextToClipboard(weChatReportText);
+            if (!copied) throw new Error("copy failed");
             setMessage("微信文字已复制");
             setShowPopup(true);
         } catch (err) {
@@ -1267,7 +1325,7 @@ const TrainingRecord = () => {
             setMessage("成长图片已开始保存");
             setShowPopup(true);
         } catch (err) {
-            setMessage("保存成长图片失败，请稍后重试或检查手机浏览器下载权限");
+            setMessage("保存成长图片失败，请检查手机浏览器下载权限；也可以直接长按或截图保存报告卡片");
             setShowPopup(true);
         } finally {
             setSavingImage(false);
@@ -1317,14 +1375,14 @@ const TrainingRecord = () => {
             <StyledBox>
                 <Typography variant="h5" sx={{ mb: 3 }}>录入训练记录</Typography>
                 <form onSubmit={submitHandler}>
-                    <Stack spacing={3}>
+                    <Stack spacing={{ xs: 2.25, sm: 3 }} sx={{ width: "100%", overflowX: "hidden" }}>
                         <TextField label="选择学员" select value={studentId}
                             onChange={(e) => setStudentId(e.target.value)} required>
                             {danceClassStudents && danceClassStudents.map(s => (
                                 <MenuItem key={s._id} value={s._id}>{s.name}</MenuItem>
                             ))}
                         </TextField>
-                        <Paper variant="outlined" sx={{ p: 2, bgcolor: '#fffdf8', borderColor: '#eadbbd' }}>
+                        <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: '#fffdf8', borderColor: '#eadbbd', maxWidth: '100%', overflowX: 'hidden' }}>
                             <Stack spacing={1.5}>
                                 <Box>
                                     <Typography variant="h6">课堂试用信息</Typography>
@@ -1367,10 +1425,23 @@ const TrainingRecord = () => {
                         {Object.entries(SKILL_LABELS).map(([key, label]) => (
                             <Box key={key}>
                                 <Typography variant="body2">{label}: {scores[key]}</Typography>
-                                <Slider value={scores[key]} onChange={(_, v) => handleScoreChange(key, v)} min={0} max={100} step={5} />
+                                <Slider
+                                    value={scores[key]}
+                                    onChange={(_, v) => handleScoreChange(key, v)}
+                                    min={0}
+                                    max={100}
+                                    step={5}
+                                    sx={{
+                                        touchAction: 'none',
+                                        '& .MuiSlider-thumb': {
+                                            width: { xs: 24, sm: 20 },
+                                            height: { xs: 24, sm: 20 },
+                                        },
+                                    }}
+                                />
                             </Box>
                         ))}
-                        <Paper variant="outlined" sx={{ p: 2, bgcolor: '#fbfdfb', borderColor: '#d7e8dd' }}>
+                        <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: '#fbfdfb', borderColor: '#d7e8dd', maxWidth: '100%', overflowX: 'hidden' }}>
                             <Stack spacing={1.5}>
                                 <Box>
                                     <Typography variant="h6">课堂内容快捷选择</Typography>
@@ -1378,11 +1449,12 @@ const TrainingRecord = () => {
                                         先点选本节课内容，仍可在下方手动补充细节。
                                     </Typography>
                                 </Box>
-                                <Stack direction="row" flexWrap="wrap" gap={1}>
+                                <Stack direction="row" flexWrap="wrap" gap={1} sx={wrapRowSx}>
                                     <Button
                                         variant={courseBranch === "latin" ? "contained" : "outlined"}
                                         size="small"
                                         onClick={() => handleCourseBranchChange("latin")}
+                                        sx={touchButtonSx}
                                     >
                                         拉丁舞五舞种
                                     </Button>
@@ -1390,6 +1462,7 @@ const TrainingRecord = () => {
                                         variant={courseBranch === "foundation" ? "contained" : "outlined"}
                                         size="small"
                                         onClick={() => handleCourseBranchChange("foundation")}
+                                        sx={touchButtonSx}
                                     >
                                         舞蹈基础
                                     </Button>
@@ -1397,37 +1470,40 @@ const TrainingRecord = () => {
                                         variant={courseBranch === "physical" ? "contained" : "outlined"}
                                         size="small"
                                         onClick={() => handleCourseBranchChange("physical")}
+                                        sx={touchButtonSx}
                                     >
                                         体能训练
                                     </Button>
                                 </Stack>
                                 {courseBranch === "latin" && (
-                                    <Stack direction="row" flexWrap="wrap" gap={1}>
+                                    <Stack direction="row" flexWrap="wrap" gap={1} sx={wrapRowSx}>
                                         {LATIN_DANCES.map((dance) => (
                                             <Button
                                                 key={dance}
                                                 variant={courseDance === dance ? "contained" : "outlined"}
                                                 size="small"
                                                 onClick={() => setCourseDance(dance)}
+                                                sx={touchButtonSx}
                                             >
                                                 {dance}
                                             </Button>
                                         ))}
                                     </Stack>
                                 )}
-                                <Stack direction="row" flexWrap="wrap" gap={1}>
+                                <Stack direction="row" flexWrap="wrap" gap={1} sx={wrapRowSx}>
                                     {getCourseCategories(courseBranch).map((category) => (
                                         <Button
                                             key={category}
                                             variant={courseCategory === category ? "contained" : "outlined"}
                                             size="small"
                                             onClick={() => setCourseCategory(category)}
+                                            sx={touchButtonSx}
                                         >
                                             {category}
                                         </Button>
                                     ))}
                                 </Stack>
-                                <Stack direction="row" flexWrap="wrap" gap={1}>
+                                <Stack direction="row" flexWrap="wrap" gap={1} sx={wrapRowSx}>
                                     {visibleCourseItems.map((item) => {
                                         const selected = selectedCourseItems.some((selectedItem) => selectedItem.id === item.id);
                                         return (
@@ -1436,7 +1512,7 @@ const TrainingRecord = () => {
                                                 variant={selected ? "contained" : "outlined"}
                                                 size="small"
                                                 onClick={() => toggleCourseItem(item)}
-                                                sx={{ minWidth: 0 }}
+                                                sx={touchButtonSx}
                                             >
                                                 {item.name}
                                             </Button>
@@ -1447,14 +1523,14 @@ const TrainingRecord = () => {
                                 <Box>
                                     <Typography variant="subtitle2" sx={{ mb: 1 }}>已选课堂内容</Typography>
                                     {selectedCourseItems.length > 0 ? (
-                                        <Stack direction="row" flexWrap="wrap" gap={1}>
+                                        <Stack direction="row" flexWrap="wrap" gap={1} sx={wrapRowSx}>
                                             {selectedCourseItems.map((item) => (
                                                 <Chip
                                                     key={item.id}
                                                     label={getCourseItemLabel(item)}
                                                     onDelete={() => toggleCourseItem(item)}
                                                     size="small"
-                                                    sx={{ bgcolor: '#edf7f1' }}
+                                                    sx={[chipWrapSx, { bgcolor: '#edf7f1' }]}
                                                 />
                                             ))}
                                         </Stack>
@@ -1466,7 +1542,7 @@ const TrainingRecord = () => {
                                 </Box>
                             </Stack>
                         </Paper>
-                        <Paper variant="outlined" sx={{ p: 2, bgcolor: '#f8fbff', borderColor: '#d9e4f2' }}>
+                        <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: '#f8fbff', borderColor: '#d9e4f2', maxWidth: '100%', overflowX: 'hidden' }}>
                             <Stack spacing={1.5}>
                                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                                     <Box>
@@ -1475,7 +1551,7 @@ const TrainingRecord = () => {
                                             {selectedStudent ? `${selectedStudent.name} · 辅助观察` : '请选择学生后查看最近三次课趋势'}
                                         </Typography>
                                     </Box>
-                                    <Chip label="辅助观察" size="small" variant="outlined" />
+                                    <Chip label="辅助观察" size="small" variant="outlined" sx={chipWrapSx} />
                                 </Box>
                                 <Divider />
                                 {selectedStudent ? (
@@ -1503,9 +1579,9 @@ const TrainingRecord = () => {
                                 <Divider />
                                 <Box>
                                     <Typography variant="subtitle2" sx={{ mb: 1 }}>表达行为等级（辅助观察）</Typography>
-                                    <Stack direction="row" flexWrap="wrap" gap={1}>
+                                    <Stack direction="row" flexWrap="wrap" gap={1} sx={wrapRowSx}>
                                         {behaviorRows.map((row) => (
-                                            <Chip key={row.metric} label={`${row.metric} · ${row.level}`} variant="outlined" size="small" />
+                                            <Chip key={row.metric} label={`${row.metric} · ${row.level}`} variant="outlined" size="small" sx={chipWrapSx} />
                                         ))}
                                     </Stack>
                                 </Box>
@@ -1576,9 +1652,9 @@ const TrainingRecord = () => {
                             onChange={(e) => handleGrowthFeedbackChange('parentSupport', e.target.value)} multiline minRows={2} />
                         <TextField label="微信直发文案（与下方预览一致）" value={weChatReportText}
                             multiline minRows={8} InputProps={{ readOnly: true }} />
-                        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                            <Button variant="outlined" onClick={generateParentMessage}>生成微信文案</Button>
-                            <Button variant="outlined" onClick={copyParentMessage}>复制微信文案</Button>
+                        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', ...wrapRowSx }}>
+                            <Button variant="outlined" onClick={generateParentMessage} sx={touchButtonSx}>生成微信文案</Button>
+                            <Button variant="outlined" onClick={copyParentMessage} sx={touchButtonSx}>复制微信文案</Button>
                         </Box>
                         <GrowthReportPreview
                             studentName={studentName}
@@ -1608,7 +1684,7 @@ const TrainingRecord = () => {
                                     variant="contained"
                                     onClick={saveGrowthImage}
                                     disabled={savingImage}
-                                    sx={{ alignSelf: { xs: 'stretch', sm: 'flex-start' } }}
+                                    sx={[touchButtonSx, { alignSelf: { xs: 'stretch', sm: 'flex-start' } }]}
                                 >
                                     {savingImage ? <CircularProgress size={20} color="inherit" /> : "保存成长图片"}
                                 </Button>
@@ -1617,7 +1693,7 @@ const TrainingRecord = () => {
                         <BlueButton fullWidth size="large" variant="contained" type="submit" disabled={loading}>
                             {loading ? <CircularProgress size={24} color="inherit" /> : "提交记录"}
                         </BlueButton>
-                        <Button variant="outlined" onClick={() => navigate(-1)}>返回</Button>
+                        <Button variant="outlined" onClick={() => navigate(-1)} sx={touchButtonSx}>返回</Button>
                     </Stack>
                 </form>
             </StyledBox>
@@ -1626,5 +1702,34 @@ const TrainingRecord = () => {
     );
 };
 export default TrainingRecord;
-const StyledContainer = styled(Box)`padding: 2rem; display: flex; justify-content: center;`;
-const StyledBox = styled(Box)`max-width: 700px; width: 100%; padding: 30px 2rem; background: white; box-shadow: 0 0 10px rgba(0,0,0,0.2); border: 1px solid #ccc; border-radius: 4px;`;
+const StyledContainer = styled(Box)`
+  padding: 2rem;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+
+  @media (max-width: 600px) {
+    padding: 0.75rem 0.25rem 1.5rem;
+  }
+`;
+
+const StyledBox = styled(Box)`
+  max-width: 700px;
+  width: 100%;
+  min-width: 0;
+  padding: 30px 2rem;
+  background: white;
+  box-shadow: 0 0 10px rgba(0,0,0,0.2);
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  overflow-x: hidden;
+
+  @media (max-width: 600px) {
+    padding: 18px 0.75rem;
+    box-shadow: none;
+    border-left: 0;
+    border-right: 0;
+  }
+`;
