@@ -67,6 +67,9 @@ const TeacherHomePage = () => {
     const courseName = getClassName(courseClass);
     const scheduleText = formatDanceClassSchedule(courseClass);
     const subjectName = subjectDetails?.subName || courseClass?.danceStyle || "少儿拉丁课程";
+    const openClassList = () => {
+        navigate("/Teacher/class");
+    };
 
     return (
         <>
@@ -87,33 +90,70 @@ const TeacherHomePage = () => {
                                     <Alert severity="warning">
                                         当前老师账号没有分配班级，请先补齐老师班级信息。
                                     </Alert>
-                                ) : (
-                                    <Stack
-                                        direction={{ xs: "column", md: "row" }}
-                                        spacing={2}
-                                        alignItems={{ xs: "stretch", md: "center" }}
-                                        justifyContent="space-between"
+                                ) : null}
+                                <Stack
+                                    direction={{ xs: "column", md: "row" }}
+                                    spacing={2}
+                                    alignItems={{ xs: "stretch", md: "center" }}
+                                    justifyContent="space-between"
+                                >
+                                    <Box
+                                        role="button"
+                                        tabIndex={0}
+                                        onClick={openClassList}
+                                        onKeyDown={(event) => {
+                                            if (event.key === "Enter" || event.key === " ") {
+                                                event.preventDefault();
+                                                openClassList();
+                                            }
+                                        }}
+                                        sx={{
+                                            flex: 1,
+                                            cursor: "pointer",
+                                            borderRadius: 1,
+                                            p: { xs: 1, sm: 0 },
+                                            mx: { xs: -1, sm: 0 },
+                                            WebkitTapHighlightColor: "transparent",
+                                            '&:focus-visible': {
+                                                outline: "2px solid #2e7d32",
+                                                outlineOffset: 2,
+                                            },
+                                        }}
                                     >
-                                        <Box>
-                                            <Typography variant="h6" sx={{ fontSize: { xs: "1.1rem", sm: "1.25rem" } }}>
-                                                {courseName}
-                                            </Typography>
-                                            <Typography variant="body2" color="text.secondary">
-                                                {subjectName} · {scheduleText}
-                                            </Typography>
-                                            <Typography variant="body2" color="text.secondary">
-                                                学生 {numberOfStudents} 人 · 进入后选择学生填写课后评价
-                                            </Typography>
-                                        </Box>
-                                        <Button
-                                            variant="contained"
-                                            onClick={() => navigate("/Teacher/class")}
-                                            sx={{ minHeight: 44, alignSelf: { xs: "stretch", md: "center" } }}
+                                        <Typography
+                                            variant="h6"
+                                            sx={{
+                                                fontSize: { xs: "1.1rem", sm: "1.25rem" },
+                                                color: "#1b5e20",
+                                                textDecoration: "underline",
+                                                textUnderlineOffset: "3px",
+                                            }}
                                         >
-                                            查看学生列表
-                                        </Button>
-                                    </Stack>
-                                )}
+                                            {courseName}
+                                        </Typography>
+                                        <Typography variant="body2" color="text.secondary">
+                                            {subjectName} · {scheduleText}
+                                        </Typography>
+                                        <Typography variant="body2" color="text.secondary">
+                                            学生 {numberOfStudents} 人 · 进入后选择学生填写课后评价
+                                        </Typography>
+                                    </Box>
+                                    <Button
+                                        variant="contained"
+                                        size="large"
+                                        onClick={openClassList}
+                                        fullWidth
+                                        sx={{
+                                            minHeight: 48,
+                                            alignSelf: { xs: "stretch", md: "center" },
+                                            width: { xs: "100%", md: "auto" },
+                                            px: { md: 3 },
+                                            flexShrink: 0,
+                                        }}
+                                    >
+                                        查看学生列表
+                                    </Button>
+                                </Stack>
                             </Stack>
                         </Paper>
                     </Grid>
