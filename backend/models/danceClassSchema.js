@@ -15,6 +15,18 @@ const danceClassSchema = new mongoose.Schema({
         required: true,
         enum: ['初级', '中级', '高级'],
     },
+    scheduleDays: [{
+        type: String,
+        enum: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+    }],
+    startTime: {
+        type: String,
+        default: '',
+    },
+    endTime: {
+        type: String,
+        default: '',
+    },
     school: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'admin',

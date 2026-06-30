@@ -133,17 +133,23 @@ const toDateTimeLocalValue = (date = new Date()) => {
     return localDate.toISOString().slice(0, 16);
 };
 
-const formatCourseTime = (value) => {
-    if (!value) return "未填写";
-    const parsed = new Date(value);
-    if (Number.isNaN(parsed.getTime())) return String(value);
-    return parsed.toLocaleString("zh-CN", {
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-    });
+const getDanceClassContext = (currentUser, selectedStudent) => {
+    const studentDanceClass = typeof selectedStudent?.danceClass === "object" ? selectedStudent.danceClass : null;
+    const teacherClass = typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass : null;
+    return studentDanceClass || teacherClass || null;
+};
+
+const formatDanceClassSchedule = (danceClass) => {
+    const days = Array.isArray(danceClass?.scheduleDays)
+        ? danceClass.scheduleDays.filter(Boolean)
+        : [];
+    const start = typeof danceClass?.startTime === "string" ? danceClass.startTime.slice(0, 5) : "";
+    const end = typeof danceClass?.endTime === "string" ? danceClass.endTime.slice(0, 5) : "";
+
+    if (days.length > 0 && start && end) {
+        return `每${days.join("、")} ${start}-${end}`;
+    }
+    return "上课时间待设置";
 };
 
 const sanitizeFilenamePart = (value, fallback) => {
@@ -516,7 +522,7 @@ const buildWeChatReportText = ({ studentName, growthFeedback, selectedCourseItem
     const metaLine = [
         reportMeta.studentName ? `学生：${reportMeta.studentName}` : "",
         reportMeta.className ? `班级：${reportMeta.className}` : "",
-        reportMeta.courseTime ? `上课时间：${formatCourseTime(reportMeta.courseTime)}` : "",
+        reportMeta.scheduleText ? `上课时间：${reportMeta.scheduleText}` : "",
     ].filter(Boolean).join("｜");
 
     return [
@@ -1104,7 +1110,7 @@ const ScreenshotGrowthReportCard = ({
 }) => {
     const displayName = selectedStudent ? cleanCardText(studentName, "孩子") : "请选择学员";
     const displayClassName = cleanCardText(reportMeta?.className, "少儿拉丁课堂");
-    const displayCourseTime = formatCourseTime(reportMeta?.courseTime);
+    const displayCourseTime = cleanCardText(reportMeta?.scheduleText, "上课时间待设置");
     const courseType = buildScreenshotCourseType(selectedCourseItems);
     const courseTags = buildScreenshotCourseTags(selectedCourseItems, growthFeedback);
     const abilityRows = buildVisualAbilityRows({ scores, growthFeedback, selectedCourseItems });
@@ -1273,7 +1279,7 @@ const GrowthReportPreview = ({
                             {cleanCardText(reportMeta?.className, "请填写班级")}
                         </OutputRow>
                         <OutputRow label="上课时间">
-                            {formatCourseTime(reportMeta?.courseTime)}
+                            {cleanCardText(reportMeta?.scheduleText, "上课时间待设置")}
                         </OutputRow>
                         <OutputRow label="本节课练习内容">
                             {safeReportText(growthFeedback.trainingContent, "老师填写后，这里会展示本节课练习内容。")}
@@ -1355,6 +1361,7 @@ const TrainingRecord = () => {
         studentName,
         className: cleanCardText(classroomInfo.className, getDefaultClassName(currentUser, selectedStudent)),
         courseTime: classroomInfo.courseTime,
+        scheduleText: formatDanceClassSchedule(getDanceClassContext(currentUser, selectedStudent)),
     };
     const smallChangeSummary = buildSmallChangeSummary(studentName, recentRecords, behaviorRows);
     const teacherName = currentUser?.name || currentUser?.teacherName || "";
@@ -1622,7 +1629,9 @@ const TrainingRecord = () => {
                             onChange={(e) => setStudentId(e.target.value)} required>
                             {danceClassStudents && danceClassStudents.map(s => (
                                 <MenuItem key={s._id} value={s._id}>
-                                    {`${getDefaultClassName(currentUser, s)}（${formatCourseTime(classroomInfo.courseTime)}）- ${s.name}`}
+                                    <Typography variant="body2" sx={{ whiteSpace: "normal", lineHeight: 1.45 }}>
+                                        {`${getDefaultClassName(currentUser, s)}（${formatDanceClassSchedule(getDanceClassContext(currentUser, s))}）- ${s.name}`}
+                                    </Typography>
                                 </MenuItem>
                             ))}
                         </TextField>

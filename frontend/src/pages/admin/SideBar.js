@@ -29,6 +29,12 @@ const SideBar = () => {
                     </ListItemIcon>
                     <ListItemText primary="Classes" />
                 </ListItemButton>
+                <ListItemButton component={Link} to="/Admin/danceclasses">
+                    <ListItemIcon>
+                        <ClassOutlinedIcon color={location.pathname.startsWith('/Admin/danceclasses') ? 'primary' : 'inherit'} />
+                    </ListItemIcon>
+                    <ListItemText primary="Dance Classes" />
+                </ListItemButton>
                 <ListItemButton component={Link} to="/Admin/subjects">
                     <ListItemIcon>
                         <AssignmentIcon color={location.pathname.startsWith("/Admin/subjects") ? 'primary' : 'inherit'} />

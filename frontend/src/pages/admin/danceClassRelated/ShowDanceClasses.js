@@ -7,6 +7,19 @@ import styled from "styled-components";
 import Popup from "../../../components/Popup";
 import { useState } from "react";
 
+const formatDanceClassSchedule = (danceClass) => {
+    const days = Array.isArray(danceClass?.scheduleDays)
+        ? danceClass.scheduleDays.filter(Boolean)
+        : [];
+    const start = typeof danceClass?.startTime === "string" ? danceClass.startTime.slice(0, 5) : "";
+    const end = typeof danceClass?.endTime === "string" ? danceClass.endTime.slice(0, 5) : "";
+
+    if (days.length > 0 && start && end) {
+        return `每${days.join('、')} ${start}-${end}`;
+    }
+    return "上课时间待设置";
+};
+
 const ShowDanceClasses = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
@@ -38,6 +51,7 @@ const ShowDanceClasses = () => {
                         <Box>
                             <Typography variant="h6">{cls.danceClassName}</Typography>
                             <Typography>舞种：{cls.danceStyle} | 级别：{cls.level}</Typography>
+                            <Typography>固定上课时间：{formatDanceClassSchedule(cls)}</Typography>
                         </Box>
                         <Box>
                             <Button size="small" onClick={() => navigate(`/Admin/danceclass/${cls._id}`)}>详情</Button>

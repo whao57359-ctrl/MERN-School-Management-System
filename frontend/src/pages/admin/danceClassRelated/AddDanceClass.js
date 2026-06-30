@@ -10,11 +10,15 @@ import styled from "styled-components";
 
 const DANCE_STYLES = ['拉丁舞', '芭蕾', '街舞', '中国舞', '爵士舞', '其他'];
 const LEVELS = ['初级', '中级', '高级'];
+const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
 const AddDanceClass = () => {
     const [danceClassName, setDanceClassName] = useState("");
     const [danceStyle, setDanceStyle] = useState("");
     const [level, setLevel] = useState("");
+    const [scheduleDays, setScheduleDays] = useState([]);
+    const [startTime, setStartTime] = useState("");
+    const [endTime, setEndTime] = useState("");
 
     const dispatch = useDispatch();
     const navigate = useNavigate();
@@ -30,8 +34,19 @@ const AddDanceClass = () => {
             danceClassName,
             danceStyle,
             level,
+            scheduleDays,
+            startTime,
+            endTime,
             adminID: currentUser._id,
         }));
+    };
+
+    const toggleScheduleDay = (day) => {
+        setScheduleDays((prev) => (
+            prev.includes(day)
+                ? prev.filter((item) => item !== day)
+                : [...prev, day]
+        ));
     };
 
     useEffect(() => {
@@ -65,6 +80,42 @@ const AddDanceClass = () => {
                             onChange={(e) => setLevel(e.target.value)} required>
                             {LEVELS.map(l => <MenuItem key={l} value={l}>{l}</MenuItem>)}
                         </TextField>
+                        <Stack spacing={1}>
+                            <Box sx={{ fontSize: 14, color: 'text.secondary' }}>固定上课星期</Box>
+                            <Stack direction="row" flexWrap="wrap" gap={1}>
+                                {WEEKDAYS.map((day) => (
+                                    <Button
+                                        key={day}
+                                        type="button"
+                                        size="small"
+                                        variant={scheduleDays.includes(day) ? "contained" : "outlined"}
+                                        onClick={() => toggleScheduleDay(day)}
+                                    >
+                                        {day}
+                                    </Button>
+                                ))}
+                            </Stack>
+                        </Stack>
+                        <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+                            <TextField
+                                label="开始时间"
+                                type="time"
+                                value={startTime}
+                                onChange={(e) => setStartTime(e.target.value)}
+                                InputLabelProps={{ shrink: true }}
+                                inputProps={{ step: 300 }}
+                                fullWidth
+                            />
+                            <TextField
+                                label="结束时间"
+                                type="time"
+                                value={endTime}
+                                onChange={(e) => setEndTime(e.target.value)}
+                                InputLabelProps={{ shrink: true }}
+                                inputProps={{ step: 300 }}
+                                fullWidth
+                            />
+                        </Stack>
                         <BlueButton fullWidth size="large" sx={{ mt: 3 }} variant="contained"
                             type="submit" disabled={loading}>
                             {loading ? <CircularProgress size={24} color="inherit" /> : "创建"}

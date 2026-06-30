@@ -1,12 +1,22 @@
 const DanceClass = require('../models/danceClassSchema.js');
 const Student = require('../models/studentSchema.js');
 
+const validScheduleDays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+
+const normalizeScheduleDays = (days) => {
+    if (!Array.isArray(days)) return [];
+    return days.filter((day) => validScheduleDays.includes(day));
+};
+
 const danceClassCreate = async (req, res) => {
     try {
         const danceClass = new DanceClass({
             danceClassName: req.body.danceClassName,
             danceStyle: req.body.danceStyle,
             level: req.body.level,
+            scheduleDays: normalizeScheduleDays(req.body.scheduleDays),
+            startTime: req.body.startTime || '',
+            endTime: req.body.endTime || '',
             school: req.body.adminID,
         });
         const existingClass = await DanceClass.findOne({
@@ -53,7 +63,8 @@ const getDanceClassDetail = async (req, res) => {
 
 const getDanceClassStudents = async (req, res) => {
     try {
-        let students = await Student.find({ danceClass: req.params.id });
+        let students = await Student.find({ danceClass: req.params.id })
+            .populate("danceClass", "danceClassName danceStyle level scheduleDays startTime endTime");
         if (students.length > 0) {
             const modified = students.map((s) => ({ ...s._doc, password: undefined }));
             res.send(modified);
