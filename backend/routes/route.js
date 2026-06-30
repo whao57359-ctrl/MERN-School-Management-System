@@ -24,6 +24,7 @@ const {
     removeStudentAttendance } = require('../controllers/student_controller.js');
 const { subjectCreate, classSubjects, deleteSubjectsByClass, getSubjectDetail, deleteSubject, freeSubjectList, allSubjects, deleteSubjects } = require('../controllers/subject-controller.js');
 const { teacherRegister, teacherLogIn, getTeachers, getTeacherDetail, deleteTeachers, deleteTeachersByClass, deleteTeacher, updateTeacherSubject, teacherAttendance } = require('../controllers/teacher-controller.js');
+const { getTeacherLessonSnapshots } = require('../controllers/lessonSnapshotController.js');
 
 const { danceClassCreate, danceClassList, getDanceClassDetail, getDanceClassStudents, deleteDanceClass } = require('../controllers/danceClass-controller.js');
 const { skillCategoryCreate, skillCategoryList, getSkillCategoryDetail, deleteSkillCategory } = require('../controllers/skillCategory-controller.js');
@@ -74,6 +75,7 @@ router.post('/TeacherReg', teacherRegister);
 router.post('/TeacherLogin', teacherLogIn)
 
 router.get("/Teachers/:id", getTeachers)
+router.get("/Teacher/LessonSnapshots", getTeacherLessonSnapshots)
 router.get("/Teacher/:id", getTeacherDetail)
 
 router.delete("/Teachers/:id", deleteTeachers)

@@ -1,4 +1,5 @@
 import { Alert, Box, Button, Container, Grid, Paper, Stack, Typography } from '@mui/material'
+import axios from 'axios';
 import SeeNotice from '../../components/SeeNotice';
 import CountUp from 'react-countup';
 import styled from 'styled-components';
@@ -9,8 +10,10 @@ import Time from "../../assets/time.svg";
 import { getSubjectDetails } from '../../redux/sclassRelated/sclassHandle';
 import { getDanceClassStudents } from '../../redux/danceClassRelated/danceClassHandle';
 import { useDispatch, useSelector } from 'react-redux';
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+
+const API = process.env.REACT_APP_BASE_URL || 'http://localhost:5001';
 
 const getClassName = (danceClass) => (
     danceClass?.danceClassName ||
@@ -33,9 +36,49 @@ const formatDanceClassSchedule = (danceClass) => {
     return "固定上课时间待设置";
 };
 
+const isValidLessonSnapshot = (snapshot) => (
+    snapshot &&
+    typeof snapshot === "object" &&
+    typeof snapshot.className === "string" &&
+    snapshot.className.trim() &&
+    typeof snapshot.lessonDate === "string" &&
+    snapshot.lessonDate.trim() &&
+    typeof snapshot.startTime === "string" &&
+    snapshot.startTime.trim() &&
+    typeof snapshot.endTime === "string" &&
+    snapshot.endTime.trim()
+);
+
+const getFirstValidLessonSnapshot = (snapshots) => (
+    Array.isArray(snapshots) ? snapshots.find(isValidLessonSnapshot) : null
+);
+
+const formatLessonSnapshotSchedule = (snapshot) => {
+    if (!snapshot) return "";
+    const start = typeof snapshot.startTime === "string" ? snapshot.startTime.slice(0, 5) : "";
+    const end = typeof snapshot.endTime === "string" ? snapshot.endTime.slice(0, 5) : "";
+    return [snapshot.lessonDate, start && end ? `${start}-${end}` : ""].filter(Boolean).join(" ");
+};
+
+const formatLessonSnapshotStudents = (snapshot) => {
+    const studentIds = Array.isArray(snapshot?.studentIds) ? snapshot.studentIds : [];
+    const studentNames = Array.isArray(snapshot?.studentNames) ? snapshot.studentNames.filter(Boolean) : [];
+    const count = studentIds.length || studentNames.length;
+    const names = studentNames.slice(0, 4).join("、");
+
+    if (count > 0 && names) {
+        return `学生 ${count} 人 · ${names}${studentNames.length > 4 ? "等" : ""}`;
+    }
+    return `学生 ${count} 人`;
+};
+
 const TeacherHomePage = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
+    const [lessonSnapshotLoading, setLessonSnapshotLoading] = useState(false);
+    const [lessonSnapshotError, setLessonSnapshotError] = useState("");
+    const [todayLessonSnapshots, setTodayLessonSnapshots] = useState([]);
+    const [weekLessonSnapshots, setWeekLessonSnapshots] = useState([]);
 
     const { currentUser } = useSelector((state) => state.user);
     const { subjectDetails } = useSelector((state) => state.sclass);
@@ -57,6 +100,43 @@ const TeacherHomePage = () => {
         }
     }, [dispatch, subjectID, classID]);
 
+    useEffect(() => {
+        let isMounted = true;
+
+        const loadLessonSnapshots = async () => {
+            setLessonSnapshotLoading(true);
+            setLessonSnapshotError("");
+
+            try {
+                const result = await axios.get(`${API}/Teacher/LessonSnapshots`);
+                const payload = result.data || {};
+
+                if (!payload.success) {
+                    throw new Error("lesson_snapshot_unavailable");
+                }
+
+                if (!isMounted) return;
+                setTodayLessonSnapshots(Array.isArray(payload.data?.today) ? payload.data.today : []);
+                setWeekLessonSnapshots(Array.isArray(payload.data?.week) ? payload.data.week : []);
+            } catch (error) {
+                if (!isMounted) return;
+                setTodayLessonSnapshots([]);
+                setWeekLessonSnapshots([]);
+                setLessonSnapshotError("课程快照暂不可用，已显示本地班级入口");
+            } finally {
+                if (isMounted) {
+                    setLessonSnapshotLoading(false);
+                }
+            }
+        };
+
+        loadLessonSnapshots();
+
+        return () => {
+            isMounted = false;
+        };
+    }, []);
+
     const numberOfStudents = Array.isArray(danceClassStudents) ? danceClassStudents.length : 0;
     const numberOfSessions = subjectDetails?.sessions || 0;
     const teacherClass = typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass : null;
@@ -64,9 +144,24 @@ const TeacherHomePage = () => {
         ? danceClassStudents.find((student) => typeof student?.danceClass === "object")?.danceClass
         : null;
     const courseClass = studentDanceClass || teacherClass;
-    const courseName = getClassName(courseClass);
-    const scheduleText = formatDanceClassSchedule(courseClass);
+    const todayLessonSnapshot = useMemo(
+        () => getFirstValidLessonSnapshot(todayLessonSnapshots),
+        [todayLessonSnapshots]
+    );
+    const weekLessonSnapshot = useMemo(
+        () => getFirstValidLessonSnapshot(weekLessonSnapshots),
+        [weekLessonSnapshots]
+    );
+    const activeLessonSnapshot = todayLessonSnapshot || weekLessonSnapshot;
+    const hasWeekLessonSnapshot = Boolean(weekLessonSnapshot);
+    const courseName = activeLessonSnapshot?.className || getClassName(courseClass);
+    const scheduleText = activeLessonSnapshot
+        ? formatLessonSnapshotSchedule(activeLessonSnapshot)
+        : formatDanceClassSchedule(courseClass);
     const subjectName = subjectDetails?.subName || courseClass?.danceStyle || "少儿拉丁课程";
+    const snapshotStudentText = activeLessonSnapshot ? formatLessonSnapshotStudents(activeLessonSnapshot) : "";
+    const lessonStatus = activeLessonSnapshot?.lessonStatus;
+    const isNonScheduledLesson = lessonStatus && lessonStatus !== "scheduled";
     const openClassList = () => {
         navigate("/Teacher/class");
     };
@@ -90,6 +185,18 @@ const TeacherHomePage = () => {
                                     <Alert severity="warning">
                                         当前老师账号没有分配班级，请先补齐老师班级信息。
                                     </Alert>
+                                ) : null}
+                                {lessonSnapshotLoading ? (
+                                    <Alert severity="info">正在同步今日课程…</Alert>
+                                ) : null}
+                                {!lessonSnapshotLoading && lessonSnapshotError ? (
+                                    <Alert severity="info">{lessonSnapshotError}</Alert>
+                                ) : null}
+                                {!lessonSnapshotLoading && !lessonSnapshotError && !todayLessonSnapshot && hasWeekLessonSnapshot ? (
+                                    <Alert severity="info">今日暂无课程，已显示本周下一节课程。</Alert>
+                                ) : null}
+                                {!lessonSnapshotLoading && !lessonSnapshotError && !activeLessonSnapshot && classID ? (
+                                    <Alert severity="info">今日暂无课程，已显示本地班级入口。</Alert>
                                 ) : null}
                                 <Stack
                                     direction={{ xs: "column", md: "row" }}
@@ -135,8 +242,18 @@ const TeacherHomePage = () => {
                                             {subjectName} · {scheduleText}
                                         </Typography>
                                         <Typography variant="body2" color="text.secondary">
-                                            学生 {numberOfStudents} 人 · 进入后选择学生填写课后评价
+                                            {snapshotStudentText || `学生 ${numberOfStudents} 人`} · 进入后选择学生填写课后评价
                                         </Typography>
+                                        {activeLessonSnapshot?.teacherName ? (
+                                            <Typography variant="body2" color="text.secondary">
+                                                老师：{activeLessonSnapshot.teacherName}
+                                            </Typography>
+                                        ) : null}
+                                        {isNonScheduledLesson ? (
+                                            <Typography variant="body2" color="warning.main">
+                                                课程状态：{lessonStatus}
+                                            </Typography>
+                                        ) : null}
                                     </Box>
                                     <Button
                                         variant="contained"
