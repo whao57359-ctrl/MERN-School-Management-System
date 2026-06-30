@@ -11,6 +11,15 @@ import styled from "styled-components";
 import { toPng } from "html-to-image";
 
 const SKILL_LABELS = { physical: '体能', flexibility: '软开', coordination: '协调', technique: '动作', performance: '表现力' };
+const EMPTY_SCORES = { physical: null, flexibility: null, coordination: null, technique: null, performance: null };
+const EMPTY_QA_SELECTIONS = {
+    completion: "",
+    observedChange: [],
+    improvement: [],
+    nextGoal: [],
+    parentSupport: [],
+    expressionBehavior: [],
+};
 const BEHAVIOR_RULES = {
     "敢发声": ["开口", "发声", "回答", "主动说", "主动表达", "喊", "说出", "表达"],
     "敢数节奏": ["节奏", "数拍", "跟拍", "拍子", "口令", "开始", "停止", "换动作"],
@@ -340,8 +349,8 @@ const buildCombinedFeedbackText = (selectedValues, fallback = "") => {
 
 const buildScoreSummaryText = (scores = {}) => {
     const activeScores = Object.entries(SKILL_LABELS)
-        .map(([key, label]) => ({ label, value: clampScore(scores[key]) }))
-        .filter((item) => item.value > 0)
+        .map(([key, label]) => ({ label, value: getRatedScore(scores[key]) }))
+        .filter((item) => item.value !== null)
         .sort((a, b) => b.value - a.value);
     if (activeScores.length === 0) return "";
 
@@ -444,6 +453,42 @@ const buildAutoGrowthFeedback = ({
     };
 };
 
+const buildAttendanceGrowthFeedback = (attendanceStatus) => {
+    if (attendanceStatus === "leave") {
+        const message = "本次因请假未参与课堂训练，暂无课堂表现评价。下次回课后，我们会继续观察孩子的节奏、专注和表达状态。";
+        return {
+            attendanceStatus,
+            trainingContent: "本次请假，未参与课堂训练",
+            completion: "本次请假，暂无课堂完成情况记录",
+            observedChange: message,
+            nextGoal: "下次回课后，老师会继续观察孩子的课堂状态和动作衔接。",
+            parentSupport: "请假期间不用额外加压，正常回课后再跟上课堂节奏即可。",
+            parentMessage: "",
+            expressionBehavior: "",
+            scoreSummary: "",
+            smallChangeSummary: "",
+        };
+    }
+
+    if (attendanceStatus === "absent") {
+        const message = "本次未到课，暂无课堂训练记录。建议下次正常上课后再生成完整成长反馈。";
+        return {
+            attendanceStatus,
+            trainingContent: "本次未到课，暂无课堂训练内容",
+            completion: "本次缺课，暂无课堂完成情况记录",
+            observedChange: message,
+            nextGoal: "下次正常上课后，老师会继续记录课堂训练和成长变化。",
+            parentSupport: "保持正常回课节奏即可，下次到课后再生成完整成长反馈。",
+            parentMessage: "",
+            expressionBehavior: "",
+            scoreSummary: "",
+            smallChangeSummary: "",
+        };
+    }
+
+    return null;
+};
+
 const getProfessionalObservationTarget = (selectedCourseItems) => {
     const foundationPriority = selectedCourseItems.find((item) => (
         item.branch === "foundation" && ["表现力与舞台感", "双人配合", "组合与成品舞", "节奏感", "身体控制", "表达基础"].includes(item.category)
@@ -497,6 +542,28 @@ const buildProfessionalObservation = (selectedCourseItems, growthFeedback = {}) 
 
 const buildWeChatReportText = ({ studentName, growthFeedback, selectedCourseItems = [], reportMeta = {} }) => {
     const childName = studentName && studentName !== "该学员" ? studentName : "孩子";
+    const metaLine = [
+        reportMeta.studentName ? `学生：${reportMeta.studentName}` : "",
+        reportMeta.className ? `班级：${reportMeta.className}` : "",
+        reportMeta.scheduleText ? `上课时间：${reportMeta.scheduleText}` : "",
+    ].filter(Boolean).join("｜");
+
+    if (growthFeedback?.attendanceStatus === "leave" || growthFeedback?.attendanceStatus === "absent") {
+        const isLeave = growthFeedback.attendanceStatus === "leave";
+        return [
+            "【课后成长反馈】",
+            "",
+            metaLine,
+            metaLine ? "" : null,
+            isLeave ? "本次因请假未参与课堂训练，暂无课堂表现评价。" : "本次未到课，暂无课堂训练记录。",
+            isLeave
+                ? "下次回课后，我们会继续观察孩子的节奏、专注和表达状态。"
+                : "建议下次正常上课后，再生成完整成长反馈。",
+            "",
+            "本条记录仅用于出勤说明，不评价五维能力，也不生成课堂内容完成情况。"
+        ].filter((line) => line !== null).join("\n");
+    }
+
     const training = withSentenceEnd(safeReportText(growthFeedback.trainingContent, "本节课的基础练习内容"));
     const positive = withSentenceEnd(safeReportText(growthFeedback.observedChange || growthFeedback.completion, "课堂上能看到孩子愿意跟着老师尝试，也比一开始更放松了一些"));
     const steadyPoint = withSentenceEnd(safeReportText(growthFeedback.completion, "动作完成度和节奏熟悉度还可以继续慢慢加强"));
@@ -506,12 +573,6 @@ const buildWeChatReportText = ({ studentName, growthFeedback, selectedCourseItem
     const expressionLine = safeReportText(growthFeedback.expressionBehavior, "");
     const smallChangeLine = safeReportText(growthFeedback.smallChangeSummary, "");
     const expressionText = expressionLine ? `表达行为上，今天能看到${expressionLine}，这类小表现会继续在课堂里慢慢积累。` : "";
-    const metaLine = [
-        reportMeta.studentName ? `学生：${reportMeta.studentName}` : "",
-        reportMeta.className ? `班级：${reportMeta.className}` : "",
-        reportMeta.scheduleText ? `上课时间：${reportMeta.scheduleText}` : "",
-    ].filter(Boolean).join("｜");
-
     return [
         "【课后成长反馈】",
         "",
@@ -544,6 +605,9 @@ const cleanCardText = (value, fallback) => {
 };
 
 const buildScreenshotCourseTags = (selectedCourseItems, growthFeedback) => {
+    if (growthFeedback?.attendanceStatus === "leave") return ["请假记录", "未参与课堂训练"];
+    if (growthFeedback?.attendanceStatus === "absent") return ["缺课记录", "暂无课堂训练"];
+
     const selectedTags = (selectedCourseItems || [])
         .map((item) => cleanCardText(item?.name, ""))
         .filter(Boolean);
@@ -578,6 +642,13 @@ const clampScore = (value, fallback = 0) => {
     return Math.max(0, Math.min(100, Math.round(number)));
 };
 
+const getRatedScore = (value) => {
+    if (value === null || value === undefined || value === "") return null;
+    const number = Number(value);
+    if (!Number.isFinite(number)) return null;
+    return Math.max(0, Math.min(100, Math.round(number)));
+};
+
 const textHasAny = (text, keywords) => keywords.some((keyword) => text.includes(keyword));
 
 const buildVisualText = (growthFeedback, selectedCourseItems) => [
@@ -592,12 +663,14 @@ const buildVisualText = (growthFeedback, selectedCourseItems) => [
 ].filter(Boolean).join(" ");
 
 const buildSignalScore = (baseScore, text, keywords) => {
-    const safeBase = clampScore(baseScore);
+    const safeBase = getRatedScore(baseScore);
+    if (safeBase === null) return null;
     if (!textHasAny(text, keywords)) return safeBase;
-    return Math.max(safeBase, 72);
+    return safeBase;
 };
 
 const getAbilityLevelLabel = (score) => {
+    if (score === null || score === undefined) return "未评分";
     if (score >= 80) return "掌握较好";
     if (score >= 65) return "进步中";
     if (score >= 45) return "持续记录";
@@ -606,16 +679,30 @@ const getAbilityLevelLabel = (score) => {
 };
 
 const buildVisualAbilityRows = ({ scores = {}, growthFeedback = {}, selectedCourseItems = [] }) => {
+    if (growthFeedback?.attendanceStatus === "leave" || growthFeedback?.attendanceStatus === "absent") {
+        return [
+            { label: "软开度", value: null, note: "本次未参与课堂训练" },
+            { label: "节奏感", value: null, note: "本次未参与课堂训练" },
+            { label: "专注度", value: null, note: "本次未参与课堂训练" },
+            { label: "表现力", value: null, note: "本次未参与课堂训练" },
+            { label: "动作完成度", value: null, note: "本次未参与课堂训练" },
+            { label: "配合度", value: null, note: "本次未参与课堂训练" },
+        ];
+    }
+
     const text = buildVisualText(growthFeedback, selectedCourseItems);
-    const coordination = clampScore(scores.coordination);
-    const technique = clampScore(scores.technique);
-    const physical = clampScore(scores.physical);
+    const coordination = getRatedScore(scores.coordination);
+    const technique = getRatedScore(scores.technique);
+    const physical = getRatedScore(scores.physical);
+    const focusBase = physical !== null && coordination !== null
+        ? Math.round((physical + coordination) / 2)
+        : null;
 
     return [
-        { label: "软开度", value: clampScore(scores.flexibility), note: "软开总分" },
+        { label: "软开度", value: getRatedScore(scores.flexibility), note: "软开总分" },
         { label: "节奏感", value: buildSignalScore(coordination, text, ["节奏", "数拍", "跟拍", "音乐", "拍子"]), note: "由协调评分和节奏记录推导" },
-        { label: "专注度", value: buildSignalScore(Math.round((physical + coordination) / 2), text, ["注意力", "专注", "听口令", "课堂状态"]), note: "由课堂观察推导" },
-        { label: "表现力", value: clampScore(scores.performance), note: "表现力评分" },
+        { label: "专注度", value: buildSignalScore(focusBase, text, ["注意力", "专注", "听口令", "课堂状态"]), note: "由课堂观察推导" },
+        { label: "表现力", value: getRatedScore(scores.performance), note: "表现力评分" },
         { label: "动作完成度", value: buildSignalScore(technique, text, ["稳定", "完整", "重心", "熟练", "减少提醒"]), note: "由动作评分和完成情况推导" },
         { label: "配合度", value: buildSignalScore(coordination, text, ["配合", "双人", "等待", "回应", "集体"]), note: "由协调评分和配合记录推导" },
     ];
@@ -638,6 +725,10 @@ const getCompositionKeyForCourseItem = (item) => {
 };
 
 const buildTrainingComposition = (selectedCourseItems, growthFeedback) => {
+    if (growthFeedback?.attendanceStatus === "leave" || growthFeedback?.attendanceStatus === "absent") {
+        return { total: 0, segments: [] };
+    }
+
     const counts = TRAINING_COMPOSITION_RULES.reduce((result, item) => ({ ...result, [item.key]: 0 }), {});
 
     (selectedCourseItems || []).forEach((item) => {
@@ -910,8 +1001,9 @@ const QuickFeedbackSection = ({ title, tone, children }) => {
 };
 
 const ScoreButtonControl = ({ label, value, onChange }) => {
-    const score = clampScore(value);
-    const adjust = (delta) => onChange(clampScore(score + delta));
+    const ratedScore = getRatedScore(value);
+    const displayScore = ratedScore === null ? "未评分" : ratedScore;
+    const adjust = (delta) => onChange(clampScore((ratedScore ?? 60) + delta));
 
     return (
         <Box sx={{ p: 1.25, border: '1px solid #e3e7ef', borderRadius: 1, bgcolor: '#fbfcff' }}>
@@ -919,7 +1011,7 @@ const ScoreButtonControl = ({ label, value, onChange }) => {
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, alignItems: 'center' }}>
                     <Typography variant="subtitle2">{label}</Typography>
                     <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1 }}>
-                        {score}
+                        {displayScore}
                     </Typography>
                 </Box>
                 <Stack direction="row" flexWrap="wrap" gap={1} sx={wrapRowSx}>
@@ -929,7 +1021,7 @@ const ScoreButtonControl = ({ label, value, onChange }) => {
                         <Button
                             type="button"
                             key={preset}
-                            variant={score === preset ? "contained" : "outlined"}
+                            variant={ratedScore === preset ? "contained" : "outlined"}
                             size="small"
                             onClick={() => onChange(preset)}
                             sx={touchButtonSx}
@@ -950,11 +1042,11 @@ const AbilityBar = ({ item }) => (
                 {item.label}
             </Typography>
             <Typography variant="caption" sx={{ color: '#6b5840' }}>
-                {item.value > 0 ? `${item.value} · ${getAbilityLevelLabel(item.value)}` : "待记录"}
+                {item.value !== null && item.value !== undefined ? `${item.value} · ${getAbilityLevelLabel(item.value)}` : "未评分"}
             </Typography>
         </Box>
         <Box sx={{ height: 8, bgcolor: '#efe6d8', borderRadius: 99, overflow: 'hidden' }}>
-            <Box sx={{ width: `${item.value}%`, height: '100%', bgcolor: '#5b8def', borderRadius: 99 }} />
+            <Box sx={{ width: `${item.value ?? 0}%`, height: '100%', bgcolor: '#5b8def', borderRadius: 99 }} />
         </Box>
     </Box>
 );
@@ -1103,7 +1195,8 @@ const ScreenshotGrowthReportCard = ({
     const abilityRows = buildVisualAbilityRows({ scores, growthFeedback, selectedCourseItems });
     const composition = buildTrainingComposition(selectedCourseItems, growthFeedback);
     const fiveDimensionGrowthTrend = buildFiveDimensionGrowthTrend(visualRecords);
-    const strongestAbility = abilityRows.reduce((best, item) => (item.value > best.value ? item : best), abilityRows[0]);
+    const ratedAbilityRows = abilityRows.filter((item) => item.value !== null && item.value !== undefined);
+    const strongestAbility = ratedAbilityRows.reduce((best, item) => (item.value > best.value ? item : best), ratedAbilityRows[0]);
     const displayOrganization = cleanCardText(organizationName, "舞蹈课堂");
     const displayTeacher = cleanCardText(teacherName, "老师");
 
@@ -1231,6 +1324,7 @@ const GrowthReportPreview = ({
     const reportDate = new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" });
     const reportTitle = selectedStudent ? `${studentName}同学本节课成长报告` : "请选择学员后生成成长报告";
     const weChatReportText = buildWeChatReportText({ studentName, growthFeedback, selectedCourseItems, reportMeta });
+    const isAttendanceRecord = growthFeedback?.attendanceStatus === "leave" || growthFeedback?.attendanceStatus === "absent";
 
     return (
         <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, mt: 1, bgcolor: '#fffdf8', borderColor: '#d8bf8a' }}>
@@ -1272,14 +1366,20 @@ const GrowthReportPreview = ({
                             {safeReportText(growthFeedback.trainingContent, "老师填写后，这里会展示本节课练习内容。")}
                         </OutputRow>
                         <OutputRow label="今天表现好的地方">
-                            {safeReportText(growthFeedback.observedChange || growthFeedback.completion, "老师填写后，这里会展示孩子今天值得肯定的表现。")}
+                            {isAttendanceRecord
+                                ? safeReportText(growthFeedback.observedChange, "本次未参与课堂训练，暂无课堂表现评价。")
+                                : safeReportText(growthFeedback.observedChange || growthFeedback.completion, "老师填写后，这里会展示孩子今天值得肯定的表现。")}
                         </OutputRow>
-                        <OutputRow label="表达行为观察">
-                            {safeReportText(growthFeedback.expressionBehavior, behaviorRows.filter((row) => row.level !== "未观察到").map((row) => `${row.metric} ${row.level}`).join("；") || "继续观察孩子在表达、节奏和展示上的小变化。")}
-                        </OutputRow>
-                        <OutputRow label="还需要加强的地方">
-                            {safeReportText(growthFeedback.completion, "接下来继续把今天练习的内容做得更清楚。")}
-                        </OutputRow>
+                        {!isAttendanceRecord && (
+                            <>
+                                <OutputRow label="表达行为观察">
+                                    {safeReportText(growthFeedback.expressionBehavior, behaviorRows.filter((row) => row.level !== "未观察到").map((row) => `${row.metric} ${row.level}`).join("；") || "继续观察孩子在表达、节奏和展示上的小变化。")}
+                                </OutputRow>
+                                <OutputRow label="还需要加强的地方">
+                                    {safeReportText(growthFeedback.completion, "接下来继续把今天练习的内容做得更清楚。")}
+                                </OutputRow>
+                            </>
+                        )}
                         <OutputRow label="下周小目标">
                             {safeReportText(growthFeedback.nextGoal, "老师填写后，这里会展示下一节课目标。")}
                         </OutputRow>
@@ -1322,19 +1422,12 @@ const TrainingRecord = () => {
         courseTime: toDateTimeLocalValue(),
     });
     const [attendance, setAttendance] = useState("present");
-    const [scores, setScores] = useState({ physical: 0, flexibility: 0, coordination: 0, technique: 0, performance: 0 });
+    const [scores, setScores] = useState(EMPTY_SCORES);
     const [courseBranch, setCourseBranch] = useState("latin");
     const [courseDance, setCourseDance] = useState(LATIN_DANCES[0]);
     const [courseCategory, setCourseCategory] = useState(LATIN_CATEGORIES[0]);
     const [selectedCourseItems, setSelectedCourseItems] = useState([]);
-    const [qaSelections, setQaSelections] = useState({
-        completion: "",
-        observedChange: [],
-        improvement: [],
-        nextGoal: [],
-        parentSupport: [],
-        expressionBehavior: [],
-    });
+    const [qaSelections, setQaSelections] = useState(EMPTY_QA_SELECTIONS);
     const [courseContinuationMessage, setCourseContinuationMessage] = useState("");
     const [continuationAttemptKey, setContinuationAttemptKey] = useState("");
     const [savingImage, setSavingImage] = useState(false);
@@ -1343,6 +1436,7 @@ const TrainingRecord = () => {
 
     const classID = (typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass?._id : currentUser?.teachSclass) || entryContext.classId;
     const schoolId = typeof currentUser?.school === "object" ? currentUser.school?._id : currentUser?.school;
+    const isAttendanceExcused = attendance === "absent" || attendance === "leave";
     const selectedStudent = (danceClassStudents || []).find((student) => String(student._id) === String(studentId));
     const studentRecords = useMemo(() => (
         (progressList || [])
@@ -1366,6 +1460,7 @@ const TrainingRecord = () => {
         ? (currentUser.school?.name || currentUser.school?.schoolName || currentUser.school?.title || "")
         : "";
     const visibleCourseItems = COURSE_CONTENT_PRESETS.filter((item) => {
+        if (isAttendanceExcused) return false;
         if (courseBranch === "latin") {
             return item.branch === "latin" && item.dance === courseDance && item.category === courseCategory;
         }
@@ -1374,16 +1469,17 @@ const TrainingRecord = () => {
         }
         return item.branch === "foundation" && item.category === courseCategory;
     });
-    const reportGrowthFeedback = {
-        ...buildAutoGrowthFeedback({
-            selectedCourseItems,
+    const reportCourseItems = isAttendanceExcused ? [] : selectedCourseItems;
+    const reportGrowthFeedback = isAttendanceExcused
+        ? buildAttendanceGrowthFeedback(attendance)
+        : buildAutoGrowthFeedback({
+            selectedCourseItems: reportCourseItems,
             scores,
             qaSelections,
             smallChangeSummary,
             behaviorRows,
-        }),
-    };
-    const weChatReportText = buildWeChatReportText({ studentName, growthFeedback: reportGrowthFeedback, selectedCourseItems, reportMeta });
+        });
+    const weChatReportText = buildWeChatReportText({ studentName, growthFeedback: reportGrowthFeedback, selectedCourseItems: reportCourseItems, reportMeta });
 
     const showNotice = useCallback((message, severity = "info") => {
         setNotice({ open: true, message, severity });
@@ -1422,7 +1518,16 @@ const TrainingRecord = () => {
     }, [studentId]);
 
     useEffect(() => {
-        if (!studentId || selectedCourseItems.length > 0) return;
+        if (!isAttendanceExcused) return;
+        setSelectedCourseItems([]);
+        setCourseContinuationMessage("");
+        setContinuationAttemptKey("");
+        setQaSelections(EMPTY_QA_SELECTIONS);
+        setScores(EMPTY_SCORES);
+    }, [isAttendanceExcused]);
+
+    useEffect(() => {
+        if (isAttendanceExcused || !studentId || selectedCourseItems.length > 0) return;
 
         const latestCourseRecord = studentRecords.find((record) => {
             const text = buildCourseMatchText(record);
@@ -1439,7 +1544,7 @@ const TrainingRecord = () => {
             setSelectedCourseItems(matchedItems);
             setCourseContinuationMessage("已延续上节课内容，可删除、增加或更改");
         }
-    }, [continuationAttemptKey, selectedCourseItems.length, studentId, studentRecords]);
+    }, [continuationAttemptKey, isAttendanceExcused, selectedCourseItems.length, studentId, studentRecords]);
 
     useEffect(() => {
         setClassroomInfo(prev => {
@@ -1452,6 +1557,17 @@ const TrainingRecord = () => {
             };
         });
     }, [currentUser, entryContext.className, entryContext.studentName, selectedStudent]);
+
+    const handleAttendanceChange = (nextAttendance) => {
+        setAttendance(nextAttendance);
+        if (nextAttendance === "absent" || nextAttendance === "leave") {
+            setSelectedCourseItems([]);
+            setCourseContinuationMessage("");
+            setContinuationAttemptKey("");
+            setQaSelections(EMPTY_QA_SELECTIONS);
+            setScores(EMPTY_SCORES);
+        }
+    };
 
     const handleScoreChange = (key, val) => setScores(prev => ({ ...prev, [key]: val }));
 
@@ -1468,6 +1584,7 @@ const TrainingRecord = () => {
     };
 
     const toggleCourseItem = (item) => {
+        if (isAttendanceExcused) return;
         setSelectedCourseItems(prev => (
             prev.some((selected) => selected.id === item.id)
                 ? prev.filter((selected) => selected.id !== item.id)
@@ -1542,17 +1659,21 @@ const TrainingRecord = () => {
         if (!reportMeta.studentName || reportMeta.studentName === "该学员") { showNotice('请先选择有效学员', "warning"); return; }
         if (!reportMeta.className) { showNotice('无法确定班级，请刷新后重试', "error"); return; }
         if (!reportMeta.courseTime) { showNotice('无法确定上课时间，请刷新后重试', "error"); return; }
-        if (Object.values(scores).every((score) => Number(score) === 0)) {
+        const hasRatedScore = Object.values(scores).some((score) => getRatedScore(score) !== null);
+        if (!isAttendanceExcused && !hasRatedScore) {
             showNotice('请至少调整一项评分', "warning");
             return;
         }
+        const scoresForSubmit = Object.fromEntries(
+            Object.keys(SKILL_LABELS).map((key) => [key, getRatedScore(scores[key]) ?? 0])
+        );
         dispatch(createProgress({
             student: studentId, danceClass: classID, teacher: currentUser._id,
             studentName: reportMeta.studentName,
             className: reportMeta.className,
             courseTime: reportMeta.courseTime,
             date: reportMeta.courseTime,
-            attendance: { status: attendance }, scores, actions: [], teacherComment: "",
+            attendance: { status: attendance }, scores: scoresForSubmit, actions: [], teacherComment: "",
             growthFeedback: { ...reportGrowthFeedback, parentMessage: weChatReportText },
             adminID: schoolId || currentUser._id
         }));
@@ -1587,28 +1708,44 @@ const TrainingRecord = () => {
                             ))}
                         </TextField>
                         <TextField label="出勤" select value={attendance}
-                            onChange={(e) => setAttendance(e.target.value)} required>
+                            onChange={(e) => handleAttendanceChange(e.target.value)} required>
                             {[{ k: 'present', v: '出勤' }, { k: 'absent', v: '缺课' },
                               { k: 'leave', v: '请假' }, { k: 'late', v: '迟到' }]
                               .map(o => <MenuItem key={o.k} value={o.k}>{o.v}</MenuItem>)}
                         </TextField>
                         <Typography variant="subtitle1">五维评分 (0-100)</Typography>
-                        {Object.entries(SKILL_LABELS).map(([key, label]) => (
-                            <ScoreButtonControl
-                                key={key}
-                                label={label}
-                                value={scores[key]}
-                                onChange={(value) => handleScoreChange(key, value)}
-                            />
-                        ))}
-                        <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: '#fbfdfb', borderColor: '#d7e8dd', maxWidth: '100%', overflowX: 'hidden' }}>
+                        {isAttendanceExcused ? (
+                            <Alert severity="info">
+                                {attendance === "leave" ? "本次请假未参与课堂训练，不评价五维能力。" : "本次缺课未参与课堂训练，不评价五维能力。"}
+                            </Alert>
+                        ) : (
+                            Object.entries(SKILL_LABELS).map(([key, label]) => (
+                                <ScoreButtonControl
+                                    key={key}
+                                    label={label}
+                                    value={scores[key]}
+                                    onChange={(value) => handleScoreChange(key, value)}
+                                />
+                            ))
+                        )}
+                        <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: isAttendanceExcused ? '#f7f7f7' : '#fbfdfb', borderColor: isAttendanceExcused ? '#d6d6d6' : '#d7e8dd', maxWidth: '100%', overflowX: 'hidden' }}>
                             <Stack spacing={1.5}>
                                 <Box>
                                     <Typography variant="h6">课堂内容快捷选择</Typography>
                                     <Typography variant="body2" color="text.secondary">
-                                        按类型、分类和动作项逐层点选，本节课内容会自动进入家长报告。
+                                        {isAttendanceExcused
+                                            ? "本次未参与课堂训练，课堂内容已清空，不会带入家长报告。"
+                                            : "按类型、分类和动作项逐层点选，本节课内容会自动进入家长报告。"}
                                     </Typography>
                                 </Box>
+                                {isAttendanceExcused ? (
+                                    <Alert severity="info" variant="outlined">
+                                        {attendance === "leave"
+                                            ? "请假记录只生成请假说明，不生成课堂内容完成情况。"
+                                            : "缺课记录只生成缺课说明，不生成课堂内容完成情况。"}
+                                    </Alert>
+                                ) : (
+                                    <>
                                 <Box sx={{ p: 1.25, borderRadius: 1, bgcolor: '#f1f6ff', border: '1px solid #cfe0fa' }}>
                                     <Typography variant="subtitle2" sx={{ mb: 1, color: '#24518f' }}>类型</Typography>
                                     <Stack direction="row" flexWrap="wrap" gap={1} sx={wrapRowSx}>
@@ -1720,56 +1857,62 @@ const TrainingRecord = () => {
                                         </Typography>
                                     )}
                                 </Box>
+                                    </>
+                                )}
                             </Stack>
                         </Paper>
-                        <QuickFeedbackSection title="完成情况快捷按钮" tone="completion">
-                            <QuickButtonGroup
-                                options={QA_PRESETS.completion}
-                                selectedValues={qaSelections.completion}
-                                onToggle={(option) => toggleSingleQa("completion", option)}
-                            />
-                        </QuickFeedbackSection>
-                        <QuickFeedbackSection title="今天表现好的地方" tone="observedChange">
-                            <QuickButtonGroup
-                                options={QA_PRESETS.observedChange}
-                                selectedValues={qaSelections.observedChange}
-                                onToggle={(option) => toggleMultiQa("observedChange", option)}
-                            />
-                        </QuickFeedbackSection>
-                        <QuickFeedbackSection title="表达行为观察" tone="expressionBehavior">
-                            <QuickButtonGroup
-                                options={QA_PRESETS.expressionBehavior}
-                                selectedValues={qaSelections.expressionBehavior}
-                                onToggle={(option) => toggleMultiQa("expressionBehavior", option)}
-                            />
-                        </QuickFeedbackSection>
-                        <QuickFeedbackSection title="还需要加强的地方" tone="improvement">
-                            <QuickButtonGroup
-                                options={QA_PRESETS.improvement}
-                                selectedValues={qaSelections.improvement}
-                                onToggle={(option) => toggleMultiQa("improvement", option)}
-                            />
-                        </QuickFeedbackSection>
-                        <QuickFeedbackSection title="下次课小目标" tone="nextGoal">
-                            <QuickButtonGroup
-                                options={QA_PRESETS.nextGoal}
-                                selectedValues={qaSelections.nextGoal}
-                                onToggle={(option) => toggleMultiQa("nextGoal", option)}
-                            />
-                        </QuickFeedbackSection>
-                        <QuickFeedbackSection title="家长配合建议" tone="parentSupport">
-                            <QuickButtonGroup
-                                options={QA_PRESETS.parentSupport}
-                                selectedValues={qaSelections.parentSupport}
-                                onToggle={(option) => toggleMultiQa("parentSupport", option)}
-                            />
-                        </QuickFeedbackSection>
+                        {!isAttendanceExcused && (
+                            <>
+                                <QuickFeedbackSection title="完成情况快捷按钮" tone="completion">
+                                    <QuickButtonGroup
+                                        options={QA_PRESETS.completion}
+                                        selectedValues={qaSelections.completion}
+                                        onToggle={(option) => toggleSingleQa("completion", option)}
+                                    />
+                                </QuickFeedbackSection>
+                                <QuickFeedbackSection title="今天表现好的地方" tone="observedChange">
+                                    <QuickButtonGroup
+                                        options={QA_PRESETS.observedChange}
+                                        selectedValues={qaSelections.observedChange}
+                                        onToggle={(option) => toggleMultiQa("observedChange", option)}
+                                    />
+                                </QuickFeedbackSection>
+                                <QuickFeedbackSection title="表达行为观察" tone="expressionBehavior">
+                                    <QuickButtonGroup
+                                        options={QA_PRESETS.expressionBehavior}
+                                        selectedValues={qaSelections.expressionBehavior}
+                                        onToggle={(option) => toggleMultiQa("expressionBehavior", option)}
+                                    />
+                                </QuickFeedbackSection>
+                                <QuickFeedbackSection title="还需要加强的地方" tone="improvement">
+                                    <QuickButtonGroup
+                                        options={QA_PRESETS.improvement}
+                                        selectedValues={qaSelections.improvement}
+                                        onToggle={(option) => toggleMultiQa("improvement", option)}
+                                    />
+                                </QuickFeedbackSection>
+                                <QuickFeedbackSection title="下次课小目标" tone="nextGoal">
+                                    <QuickButtonGroup
+                                        options={QA_PRESETS.nextGoal}
+                                        selectedValues={qaSelections.nextGoal}
+                                        onToggle={(option) => toggleMultiQa("nextGoal", option)}
+                                    />
+                                </QuickFeedbackSection>
+                                <QuickFeedbackSection title="家长配合建议" tone="parentSupport">
+                                    <QuickButtonGroup
+                                        options={QA_PRESETS.parentSupport}
+                                        selectedValues={qaSelections.parentSupport}
+                                        onToggle={(option) => toggleMultiQa("parentSupport", option)}
+                                    />
+                                </QuickFeedbackSection>
+                            </>
+                        )}
                         <GrowthReportPreview
                             studentName={studentName}
                             selectedStudent={selectedStudent}
                             growthFeedback={reportGrowthFeedback}
                             behaviorRows={behaviorRows}
-                            selectedCourseItems={selectedCourseItems}
+                            selectedCourseItems={reportCourseItems}
                             onCopyReport={copyGrowthReport}
                             reportMeta={reportMeta}
                         />
@@ -1779,7 +1922,7 @@ const TrainingRecord = () => {
                                     studentName={studentName}
                                     selectedStudent={selectedStudent}
                                     growthFeedback={reportGrowthFeedback}
-                                    selectedCourseItems={selectedCourseItems}
+                                    selectedCourseItems={reportCourseItems}
                                     scores={scores}
                                     visualRecords={visualRecords}
                                     teacherName={teacherName}

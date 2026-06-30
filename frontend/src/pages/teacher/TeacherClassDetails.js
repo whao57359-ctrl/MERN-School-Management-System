@@ -225,23 +225,6 @@ const TeacherClassDetails = () => {
                     >
                         课后评价
                     </BlueButton>
-                    <Button
-                        fullWidth
-                        variant="outlined"
-                        onClick={() => openStudentProfile(row)}
-                        sx={{ minHeight: 44 }}
-                    >
-                        View
-                    </Button>
-                    <Button
-                        fullWidth
-                        variant="outlined"
-                        onClick={() => openAttendance(row)}
-                        disabled={!subjectID}
-                        sx={{ minHeight: 44 }}
-                    >
-                        Take Attendance
-                    </Button>
                 </Stack>
             </Stack>
         </Paper>
