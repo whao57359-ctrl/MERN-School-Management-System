@@ -8,6 +8,27 @@ import { BlackButton, BlueButton} from "../../components/buttonStyles";
 import TableTemplate from "../../components/TableTemplate";
 import { KeyboardArrowDown, KeyboardArrowUp } from "@mui/icons-material";
 
+const getClassName = (danceClass) => (
+    danceClass?.danceClassName ||
+    danceClass?.sclassName ||
+    danceClass?.className ||
+    danceClass?.name ||
+    "舞蹈班级"
+);
+
+const formatDanceClassSchedule = (danceClass) => {
+    const days = Array.isArray(danceClass?.scheduleDays)
+        ? danceClass.scheduleDays.filter(Boolean)
+        : [];
+    const start = typeof danceClass?.startTime === "string" ? danceClass.startTime.slice(0, 5) : "";
+    const end = typeof danceClass?.endTime === "string" ? danceClass.endTime.slice(0, 5) : "";
+
+    if (days.length > 0 && start && end) {
+        return `每${days.join("、")} ${start}-${end}`;
+    }
+    return "固定上课时间待设置";
+};
+
 const TeacherClassDetails = () => {
     const navigate = useNavigate()
     const dispatch = useDispatch();
@@ -21,6 +42,13 @@ const TeacherClassDetails = () => {
     };
     const classID = getId(currentUser?.teachSclass);
     const subjectID = getId(currentUser?.teachSubject);
+    const teacherClass = typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass : null;
+    const studentDanceClass = Array.isArray(danceClassStudents)
+        ? danceClassStudents.find((student) => typeof student?.danceClass === "object")?.danceClass
+        : null;
+    const courseClass = studentDanceClass || teacherClass;
+    const className = getClassName(courseClass);
+    const scheduleText = formatDanceClassSchedule(courseClass);
 
     useEffect(() => {
         if (!classID) return;
@@ -72,6 +100,14 @@ const TeacherClassDetails = () => {
             }
             navigate(`/Teacher/class/student/marks/${row.id}/${subjectID}`)
         };
+        const handleTrainingRecord = () => {
+            const params = new URLSearchParams();
+            params.set("studentId", row.id);
+            if (classID) params.set("classId", classID);
+            if (row.name) params.set("studentName", row.name);
+            if (className) params.set("className", className);
+            navigate(`/Teacher/training-record?${params.toString()}`);
+        };
 
         const handleMenuItemClick = (event, index) => {
             setSelectedIndex(index);
@@ -91,6 +127,12 @@ const TeacherClassDetails = () => {
         };
         return (
             <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ xs: "stretch", sm: "center" }}>
+                <BlueButton
+                    variant="contained"
+                    onClick={handleTrainingRecord}
+                >
+                    课后评价
+                </BlueButton>
                 <BlueButton
                     variant="contained"
                     onClick={() =>
@@ -182,6 +224,14 @@ const TeacherClassDetails = () => {
                             当前老师账号没有配置科目，暂时不能使用 Take Attendance / Provide Marks。
                         </Alert>
                     )}
+                    <Paper sx={{ p: { xs: 1.5, sm: 2 }, borderLeft: "4px solid #2e7d32" }}>
+                        <Typography variant="h5" gutterBottom sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' } }}>
+                            {className}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                            {scheduleText} · 学生列表 · 课后评价 · 家长报告
+                        </Typography>
+                    </Paper>
                     <Paper sx={{ width: '100%', overflowX: 'auto', p: { xs: 1.5, sm: 2 } }}>
                         <Typography variant="h5" gutterBottom sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' } }}>
                             Students List:

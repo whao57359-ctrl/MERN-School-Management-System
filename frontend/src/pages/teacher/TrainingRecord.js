@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReactDOM from "react-dom";
 import { Alert, Box, Button, Chip, CircularProgress, Divider, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { createProgress, getProgressByStudent } from '../../redux/studentProgressRelated/studentProgressHandle';
 import { resetState } from '../../redux/studentProgressRelated/studentProgressSlice';
@@ -1313,10 +1313,20 @@ const GrowthReportPreview = ({
 
 const TrainingRecord = () => {
     const dispatch = useDispatch(); const navigate = useNavigate();
+    const location = useLocation();
     const reportCardRef = useRef(null);
     const { currentUser } = useSelector(s => s.user);
     const { danceClassStudents } = useSelector(s => s.danceClass);
     const { progressList, response, error, loading } = useSelector(s => s.studentProgress);
+    const entryContext = useMemo(() => {
+        const params = new URLSearchParams(location.search);
+        return {
+            studentId: params.get("studentId") || "",
+            classId: params.get("classId") || "",
+            studentName: params.get("studentName") || "",
+            className: params.get("className") || "",
+        };
+    }, [location.search]);
 
     const [studentId, setStudentId] = useState("");
     const [classroomInfo, setClassroomInfo] = useState({
@@ -1344,7 +1354,7 @@ const TrainingRecord = () => {
     const [previewImageUrl, setPreviewImageUrl] = useState("");
     const [notice, setNotice] = useState({ open: false, message: "", severity: "info" });
 
-    const classID = typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass?._id : currentUser?.teachSclass;
+    const classID = (typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass?._id : currentUser?.teachSclass) || entryContext.classId;
     const schoolId = typeof currentUser?.school === "object" ? currentUser.school?._id : currentUser?.school;
     const selectedStudent = (danceClassStudents || []).find((student) => String(student._id) === String(studentId));
     const studentRecords = useMemo(() => (
@@ -1407,6 +1417,12 @@ const TrainingRecord = () => {
     }, [dispatch, classID]);
 
     useEffect(() => {
+        if (entryContext.studentId && !studentId) {
+            setStudentId(entryContext.studentId);
+        }
+    }, [entryContext.studentId, studentId]);
+
+    useEffect(() => {
         if (studentId) {
             dispatch(getProgressByStudent(studentId));
         }
@@ -1440,15 +1456,15 @@ const TrainingRecord = () => {
 
     useEffect(() => {
         setClassroomInfo(prev => {
-            const defaultClassName = getDefaultClassName(currentUser, selectedStudent);
+            const defaultClassName = entryContext.className || getDefaultClassName(currentUser, selectedStudent);
             return {
                 ...prev,
-                studentName: selectedStudent?.name || prev.studentName,
+                studentName: selectedStudent?.name || entryContext.studentName || prev.studentName,
                 className: defaultClassName,
                 courseTime: prev.courseTime || toDateTimeLocalValue(),
             };
         });
-    }, [currentUser, selectedStudent]);
+    }, [currentUser, entryContext.className, entryContext.studentName, selectedStudent]);
 
     const handleScoreChange = (key, val) => setScores(prev => ({ ...prev, [key]: val }));
 
