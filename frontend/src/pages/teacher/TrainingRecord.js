@@ -152,19 +152,6 @@ const formatDanceClassSchedule = (danceClass) => {
     return "上课时间待设置";
 };
 
-const sanitizeFilenamePart = (value, fallback) => {
-    const clean = cleanCardText(String(value || ""), fallback)
-        .replace(/[\\/:*?"<>|#%{}$!'@+`=]/g, "")
-        .replace(/\s+/g, "");
-    return clean || fallback;
-};
-
-const dataUrlToFile = async (dataUrl, filename) => {
-    const response = await fetch(dataUrl);
-    const blob = await response.blob();
-    return new File([blob], filename, { type: blob.type || "image/png" });
-};
-
 const copyTextToClipboard = async (text) => {
     if (navigator.clipboard?.writeText) {
         try {
@@ -861,7 +848,7 @@ const GrowthImagePreview = ({ dataUrl, onClose }) => {
         >
             <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1 }}>
                 <Typography variant="body2" sx={{ color: "white", fontWeight: 700 }}>
-                    长按图片可保存，或使用浏览器分享菜单
+                    长按图片保存；如手机不支持长按保存，请使用系统截图
                 </Typography>
                 <Button type="button" variant="contained" size="small" onClick={onClose}>
                     关闭
@@ -1502,18 +1489,13 @@ const TrainingRecord = () => {
         });
     };
 
-    const getGrowthImageFilename = () => {
-        const datePart = sanitizeFilenamePart(formatRecordDate(reportMeta.courseTime), "未填写日期");
-        return `成长报告-${sanitizeFilenamePart(reportMeta.studentName, "学生")}-${sanitizeFilenamePart(reportMeta.className, "班级")}-${datePart}.png`;
-    };
-
     const generateGrowthImageDataUrl = async () => {
         if (!selectedStudent) {
             showNotice("请先选择学员", "warning");
             return "";
         }
         if (!reportCardRef.current) {
-            showNotice("成长报告卡片还没有生成，暂时无法保存图片", "warning");
+            showNotice("成长报告卡片还没有生成，暂时无法显示图片", "warning");
             return "";
         }
 
@@ -1544,54 +1526,7 @@ const TrainingRecord = () => {
             const dataUrl = await generateGrowthImageDataUrl();
             if (!dataUrl) return;
             setPreviewImageUrl(dataUrl);
-            showNotice("图片已生成，可长按预览图保存", "success");
-        } catch (err) {
-            showNotice("图片生成失败，请稍后重试或使用系统截图", "error");
-        } finally {
-            setSavingImage(false);
-        }
-    };
-
-    const saveGrowthImage = async () => {
-        setSavingImage(true);
-        try {
-            const dataUrl = await generateGrowthImageDataUrl();
-            if (!dataUrl) return;
-
-            const filename = getGrowthImageFilename();
-            const file = await dataUrlToFile(dataUrl, filename);
-            let canShareFile = false;
-            try {
-                canShareFile = Boolean(navigator.share && navigator.canShare?.({ files: [file] }));
-            } catch (shareCheckError) {
-                canShareFile = false;
-            }
-
-            if (canShareFile) {
-                try {
-                    await navigator.share({
-                        files: [file],
-                        title: "成长报告",
-                        text: "成长报告图片已生成，可在系统分享菜单中保存或发送。",
-                    });
-                    showNotice("已打开系统分享，请在分享菜单中保存图片", "success");
-                    return;
-                } catch (shareError) {
-                    if (shareError?.name === "AbortError") {
-                        showNotice("已取消分享，可使用显示图片后长按保存", "info");
-                        return;
-                    }
-                }
-            }
-
-            const link = document.createElement("a");
-            link.download = filename;
-            link.href = dataUrl;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            setPreviewImageUrl(dataUrl);
-            showNotice("图片已生成下载；如未进入相册，请长按预览图保存", "success");
+            showNotice("成长图片已显示，可长按保存或使用系统截图", "success");
         } catch (err) {
             showNotice("图片生成失败，请稍后重试或使用系统截图", "error");
         } finally {
@@ -1861,15 +1796,9 @@ const TrainingRecord = () => {
                                 >
                                     {savingImage ? <CircularProgress size={20} color="inherit" /> : "显示成长图片"}
                                 </Button>
-                                <Button
-                                    type="button"
-                                    variant="contained"
-                                    onClick={saveGrowthImage}
-                                    disabled={savingImage}
-                                    sx={[touchButtonSx, { alignSelf: { xs: 'stretch', sm: 'flex-start' } }]}
-                                >
-                                    {savingImage ? <CircularProgress size={20} color="inherit" /> : "保存/分享图片"}
-                                </Button>
+                                <Typography variant="body2" color="text.secondary">
+                                    点击后会显示成长图片，老师可长按图片保存；不支持长按保存时请使用系统截图。
+                                </Typography>
                             </Stack>
                         )}
                         <BlueButton fullWidth size="large" variant="contained" type="submit" disabled={loading}>

@@ -3,7 +3,8 @@ import * as React from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom'
 import { getDanceClassStudents } from "../../redux/danceClassRelated/danceClassHandle";
-import { Alert, Paper, Box, Typography, ButtonGroup, Button, Popper, Grow, ClickAwayListener, MenuList, MenuItem, CircularProgress, Stack } from '@mui/material';
+import { Alert, Paper, Box, Typography, ButtonGroup, Button, Popper, Grow, ClickAwayListener, MenuList, MenuItem, CircularProgress, Stack, useMediaQuery } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
 import { BlackButton, BlueButton} from "../../components/buttonStyles";
 import TableTemplate from "../../components/TableTemplate";
 import { KeyboardArrowDown, KeyboardArrowUp } from "@mui/icons-material";
@@ -32,6 +33,8 @@ const formatDanceClassSchedule = (danceClass) => {
 const TeacherClassDetails = () => {
     const navigate = useNavigate()
     const dispatch = useDispatch();
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
     const { danceClassStudents, loading, error } = useSelector((state) => state.danceClass);
 
     const { currentUser } = useSelector((state) => state.user);
@@ -72,6 +75,33 @@ const TeacherClassDetails = () => {
         };
     })
 
+    const openTrainingRecord = (row) => {
+        const params = new URLSearchParams();
+        params.set("studentId", row.id);
+        if (classID) params.set("classId", classID);
+        if (row.name) params.set("studentName", row.name);
+        if (className) params.set("className", className);
+        navigate(`/Teacher/training-record?${params.toString()}`);
+    };
+
+    const openStudentProfile = (row) => {
+        navigate("/Teacher/class/student/" + row.id);
+    };
+
+    const openAttendance = (row) => {
+        if (!subjectID) {
+            return;
+        }
+        navigate(`/Teacher/class/student/attendance/${row.id}/${subjectID}`)
+    };
+
+    const openMarks = (row) => {
+        if (!subjectID) {
+            return;
+        }
+        navigate(`/Teacher/class/student/marks/${row.id}/${subjectID}`)
+    };
+
     const StudentsButtonHaver = ({ row }) => {
         const options = ['Take Attendance', 'Provide Marks'];
 
@@ -82,31 +112,10 @@ const TeacherClassDetails = () => {
         const handleClick = () => {
             console.info(`You clicked ${options[selectedIndex]}`);
             if (selectedIndex === 0) {
-                handleAttendance();
+                openAttendance(row);
             } else if (selectedIndex === 1) {
-                handleMarks();
+                openMarks(row);
             }
-        };
-
-    const handleAttendance = () => {
-            if (!subjectID) {
-                return;
-            }
-            navigate(`/Teacher/class/student/attendance/${row.id}/${subjectID}`)
-        }
-        const handleMarks = () => {
-            if (!subjectID) {
-                return;
-            }
-            navigate(`/Teacher/class/student/marks/${row.id}/${subjectID}`)
-        };
-        const handleTrainingRecord = () => {
-            const params = new URLSearchParams();
-            params.set("studentId", row.id);
-            if (classID) params.set("classId", classID);
-            if (row.name) params.set("studentName", row.name);
-            if (className) params.set("className", className);
-            navigate(`/Teacher/training-record?${params.toString()}`);
         };
 
         const handleMenuItemClick = (event, index) => {
@@ -129,15 +138,13 @@ const TeacherClassDetails = () => {
             <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ xs: "stretch", sm: "center" }}>
                 <BlueButton
                     variant="contained"
-                    onClick={handleTrainingRecord}
+                    onClick={() => openTrainingRecord(row)}
                 >
                     课后评价
                 </BlueButton>
                 <BlueButton
                     variant="contained"
-                    onClick={() =>
-                        navigate("/Teacher/class/student/" + row.id)
-                    }
+                    onClick={() => openStudentProfile(row)}
                 >
                     View
                 </BlueButton>
@@ -197,6 +204,49 @@ const TeacherClassDetails = () => {
         );
     };
 
+    const MobileStudentCard = ({ row }) => (
+        <Paper variant="outlined" sx={{ p: 1.5, borderColor: '#d8e8d8' }}>
+            <Stack spacing={1.25}>
+                <Box>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 700, wordBreak: 'break-word' }}>
+                        {row.name || "未命名学生"}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                        Roll Number: {row.rollNum ?? "-"}
+                    </Typography>
+                </Box>
+                <Stack spacing={1}>
+                    <BlueButton
+                        fullWidth
+                        size="large"
+                        variant="contained"
+                        onClick={() => openTrainingRecord(row)}
+                        sx={{ minHeight: 44 }}
+                    >
+                        课后评价
+                    </BlueButton>
+                    <Button
+                        fullWidth
+                        variant="outlined"
+                        onClick={() => openStudentProfile(row)}
+                        sx={{ minHeight: 44 }}
+                    >
+                        View
+                    </Button>
+                    <Button
+                        fullWidth
+                        variant="outlined"
+                        onClick={() => openAttendance(row)}
+                        disabled={!subjectID}
+                        sx={{ minHeight: 44 }}
+                    >
+                        Take Attendance
+                    </Button>
+                </Stack>
+            </Stack>
+        </Paper>
+    );
+
     return (
         <Box sx={{ width: '100%', maxWidth: '100%', p: { xs: 1, sm: 3 } }}>
             {loading ? (
@@ -232,15 +282,23 @@ const TeacherClassDetails = () => {
                             {scheduleText} · 学生列表 · 课后评价 · 家长报告
                         </Typography>
                     </Paper>
-                    <Paper sx={{ width: '100%', overflowX: 'auto', p: { xs: 1.5, sm: 2 } }}>
+                    <Paper sx={{ width: '100%', overflowX: { xs: 'visible', sm: 'auto' }, p: { xs: 1.5, sm: 2 } }}>
                         <Typography variant="h5" gutterBottom sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' } }}>
                             Students List:
                         </Typography>
 
                         {Array.isArray(danceClassStudents) && danceClassStudents.length > 0 ? (
-                            <Box sx={{ minWidth: { xs: 560, sm: 'auto' } }}>
-                                <TableTemplate buttonHaver={StudentsButtonHaver} columns={studentColumns} rows={studentRows} />
-                            </Box>
+                            isMobile ? (
+                                <Stack spacing={1.25}>
+                                    {studentRows.map((row) => (
+                                        <MobileStudentCard key={row.id} row={row} />
+                                    ))}
+                                </Stack>
+                            ) : (
+                                <Box sx={{ minWidth: { sm: 'auto' } }}>
+                                    <TableTemplate buttonHaver={StudentsButtonHaver} columns={studentColumns} rows={studentRows} />
+                                </Box>
+                            )
                         ) : (
                             <Box sx={{ display: 'flex', justifyContent: { xs: 'flex-start', sm: 'flex-end' }, marginTop: '16px' }}>
                                 No Students Found
