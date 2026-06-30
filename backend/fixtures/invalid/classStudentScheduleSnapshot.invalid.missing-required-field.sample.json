@@ -1,0 +1,15 @@
+[
+  {
+    "snapshotId": "snapshot-invalid-missing-required-001",
+    "className": "少儿拉丁启蒙班",
+    "classStatus": "active",
+    "studentId": "student-invalid-xiaoming",
+    "studentName": "小明",
+    "studentStatus": "active",
+    "weekday": "monday",
+    "startTime": "17:30",
+    "endTime": "18:30",
+    "effectiveFrom": "2026-07-01",
+    "effectiveTo": "2026-12-31"
+  }
+]

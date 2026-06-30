@@ -1,0 +1,16 @@
+[
+  {
+    "snapshotId": "snapshot-invalid-bad-date-001",
+    "classId": "class-invalid-kids-basic-001",
+    "className": "少儿拉丁基础班",
+    "classStatus": "active",
+    "studentId": "student-invalid-xiaoan",
+    "studentName": "小安",
+    "studentStatus": "active",
+    "weekday": "sunday",
+    "startTime": "下午三点",
+    "endTime": "16:00",
+    "effectiveFrom": "2026/07/01",
+    "effectiveTo": "2026-12-31"
+  }
+]

@@ -1,0 +1,16 @@
+[
+  {
+    "snapshotId": "snapshot-invalid-bad-status-001",
+    "classId": "class-invalid-kids-intro-001",
+    "className": "少儿拉丁启蒙班",
+    "classStatus": "running",
+    "studentId": "student-invalid-xiaoyu",
+    "studentName": "小雨",
+    "studentStatus": "active",
+    "weekday": "monday",
+    "startTime": "17:30",
+    "endTime": "18:30",
+    "effectiveFrom": "2026-07-01",
+    "effectiveTo": "2026-12-31"
+  }
+]
