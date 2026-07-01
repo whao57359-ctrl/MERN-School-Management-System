@@ -30,7 +30,6 @@ const teacherSchema = new mongoose.Schema({
     teachSclass: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'sclass',
-        required: true,
     },
     attendance: [{
         date: {

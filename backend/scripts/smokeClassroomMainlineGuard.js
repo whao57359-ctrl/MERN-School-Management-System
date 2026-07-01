@@ -21,6 +21,17 @@ const addIncludesCheck = (label, relativePath, expected) => {
   });
 };
 
+const addNotIncludesCheck = (label, relativePath, unexpected) => {
+  checks.push(() => {
+    const content = read(relativePath);
+    return {
+      label,
+      pass: !content.includes(unexpected),
+      detail: `${relativePath} does not include ${JSON.stringify(unexpected)}`,
+    };
+  });
+};
+
 const addRegexCheck = (label, relativePath, pattern) => {
   checks.push(() => {
     const content = read(relativePath);
@@ -84,8 +95,8 @@ addIncludesCheck(
   "frontend/src/pages/admin/SideBar.js",
   'to="/Admin/danceclasses"'
 );
-addIncludesCheck(
-  "admin sidebar keeps legacy classes entry",
+addNotIncludesCheck(
+  "admin sidebar keeps legacy classes out of main navigation",
   "frontend/src/pages/admin/SideBar.js",
   'to="/Admin/classes"'
 );

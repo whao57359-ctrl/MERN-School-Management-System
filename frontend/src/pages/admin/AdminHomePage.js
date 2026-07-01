@@ -23,8 +23,8 @@ const adminEntries = [
     },
     {
         title: '教师管理',
-        status: '待开发',
-        description: '后续将用于维护教师基础信息。',
+        status: '已实现',
+        description: '维护教师基础信息和所属校区。',
         path: '/Admin/teachers',
         icon: <SupervisorAccountOutlinedIcon />,
     },
@@ -82,7 +82,7 @@ const AdminHomePage = () => {
                 <Paper sx={{ p: 2 }}>
                     <Typography variant="h6">下一步待办</Typography>
                     <Typography color="text.secondary">
-                        教师管理、学员管理仍为待开发；本轮不实现签到、家长端、收费、课包、考勤或完整多校区权限。
+                        学员管理仍为待开发；本轮不实现班级绑定教师、签到、家长端、收费、课包、考勤或完整多校区权限。
                     </Typography>
                 </Paper>
             </Stack>

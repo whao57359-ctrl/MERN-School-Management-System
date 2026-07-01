@@ -31,7 +31,7 @@ const SideBar = () => {
                     <ListItemIcon>
                         <SupervisorAccountOutlinedIcon color={location.pathname.startsWith("/Admin/teachers") ? 'primary' : 'inherit'} />
                     </ListItemIcon>
-                    <ListItemText primary="教师管理" secondary="待开发" />
+                    <ListItemText primary="教师管理" secondary="Teachers" />
                 </ListItemButton>
                 <ListItemButton component={Link} to="/Admin/danceclasses">
                     <ListItemIcon>

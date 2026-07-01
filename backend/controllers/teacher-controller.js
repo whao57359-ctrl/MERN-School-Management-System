@@ -3,6 +3,12 @@ const generateToken = require('../utils/generateToken');
 const Teacher = require('../models/teacherSchema.js');
 const Subject = require('../models/subjectSchema.js');
 
+const sanitizeTeacher = (teacher) => {
+    const teacherObj = teacher.toObject ? teacher.toObject() : { ...teacher };
+    delete teacherObj.password;
+    return teacherObj;
+};
+
 const teacherRegister = async (req, res) => {
     const { name, email, password, role, school, teachSubject, teachSclass } = req.body;
     try {
@@ -65,6 +71,95 @@ const getTeachers = async (req, res) => {
         }
     } catch (err) {
         res.status(500).json(err);
+    }
+};
+
+const teacherList = async (req, res) => {
+    try {
+        const teachers = await Teacher.find({})
+            .select('-password')
+            .populate('school', 'schoolName name')
+            .sort({ updatedAt: -1 });
+        return res.send(teachers);
+    } catch (err) {
+        return res.status(500).json(err);
+    }
+};
+
+const createTeacher = async (req, res) => {
+    try {
+        const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+        const email = typeof req.body.email === 'string' ? req.body.email.trim() : '';
+        const password = typeof req.body.password === 'string' ? req.body.password : '';
+        const school = req.body.school;
+
+        if (!name || !email || !password || !school) {
+            return res.status(400).send({ message: '请填写教师姓名、登录邮箱、初始密码和所属校区' });
+        }
+
+        const existingTeacherByEmail = await Teacher.findOne({ email });
+        if (existingTeacherByEmail) {
+            return res.status(400).send({ message: 'Email already exists' });
+        }
+
+        const salt = await bcrypt.genSalt(10);
+        const hashedPass = await bcrypt.hash(password, salt);
+        const teacher = new Teacher({
+            name,
+            email,
+            password: hashedPass,
+            role: 'Teacher',
+            school,
+        });
+
+        const result = await teacher.save();
+        const populated = await result.populate('school', 'schoolName name');
+        return res.status(201).send(sanitizeTeacher(populated));
+    } catch (err) {
+        return res.status(500).json(err);
+    }
+};
+
+const updateTeacherBasicInfo = async (req, res) => {
+    try {
+        const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+        const email = typeof req.body.email === 'string' ? req.body.email.trim() : '';
+        const password = typeof req.body.password === 'string' ? req.body.password : '';
+        const school = req.body.school;
+
+        if (!name || !email || !school) {
+            return res.status(400).send({ message: '请填写教师姓名、登录邮箱和所属校区' });
+        }
+
+        const existingTeacherByEmail = await Teacher.findOne({
+            _id: { $ne: req.params.id },
+            email,
+        });
+        if (existingTeacherByEmail) {
+            return res.status(400).send({ message: 'Email already exists' });
+        }
+
+        const updateFields = { name, email, school, role: 'Teacher' };
+        if (password) {
+            const salt = await bcrypt.genSalt(10);
+            updateFields.password = await bcrypt.hash(password, salt);
+        }
+
+        const updated = await Teacher.findByIdAndUpdate(
+            req.params.id,
+            updateFields,
+            { new: true, runValidators: true }
+        )
+            .select('-password')
+            .populate('school', 'schoolName name');
+
+        if (!updated) {
+            return res.status(404).send({ message: 'No teacher found' });
+        }
+
+        return res.send(updated);
+    } catch (err) {
+        return res.status(500).json(err);
     }
 };
 
@@ -198,7 +293,10 @@ module.exports = {
     teacherRegister,
     teacherLogIn,
     getTeachers,
+    teacherList,
+    createTeacher,
     getTeacherDetail,
+    updateTeacherBasicInfo,
     updateTeacherSubject,
     deleteTeacher,
     deleteTeachers,

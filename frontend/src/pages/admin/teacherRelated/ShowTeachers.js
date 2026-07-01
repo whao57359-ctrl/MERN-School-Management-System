@@ -1,178 +1,316 @@
-import React, { useEffect, useState } from 'react'
-import { useDispatch, useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom'
-import { getAllTeachers } from '../../../redux/teacherRelated/teacherHandle';
+import { useEffect, useState } from 'react';
+import axios from 'axios';
 import {
-    Paper, Table, TableBody, TableContainer,
-    TableHead, TablePagination, Button, Box, IconButton,
+    Alert,
+    Box,
+    Button,
+    CircularProgress,
+    MenuItem,
+    Paper,
+    Stack,
+    TextField,
+    Typography,
 } from '@mui/material';
-import PersonRemoveIcon from '@mui/icons-material/PersonRemove';
-import { StyledTableCell, StyledTableRow } from '../../../components/styles';
-import { BlueButton, GreenButton } from '../../../components/buttonStyles';
-import PersonAddAlt1Icon from '@mui/icons-material/PersonAddAlt1';
-import SpeedDialTemplate from '../../../components/SpeedDialTemplate';
-import Popup from '../../../components/Popup';
+import styled from 'styled-components';
+
+const API = process.env.REACT_APP_BASE_URL || 'http://localhost:5001';
+
+const emptyTeacherDraft = {
+    name: '',
+    email: '',
+    password: '',
+    school: '',
+};
+
+const getSchoolName = (school) => {
+    if (!school) return '';
+    if (typeof school === 'object') return school.schoolName || school.name || '';
+    return '';
+};
 
 const ShowTeachers = () => {
-    const [page, setPage] = useState(0);
-    const [rowsPerPage, setRowsPerPage] = useState(5);
+    const [teachers, setTeachers] = useState([]);
+    const [schools, setSchools] = useState([]);
+    const [teacherDraft, setTeacherDraft] = useState(emptyTeacherDraft);
+    const [editingTeacherId, setEditingTeacherId] = useState('');
+    const [editingDraft, setEditingDraft] = useState(emptyTeacherDraft);
+    const [loading, setLoading] = useState(false);
+    const [message, setMessage] = useState('');
+    const [error, setError] = useState('');
 
-    const navigate = useNavigate();
-    const dispatch = useDispatch();
-    const { teachersList, loading, error, response } = useSelector((state) => state.teacher);
-    const { currentUser } = useSelector((state) => state.user);
-    const adminId = currentUser?._id;
-
-    useEffect(() => {
-        if (!adminId) return;
-        dispatch(getAllTeachers(adminId));
-    }, [adminId, dispatch]);
-
-    const [showPopup, setShowPopup] = useState(false);
-    const [message, setMessage] = useState("");
-
-    if (loading) {
-        return <div>Loading...</div>;
-    } else if (response) {
-        return (
-            <Box sx={{ display: 'flex', justifyContent: 'flex-end', marginTop: '16px' }}>
-                <GreenButton variant="contained" onClick={() => navigate("/Admin/teachers/chooseclass")}>
-                    Add Teacher
-                </GreenButton>
-            </Box>
-        );
-    } else if (error) {
-        console.log(error);
-    }
-
-    const deleteHandler = (deleteID, address) => {
-        console.log(deleteID);
-        console.log(address);
-        setMessage("Sorry the delete function has been disabled for now.")
-        setShowPopup(true)
-
-        // dispatch(deleteUser(deleteID, address)).then(() => {
-        //     dispatch(getAllTeachers(currentUser._id));
-        // });
+    const loadTeachers = async () => {
+        setLoading(true);
+        setError('');
+        try {
+            const result = await axios.get(`${API}/TeacherList`);
+            setTeachers(Array.isArray(result.data) ? result.data : []);
+        } catch (err) {
+            setTeachers([]);
+            setError('教师列表加载失败');
+        } finally {
+            setLoading(false);
+        }
     };
 
-    const columns = [
-        { id: 'name', label: 'Name', minWidth: 170 },
-        { id: 'teachSubject', label: 'Subject', minWidth: 100 },
-        { id: 'teachSclass', label: 'Class', minWidth: 170 },
-    ];
+    const loadSchools = async () => {
+        try {
+            const result = await axios.get(`${API}/AdminList`);
+            const schoolList = Array.isArray(result.data) ? result.data : [];
+            setSchools(schoolList);
+            if (schoolList.length > 0) {
+                setTeacherDraft((prev) => ({ ...prev, school: prev.school || schoolList[0]._id }));
+            }
+        } catch (err) {
+            setSchools([]);
+            setError('校区列表加载失败，暂时不能维护教师所属校区');
+        }
+    };
 
-    const teachers = Array.isArray(teachersList) ? teachersList : [];
+    useEffect(() => {
+        loadTeachers();
+        loadSchools();
+    }, []);
 
-    const rows = teachers.map((teacher) => {
-        return {
-            name: teacher.name,
-            teachSubject: teacher.teachSubject?.subName || null,
-            teachSclass: teacher.teachSclass?.sclassName || "未分配班级",
-            teachSclassID: teacher.teachSclass?._id,
-            id: teacher?._id,
-        };
-    });
+    const updateTeacherDraft = (field, value) => {
+        setTeacherDraft((prev) => ({ ...prev, [field]: value }));
+    };
 
-    const actions = [
-        {
-            icon: <PersonAddAlt1Icon color="primary" />, name: 'Add New Teacher',
-            action: () => navigate("/Admin/teachers/chooseclass")
-        },
-        {
-            icon: <PersonRemoveIcon color="error" />, name: 'Delete All Teachers',
-            action: () => deleteHandler(currentUser._id, "Teachers")
-        },
-    ];
+    const updateEditingDraft = (field, value) => {
+        setEditingDraft((prev) => ({ ...prev, [field]: value }));
+    };
+
+    const createTeacher = async (event) => {
+        event.preventDefault();
+        setMessage('');
+        setError('');
+
+        if (!teacherDraft.name.trim() || !teacherDraft.email.trim() || !teacherDraft.password || !teacherDraft.school) {
+            setError('请填写教师姓名、登录邮箱、初始密码和所属校区');
+            return;
+        }
+
+        try {
+            await axios.post(`${API}/Teacher`, {
+                name: teacherDraft.name.trim(),
+                email: teacherDraft.email.trim(),
+                password: teacherDraft.password,
+                school: teacherDraft.school,
+            });
+            setTeacherDraft({ ...emptyTeacherDraft, school: teacherDraft.school });
+            setMessage('教师已新增');
+            loadTeachers();
+        } catch (err) {
+            setError(err.response?.data?.message || '教师新增失败');
+        }
+    };
+
+    const startEditTeacher = (teacher) => {
+        setEditingTeacherId(teacher._id);
+        setEditingDraft({
+            name: teacher.name || '',
+            email: teacher.email || '',
+            password: '',
+            school: typeof teacher.school === 'object' ? teacher.school._id : teacher.school || '',
+        });
+        setMessage('');
+        setError('');
+    };
+
+    const cancelEditTeacher = () => {
+        setEditingTeacherId('');
+        setEditingDraft(emptyTeacherDraft);
+    };
+
+    const saveTeacher = async (teacherId) => {
+        setMessage('');
+        setError('');
+
+        if (!editingDraft.name.trim() || !editingDraft.email.trim() || !editingDraft.school) {
+            setError('请填写教师姓名、登录邮箱和所属校区');
+            return;
+        }
+
+        try {
+            await axios.put(`${API}/Teacher/${teacherId}`, {
+                name: editingDraft.name.trim(),
+                email: editingDraft.email.trim(),
+                password: editingDraft.password,
+                school: editingDraft.school,
+            });
+            setEditingTeacherId('');
+            setEditingDraft(emptyTeacherDraft);
+            setMessage('教师基础信息已保存');
+            loadTeachers();
+        } catch (err) {
+            setError(err.response?.data?.message || '教师基础信息保存失败');
+        }
+    };
 
     return (
-        <Paper sx={{ width: '100%', overflow: 'hidden' }}>
-            <TableContainer>
-                <Table stickyHeader aria-label="sticky table">
-                    <TableHead>
-                        <StyledTableRow>
-                            {columns.map((column) => (
-                                <StyledTableCell
-                                    key={column.id}
-                                    align={column.align}
-                                    style={{ minWidth: column.minWidth }}
-                                >
-                                    {column.label}
-                                </StyledTableCell>
-                            ))}
-                            <StyledTableCell align="center">
-                                Actions
-                            </StyledTableCell>
-                        </StyledTableRow>
-                    </TableHead>
-                    <TableBody>
-                        {rows.length === 0 ? (
-                            <StyledTableRow>
-                                <StyledTableCell colSpan={4} align="center">
-                                    暂无教师数据
-                                </StyledTableCell>
-                            </StyledTableRow>
-                        ) : rows
-                            .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
-                            .map((row) => {
-                                return (
-                                    <StyledTableRow hover role="checkbox" tabIndex={-1} key={row.id}>
-                                        {columns.map((column) => {
-                                            const value = row[column.id];
-                                            if (column.id === 'teachSubject') {
-                                                return (
-                                                    <StyledTableCell key={column.id} align={column.align}>
-                                                        {value ? (
-                                                            value
-                                                        ) : (
-                                                            <Button variant="contained"
-                                                                onClick={() => {
-                                                                    navigate(`/Admin/teachers/choosesubject/${row.teachSclassID}/${row.id}`)
-                                                                }}>
-                                                                Add Subject
-                                                            </Button>
-                                                        )}
-                                                    </StyledTableCell>
-                                                );
-                                            }
-                                            return (
-                                                <StyledTableCell key={column.id} align={column.align}>
-                                                    {column.format && typeof value === 'number' ? column.format(value) : value}
-                                                </StyledTableCell>
-                                            );
-                                        })}
-                                        <StyledTableCell align="center">
-                                            <IconButton onClick={() => deleteHandler(row.id, "Teacher")}>
-                                                <PersonRemoveIcon color="error" />
-                                            </IconButton>
-                                            <BlueButton variant="contained"
-                                                onClick={() => navigate("/Admin/teachers/teacher/" + row.id)}>
-                                                View
-                                            </BlueButton>
-                                        </StyledTableCell>
-                                    </StyledTableRow>
-                                );
-                            })}
-                    </TableBody>
-                </Table>
-            </TableContainer>
-            <TablePagination
-                rowsPerPageOptions={[5, 10, 25, 100]}
-                component="div"
-                count={rows.length}
-                rowsPerPage={rowsPerPage}
-                page={page}
-                onPageChange={(event, newPage) => setPage(newPage)}
-                onRowsPerPageChange={(event) => {
-                    setRowsPerPage(parseInt(event.target.value, 5));
-                    setPage(0);
-                }}
-            />
+        <StyledContainer>
+            <Stack spacing={2.5}>
+                <Box>
+                    <Typography variant="h4">教师管理</Typography>
+                    <Typography color="text.secondary">
+                        维护教师基础信息和所属校区；班级绑定教师留到下一轮。
+                    </Typography>
+                </Box>
 
-            <SpeedDialTemplate actions={actions} />
-            <Popup message={message} setShowPopup={setShowPopup} showPopup={showPopup} />
-        </Paper >
+                {message && <Alert severity="success">{message}</Alert>}
+                {error && <Alert severity="error">{error}</Alert>}
+
+                <StyledPaper>
+                    <Box component="form" onSubmit={createTeacher}>
+                        <Stack spacing={1.5}>
+                            <Typography variant="h5">新增教师</Typography>
+                            <TextField
+                                label="教师姓名"
+                                value={teacherDraft.name}
+                                onChange={(event) => updateTeacherDraft('name', event.target.value)}
+                                required
+                                fullWidth
+                            />
+                            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+                                <TextField
+                                    label="登录邮箱 / 用户名"
+                                    value={teacherDraft.email}
+                                    onChange={(event) => updateTeacherDraft('email', event.target.value)}
+                                    required
+                                    fullWidth
+                                />
+                                <TextField
+                                    label="初始密码"
+                                    type="password"
+                                    value={teacherDraft.password}
+                                    onChange={(event) => updateTeacherDraft('password', event.target.value)}
+                                    required
+                                    fullWidth
+                                />
+                            </Stack>
+                            <TextField
+                                label="所属校区"
+                                select
+                                value={teacherDraft.school}
+                                onChange={(event) => updateTeacherDraft('school', event.target.value)}
+                                required
+                                fullWidth
+                                disabled={schools.length === 0}
+                            >
+                                {schools.map((school) => (
+                                    <MenuItem key={school._id} value={school._id}>
+                                        {school.schoolName || school.name || school.email || school._id}
+                                    </MenuItem>
+                                ))}
+                            </TextField>
+                            <Button variant="contained" type="submit" disabled={loading || schools.length === 0}>
+                                新增教师
+                            </Button>
+                        </Stack>
+                    </Box>
+                </StyledPaper>
+
+                <StyledPaper>
+                    <Stack spacing={1.5}>
+                        <Typography variant="h5">教师列表</Typography>
+                        {loading ? (
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                <CircularProgress size={22} />
+                                <Typography variant="body2">正在加载教师...</Typography>
+                            </Box>
+                        ) : teachers.length > 0 ? (
+                            <Stack spacing={1}>
+                                {teachers.map((teacher) => (
+                                    <TeacherRow key={teacher._id}>
+                                        {editingTeacherId === teacher._id ? (
+                                            <Stack spacing={1.5} sx={{ width: '100%' }}>
+                                                <TextField
+                                                    label="教师姓名"
+                                                    value={editingDraft.name}
+                                                    onChange={(event) => updateEditingDraft('name', event.target.value)}
+                                                    required
+                                                    fullWidth
+                                                />
+                                                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+                                                    <TextField
+                                                        label="登录邮箱 / 用户名"
+                                                        value={editingDraft.email}
+                                                        onChange={(event) => updateEditingDraft('email', event.target.value)}
+                                                        required
+                                                        fullWidth
+                                                    />
+                                                    <TextField
+                                                        label="新密码（可不填）"
+                                                        type="password"
+                                                        value={editingDraft.password}
+                                                        onChange={(event) => updateEditingDraft('password', event.target.value)}
+                                                        fullWidth
+                                                    />
+                                                </Stack>
+                                                <TextField
+                                                    label="所属校区"
+                                                    select
+                                                    value={editingDraft.school}
+                                                    onChange={(event) => updateEditingDraft('school', event.target.value)}
+                                                    required
+                                                    fullWidth
+                                                    disabled={schools.length === 0}
+                                                >
+                                                    {schools.map((school) => (
+                                                        <MenuItem key={school._id} value={school._id}>
+                                                            {school.schoolName || school.name || school.email || school._id}
+                                                        </MenuItem>
+                                                    ))}
+                                                </TextField>
+                                                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                                                    <Button variant="contained" onClick={() => saveTeacher(teacher._id)}>
+                                                        保存
+                                                    </Button>
+                                                    <Button variant="outlined" onClick={cancelEditTeacher}>
+                                                        取消
+                                                    </Button>
+                                                </Stack>
+                                            </Stack>
+                                        ) : (
+                                            <>
+                                                <Box>
+                                                    <Typography variant="subtitle1">{teacher.name || '未命名教师'}</Typography>
+                                                    <Typography variant="body2" color="text.secondary">
+                                                        {teacher.email || '无登录邮箱'}
+                                                    </Typography>
+                                                    <Typography variant="body2" color="text.secondary">
+                                                        所属校区：{getSchoolName(teacher.school) || '未设置'}
+                                                    </Typography>
+                                                </Box>
+                                                <Button variant="outlined" onClick={() => startEditTeacher(teacher)}>
+                                                    编辑基础信息
+                                                </Button>
+                                            </>
+                                        )}
+                                    </TeacherRow>
+                                ))}
+                            </Stack>
+                        ) : (
+                            <Alert severity="info">暂无教师，请先新增一个。</Alert>
+                        )}
+                    </Stack>
+                </StyledPaper>
+            </Stack>
+        </StyledContainer>
     );
 };
 
-export default ShowTeachers
+export default ShowTeachers;
+
+const StyledContainer = styled(Box)`padding: 2rem;`;
+const StyledPaper = styled(Paper)`padding: 1rem;`;
+const TeacherRow = styled(Box)`
+    align-items: center;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    justify-content: space-between;
+    padding: 0.75rem;
+`;
