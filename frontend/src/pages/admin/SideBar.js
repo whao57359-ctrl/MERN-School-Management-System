@@ -23,17 +23,11 @@ const SideBar = () => {
                     </ListItemIcon>
                     <ListItemText primary="Home" />
                 </ListItemButton>
-                <ListItemButton component={Link} to="/Admin/classes">
-                    <ListItemIcon>
-                        <ClassOutlinedIcon color={location.pathname.startsWith('/Admin/classes') ? 'primary' : 'inherit'} />
-                    </ListItemIcon>
-                    <ListItemText primary="Classes" />
-                </ListItemButton>
                 <ListItemButton component={Link} to="/Admin/danceclasses">
                     <ListItemIcon>
                         <ClassOutlinedIcon color={location.pathname.startsWith('/Admin/danceclasses') ? 'primary' : 'inherit'} />
                     </ListItemIcon>
-                    <ListItemText primary="Dance Classes" />
+                    <ListItemText primary="舞蹈班级" secondary="Dance Classes" />
                 </ListItemButton>
                 <ListItemButton component={Link} to="/Admin/subjects">
                     <ListItemIcon>
@@ -64,6 +58,18 @@ const SideBar = () => {
                         <ReportIcon color={location.pathname.startsWith("/Admin/complains") ? 'primary' : 'inherit'} />
                     </ListItemIcon>
                     <ListItemText primary="Complains" />
+                </ListItemButton>
+            </React.Fragment>
+            <Divider sx={{ my: 1 }} />
+            <React.Fragment>
+                <ListSubheader component="div" inset>
+                    Legacy
+                </ListSubheader>
+                <ListItemButton component={Link} to="/Admin/classes">
+                    <ListItemIcon>
+                        <ClassOutlinedIcon color={location.pathname.startsWith('/Admin/classes') ? 'primary' : 'inherit'} />
+                    </ListItemIcon>
+                    <ListItemText primary="Legacy Classes" secondary="通用班级（旧入口）" />
                 </ListItemButton>
             </React.Fragment>
             <Divider sx={{ my: 1 }} />
