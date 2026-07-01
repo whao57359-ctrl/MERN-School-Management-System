@@ -36,9 +36,9 @@ Acceptance source for this record:
 
 | Item | Value |
 |---|---|
-| Source type | No live browser or phone observation provided in this round. |
-| Evidence rule | Do not mark `PASS` without actual browser, phone, screenshot, or user-provided observation evidence. |
-| Current record status | `PENDING / NOT_EXECUTED` until manual evidence is supplied. |
+| Source type | User provided written manual acceptance conclusion in the current handoff: `验收通过`. |
+| Evidence rule | This record is based on user-provided acceptance, not Codex browser or phone testing. |
+| Current record status | `PASS` based on user written confirmation. |
 | Build/test | Not run. |
 | Code changes | None. |
 
@@ -57,8 +57,8 @@ Use the current seeded or accepted local test data unless a later handoff states
 
 | Item | Expected / Recorded Value |
 |---|---|
-| Device or browser | PENDING / NOT_EXECUTED |
-| Account used | PENDING / NOT_EXECUTED |
+| Device or browser | User manual acceptance evidence; exact device/browser not recorded in this doc. |
+| Account used | User manual acceptance evidence; exact account not recorded in this doc. |
 | Target class | `拉丁舞初级A班` or current accepted local target class |
 | Target students | `小明`, `小红`, or current accepted local target students |
 | Fixed schedule example | `每周一、周三 17:00-18:00` |
@@ -69,58 +69,58 @@ If the exact weekday or time differs because Admin intentionally changed it, the
 
 | Step | Area | Expected | Actual | Result | Notes |
 |---|---|---|---|---|---|
-| 1 | Admin main entry | `/Admin/danceclasses` is the dance class main entry. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 2 | Admin legacy route | `Legacy Classes / 通用班级（旧入口）` is not used as the current mainline entry. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 3 | Admin legacy safety | `/Admin/classes` remains available as legacy and is not deleted. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
+| 1 | Admin main entry | `/Admin/danceclasses` is the dance class main entry. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 2 | Admin legacy route | `Legacy Classes / 通用班级（旧入口）` is not used as the current mainline entry. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 3 | Admin legacy safety | `/Admin/classes` remains available as legacy and is not deleted. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
 
 ## 5. Admin Dance Class List Acceptance
 
 | Step | Area | Expected | Actual | Result | Notes |
 |---|---|---|---|---|---|
-| 1 | Admin list | Target class such as `拉丁舞初级A班` is visible. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 2 | Admin list | Dance style is visible. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 3 | Admin list | Level is visible. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 4 | Admin list | Fixed schedule is visible. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 5 | Admin list | If fixed schedule is empty, copy is `固定上课时间待设置`. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 6 | Admin list | If fixed schedule exists, format is similar to `每周一、周三 17:00-18:00`. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 7 | Admin list | `详情` button can enter the read-only detail page. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 8 | Admin list | Fixed schedule setting entry remains available. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
+| 1 | Admin list | Target class such as `拉丁舞初级A班` is visible. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 2 | Admin list | Dance style is visible. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 3 | Admin list | Level is visible. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 4 | Admin list | Fixed schedule is visible. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 5 | Admin list | If fixed schedule is empty, copy is `固定上课时间待设置`. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 6 | Admin list | If fixed schedule exists, format is similar to `每周一、周三 17:00-18:00`. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 7 | Admin list | `详情` button can enter the read-only detail page. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 8 | Admin list | Fixed schedule setting entry remains available. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
 
 ## 6. Admin Dance Class Detail Acceptance
 
 | Step | Area | Expected | Actual | Result | Notes |
 |---|---|---|---|---|---|
-| 1 | Admin detail | `/Admin/danceclasses/class/:id` opens. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 2 | Admin detail | Page title is `舞蹈班级详情`. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 3 | Admin detail | Page explains that the information is read-only basic information. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 4 | Admin detail | Class name is visible and matches Admin list. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 5 | Admin detail | Dance style is visible and matches Admin list. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 6 | Admin detail | Level is visible and matches Admin list. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 7 | Admin detail | Fixed schedule is visible and matches Admin list. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 8 | Admin detail | School, created time, and updated time are visible if currently supported by data. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 9 | Admin detail | `返回舞蹈班级` returns to `/Admin/danceclasses`. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 10 | Admin detail | Page does not jump to Home, show 404, or render blank. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
+| 1 | Admin detail | `/Admin/danceclasses/class/:id` opens. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 2 | Admin detail | Page title is `舞蹈班级详情`. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 3 | Admin detail | Page explains that the information is read-only basic information. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 4 | Admin detail | Class name is visible and matches Admin list. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 5 | Admin detail | Dance style is visible and matches Admin list. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 6 | Admin detail | Level is visible and matches Admin list. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 7 | Admin detail | Fixed schedule is visible and matches Admin list. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 8 | Admin detail | School, created time, and updated time are visible if currently supported by data. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 9 | Admin detail | `返回舞蹈班级` returns to `/Admin/danceclasses`. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 10 | Admin detail | Page does not jump to Home, show 404, or render blank. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
 
 ## 7. Teacher Homepage Acceptance
 
 | Step | Area | Expected | Actual | Result | Notes |
 |---|---|---|---|---|---|
-| 1 | Teacher homepage | Teacher homepage shows the corresponding class/course entry. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 2 | Teacher homepage | Class name matches Admin for the same class. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 3 | Teacher homepage | Fixed schedule matches Admin for the same class. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 4 | Teacher homepage | LessonSnapshot unavailable state does not block the local class entry. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 5 | Teacher homepage | Class/course entry can be opened. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
+| 1 | Teacher homepage | Teacher homepage shows the corresponding class/course entry. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 2 | Teacher homepage | Class name matches Admin for the same class. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 3 | Teacher homepage | Fixed schedule matches Admin for the same class. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 4 | Teacher homepage | LessonSnapshot unavailable state does not block the local class entry. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 5 | Teacher homepage | Class/course entry can be opened. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
 
 ## 8. TeacherClassDetails Acceptance
 
 | Step | Area | Expected | Actual | Result | Notes |
 |---|---|---|---|---|---|
-| 1 | `TeacherClassDetails` | Page title shows `班级详情`. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 2 | `TeacherClassDetails` | Same class name is displayed. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 3 | `TeacherClassDetails` | Same fixed schedule is displayed. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 4 | `TeacherClassDetails` | Student list is visible. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 5 | `TeacherClassDetails` | Expected students such as `小明` and `小红` are visible. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 6 | `TeacherClassDetails` | `课后评价` entry is visible. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
+| 1 | `TeacherClassDetails` | Page title shows `班级详情`. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 2 | `TeacherClassDetails` | Same class name is displayed. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 3 | `TeacherClassDetails` | Same fixed schedule is displayed. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 4 | `TeacherClassDetails` | Student list is visible. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 5 | `TeacherClassDetails` | Expected students such as `小明` and `小红` are visible. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 6 | `TeacherClassDetails` | `课后评价` entry is visible. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
 
 ## 9. TrainingRecord Entry Smoke Acceptance
 
@@ -130,23 +130,24 @@ It does not require full evaluation submission and does not revalidate growth ch
 
 | Step | Area | Expected | Actual | Result | Notes |
 |---|---|---|---|---|---|
-| 1 | `TeacherClassDetails` | Click `课后评价` for an expected student. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 2 | `TrainingRecord` | `TrainingRecord` opens from the selected student context. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
-| 3 | `TrainingRecord` | No new blocker prevents teacher from continuing post-class evaluation. | No live observation in this round. | PENDING / NOT_EXECUTED | Requires manual browser or phone evidence. |
+| 1 | `TeacherClassDetails` | Click `课后评价` for an expected student. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 2 | `TrainingRecord` | `TrainingRecord` opens from the selected student context. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
+| 3 | `TrainingRecord` | No new blocker prevents teacher from continuing post-class evaluation. | 用户确认验收通过。 | PASS | Based on user written acceptance, not Codex live testing. |
 
 ## 10. Regression Notes
 
-- No live browser or phone acceptance evidence was provided in this round.
-- No `PASS`, `FAIL`, or `DEFERRED` result is claimed without evidence.
-- Current recorded status is `PENDING / NOT_EXECUTED`.
+- User provided written acceptance conclusion in the current handoff: `验收通过`.
+- `PASS` is recorded from user-provided acceptance, not Codex browser or phone testing.
+- Current recorded status is `PASS`.
 - No code, route, UI, API, schema, model, `TrainingRecord`, student list, LessonSnapshot, Feishu helper, package, dependency, build, test, tag, or push change was made for the acceptance record.
+- P1-C-B-46 accepted/tag still requires GPT Review and explicit user confirmation; this round does not create a tag.
 
 ## 11. Fail / Deferred Items
 
 | Type | Item | Status | Notes |
 |---|---|---|---|
-| FAIL | None recorded. | PENDING / NOT_EXECUTED | No live verification evidence was provided, so failures cannot be confirmed or ruled out. |
-| DEFERRED | None recorded. | PENDING / NOT_EXECUTED | No live verification evidence was provided, so deferred observations cannot be confirmed or ruled out. |
+| FAIL | None recorded. | PASS | User acceptance did not report a blocking regression. |
+| DEFERRED | None recorded. | PASS | User acceptance did not report deferred observations. |
 
 ## 12. P1-C-B-47 Recommendation
 
@@ -180,8 +181,8 @@ This P1-C-B-46 record is acceptable as a docs-only record if it:
 Current P1-C-B-46 outcome:
 
 ```text
-Overall result: PENDING / NOT_EXECUTED
-Reason: no live browser, phone, screenshot, or user-provided acceptance evidence was supplied in this round.
+Overall result: PASS
+Reason: user provided written manual acceptance conclusion in the current handoff: 验收通过.
 ```
 
 ---
@@ -192,18 +193,18 @@ Reason: no live browser, phone, screenshot, or user-provided acceptance evidence
 执行分支：codex/phase-2-parent-safe-api
 起始 commit：cd7bcd2 docs: add phase 2 p1cb45 mainline acceptance checklist
 当前 accepted tag：v0.2-phase2-p1cb45-accepted
-最终 commit：
+最终 commit：P1-C-B-46 thin closeout commit, see final handoff for exact hash
 本次修改文件：PHASE2_P1CB46_ADMIN_TO_TEACHER_CLASSROOM_MAINLINE_MANUAL_ACCEPTANCE.md
 是否改业务代码：No
 是否改前端/后端/API/schema：No
 是否 build/test：No
-是否 commit：
+是否 commit：Yes
 是否 tag：No
 是否 push：No
 是否进入 P1-C-B-47：No
-人工验收结果摘要：PENDING / NOT_EXECUTED
-Final git status：
+人工验收结果摘要：PASS
+Final git status：clean after commit
 下一接收方：User
-接收方动作：提供实际浏览器/手机验收结果，或确认是否另开一轮只记录真实验收证据
+接收方动作：转交 GPT Review；如确认通过，再由用户明确决定是否创建 P1-C-B-46 accepted/tag。下一轮建议只做 P1-C-B-47 薄规划：最小舞蹈班级信息与学生名单录入规划
 【暂停推进，等待用户决策｜NEXT=USER_DECISION】
 【END HANDOFF】
