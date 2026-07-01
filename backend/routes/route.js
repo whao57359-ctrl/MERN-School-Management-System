@@ -26,7 +26,7 @@ const { subjectCreate, classSubjects, deleteSubjectsByClass, getSubjectDetail, d
 const { teacherRegister, teacherLogIn, getTeachers, getTeacherDetail, deleteTeachers, deleteTeachersByClass, deleteTeacher, updateTeacherSubject, teacherAttendance } = require('../controllers/teacher-controller.js');
 const { getTeacherLessonSnapshots } = require('../controllers/lessonSnapshotController.js');
 
-const { danceClassCreate, danceClassList, getDanceClassDetail, getDanceClassStudents, deleteDanceClass } = require('../controllers/danceClass-controller.js');
+const { danceClassCreate, danceClassList, getDanceClassDetail, getDanceClassStudents, updateDanceClassSchedule, deleteDanceClass } = require('../controllers/danceClass-controller.js');
 const { skillCategoryCreate, skillCategoryList, getSkillCategoryDetail, deleteSkillCategory } = require('../controllers/skillCategory-controller.js');
 const { danceActionCreate, danceActionList, danceActionsByCategory, deleteDanceAction } = require('../controllers/danceAction-controller.js');
 const { parentRegister, parentLogIn, getParents, bindChild, unbindChild } = require('../controllers/parent-controller.js');
@@ -136,6 +136,7 @@ router.post('/DanceClassCreate', requireRole("Admin"), danceClassCreate);
 router.get('/DanceClassList/:id', danceClassList);
 router.get('/DanceClass/Students/:id', getDanceClassStudents);
 router.get('/DanceClass/:id', getDanceClassDetail);
+router.put('/DanceClass/:id/schedule', requireRole("Admin"), updateDanceClassSchedule);
 router.delete('/DanceClass/:id', requireRole("Admin"), deleteDanceClass);
 
 // SkillCategory

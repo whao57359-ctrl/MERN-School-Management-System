@@ -60,6 +60,17 @@ export const createDanceClass = (data) => async (dispatch) => {
     }
 };
 
+export const updateDanceClassSchedule = (id, data) => async (dispatch, getState) => {
+    dispatch(requestStart());
+    try {
+        const adminID = getState().user.currentUser?._id;
+        const result = await axios.put(`${API}/DanceClass/${id}/schedule`, { ...data, adminID });
+        dispatch(done(result.data));
+    } catch (error) {
+        dispatch(requestFailed(error.response?.data?.message || error.message));
+    }
+};
+
 export const deleteDanceClass = (id) => async (dispatch, getState) => {
     dispatch(requestStart());
     try {

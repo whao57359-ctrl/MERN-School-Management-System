@@ -76,6 +76,41 @@ const getDanceClassStudents = async (req, res) => {
     }
 };
 
+const updateDanceClassSchedule = async (req, res) => {
+    try {
+        if (!req.params.id) {
+            return res.status(400).send({ message: '缺少班级ID' });
+        }
+
+        const scheduleDays = normalizeScheduleDays(req.body.scheduleDays);
+        const startTime = typeof req.body.startTime === 'string' ? req.body.startTime : '';
+        const endTime = typeof req.body.endTime === 'string' ? req.body.endTime : '';
+
+        if (scheduleDays.length === 0 || !startTime || !endTime) {
+            return res.status(400).send({ message: '请填写固定上课星期、开始时间和结束时间' });
+        }
+
+        const adminId = req.user?._id || req.user?.id;
+        const query = adminId
+            ? { _id: req.params.id, school: adminId }
+            : { _id: req.params.id };
+
+        const updated = await DanceClass.findOneAndUpdate(
+            query,
+            { scheduleDays, startTime, endTime },
+            { new: true, runValidators: true }
+        );
+
+        if (!updated) {
+            return res.status(404).send({ message: '未找到该班级' });
+        }
+
+        return res.send(updated);
+    } catch (err) {
+        return res.status(500).json(err);
+    }
+};
+
 const deleteDanceClass = async (req, res) => {
     try {
         const deleted = await DanceClass.findByIdAndDelete(req.params.id);
@@ -90,5 +125,6 @@ module.exports = {
     danceClassList,
     getDanceClassDetail,
     getDanceClassStudents,
+    updateDanceClassSchedule,
     deleteDanceClass,
 };
