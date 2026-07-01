@@ -84,14 +84,14 @@ const TeacherClassDetails = () => {
         return value;
     };
     const localTeacherClassId = getId(currentUser?.teachSclass);
-    const classID = localTeacherClassId || (lessonContext.source === "local_fallback" ? lessonContext.classId : undefined);
+    const classID = lessonContext.classId || localTeacherClassId;
     const subjectID = getId(currentUser?.teachSubject);
     const teacherClass = typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass : null;
     const studentDanceClass = Array.isArray(danceClassStudents)
         ? danceClassStudents.find((student) => typeof student?.danceClass === "object")?.danceClass
         : null;
     const courseClass = studentDanceClass || teacherClass;
-    const className = getClassName(courseClass);
+    const className = lessonContext.className || getClassName(courseClass);
     const scheduleText = formatDanceClassSchedule(courseClass);
     const hasLessonContext = hasDisplayableLessonContext(lessonContext);
     const lessonContextTime = formatLessonContextTime(lessonContext);

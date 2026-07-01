@@ -8,7 +8,7 @@ import Lessons from "../../assets/subjects.svg";
 import Tests from "../../assets/assignment.svg";
 import Time from "../../assets/time.svg";
 import { getSubjectDetails } from '../../redux/sclassRelated/sclassHandle';
-import { getDanceClassStudents } from '../../redux/danceClassRelated/danceClassHandle';
+import { getAllDanceClasses, getDanceClassStudents } from '../../redux/danceClassRelated/danceClassHandle';
 import { useDispatch, useSelector } from 'react-redux';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -113,6 +113,40 @@ const buildClassNavigationPath = ({ lessonSnapshot, fallbackClassId, fallbackCla
     return query ? `/Teacher/class?${query}` : "/Teacher/class";
 };
 
+const getId = (value) => {
+    if (!value) return "";
+    if (typeof value === "object") return value._id || value.id || "";
+    return value;
+};
+
+const ClassEntryBox = ({ children, onClick }) => (
+    <Box
+        role="button"
+        tabIndex={0}
+        onClick={onClick}
+        onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onClick();
+            }
+        }}
+        sx={{
+            flex: 1,
+            cursor: "pointer",
+            borderRadius: 1,
+            p: { xs: 1, sm: 0 },
+            mx: { xs: -1, sm: 0 },
+            WebkitTapHighlightColor: "transparent",
+            '&:focus-visible': {
+                outline: "2px solid #2e7d32",
+                outlineOffset: 2,
+            },
+        }}
+    >
+        {children}
+    </Box>
+);
+
 const TeacherHomePage = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
@@ -123,14 +157,11 @@ const TeacherHomePage = () => {
 
     const { currentUser } = useSelector((state) => state.user);
     const { subjectDetails } = useSelector((state) => state.sclass);
-    const { danceClassStudents } = useSelector((state) => state.danceClass);
+    const { danceClassesList, danceClassStudents } = useSelector((state) => state.danceClass);
 
-    const classID = typeof currentUser?.teachSclass === "object"
-        ? currentUser.teachSclass?._id
-        : currentUser?.teachSclass;
-    const subjectID = typeof currentUser?.teachSubject === "object"
-        ? currentUser.teachSubject?._id
-        : currentUser?.teachSubject;
+    const classID = getId(currentUser?.teachSclass);
+    const subjectID = getId(currentUser?.teachSubject);
+    const schoolID = getId(currentUser?.school);
 
     useEffect(() => {
         if (subjectID) {
@@ -139,7 +170,10 @@ const TeacherHomePage = () => {
         if (classID) {
             dispatch(getDanceClassStudents(classID));
         }
-    }, [dispatch, subjectID, classID]);
+        if (schoolID) {
+            dispatch(getAllDanceClasses(schoolID));
+        }
+    }, [dispatch, subjectID, classID, schoolID]);
 
     useEffect(() => {
         let isMounted = true;
@@ -200,6 +234,9 @@ const TeacherHomePage = () => {
         ? formatLessonSnapshotSchedule(activeLessonSnapshot)
         : formatDanceClassSchedule(courseClass);
     const subjectName = subjectDetails?.subName || courseClass?.danceStyle || "少儿拉丁课程";
+    const danceClassCards = Array.isArray(danceClassesList) && danceClassesList.length > 0
+        ? danceClassesList
+        : courseClass ? [courseClass] : [];
     const snapshotStudentText = activeLessonSnapshot ? formatLessonSnapshotStudents(activeLessonSnapshot) : "";
     const lessonStatus = activeLessonSnapshot?.lessonStatus;
     const isNonScheduledLesson = lessonStatus && lessonStatus !== "scheduled";
@@ -209,6 +246,17 @@ const TeacherHomePage = () => {
             fallbackClassId: classID,
             fallbackClassName: courseName,
             fallbackScheduleText: scheduleText,
+        }));
+    };
+    const openDanceClass = (danceClass) => {
+        const className = getClassName(danceClass);
+        const classScheduleText = formatDanceClassSchedule(danceClass);
+
+        navigate(buildClassNavigationPath({
+            lessonSnapshot: null,
+            fallbackClassId: getId(danceClass),
+            fallbackClassName: className,
+            fallbackScheduleText: classScheduleText,
         }));
     };
 
@@ -227,7 +275,7 @@ const TeacherHomePage = () => {
                                         舞蹈班级 → 学生列表 → 课后评价 → 家长报告
                                     </Typography>
                                 </Box>
-                                {!classID ? (
+                                {!classID && danceClassCards.length === 0 ? (
                                     <Alert severity="warning">
                                         当前老师账号没有分配班级，请先补齐老师班级信息。
                                     </Alert>
@@ -241,82 +289,115 @@ const TeacherHomePage = () => {
                                 {!lessonSnapshotLoading && !lessonSnapshotError && !todayLessonSnapshot && hasWeekLessonSnapshot ? (
                                     <Alert severity="info">今日暂无课程，已显示本周下一节课程。</Alert>
                                 ) : null}
-                                {!lessonSnapshotLoading && !lessonSnapshotError && !activeLessonSnapshot && classID ? (
+                                {!lessonSnapshotLoading && !lessonSnapshotError && !activeLessonSnapshot && danceClassCards.length > 0 ? (
                                     <Alert severity="info">今日暂无课程，已显示本地班级入口。</Alert>
                                 ) : null}
-                                <Stack
-                                    direction={{ xs: "column", md: "row" }}
-                                    spacing={2}
-                                    alignItems={{ xs: "stretch", md: "center" }}
-                                    justifyContent="space-between"
-                                >
-                                    <Box
-                                        role="button"
-                                        tabIndex={0}
-                                        onClick={openClassList}
-                                        onKeyDown={(event) => {
-                                            if (event.key === "Enter" || event.key === " ") {
-                                                event.preventDefault();
-                                                openClassList();
-                                            }
-                                        }}
-                                        sx={{
-                                            flex: 1,
-                                            cursor: "pointer",
-                                            borderRadius: 1,
-                                            p: { xs: 1, sm: 0 },
-                                            mx: { xs: -1, sm: 0 },
-                                            WebkitTapHighlightColor: "transparent",
-                                            '&:focus-visible': {
-                                                outline: "2px solid #2e7d32",
-                                                outlineOffset: 2,
-                                            },
-                                        }}
+                                {activeLessonSnapshot ? (
+                                    <Stack
+                                        direction={{ xs: "column", md: "row" }}
+                                        spacing={2}
+                                        alignItems={{ xs: "stretch", md: "center" }}
+                                        justifyContent="space-between"
                                     >
-                                        <Typography
-                                            variant="h6"
+                                        <ClassEntryBox onClick={openClassList}>
+                                            <Typography
+                                                variant="h6"
+                                                sx={{
+                                                    fontSize: { xs: "1.1rem", sm: "1.25rem" },
+                                                    color: "#1b5e20",
+                                                    textDecoration: "underline",
+                                                    textUnderlineOffset: "3px",
+                                                }}
+                                            >
+                                                {courseName}
+                                            </Typography>
+                                            <Typography variant="body2" color="text.secondary">
+                                                {subjectName} · {scheduleText}
+                                            </Typography>
+                                            <Typography variant="body2" color="text.secondary">
+                                                {snapshotStudentText || `学生 ${numberOfStudents} 人`} · 进入后选择学生填写课后评价
+                                            </Typography>
+                                            {activeLessonSnapshot?.teacherName ? (
+                                                <Typography variant="body2" color="text.secondary">
+                                                    老师：{activeLessonSnapshot.teacherName}
+                                                </Typography>
+                                            ) : null}
+                                            {isNonScheduledLesson ? (
+                                                <Typography variant="body2" color="warning.main">
+                                                    课程状态：{lessonStatus}
+                                                </Typography>
+                                            ) : null}
+                                        </ClassEntryBox>
+                                        <Button
+                                            variant="contained"
+                                            size="large"
+                                            onClick={openClassList}
+                                            fullWidth
                                             sx={{
-                                                fontSize: { xs: "1.1rem", sm: "1.25rem" },
-                                                color: "#1b5e20",
-                                                textDecoration: "underline",
-                                                textUnderlineOffset: "3px",
+                                                minHeight: 48,
+                                                alignSelf: { xs: "stretch", md: "center" },
+                                                width: { xs: "100%", md: "auto" },
+                                                px: { md: 3 },
+                                                flexShrink: 0,
                                             }}
                                         >
-                                            {courseName}
-                                        </Typography>
-                                        <Typography variant="body2" color="text.secondary">
-                                            {subjectName} · {scheduleText}
-                                        </Typography>
-                                        <Typography variant="body2" color="text.secondary">
-                                            {snapshotStudentText || `学生 ${numberOfStudents} 人`} · 进入后选择学生填写课后评价
-                                        </Typography>
-                                        {activeLessonSnapshot?.teacherName ? (
-                                            <Typography variant="body2" color="text.secondary">
-                                                老师：{activeLessonSnapshot.teacherName}
-                                            </Typography>
-                                        ) : null}
-                                        {isNonScheduledLesson ? (
-                                            <Typography variant="body2" color="warning.main">
-                                                课程状态：{lessonStatus}
-                                            </Typography>
-                                        ) : null}
-                                    </Box>
-                                    <Button
-                                        variant="contained"
-                                        size="large"
-                                        onClick={openClassList}
-                                        fullWidth
-                                        sx={{
-                                            minHeight: 48,
-                                            alignSelf: { xs: "stretch", md: "center" },
-                                            width: { xs: "100%", md: "auto" },
-                                            px: { md: 3 },
-                                            flexShrink: 0,
-                                        }}
-                                    >
-                                        查看学生列表
-                                    </Button>
-                                </Stack>
+                                            查看学生列表
+                                        </Button>
+                                    </Stack>
+                                ) : null}
+                                {danceClassCards.length > 0 ? (
+                                    <Stack spacing={1.25}>
+                                        {danceClassCards.map((danceClass) => {
+                                            const className = getClassName(danceClass);
+                                            const classScheduleText = formatDanceClassSchedule(danceClass);
+                                            return (
+                                                <Stack
+                                                    key={getId(danceClass) || className}
+                                                    direction={{ xs: "column", md: "row" }}
+                                                    spacing={2}
+                                                    alignItems={{ xs: "stretch", md: "center" }}
+                                                    justifyContent="space-between"
+                                                    sx={{ borderTop: "1px solid #e0e0e0", pt: 1.25 }}
+                                                >
+                                                    <ClassEntryBox onClick={() => openDanceClass(danceClass)}>
+                                                        <Typography
+                                                            variant="h6"
+                                                            sx={{
+                                                                fontSize: { xs: "1.1rem", sm: "1.25rem" },
+                                                                color: "#1b5e20",
+                                                                textDecoration: "underline",
+                                                                textUnderlineOffset: "3px",
+                                                            }}
+                                                        >
+                                                            {className}
+                                                        </Typography>
+                                                        <Typography variant="body2" color="text.secondary">
+                                                            {(danceClass?.danceStyle || subjectName)} · {classScheduleText}
+                                                        </Typography>
+                                                        <Typography variant="body2" color="text.secondary">
+                                                            进入后选择学生填写课后评价
+                                                        </Typography>
+                                                    </ClassEntryBox>
+                                                    <Button
+                                                        variant="contained"
+                                                        size="large"
+                                                        onClick={() => openDanceClass(danceClass)}
+                                                        fullWidth
+                                                        sx={{
+                                                            minHeight: 48,
+                                                            alignSelf: { xs: "stretch", md: "center" },
+                                                            width: { xs: "100%", md: "auto" },
+                                                            px: { md: 3 },
+                                                            flexShrink: 0,
+                                                        }}
+                                                    >
+                                                        查看学生列表
+                                                    </Button>
+                                                </Stack>
+                                            );
+                                        })}
+                                    </Stack>
+                                ) : null}
                             </Stack>
                         </Paper>
                     </Grid>
