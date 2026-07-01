@@ -1439,7 +1439,7 @@ const TrainingRecord = () => {
     const [previewImageUrl, setPreviewImageUrl] = useState("");
     const [notice, setNotice] = useState({ open: false, message: "", severity: "info" });
 
-    const classID = (typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass?._id : currentUser?.teachSclass) || entryContext.classId;
+    const classID = entryContext.classId || (typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass?._id : currentUser?.teachSclass);
     const schoolId = typeof currentUser?.school === "object" ? currentUser.school?._id : currentUser?.school;
     const isAttendanceExcused = attendance === "absent" || attendance === "leave";
     const selectedStudent = (danceClassStudents || []).find((student) => String(student._id) === String(studentId));

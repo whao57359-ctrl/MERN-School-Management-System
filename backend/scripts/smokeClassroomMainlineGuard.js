@@ -127,14 +127,39 @@ addIncludesCheck(
   "getTeacherDanceClasses(currentUser)"
 );
 addIncludesCheck(
-  "teacher homepage loads assigned class students",
+  "teacher homepage loads assigned class student counts",
   "frontend/src/pages/teacher/TeacherHomePage.js",
-  "getDanceClassStudents(primaryAssignedClassId)"
+  "/DanceClass/Students/"
 );
 addIncludesCheck(
   "teacher homepage keeps LessonSnapshot fallback copy",
   "frontend/src/pages/teacher/TeacherHomePage.js",
   "课程快照暂不可用，已显示本地班级入口"
+);
+addIncludesCheck(
+  "teacher homepage emphasizes next lesson",
+  "frontend/src/pages/teacher/TeacherHomePage.js",
+  "下一节课"
+);
+addIncludesCheck(
+  "teacher homepage keeps enter class action",
+  "frontend/src/pages/teacher/TeacherHomePage.js",
+  "进入班级"
+);
+addIncludesCheck(
+  "teacher homepage keeps post-class feedback action",
+  "frontend/src/pages/teacher/TeacherHomePage.js",
+  "课后评价"
+);
+addIncludesCheck(
+  "teacher homepage gives useful unassigned teacher guidance",
+  "frontend/src/pages/teacher/TeacherHomePage.js",
+  "当前老师账号暂未关联舞蹈班级"
+);
+addIncludesCheck(
+  "teacher weekly schedule board can highlight today",
+  "frontend/src/components/DanceWeeklyScheduleBoard.js",
+  "currentDay"
 );
 addIncludesCheck(
   "teacher class details loads assigned dance classes",
