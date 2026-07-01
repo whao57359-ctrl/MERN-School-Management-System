@@ -486,6 +486,7 @@ const DanceClassDetails = () => {
                                     {teacherOptions.map((teacher) => (
                                         <MenuItem key={teacher._id} value={teacher._id}>
                                             {teacher.name || teacher.email || teacher._id}
+                                            {teacher.email ? `（${teacher.email}）` : ""}
                                             {getSchoolName(teacher.school) ? `（${getSchoolName(teacher.school)}）` : ""}
                                         </MenuItem>
                                     ))}

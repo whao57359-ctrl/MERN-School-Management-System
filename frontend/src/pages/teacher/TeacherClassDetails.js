@@ -69,7 +69,14 @@ const TeacherClassDetails = () => {
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
     const { danceClassesList, danceClassStudents, loading, error } = useSelector((state) => state.danceClass);
-    const [studentDraft, setStudentDraft] = React.useState({ name: "", guardianName: "" });
+    const [studentDraft, setStudentDraft] = React.useState({
+        name: "",
+        gender: "",
+        age: "",
+        grade: "",
+        guardianName: "",
+        status: "active",
+    });
     const [studentFormMessage, setStudentFormMessage] = React.useState("");
     const [studentFormError, setStudentFormError] = React.useState("");
     const [isSubmittingStudent, setIsSubmittingStudent] = React.useState(false);
@@ -96,14 +103,16 @@ const TeacherClassDetails = () => {
     };
     const teacherID = getId(currentUser);
     const localTeacherClassId = getId(currentUser?.teachSclass);
-    const classID = lessonContext.classId || localTeacherClassId;
+    const primaryAssignedClass = Array.isArray(danceClassesList) && danceClassesList.length > 0 ? danceClassesList[0] : null;
+    const primaryAssignedClassId = getId(primaryAssignedClass);
+    const classID = lessonContext.classId || localTeacherClassId || primaryAssignedClassId;
     const assignedClassIds = React.useMemo(
         () => (Array.isArray(danceClassesList) ? danceClassesList.map((danceClass) => getId(danceClass)).filter(Boolean) : []),
         [danceClassesList]
     );
     const isAssignedClass = Boolean(classID && assignedClassIds.includes(String(classID)));
     const subjectID = getId(currentUser?.teachSubject);
-    const teacherClass = typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass : null;
+    const teacherClass = primaryAssignedClass || (typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass : null);
     const studentDanceClass = Array.isArray(danceClassStudents)
         ? danceClassStudents.find((student) => typeof student?.danceClass === "object")?.danceClass
         : null;
@@ -176,10 +185,21 @@ const TeacherClassDetails = () => {
         try {
             await dispatch(createTeacherDanceClassStudent(classID, {
                 name: studentDraft.name,
+                gender: studentDraft.gender,
+                age: studentDraft.age,
+                grade: studentDraft.grade,
                 guardianName: studentDraft.guardianName,
+                status: studentDraft.status,
             }));
             await dispatch(getDanceClassStudents(classID));
-            setStudentDraft({ name: "", guardianName: "" });
+            setStudentDraft({
+                name: "",
+                gender: "",
+                age: "",
+                grade: "",
+                guardianName: "",
+                status: "active",
+            });
             setStudentFormMessage("学生已添加到当前舞蹈班级。");
         } catch (err) {
             setStudentFormError(err.message || "添加学生失败，请稍后重试。");
@@ -399,14 +419,58 @@ const TeacherClassDetails = () => {
                                 disabled={!isAssignedClass || isSubmittingStudent}
                             />
                             <TextField
+                                name="gender"
+                                label="性别（可选）"
+                                value={studentDraft.gender}
+                                onChange={handleStudentDraftChange}
+                                fullWidth
+                                size="small"
+                                disabled={!isAssignedClass || isSubmittingStudent}
+                            />
+                        </Stack>
+                        <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                            <TextField
+                                name="age"
+                                label="年龄（可选）"
+                                value={studentDraft.age}
+                                onChange={handleStudentDraftChange}
+                                fullWidth
+                                size="small"
+                                disabled={!isAssignedClass || isSubmittingStudent}
+                            />
+                            <TextField
+                                name="grade"
+                                label="年级（可选）"
+                                value={studentDraft.grade}
+                                onChange={handleStudentDraftChange}
+                                fullWidth
+                                size="small"
+                                disabled={!isAssignedClass || isSubmittingStudent}
+                            />
+                        </Stack>
+                        <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                            <TextField
                                 name="guardianName"
-                                label="家长姓名"
+                                label="家长称呼（可选）"
                                 value={studentDraft.guardianName}
                                 onChange={handleStudentDraftChange}
                                 fullWidth
                                 size="small"
                                 disabled={!isAssignedClass || isSubmittingStudent}
                             />
+                            <TextField
+                                name="status"
+                                label="学习状态"
+                                select
+                                value={studentDraft.status}
+                                onChange={handleStudentDraftChange}
+                                fullWidth
+                                size="small"
+                                disabled={!isAssignedClass || isSubmittingStudent}
+                            >
+                                <MenuItem value="active">active</MenuItem>
+                                <MenuItem value="paused">paused</MenuItem>
+                            </TextField>
                         </Stack>
                         {studentFormError ? <Alert severity="warning">{studentFormError}</Alert> : null}
                         {studentFormMessage ? <Alert severity="success">{studentFormMessage}</Alert> : null}

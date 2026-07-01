@@ -175,6 +175,7 @@ const AddDanceClass = () => {
                             {filteredTeacherOptions.map((item) => (
                                 <MenuItem key={item._id} value={item._id}>
                                     {item.name || item.email || item._id}
+                                    {item.email ? `（${item.email}）` : ""}
                                 </MenuItem>
                             ))}
                         </TextField>

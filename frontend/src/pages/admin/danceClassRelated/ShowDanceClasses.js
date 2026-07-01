@@ -87,7 +87,13 @@ const ShowDanceClasses = () => {
         }
     }, [error]);
 
-    const handleDelete = (id) => { dispatch(deleteDanceClass(id)); };
+    const handleDelete = (danceClass) => {
+        const className = danceClass?.danceClassName || "该舞蹈班级";
+        if (!window.confirm(`确认删除舞蹈班级“${className}”？删除后会影响老师端班级入口。`)) {
+            return;
+        }
+        dispatch(deleteDanceClass(danceClass._id));
+    };
 
     return (
         <StyledContainer>
@@ -110,7 +116,7 @@ const ShowDanceClasses = () => {
                                 <Box>
                                     <Button size="small" onClick={() => navigate(`/Admin/danceclasses/class/${cls._id}`)}>详情</Button>
                                     <Button size="small" onClick={() => navigate(`/Admin/danceclasses/class/${cls._id}`)}>设置时间</Button>
-                                    <Button size="small" color="error" onClick={() => handleDelete(cls._id)}>删除</Button>
+                                    <Button size="small" color="error" onClick={() => handleDelete(cls)}>删除</Button>
                                 </Box>
                             </Box>
                         </Stack>

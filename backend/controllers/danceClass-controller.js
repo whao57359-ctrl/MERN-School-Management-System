@@ -295,8 +295,11 @@ const createTeacherDanceClassStudent = async (req, res) => {
             name,
             danceClass: danceClass._id,
             school: danceClass.school,
+            gender: typeof req.body.gender === 'string' ? req.body.gender.trim() : '',
+            age: typeof req.body.age === 'string' ? req.body.age.trim() : '',
+            grade: typeof req.body.grade === 'string' ? req.body.grade.trim() : '',
             guardianName: typeof req.body.guardianName === 'string' ? req.body.guardianName.trim() : '',
-            status: 'active',
+            status: req.body.status === 'paused' ? 'paused' : 'active',
         });
 
         let result = await student.save();
