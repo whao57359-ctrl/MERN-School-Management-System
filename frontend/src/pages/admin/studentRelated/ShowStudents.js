@@ -49,6 +49,7 @@ const ShowStudents = () => {
     const [editingId, setEditingId] = useState("");
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [deletingId, setDeletingId] = useState("");
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
 
@@ -152,6 +153,27 @@ const ShowStudents = () => {
             setError(err.response?.data?.message || "学员保存失败");
         } finally {
             setSaving(false);
+        }
+    };
+
+    const deleteStudent = async (student) => {
+        setMessage("");
+        setError("");
+
+        const studentName = student?.name || "该学员";
+        const confirmed = window.confirm(`确认删除 ${studentName}？删除后老师端将不再看到该学员。`);
+        if (!confirmed) return;
+
+        setDeletingId(student._id);
+        try {
+            await axios.delete(`${API}/DanceStudent/${student._id}`, { params: { adminID: currentUser?._id } });
+            setMessage("学员已删除");
+            if (editingId === student._id) resetForm();
+            loadData();
+        } catch (err) {
+            setError(err.response?.data?.message || "学员删除失败");
+        } finally {
+            setDeletingId("");
         }
     };
 
@@ -308,9 +330,19 @@ const ShowStudents = () => {
                                                 {[student.project, student.gender, student.age || student.grade, student.guardianName, student.status === "paused" ? "paused" : "active"].filter(Boolean).join(" · ") || "暂无基础信息"}
                                             </Typography>
                                         </Box>
-                                        <Button variant="outlined" onClick={() => startEdit(student)}>
-                                            编辑
-                                        </Button>
+                                        <Stack direction="row" spacing={1}>
+                                            <Button variant="outlined" onClick={() => startEdit(student)}>
+                                                编辑
+                                            </Button>
+                                            <Button
+                                                variant="outlined"
+                                                color="error"
+                                                disabled={deletingId === student._id}
+                                                onClick={() => deleteStudent(student)}
+                                            >
+                                                {deletingId === student._id ? "删除中..." : "删除"}
+                                            </Button>
+                                        </Stack>
                                     </StudentRow>
                                 ))}
                             </Stack>

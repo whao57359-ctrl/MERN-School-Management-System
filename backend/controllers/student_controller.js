@@ -209,6 +209,28 @@ const updateDanceStudent = async (req, res) => {
     }
 };
 
+const deleteDanceStudent = async (req, res) => {
+    try {
+        const adminId = req.user?._id || req.user?.id || req.query.adminID || req.body.adminID;
+        const query = {
+            _id: req.params.id,
+            danceClass: { $exists: true, $ne: null },
+        };
+        if (adminId) query.school = adminId;
+
+        const result = await Student.findOneAndDelete(query);
+        if (!result) {
+            return res.status(404).send({ message: '未找到该舞蹈学员' });
+        }
+
+        const safeStudent = result.toObject();
+        delete safeStudent.password;
+        return res.send(safeStudent);
+    } catch (err) {
+        return res.status(500).json(err);
+    }
+};
+
 const getStudentDetail = async (req, res) => {
     try {
         let student = await Student.findById(req.params.id)
@@ -417,6 +439,7 @@ module.exports = {
     getDanceStudents,
     createDanceStudent,
     updateDanceStudent,
+    deleteDanceStudent,
     getStudentDetail,
     deleteStudents,
     deleteStudent,

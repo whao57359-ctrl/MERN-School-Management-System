@@ -14,6 +14,7 @@ const {
     getDanceStudents,
     createDanceStudent,
     updateDanceStudent,
+    deleteDanceStudent,
     getStudentDetail,
     deleteStudents,
     deleteStudent,
@@ -61,6 +62,7 @@ router.get("/Students/:id", getStudents)
 router.get("/DanceStudents", requireRole("Admin"), getDanceStudents)
 router.post("/DanceStudent", requireRole("Admin"), createDanceStudent)
 router.put("/DanceStudent/:id", requireRole("Admin"), updateDanceStudent)
+router.delete("/DanceStudent/:id", requireRole("Admin"), deleteDanceStudent)
 router.get("/Student/:id", getStudentDetail)
 
 router.delete("/Students/:id", deleteStudents)
