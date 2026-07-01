@@ -198,7 +198,10 @@ const DanceClassDetails = () => {
     };
 
     const addScheduleSlot = () => {
-        setScheduleDraft((prev) => [...prev, { dayOfWeek: "", startTime: "", endTime: "" }]);
+        setScheduleDraft((prev) => {
+            const lastSlot = prev[prev.length - 1] || { dayOfWeek: "", startTime: "", endTime: "" };
+            return [...prev, { ...lastSlot }];
+        });
     };
 
     const removeScheduleSlot = (index) => {

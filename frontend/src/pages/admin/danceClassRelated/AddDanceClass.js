@@ -77,7 +77,10 @@ const AddDanceClass = () => {
     };
 
     const addScheduleSlot = () => {
-        setScheduleSlots((prev) => [...prev, { dayOfWeek: "", startTime: "", endTime: "" }]);
+        setScheduleSlots((prev) => {
+            const lastSlot = prev[prev.length - 1] || { dayOfWeek: "", startTime: "", endTime: "" };
+            return [...prev, { ...lastSlot }];
+        });
     };
 
     const removeScheduleSlot = (index) => {
