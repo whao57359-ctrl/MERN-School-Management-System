@@ -9,6 +9,8 @@ import { BlackButton, BlueButton} from "../../components/buttonStyles";
 import TableTemplate from "../../components/TableTemplate";
 import { KeyboardArrowDown, KeyboardArrowUp } from "@mui/icons-material";
 
+const STUDENT_PROJECTS = ['拉丁舞', '芭蕾', '街舞', '中国舞', '爵士舞', '其他'];
+
 const getClassName = (danceClass) => (
     danceClass?.danceClassName ||
     danceClass?.sclassName ||
@@ -75,6 +77,7 @@ const TeacherClassDetails = () => {
         age: "",
         grade: "",
         guardianName: "",
+        project: "",
         status: "active",
     });
     const [studentFormMessage, setStudentFormMessage] = React.useState("");
@@ -190,6 +193,7 @@ const TeacherClassDetails = () => {
                 age: studentDraft.age,
                 grade: studentDraft.grade,
                 guardianName: studentDraft.guardianName,
+                project: studentDraft.project,
                 status: studentDraft.status,
             }));
             await dispatch(getDanceClassStudents(classID));
@@ -199,6 +203,7 @@ const TeacherClassDetails = () => {
                 age: "",
                 grade: "",
                 guardianName: "",
+                project: "",
                 status: "active",
             });
             setStudentFormMessage("学生已添加到当前舞蹈班级。");
@@ -452,13 +457,30 @@ const TeacherClassDetails = () => {
                         <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
                             <TextField
                                 name="guardianName"
-                                label="家长称呼（可选）"
+                                label="家长微信名（可选）"
                                 value={studentDraft.guardianName}
                                 onChange={handleStudentDraftChange}
                                 fullWidth
                                 size="small"
                                 disabled={!isAssignedClass || isSubmittingStudent}
                             />
+                            <TextField
+                                name="project"
+                                label="项目（可选）"
+                                select
+                                value={studentDraft.project}
+                                onChange={handleStudentDraftChange}
+                                fullWidth
+                                size="small"
+                                disabled={!isAssignedClass || isSubmittingStudent}
+                            >
+                                <MenuItem value="">未选择</MenuItem>
+                                {STUDENT_PROJECTS.map((project) => (
+                                    <MenuItem key={project} value={project}>{project}</MenuItem>
+                                ))}
+                            </TextField>
+                        </Stack>
+                        <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
                             <TextField
                                 name="status"
                                 label="学习状态"

@@ -5,6 +5,7 @@ const Admin = require('../models/adminSchema.js');
 const Teacher = require('../models/teacherSchema.js');
 
 const validScheduleDays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+const studentProjects = ['', '拉丁舞', '芭蕾', '街舞', '中国舞', '爵士舞', '其他'];
 
 const normalizeScheduleDays = (days) => {
     if (!Array.isArray(days)) return [];
@@ -287,6 +288,7 @@ const createDanceClassStudent = async (req, res) => {
             age: typeof req.body.age === 'string' ? req.body.age.trim() : '',
             grade: typeof req.body.grade === 'string' ? req.body.grade.trim() : '',
             guardianName: typeof req.body.guardianName === 'string' ? req.body.guardianName.trim() : '',
+            project: studentProjects.includes(req.body.project) ? req.body.project : '',
             status: req.body.status === 'paused' ? 'paused' : 'active',
         });
 
@@ -341,6 +343,7 @@ const createTeacherDanceClassStudent = async (req, res) => {
             age: typeof req.body.age === 'string' ? req.body.age.trim() : '',
             grade: typeof req.body.grade === 'string' ? req.body.grade.trim() : '',
             guardianName: typeof req.body.guardianName === 'string' ? req.body.guardianName.trim() : '',
+            project: studentProjects.includes(req.body.project) ? req.body.project : '',
             status: req.body.status === 'paused' ? 'paused' : 'active',
         });
 

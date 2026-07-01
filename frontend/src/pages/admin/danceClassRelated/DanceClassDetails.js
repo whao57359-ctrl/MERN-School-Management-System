@@ -131,6 +131,7 @@ const DanceClassDetails = () => {
         age: "",
         grade: "",
         guardianName: "",
+        project: "",
         status: "active",
     });
     const [studentMessage, setStudentMessage] = useState("");
@@ -263,6 +264,7 @@ const DanceClassDetails = () => {
             age: "",
             grade: "",
             guardianName: "",
+            project: "",
             status: "active",
         });
     };
@@ -516,7 +518,7 @@ const DanceClassDetails = () => {
                                             <Box>
                                                 <Typography variant="subtitle1">{student.name || "未命名学生"}</Typography>
                                                 <Typography variant="body2" color="text.secondary">
-                                                    {[student.gender, student.age || student.grade, student.guardianName, student.status === "paused" ? "暂停" : "active"].filter(Boolean).join(" · ")}
+                                                    {[student.project, student.gender, student.age || student.grade, student.guardianName, student.status === "paused" ? "暂停" : "active"].filter(Boolean).join(" · ")}
                                                 </Typography>
                                             </Box>
                                         </StudentRow>
@@ -560,11 +562,25 @@ const DanceClassDetails = () => {
                                     </Stack>
                                     <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
                                         <TextField
-                                            label="家长称呼（可选）"
+                                            label="家长微信名（可选）"
                                             value={studentDraft.guardianName}
                                             onChange={(event) => updateStudentDraft("guardianName", event.target.value)}
                                             fullWidth
                                         />
+                                        <TextField
+                                            label="项目（可选）"
+                                            select
+                                            value={studentDraft.project}
+                                            onChange={(event) => updateStudentDraft("project", event.target.value)}
+                                            fullWidth
+                                        >
+                                            <MenuItem value="">未选择</MenuItem>
+                                            {DANCE_STYLES.map((style) => (
+                                                <MenuItem key={style} value={style}>{style}</MenuItem>
+                                            ))}
+                                        </TextField>
+                                    </Stack>
+                                    <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
                                         <TextField
                                             label="学习状态"
                                             select
