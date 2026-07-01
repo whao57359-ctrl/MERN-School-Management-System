@@ -14,6 +14,18 @@ Admin dance classes -> dance class detail -> fixed class schedule -> teacher hom
 
 Do not expand this project into a general-purpose school management system unless explicitly requested.
 
+Current accepted mainline wording:
+
+```text
+Admin /Admin/danceclasses
+-> 舞蹈班级详情
+-> 固定课表
+-> 老师首页
+-> TeacherClassDetails
+-> TrainingRecord
+-> 家长微信文案 / 成长图片 / 五维趋势 / 下节课提醒
+```
+
 The user prefers:
 
 - explicit step-by-step execution
@@ -61,9 +73,21 @@ If present, read these files before making project-level decisions:
 ## Current Baseline
 
 - Branch: `codex/phase-2-parent-safe-api`
-- Accepted commit: `f486231 feat: finalize phase 2 v1c input cleanup`
-- Accepted tag: `v0.2-phase2-v1c-accepted`
-- Current stage: Phase 2 V1.0-C accepted 后真实课堂试用 / 反馈收集阶段
+- Accepted phase: `P1-C-B-56 accepted`
+- Accepted commit: `422a308 feat: add phase 2 p1cb56 student management entry`
+- Accepted tag: `v0.2-phase2-p1cb56-accepted`
+- Current stage: Phase 2 P1-C-B-56 accepted 后主线事实同步 / 真实课堂验收收口阶段
+
+P1-C-B-55/P1-C-B-56 status:
+
+- P1-C-B-55 completed the docs-only plan for the minimum independent student-management entry.
+- P1-C-B-56 moved that plan into accepted implementation for the minimum `/Admin/students` entry.
+- This remains a minimum student-management entry, not a full student-affairs, attendance, billing, import, transfer, deletion, or parent-portal system.
+
+Next recommended candidates:
+
+- P1-C-B-56 post-acceptance manual checklist.
+- Minimum growth-image save-path hint: long press to save, screenshot fallback.
 
 ## GPT-Codex Handoff Marker Protocol
 
