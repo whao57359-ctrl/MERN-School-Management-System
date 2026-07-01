@@ -1,4 +1,5 @@
 import axios from 'axios';
+import API from '../../config/api';
 import {
     requestStart,
     getDanceClassesSuccess,
@@ -10,7 +11,6 @@ import {
     resetState,
 } from './danceClassSlice';
 
-const API = process.env.REACT_APP_BASE_URL || 'http://localhost:5001';
 
 const getTeacherIdentityPayload = (teacher) => {
     if (!teacher) return { teacherId: "", teacherEmail: "", teacherName: "" };

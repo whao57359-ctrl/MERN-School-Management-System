@@ -1,10 +1,10 @@
 import axios from 'axios';
+import API from '../../config/api';
 import {
     requestStart, getProgressListSuccess, getReportSuccess,
     done, requestFailed, resetState,
 } from './studentProgressSlice';
 
-const API = process.env.REACT_APP_BASE_URL || 'http://localhost:5001';
 
 export const getProgressByStudent = (studentId) => async (dispatch) => {
     dispatch(requestStart());

@@ -1,10 +1,10 @@
 import axios from 'axios';
+import API from '../../config/api';
 import {
     requestStart, getActionsSuccess, getActionsByCategorySuccess,
     done, requestFailed, resetState,
 } from './danceActionSlice';
 
-const API = process.env.REACT_APP_BASE_URL || 'http://localhost:5001';
 
 export const getAllDanceActions = (id) => async (dispatch) => {
     dispatch(requestStart());

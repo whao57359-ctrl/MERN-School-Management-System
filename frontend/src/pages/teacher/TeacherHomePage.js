@@ -9,12 +9,12 @@ import Tests from "../../assets/assignment.svg";
 import Time from "../../assets/time.svg";
 import { getSubjectDetails } from '../../redux/sclassRelated/sclassHandle';
 import { getTeacherDanceClasses } from '../../redux/danceClassRelated/danceClassHandle';
+import API from '../../config/api';
 import { useDispatch, useSelector } from 'react-redux';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DanceWeeklyScheduleBoard from '../../components/DanceWeeklyScheduleBoard';
 
-const API = process.env.REACT_APP_BASE_URL || 'http://localhost:5001';
 const WEEKDAYS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
 const WEEKDAY_INDEX = WEEKDAYS.reduce((acc, day, index) => ({ ...acc, [day]: index }), {});
 

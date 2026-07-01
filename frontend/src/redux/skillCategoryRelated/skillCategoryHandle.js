@@ -1,10 +1,10 @@
 import axios from 'axios';
+import API from '../../config/api';
 import {
     requestStart, getSkillCategoriesSuccess, getSkillCategoryDetailsSuccess,
     done, getDeleteSuccess, requestFailed, resetState,
 } from './skillCategorySlice';
 
-const API = process.env.REACT_APP_BASE_URL || 'http://localhost:5001';
 
 export const getAllSkillCategories = (id) => async (dispatch) => {
     dispatch(requestStart());

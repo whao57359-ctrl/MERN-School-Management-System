@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
+import API from "../../../config/api";
 import { Alert, Box, Button, CircularProgress, Paper, Stack, TextField, Typography } from "@mui/material";
 import { useSelector } from "react-redux";
 import styled from "styled-components";
 
-const API = process.env.REACT_APP_BASE_URL || 'http://localhost:5001';
 
 const ShowCampuses = () => {
     const { currentUser } = useSelector((state) => state.user);

@@ -1,11 +1,11 @@
 import axios from 'axios';
+import API from '../../config/api';
 import {
     requestStart, getParentsSuccess, authSuccess,
     done, requestFailed, resetState,
 } from './parentSlice';
 import { authSuccess as userAuthSuccess } from '../userRelated/userSlice';
 
-const API = process.env.REACT_APP_BASE_URL || 'http://localhost:5001';
 
 export const parentLogin = (data) => async (dispatch) => {
     dispatch(requestStart());

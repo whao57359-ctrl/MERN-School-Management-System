@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Alert, Box, Button, CircularProgress, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import axios from "axios";
+import API from "../../../config/api";
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { createDanceClass } from '../../../redux/danceClassRelated/danceClassHandle';
@@ -10,7 +11,6 @@ import styled from "styled-components";
 const DANCE_STYLES = ['拉丁舞', '芭蕾', '街舞', '中国舞', '爵士舞', '其他'];
 const LEVELS = ['初级', '中级', '高级'];
 const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-const API = process.env.REACT_APP_BASE_URL || 'http://localhost:5001';
 
 const AddDanceClass = () => {
     const [danceClassName, setDanceClassName] = useState("");

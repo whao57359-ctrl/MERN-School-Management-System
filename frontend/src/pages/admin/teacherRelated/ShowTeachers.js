@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
+import API from '../../../config/api';
 import {
     Alert,
     Box,
@@ -13,7 +14,6 @@ import {
 } from '@mui/material';
 import styled from 'styled-components';
 
-const API = process.env.REACT_APP_BASE_URL || 'http://localhost:5001';
 
 const emptyTeacherDraft = {
     name: '',

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Alert, Box, Button, CircularProgress, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
 import axios from "axios";
+import API from "../../../config/api";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import styled from "styled-components";
@@ -10,7 +11,6 @@ const DANCE_STYLES = ['拉丁舞', '芭蕾', '街舞', '中国舞', '爵士舞',
 const GENDER_OPTIONS = ['男', '女'];
 const LEVELS = ['初级', '中级', '高级'];
 const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-const API = process.env.REACT_APP_BASE_URL || 'http://localhost:5001';
 
 const formatDanceClassSchedule = (danceClass) => {
     const weeklySlots = Array.isArray(danceClass?.weeklyScheduleSlots)
