@@ -7,10 +7,16 @@ import { Alert, Paper, Box, Typography, ButtonGroup, Button, Popper, Grow, Click
 import { useTheme } from '@mui/material/styles';
 import { BlackButton, BlueButton} from "../../components/buttonStyles";
 import TableTemplate from "../../components/TableTemplate";
-import { ContentCopy, KeyboardArrowDown, KeyboardArrowUp } from "@mui/icons-material";
+import { ContentCopy, KeyboardArrowDown, KeyboardArrowUp, RestartAlt } from "@mui/icons-material";
 
 const STUDENT_PROJECTS = ['拉丁舞', '芭蕾', '街舞', '中国舞', '爵士舞', '其他'];
 const GENDER_OPTIONS = ['男', '女'];
+const EMPTY_CLASS_REPORT_DRAFT = {
+    trainingContent: "",
+    progressPoint: "",
+    nextFocus: "",
+    teacherNote: "",
+};
 
 const getClassName = (danceClass) => (
     danceClass?.danceClassName ||
@@ -99,20 +105,15 @@ const copyTextToClipboard = async (text) => {
     }
 };
 
-const buildClassWeChatReportText = ({ className, scheduleText, studentCount, draft }) => {
+const buildClassWeChatReportText = ({ className, draft }) => {
     const displayClassName = cleanClassReportText(className, "本班");
-    const displaySchedule = cleanClassReportText(scheduleText, "本次课程");
-    const countLine = studentCount > 0 ? `本班目前 ${studentCount} 位同学。` : "";
     const trainingContent = cleanClassReportText(draft.trainingContent, "今天主要围绕本阶段课堂重点进行练习，先把基础动作、节奏和课堂状态稳定下来。");
     const progressPoint = cleanClassReportText(draft.progressPoint, "整体看下来，孩子们进入课堂状态比之前更快，也更愿意跟着老师把动作做完整。");
-    const nextFocus = cleanClassReportText(draft.nextFocus, "下次课会继续巩固动作清晰度、节奏稳定性和表现力，不急着追求难度，先把基础练扎实。");
+    const nextFocus = cleanClassReportText(draft.nextFocus, "下节课会继续巩固动作清晰度、节奏稳定性和表现力，不急着追求难度，先把基础练扎实。");
     const teacherNote = cleanClassReportText(draft.teacherNote, "这段时间请家长多鼓励孩子保持上课节奏，有空可以简单聊聊今天课堂里练了什么。");
 
     return [
         `【${displayClassName}课堂小结】`,
-        "",
-        `上课时间：${displaySchedule}`,
-        countLine,
         "",
         "1. 今天练习内容",
         trainingContent,
@@ -120,7 +121,7 @@ const buildClassWeChatReportText = ({ className, scheduleText, studentCount, dra
         "2. 班级整体进步",
         progressPoint,
         "",
-        "3. 下次课重点",
+        "3. 下节课重点",
         nextFocus,
         "",
         "4. 老师想说",
@@ -147,12 +148,7 @@ const TeacherClassDetails = () => {
     const [studentFormMessage, setStudentFormMessage] = React.useState("");
     const [studentFormError, setStudentFormError] = React.useState("");
     const [isSubmittingStudent, setIsSubmittingStudent] = React.useState(false);
-    const [classReportDraft, setClassReportDraft] = React.useState({
-        trainingContent: "",
-        progressPoint: "",
-        nextFocus: "",
-        teacherNote: "",
-    });
+    const [classReportDraft, setClassReportDraft] = React.useState(EMPTY_CLASS_REPORT_DRAFT);
     const [classReportNotice, setClassReportNotice] = React.useState("");
 
     const { currentUser } = useSelector((state) => state.user);
@@ -229,10 +225,8 @@ const TeacherClassDetails = () => {
     const classStudentCount = studentRows.length;
     const classReportText = React.useMemo(() => buildClassWeChatReportText({
         className: lessonContext.className || className,
-        scheduleText: lessonContextSchedule || scheduleText,
-        studentCount: classStudentCount,
         draft: classReportDraft,
-    }), [className, classReportDraft, classStudentCount, lessonContext.className, lessonContextSchedule, scheduleText]);
+    }), [className, classReportDraft, lessonContext.className]);
 
     const openTrainingRecord = (row) => {
         const params = new URLSearchParams();
@@ -254,6 +248,11 @@ const TeacherClassDetails = () => {
         const { name, value } = event.target;
         setClassReportDraft((current) => ({ ...current, [name]: value }));
         setClassReportNotice("");
+    };
+
+    const resetClassReportDraft = () => {
+        setClassReportDraft(EMPTY_CLASS_REPORT_DRAFT);
+        setClassReportNotice("已清空班级微信群文案，可以重新填写。");
     };
 
     const copyClassReport = async () => {
@@ -509,16 +508,28 @@ const TeacherClassDetails = () => {
                                     {lessonContext.className || className} · {lessonContextSchedule || scheduleText} · {classStudentCount || 0} 位同学
                                 </Typography>
                             </Box>
-                            <Button
-                                type="button"
-                                variant="contained"
-                                startIcon={<ContentCopy />}
-                                onClick={copyClassReport}
-                                disabled={!classID || !isAssignedClass}
-                                sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
-                            >
-                                复制微信群文案
-                            </Button>
+                            <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ width: { xs: "100%", sm: "auto" } }}>
+                                <Button
+                                    type="button"
+                                    variant="outlined"
+                                    startIcon={<RestartAlt />}
+                                    onClick={resetClassReportDraft}
+                                    disabled={!isAssignedClass}
+                                    sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
+                                >
+                                    清空重写
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="contained"
+                                    startIcon={<ContentCopy />}
+                                    onClick={copyClassReport}
+                                    disabled={!classID || !isAssignedClass}
+                                    sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
+                                >
+                                    复制微信群文案
+                                </Button>
+                            </Stack>
                         </Box>
                         {classReportNotice ? (
                             <Alert severity={classReportNotice.includes("失败") ? "warning" : "success"}>
@@ -531,6 +542,7 @@ const TeacherClassDetails = () => {
                                 label="本节课/本阶段练习内容"
                                 value={classReportDraft.trainingContent}
                                 onChange={handleClassReportDraftChange}
+                                placeholder="例如：今天主要练习恰恰基本步、节奏口令和手位配合。"
                                 fullWidth
                                 multiline
                                 minRows={2}
@@ -542,6 +554,7 @@ const TeacherClassDetails = () => {
                                 label="班级整体进步点"
                                 value={classReportDraft.progressPoint}
                                 onChange={handleClassReportDraftChange}
+                                placeholder="例如：整体节奏进入更快，孩子们能跟着老师完成整组动作。"
                                 fullWidth
                                 multiline
                                 minRows={2}
@@ -552,9 +565,10 @@ const TeacherClassDetails = () => {
                         <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
                             <TextField
                                 name="nextFocus"
-                                label="常见问题 / 下次重点"
+                                label="常见问题 / 下节课重点"
                                 value={classReportDraft.nextFocus}
                                 onChange={handleClassReportDraftChange}
+                                placeholder="例如：下节课继续把脚下重心和动作收尾练清楚。"
                                 fullWidth
                                 multiline
                                 minRows={2}
@@ -566,6 +580,7 @@ const TeacherClassDetails = () => {
                                 label="老师补充一句"
                                 value={classReportDraft.teacherNote}
                                 onChange={handleClassReportDraftChange}
+                                placeholder="例如：这周家里不用练太久，能跟孩子聊聊今天学了什么就很好。"
                                 fullWidth
                                 multiline
                                 minRows={2}
