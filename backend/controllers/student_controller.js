@@ -5,6 +5,8 @@ const Subject = require('../models/subjectSchema.js');
 const Admin = require('../models/adminSchema.js');
 const DanceClass = require('../models/danceClassSchema.js');
 
+const studentProjects = ['', '拉丁舞', '芭蕾', '街舞', '中国舞', '爵士舞', '其他'];
+
 const getId = (value) => {
     if (!value) return '';
     if (typeof value === 'object') return value._id || value.id || '';
@@ -17,6 +19,7 @@ const getSafeDanceStudentFields = (body) => ({
     age: typeof body.age === 'string' ? body.age.trim() : '',
     grade: typeof body.grade === 'string' ? body.grade.trim() : '',
     guardianName: typeof body.guardianName === 'string' ? body.guardianName.trim() : '',
+    project: studentProjects.includes(body.project) ? body.project : '',
     status: body.status === 'paused' ? 'paused' : 'active',
     school: getId(body.school),
     danceClass: getId(body.danceClass),

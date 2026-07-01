@@ -5,6 +5,7 @@ import { useSelector } from "react-redux";
 import styled from "styled-components";
 
 const API = process.env.REACT_APP_BASE_URL || 'http://localhost:5001';
+const STUDENT_PROJECTS = ['拉丁舞', '芭蕾', '街舞', '中国舞', '爵士舞', '其他'];
 
 const emptyDraft = {
     name: "",
@@ -12,6 +13,7 @@ const emptyDraft = {
     age: "",
     grade: "",
     guardianName: "",
+    project: "",
     status: "active",
     school: "",
     danceClass: "",
@@ -108,6 +110,7 @@ const ShowStudents = () => {
             age: student.age || "",
             grade: student.grade || "",
             guardianName: student.guardianName || "",
+            project: student.project || "",
             status: student.status === "paused" ? "paused" : "active",
             school: getId(student.school),
             danceClass: getId(student.danceClass),
@@ -197,11 +200,25 @@ const ShowStudents = () => {
                             </Stack>
                             <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
                                 <TextField
-                                    label="家长称呼（可选）"
+                                    label="家长微信名（可选）"
                                     value={draft.guardianName}
                                     onChange={(event) => updateDraft("guardianName", event.target.value)}
                                     fullWidth
                                 />
+                                <TextField
+                                    label="项目（可选）"
+                                    select
+                                    value={draft.project}
+                                    onChange={(event) => updateDraft("project", event.target.value)}
+                                    fullWidth
+                                >
+                                    <MenuItem value="">未选择</MenuItem>
+                                    {STUDENT_PROJECTS.map((project) => (
+                                        <MenuItem key={project} value={project}>{project}</MenuItem>
+                                    ))}
+                                </TextField>
+                            </Stack>
+                            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
                                 <TextField
                                     label="学习状态"
                                     select
@@ -281,7 +298,7 @@ const ShowStudents = () => {
                                                 班级：{getDanceClassName(student.danceClass)}
                                             </Typography>
                                             <Typography variant="body2" color="text.secondary">
-                                                {[student.gender, student.age || student.grade, student.guardianName, student.status === "paused" ? "paused" : "active"].filter(Boolean).join(" · ") || "暂无基础信息"}
+                                                {[student.project, student.gender, student.age || student.grade, student.guardianName, student.status === "paused" ? "paused" : "active"].filter(Boolean).join(" · ") || "暂无基础信息"}
                                             </Typography>
                                         </Box>
                                         <Button variant="outlined" onClick={() => startEdit(student)}>

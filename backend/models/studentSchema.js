@@ -44,6 +44,11 @@ const studentSchema = new mongoose.Schema({
         type: String,
         default: '',
     },
+    project: {
+        type: String,
+        enum: ['', '拉丁舞', '芭蕾', '街舞', '中国舞', '爵士舞', '其他'],
+        default: '',
+    },
     status: {
         type: String,
         enum: ['active', 'paused'],
