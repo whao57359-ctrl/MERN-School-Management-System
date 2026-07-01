@@ -53,8 +53,14 @@ const formatLessonContextTime = (lessonContext) => {
 const hasDisplayableLessonContext = (lessonContext) => (
     lessonContext.source === "lesson_snapshot" ||
     lessonContext.source === "local_fallback" ||
-    Boolean(lessonContext.className || lessonContext.lessonDate || lessonContext.scheduleText)
+    Boolean(lessonContext.className || lessonContext.lessonDate || lessonContext.scheduleText || lessonContext.schoolName)
 );
+
+const getSchoolName = (school) => {
+    if (!school) return "";
+    if (typeof school === "object") return school.schoolName || school.name || "";
+    return "";
+};
 
 const TeacherClassDetails = () => {
     const navigate = useNavigate()
@@ -74,6 +80,7 @@ const TeacherClassDetails = () => {
             startTime: params.get("startTime") || "",
             endTime: params.get("endTime") || "",
             scheduleText: params.get("scheduleText") || "",
+            schoolName: params.get("schoolName") || "",
             lessonSnapshotId: params.get("lessonSnapshotId") || "",
             source: params.get("source") || "",
         };
@@ -93,6 +100,7 @@ const TeacherClassDetails = () => {
     const courseClass = studentDanceClass || teacherClass;
     const className = lessonContext.className || getClassName(courseClass);
     const scheduleText = formatDanceClassSchedule(courseClass);
+    const schoolName = lessonContext.schoolName || getSchoolName(courseClass?.school);
     const hasLessonContext = hasDisplayableLessonContext(lessonContext);
     const lessonContextTime = formatLessonContextTime(lessonContext);
     const lessonContextSchedule = lessonContextTime || lessonContext.scheduleText;
@@ -302,11 +310,17 @@ const TeacherClassDetails = () => {
                     <Typography variant="body2" color="text.secondary">
                         {lessonContextSchedule || scheduleText} · 学生列表 · 课后评价 · 家长报告
                     </Typography>
+                    {schoolName ? (
+                        <Typography variant="body2" color="text.secondary">
+                            学校/校区：{schoolName}
+                        </Typography>
+                    ) : null}
                 </Paper>
                 {hasLessonContext && (
                     <Alert severity="info">
                         当前课程：{lessonContext.className || className}
                         {lessonContextSchedule ? ` / ${lessonContextSchedule}` : ""}
+                        {schoolName ? ` / ${schoolName}` : ""}
                         {lessonContext.lessonSnapshotId ? ` / 快照：${lessonContext.lessonSnapshotId}` : ""}
                     </Alert>
                 )}

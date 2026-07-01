@@ -116,6 +116,15 @@ const getAdminDetail = async (req, res) => {
     }
 }
 
+const adminList = async (req, res) => {
+    try {
+        const admins = await Admin.find({}, "name email schoolName").sort({ schoolName: 1, name: 1 });
+        res.send(admins);
+    } catch (err) {
+        res.status(500).json(err);
+    }
+};
+
 // const deleteAdmin = async (req, res) => {
 //     try {
 //         const result = await Admin.findByIdAndDelete(req.params.id)
@@ -152,4 +161,4 @@ const getAdminDetail = async (req, res) => {
 
 // module.exports = { adminRegister, adminLogIn, getAdminDetail, deleteAdmin, updateAdmin };
 
-module.exports = { adminRegister, adminLogIn, getAdminDetail };
+module.exports = { adminRegister, adminLogIn, getAdminDetail, adminList };

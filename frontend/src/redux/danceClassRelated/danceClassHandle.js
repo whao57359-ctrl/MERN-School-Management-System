@@ -26,6 +26,20 @@ export const getAllDanceClasses = (id) => async (dispatch) => {
     }
 };
 
+export const getAllDanceClassesAcrossSchools = () => async (dispatch) => {
+    dispatch(requestStart());
+    try {
+        const result = await axios.get(`${API}/DanceClassListAll`);
+        if (result.data.message) {
+            dispatch(getDeleteSuccess());
+        } else {
+            dispatch(getDanceClassesSuccess(result.data));
+        }
+    } catch (error) {
+        dispatch(requestFailed(error.message));
+    }
+};
+
 export const getDanceClassStudents = (id) => async (dispatch) => {
     dispatch(requestStart());
     try {

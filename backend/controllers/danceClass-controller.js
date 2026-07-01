@@ -1,5 +1,6 @@
 const DanceClass = require('../models/danceClassSchema.js');
 const Student = require('../models/studentSchema.js');
+const Admin = require('../models/adminSchema.js');
 
 const validScheduleDays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
@@ -47,7 +48,20 @@ const danceClassCreate = async (req, res) => {
 
 const danceClassList = async (req, res) => {
     try {
-        let classes = await DanceClass.find({ school: req.params.id });
+        let classes = await DanceClass.find({ school: req.params.id }).populate("school", "schoolName");
+        if (classes.length > 0) {
+            res.send(classes);
+        } else {
+            res.send({ message: '暂无舞蹈班级' });
+        }
+    } catch (err) {
+        res.status(500).json(err);
+    }
+};
+
+const danceClassListAll = async (req, res) => {
+    try {
+        const classes = await DanceClass.find({}).populate("school", "schoolName").sort({ updatedAt: -1 });
         if (classes.length > 0) {
             res.send(classes);
         } else {
@@ -75,7 +89,11 @@ const getDanceClassDetail = async (req, res) => {
 const getDanceClassStudents = async (req, res) => {
     try {
         let students = await Student.find({ danceClass: req.params.id })
-            .populate("danceClass", "danceClassName danceStyle level scheduleDays weeklyScheduleSlots startTime endTime");
+            .populate({
+                path: "danceClass",
+                select: "danceClassName danceStyle level scheduleDays weeklyScheduleSlots startTime endTime school",
+                populate: { path: "school", select: "schoolName" },
+            });
         if (students.length > 0) {
             const modified = students.map((s) => ({ ...s._doc, password: undefined }));
             res.send(modified);
@@ -96,31 +114,39 @@ const updateDanceClassBasicInfo = async (req, res) => {
         const danceClassName = typeof req.body.danceClassName === 'string' ? req.body.danceClassName.trim() : '';
         const danceStyle = typeof req.body.danceStyle === 'string' ? req.body.danceStyle.trim() : '';
         const level = typeof req.body.level === 'string' ? req.body.level.trim() : '';
+        const school = typeof req.body.school === 'string' && req.body.school.trim()
+            ? req.body.school.trim()
+            : (typeof req.body.school === 'object' && req.body.school?._id ? req.body.school._id : '');
 
         if (!danceClassName || !danceStyle || !level) {
             return res.status(400).send({ message: '请填写班级名称、舞种和级别' });
         }
 
-        const adminId = req.user?._id || req.user?.id || req.body.adminID;
-        const query = adminId
-            ? { _id: req.params.id, school: adminId }
-            : { _id: req.params.id };
+        let update = { danceClassName, danceStyle, level };
 
-        const existingClass = adminId
-            ? await DanceClass.findOne({
-                _id: { $ne: req.params.id },
-                danceClassName,
-                school: adminId,
-            })
-            : null;
+        if (school) {
+            const schoolExists = await Admin.findById(school);
+            if (!schoolExists) {
+                return res.status(400).send({ message: '所属学校不存在' });
+            }
+            update.school = school;
+        }
+
+        const duplicateQuery = {
+            _id: { $ne: req.params.id },
+            danceClassName,
+        };
+        if (school) duplicateQuery.school = school;
+
+        const existingClass = await DanceClass.findOne(duplicateQuery);
 
         if (existingClass) {
             return res.status(400).send({ message: '该班级名已存在' });
         }
 
         const updated = await DanceClass.findOneAndUpdate(
-            query,
-            { danceClassName, danceStyle, level },
+            { _id: req.params.id },
+            update,
             { new: true, runValidators: true }
         ).populate("school", "schoolName");
 
@@ -167,7 +193,11 @@ const createDanceClassStudent = async (req, res) => {
         });
 
         let result = await student.save();
-        result = await result.populate("danceClass", "danceClassName danceStyle level scheduleDays weeklyScheduleSlots startTime endTime");
+        result = await result.populate({
+            path: "danceClass",
+            select: "danceClassName danceStyle level scheduleDays weeklyScheduleSlots startTime endTime school",
+            populate: { path: "school", select: "schoolName" },
+        });
         const safeStudent = result.toObject();
         delete safeStudent.password;
 
@@ -232,6 +262,7 @@ const deleteDanceClass = async (req, res) => {
 module.exports = {
     danceClassCreate,
     danceClassList,
+    danceClassListAll,
     getDanceClassDetail,
     getDanceClassStudents,
     updateDanceClassBasicInfo,

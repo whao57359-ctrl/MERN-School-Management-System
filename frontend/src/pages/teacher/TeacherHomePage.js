@@ -90,7 +90,7 @@ const getLessonSnapshotId = (snapshot) => (
     ""
 );
 
-const buildClassNavigationPath = ({ lessonSnapshot, fallbackClassId, fallbackClassName, fallbackScheduleText }) => {
+const buildClassNavigationPath = ({ lessonSnapshot, fallbackClassId, fallbackClassName, fallbackScheduleText, fallbackSchoolName }) => {
     const params = new URLSearchParams();
 
     if (lessonSnapshot) {
@@ -106,6 +106,7 @@ const buildClassNavigationPath = ({ lessonSnapshot, fallbackClassId, fallbackCla
         if (fallbackClassId) params.set("classId", fallbackClassId);
         if (fallbackClassName) params.set("className", fallbackClassName);
         if (fallbackScheduleText) params.set("scheduleText", fallbackScheduleText);
+        if (fallbackSchoolName) params.set("schoolName", fallbackSchoolName);
         params.set("source", "local_fallback");
     }
 
@@ -117,6 +118,12 @@ const getId = (value) => {
     if (!value) return "";
     if (typeof value === "object") return value._id || value.id || "";
     return value;
+};
+
+const getSchoolName = (school) => {
+    if (!school) return "";
+    if (typeof school === "object") return school.schoolName || school.name || "";
+    return "";
 };
 
 const ClassEntryBox = ({ children, onClick }) => (
@@ -246,17 +253,20 @@ const TeacherHomePage = () => {
             fallbackClassId: classID,
             fallbackClassName: courseName,
             fallbackScheduleText: scheduleText,
+            fallbackSchoolName: getSchoolName(courseClass?.school),
         }));
     };
     const openDanceClass = (danceClass) => {
         const className = getClassName(danceClass);
         const classScheduleText = formatDanceClassSchedule(danceClass);
+        const schoolName = getSchoolName(danceClass?.school);
 
         navigate(buildClassNavigationPath({
             lessonSnapshot: null,
             fallbackClassId: getId(danceClass),
             fallbackClassName: className,
             fallbackScheduleText: classScheduleText,
+            fallbackSchoolName: schoolName,
         }));
     };
 
@@ -374,6 +384,11 @@ const TeacherHomePage = () => {
                                                         <Typography variant="body2" color="text.secondary">
                                                             {(danceClass?.danceStyle || subjectName)} · {classScheduleText}
                                                         </Typography>
+                                                        {getSchoolName(danceClass?.school) ? (
+                                                            <Typography variant="body2" color="text.secondary">
+                                                                学校/校区：{getSchoolName(danceClass.school)}
+                                                            </Typography>
+                                                        ) : null}
                                                         <Typography variant="body2" color="text.secondary">
                                                             进入后选择学生填写课后评价
                                                         </Typography>

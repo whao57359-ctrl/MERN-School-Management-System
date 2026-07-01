@@ -2,7 +2,7 @@ import React, { useEffect } from "react";
 import { Box, Button, Stack, Typography } from "@mui/material";
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { getAllDanceClasses, deleteDanceClass } from '../../../redux/danceClassRelated/danceClassHandle';
+import { getAllDanceClassesAcrossSchools, deleteDanceClass } from '../../../redux/danceClassRelated/danceClassHandle';
 import styled from "styled-components";
 import Popup from "../../../components/Popup";
 import { useState } from "react";
@@ -30,19 +30,24 @@ const formatDanceClassSchedule = (danceClass) => {
     return "固定上课时间待设置";
 };
 
+const getSchoolName = (school) => {
+    if (!school) return "暂无";
+    if (typeof school === "object") return school.schoolName || school.name || "暂无";
+    return String(school);
+};
+
 const ShowDanceClasses = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
     const handledResponseKeyRef = React.useRef("");
-    const { currentUser } = useSelector(state => state.user);
     const { danceClassesList, response, error } = useSelector(state => state.danceClass);
 
     const [showPopup, setShowPopup] = useState(false);
     const [message, setMessage] = useState("");
 
     useEffect(() => {
-        dispatch(getAllDanceClasses(currentUser._id));
-    }, [dispatch, currentUser._id]);
+        dispatch(getAllDanceClassesAcrossSchools());
+    }, [dispatch]);
 
     useEffect(() => {
         if (response) {
@@ -65,9 +70,9 @@ const ShowDanceClasses = () => {
             handledResponseKeyRef.current = responseKey;
             setMessage(response.message || '操作完成');
             setShowPopup(true);
-            if (response._id) dispatch(getAllDanceClasses(currentUser._id));
+            if (response._id) dispatch(getAllDanceClassesAcrossSchools());
         }
-    }, [response, dispatch, currentUser._id]);
+    }, [response, dispatch]);
 
     useEffect(() => {
         if (error) {
@@ -92,6 +97,7 @@ const ShowDanceClasses = () => {
                                 <Box>
                                     <Typography variant="h6">{cls.danceClassName}</Typography>
                                     <Typography>舞种：{cls.danceStyle} | 级别：{cls.level}</Typography>
+                                    <Typography>所属学校/校区：{getSchoolName(cls.school)}</Typography>
                                     <Typography>固定上课时间：{formatDanceClassSchedule(cls)}</Typography>
                                 </Box>
                                 <Box>

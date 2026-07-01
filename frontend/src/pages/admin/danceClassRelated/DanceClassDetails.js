@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Alert, Box, Button, CircularProgress, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
+import axios from "axios";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import styled from "styled-components";
@@ -8,6 +9,7 @@ import { createDanceClassStudent, getDanceClassDetails, getDanceClassStudents, u
 const DANCE_STYLES = ['拉丁舞', '芭蕾', '街舞', '中国舞', '爵士舞', '其他'];
 const LEVELS = ['初级', '中级', '高级'];
 const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+const API = process.env.REACT_APP_BASE_URL || 'http://localhost:5001';
 
 const formatDanceClassSchedule = (danceClass) => {
     const weeklySlots = Array.isArray(danceClass?.weeklyScheduleSlots)
@@ -78,6 +80,18 @@ const DetailRow = ({ label, value }) => (
     </Box>
 );
 
+const getSchoolId = (school) => {
+    if (!school) return "";
+    if (typeof school === "object") return school._id || school.id || "";
+    return school;
+};
+
+const getSchoolName = (school) => {
+    if (!school) return "";
+    if (typeof school === "object") return school.schoolName || school.name || "";
+    return String(school);
+};
+
 const DanceClassDetails = () => {
     const { id } = useParams();
     const navigate = useNavigate();
@@ -87,9 +101,12 @@ const DanceClassDetails = () => {
         danceClassName: "",
         danceStyle: "",
         level: "",
+        school: "",
     });
     const [classMessage, setClassMessage] = useState("");
     const [classError, setClassError] = useState("");
+    const [schoolOptions, setSchoolOptions] = useState([]);
+    const [schoolListError, setSchoolListError] = useState("");
     const [scheduleDraft, setScheduleDraft] = useState([{ dayOfWeek: "", startTime: "", endTime: "" }]);
     const [scheduleMessage, setScheduleMessage] = useState("");
     const [scheduleError, setScheduleError] = useState("");
@@ -112,12 +129,36 @@ const DanceClassDetails = () => {
     }, [dispatch, id]);
 
     useEffect(() => {
+        let isMounted = true;
+
+        const loadSchools = async () => {
+            setSchoolListError("");
+            try {
+                const result = await axios.get(`${API}/AdminList`);
+                if (!isMounted) return;
+                setSchoolOptions(Array.isArray(result.data) ? result.data : []);
+            } catch (err) {
+                if (!isMounted) return;
+                setSchoolOptions([]);
+                setSchoolListError("学校/校区列表加载失败，暂时不能切换所属学校。");
+            }
+        };
+
+        loadSchools();
+
+        return () => {
+            isMounted = false;
+        };
+    }, []);
+
+    useEffect(() => {
         const details = Array.isArray(danceClassDetails) ? null : danceClassDetails;
         if (details && !details.message) {
             setClassDraft({
                 danceClassName: details.danceClassName || "",
                 danceStyle: details.danceStyle || "",
                 level: details.level || "",
+                school: getSchoolId(details.school),
             });
             setScheduleDraft(getScheduleDraftFromClass(details));
         }
@@ -150,13 +191,14 @@ const DanceClassDetails = () => {
         setClassMessage("");
         setClassError("");
 
-        if (!classDraft.danceClassName.trim() || !classDraft.danceStyle || !classDraft.level) {
-            setClassError("请填写班级名称、舞种和级别");
+        if (!classDraft.danceClassName.trim() || !classDraft.danceStyle || !classDraft.level || !classDraft.school) {
+            setClassError("请填写班级名称、舞种、级别和所属学校/校区");
             return;
         }
 
         try {
             await dispatch(updateDanceClassBasicInfo(id, classDraft));
+            dispatch(getDanceClassDetails(id));
             setClassMessage("班级基础信息已保存");
         } catch (err) {
             setClassError(err.message || "班级基础信息保存失败");
@@ -226,7 +268,12 @@ const DanceClassDetails = () => {
 
     const details = Array.isArray(danceClassDetails) ? null : danceClassDetails;
     const notFoundMessage = details?.message;
-    const schoolName = typeof details?.school === "object" ? details.school.schoolName : "";
+    const schoolName = getSchoolName(details?.school);
+    const currentSchoolId = getSchoolId(details?.school);
+    const hasCurrentSchoolOption = schoolOptions.some((school) => school._id === currentSchoolId);
+    const availableSchools = currentSchoolId && !hasCurrentSchoolOption
+        ? [{ _id: currentSchoolId, schoolName: schoolName || "当前学校" }, ...schoolOptions]
+        : schoolOptions;
     const students = Array.isArray(danceClassStudents) ? danceClassStudents : [];
 
     return (
@@ -235,7 +282,7 @@ const DanceClassDetails = () => {
                 <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
                     <Box>
                         <Typography variant="h4">舞蹈班级详情</Typography>
-                        <Typography color="text.secondary">只读基础信息</Typography>
+                        <Typography color="text.secondary">基础信息、固定时间和学生名单</Typography>
                     </Box>
                     <Button variant="outlined" onClick={() => navigate("/Admin/danceclasses")}>
                         返回舞蹈班级
@@ -347,11 +394,12 @@ const DanceClassDetails = () => {
                                 <Box>
                                     <Typography variant="h5">班级基础信息</Typography>
                                     <Typography variant="body2" color="text.secondary">
-                                        维护班级名称、舞种和级别；所属学校沿用当前学校，不在本轮迁移。
+                                        维护班级名称、舞种、级别和所属学校/校区。
                                     </Typography>
                                 </Box>
                                 {classMessage && <Alert severity="success">{classMessage}</Alert>}
                                 {classError && <Alert severity="error">{classError}</Alert>}
+                                {schoolListError && <Alert severity="warning">{schoolListError}</Alert>}
                                 <TextField
                                     label="班级名称"
                                     value={classDraft.danceClassName}
@@ -386,12 +434,21 @@ const DanceClassDetails = () => {
                                     </TextField>
                                 </Stack>
                                 <TextField
-                                    label="所属学校"
-                                    value={schoolName || "当前学校"}
-                                    InputProps={{ readOnly: true }}
-                                    helperText="本轮不做跨学校迁移。"
+                                    label="所属学校/校区"
+                                    select
+                                    value={classDraft.school}
+                                    onChange={(event) => updateClassDraft("school", event.target.value)}
+                                    helperText="本轮只更新班级所属学校/校区，不迁移学生学校字段。"
+                                    required
                                     fullWidth
-                                />
+                                    disabled={availableSchools.length === 0}
+                                >
+                                    {availableSchools.map((school) => (
+                                        <MenuItem key={school._id} value={school._id}>
+                                            {school.schoolName || school.name || school.email || school._id}
+                                        </MenuItem>
+                                    ))}
+                                </TextField>
                                 <Button variant="contained" type="submit" disabled={loading}>
                                     {loading ? "保存中..." : "保存班级信息"}
                                 </Button>

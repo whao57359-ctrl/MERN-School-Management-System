@@ -2,7 +2,7 @@ const router = require('express').Router();
 
 // const { adminRegister, adminLogIn, deleteAdmin, getAdminDetail, updateAdmin } = require('../controllers/admin-controller.js');
 
-const { adminRegister, adminLogIn, getAdminDetail} = require('../controllers/admin-controller.js');
+const { adminRegister, adminLogIn, getAdminDetail, adminList} = require('../controllers/admin-controller.js');
 
 const { sclassCreate, sclassList, deleteSclass, deleteSclasses, getSclassDetail, getSclassStudents } = require('../controllers/class-controller.js');
 const { complainCreate, complainList } = require('../controllers/complain-controller.js');
@@ -26,7 +26,7 @@ const { subjectCreate, classSubjects, deleteSubjectsByClass, getSubjectDetail, d
 const { teacherRegister, teacherLogIn, getTeachers, getTeacherDetail, deleteTeachers, deleteTeachersByClass, deleteTeacher, updateTeacherSubject, teacherAttendance } = require('../controllers/teacher-controller.js');
 const { getTeacherLessonSnapshots } = require('../controllers/lessonSnapshotController.js');
 
-const { danceClassCreate, danceClassList, getDanceClassDetail, getDanceClassStudents, updateDanceClassBasicInfo, createDanceClassStudent, updateDanceClassSchedule, deleteDanceClass } = require('../controllers/danceClass-controller.js');
+const { danceClassCreate, danceClassList, danceClassListAll, getDanceClassDetail, getDanceClassStudents, updateDanceClassBasicInfo, createDanceClassStudent, updateDanceClassSchedule, deleteDanceClass } = require('../controllers/danceClass-controller.js');
 const { skillCategoryCreate, skillCategoryList, getSkillCategoryDetail, deleteSkillCategory } = require('../controllers/skillCategory-controller.js');
 const { danceActionCreate, danceActionList, danceActionsByCategory, deleteDanceAction } = require('../controllers/danceAction-controller.js');
 const { parentRegister, parentLogIn, getParents, bindChild, unbindChild } = require('../controllers/parent-controller.js');
@@ -40,6 +40,7 @@ const { requireParent, requireParentOwnedStudent } = require('../middleware/mini
 router.post('/AdminReg', adminRegister);
 router.post('/AdminLogin', adminLogIn);
 
+router.get("/AdminList", adminList)
 router.get("/Admin/:id", getAdminDetail)
 // router.delete("/Admin/:id", deleteAdmin)
 
@@ -133,6 +134,7 @@ router.delete("/SubjectsClass/:id", deleteSubjectsByClass)
 
 // DanceClass
 router.post('/DanceClassCreate', requireRole("Admin"), danceClassCreate);
+router.get('/DanceClassListAll', danceClassListAll);
 router.get('/DanceClassList/:id', danceClassList);
 router.get('/DanceClass/Students/:id', getDanceClassStudents);
 router.post('/DanceClass/Students/:id', requireRole("Admin"), createDanceClassStudent);
