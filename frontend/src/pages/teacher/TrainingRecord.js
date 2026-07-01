@@ -937,10 +937,15 @@ const GrowthImagePreview = ({ dataUrl, onClose }) => {
                 gap: 1.25,
             }}
         >
-            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1 }}>
-                <Typography variant="body2" sx={{ color: "white", fontWeight: 700 }}>
-                    长按图片保存；如手机不支持长按保存，请使用系统截图
-                </Typography>
+            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 1 }}>
+                <Box>
+                    <Typography variant="body2" sx={{ color: "white", fontWeight: 700, lineHeight: 1.55 }}>
+                        保存方式：长按下方图片保存到相册
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: "rgba(255,255,255,0.82)", display: "block", lineHeight: 1.55 }}>
+                        如果手机不支持长按保存，请直接使用系统截图后发送给家长。
+                    </Typography>
+                </Box>
                 <Button type="button" variant="contained" size="small" onClick={onClose}>
                     关闭
                 </Button>
@@ -1643,9 +1648,9 @@ const TrainingRecord = () => {
             const dataUrl = await generateGrowthImageDataUrl();
             if (!dataUrl) return;
             setPreviewImageUrl(dataUrl);
-            showNotice("成长图片已显示，可长按保存或使用系统截图", "success");
+            showNotice("成长图片已显示：请长按图片保存；不支持长按时请使用系统截图。", "success");
         } catch (err) {
-            showNotice("图片生成失败，请稍后重试或使用系统截图", "error");
+            showNotice("图片生成失败：请先确认成长报告卡片已显示，再重试；仍失败时可直接截图当前报告卡片。", "error");
         } finally {
             setSavingImage(false);
         }
@@ -1939,9 +1944,9 @@ const TrainingRecord = () => {
                                 >
                                     {savingImage ? <CircularProgress size={20} color="inherit" /> : "显示成长图片"}
                                 </Button>
-                                <Typography variant="body2" color="text.secondary">
-                                    点击后会显示成长图片，老师可长按图片保存；不支持长按保存时请使用系统截图。
-                                </Typography>
+                                <Alert severity="info" sx={{ alignItems: "flex-start" }}>
+                                    点击后会打开一张完整成长图片。老师在手机上长按图片保存到相册；如果当前手机或浏览器不支持长按保存，请使用系统截图作为备用保存方式。
+                                </Alert>
                             </Stack>
                         )}
                         <BlueButton fullWidth size="large" variant="contained" type="submit" disabled={loading}>
