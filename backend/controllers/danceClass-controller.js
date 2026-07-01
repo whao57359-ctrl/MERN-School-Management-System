@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const DanceClass = require('../models/danceClassSchema.js');
 const Student = require('../models/studentSchema.js');
 const Admin = require('../models/adminSchema.js');
@@ -19,6 +20,43 @@ const normalizeWeeklyScheduleSlots = (slots) => {
             endTime: typeof slot?.endTime === 'string' ? slot.endTime : '',
         }))
         .filter((slot) => slot.dayOfWeek && slot.startTime && slot.endTime);
+};
+
+const getId = (value) => {
+    if (!value) return '';
+    if (typeof value === 'object') return value._id || value.id || '';
+    return value;
+};
+
+const normalizeIdentityText = (value) => (
+    typeof value === 'string' ? value.trim() : ''
+);
+
+const resolveTeacherIdentityIds = async ({ id, email, name }) => {
+    const teacherIds = new Set();
+    const rawId = normalizeIdentityText(getId(id));
+    const rawEmail = normalizeIdentityText(email).toLowerCase();
+    const rawName = normalizeIdentityText(name);
+
+    if (mongoose.Types.ObjectId.isValid(rawId)) {
+        teacherIds.add(rawId);
+    }
+
+    const teacherQuery = [];
+    if (mongoose.Types.ObjectId.isValid(rawId)) {
+        teacherQuery.push({ _id: rawId });
+    } else if (rawId) {
+        teacherQuery.push({ email: rawId.toLowerCase() }, { name: rawId });
+    }
+    if (rawEmail) teacherQuery.push({ email: rawEmail });
+    if (rawName) teacherQuery.push({ name: rawName });
+
+    if (teacherQuery.length > 0) {
+        const teachers = await Teacher.find({ $or: teacherQuery }).select('_id');
+        teachers.forEach((teacher) => teacherIds.add(teacher._id.toString()));
+    }
+
+    return Array.from(teacherIds);
 };
 
 const danceClassCreate = async (req, res) => {
@@ -276,8 +314,12 @@ const createTeacherDanceClassStudent = async (req, res) => {
             return res.status(400).send({ message: '缺少班级ID' });
         }
 
-        const teacherId = req.user?._id || req.user?.id || req.body.teacherId || req.body.teacher;
-        if (!teacherId) {
+        const teacherIds = await resolveTeacherIdentityIds({
+            id: req.user?._id || req.user?.id || req.body.teacherId || req.body.teacher,
+            email: req.body.teacherEmail,
+            name: req.body.teacherName,
+        });
+        if (teacherIds.length === 0) {
             return res.status(401).send({ message: '缺少教师身份' });
         }
 
@@ -286,7 +328,7 @@ const createTeacherDanceClassStudent = async (req, res) => {
             return res.status(400).send({ message: '请填写学生姓名' });
         }
 
-        const danceClass = await DanceClass.findOne({ _id: req.params.id, teacher: teacherId });
+        const danceClass = await DanceClass.findOne({ _id: req.params.id, teacher: { $in: teacherIds } });
         if (!danceClass) {
             return res.status(403).send({ message: '当前老师无权给该班级添加学生' });
         }
@@ -365,12 +407,16 @@ const updateDanceClassSchedule = async (req, res) => {
 
 const teacherDanceClassList = async (req, res) => {
     try {
-        const teacherId = req.params.teacherId;
-        if (!teacherId) {
+        const teacherIds = await resolveTeacherIdentityIds({
+            id: req.params.teacherId,
+            email: req.query.teacherEmail,
+            name: req.query.teacherName,
+        });
+        if (teacherIds.length === 0) {
             return res.status(400).send({ message: '缺少教师ID' });
         }
 
-        const classes = await DanceClass.find({ teacher: teacherId })
+        const classes = await DanceClass.find({ teacher: { $in: teacherIds } })
             .populate("school", "schoolName")
             .populate("teacher", "name email school")
             .sort({ updatedAt: -1 });

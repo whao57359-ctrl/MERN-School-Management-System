@@ -98,10 +98,11 @@ const TeacherClassDetails = () => {
     }, [location.search]);
     const getId = (value) => {
         if (!value) return undefined;
-        if (typeof value === "object") return value._id;
+        if (typeof value === "object") return value._id || value.id;
         return value;
     };
     const teacherID = getId(currentUser);
+    const teacherKey = teacherID || currentUser?.email || currentUser?.username || currentUser?.name || "";
     const localTeacherClassId = getId(currentUser?.teachSclass);
     const primaryAssignedClass = Array.isArray(danceClassesList) && danceClassesList.length > 0 ? danceClassesList[0] : null;
     const primaryAssignedClassId = getId(primaryAssignedClass);
@@ -125,10 +126,10 @@ const TeacherClassDetails = () => {
     const lessonContextSchedule = lessonContextTime || lessonContext.scheduleText;
 
     useEffect(() => {
-        if (teacherID) {
-            dispatch(getTeacherDanceClasses(teacherID));
+        if (teacherKey) {
+            dispatch(getTeacherDanceClasses(currentUser));
         }
-    }, [dispatch, teacherID]);
+    }, [dispatch, teacherKey, currentUser]);
 
     useEffect(() => {
         if (!classID || !isAssignedClass) return;

@@ -12,6 +12,16 @@ import {
 
 const API = process.env.REACT_APP_BASE_URL || 'http://localhost:5001';
 
+const getTeacherIdentityPayload = (teacher) => {
+    if (!teacher) return { teacherId: "", teacherEmail: "", teacherName: "" };
+    if (typeof teacher !== "object") return { teacherId: teacher, teacherEmail: "", teacherName: "" };
+    return {
+        teacherId: teacher._id || teacher.id || "",
+        teacherEmail: teacher.email || teacher.username || "",
+        teacherName: teacher.name || teacher.teacherName || "",
+    };
+};
+
 export const getAllDanceClasses = (id) => async (dispatch) => {
     dispatch(requestStart());
     try {
@@ -40,17 +50,31 @@ export const getAllDanceClassesAcrossSchools = () => async (dispatch) => {
     }
 };
 
-export const getTeacherDanceClasses = (teacherId) => async (dispatch) => {
+export const getTeacherDanceClasses = (teacher) => async (dispatch) => {
     dispatch(requestStart());
     try {
-        const result = await axios.get(`${API}/Teacher/DanceClasses/${teacherId}`);
+        const teacherIdentity = getTeacherIdentityPayload(teacher);
+        const teacherKey = teacherIdentity.teacherId || teacherIdentity.teacherEmail || teacherIdentity.teacherName;
+        if (!teacherKey) {
+            dispatch(getDanceClassesSuccess([]));
+            return [];
+        }
+        const result = await axios.get(`${API}/Teacher/DanceClasses/${encodeURIComponent(teacherKey)}`, {
+            params: {
+                teacherEmail: teacherIdentity.teacherEmail,
+                teacherName: teacherIdentity.teacherName,
+            },
+        });
         if (result.data.message) {
             dispatch(getDanceClassesSuccess([]));
+            return [];
         } else {
             dispatch(getDanceClassesSuccess(result.data));
+            return result.data;
         }
     } catch (error) {
         dispatch(requestFailed(error.message));
+        return [];
     }
 };
 
@@ -95,8 +119,13 @@ export const createDanceClassStudent = (id, data) => async (dispatch, getState) 
 export const createTeacherDanceClassStudent = (id, data) => async (dispatch, getState) => {
     dispatch(requestStart());
     try {
-        const teacherId = getState().user.currentUser?._id;
-        const result = await axios.post(`${API}/Teacher/DanceClass/Students/${id}`, { ...data, teacherId });
+        const teacherIdentity = getTeacherIdentityPayload(getState().user.currentUser);
+        const result = await axios.post(`${API}/Teacher/DanceClass/Students/${id}`, {
+            ...data,
+            teacherId: teacherIdentity.teacherId,
+            teacherEmail: teacherIdentity.teacherEmail,
+            teacherName: teacherIdentity.teacherName,
+        });
         dispatch(done(result.data));
         return result.data;
     } catch (error) {

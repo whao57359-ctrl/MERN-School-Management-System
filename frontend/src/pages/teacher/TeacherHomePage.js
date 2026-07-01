@@ -168,16 +168,17 @@ const TeacherHomePage = () => {
 
     const classID = getId(currentUser?.teachSclass);
     const teacherID = getId(currentUser);
+    const teacherKey = teacherID || currentUser?.email || currentUser?.username || currentUser?.name || "";
     const subjectID = getId(currentUser?.teachSubject);
 
     useEffect(() => {
         if (subjectID) {
             dispatch(getSubjectDetails(subjectID, "Subject"));
         }
-        if (teacherID) {
-            dispatch(getTeacherDanceClasses(teacherID));
+        if (teacherKey) {
+            dispatch(getTeacherDanceClasses(currentUser));
         }
-    }, [dispatch, subjectID, teacherID]);
+    }, [dispatch, subjectID, teacherKey, currentUser]);
 
     useEffect(() => {
         let isMounted = true;
@@ -300,7 +301,7 @@ const TeacherHomePage = () => {
                                         舞蹈班级 → 学生列表 → 课后评价 → 家长报告
                                     </Typography>
                                 </Box>
-                                {!teacherID || danceClassCards.length === 0 ? (
+                                {!teacherKey || danceClassCards.length === 0 ? (
                                     <Alert severity="warning">
                                         暂无分配班级，请联系 Admin 在班级详情中设置授课教师。
                                     </Alert>
