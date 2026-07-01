@@ -1,0 +1,25 @@
+{
+  "name": "dance-project-os-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "preview": "node scripts/live-preview.mjs",
+    "smoke:preview": "node scripts/smoke-preview.mjs",
+    "doctor": "node scripts/doctor.mjs",
+    "dev:web": "vite --host 127.0.0.1 --port 5179",
+    "build:web": "vite build",
+    "tauri": "PATH=$HOME/.cargo/bin:$PATH tauri",
+    "dev": "PATH=$HOME/.cargo/bin:$PATH tauri dev",
+    "build": "PATH=$HOME/.cargo/bin:$PATH tauri build",
+    "verify": "node scripts/verify-dashboard.mjs",
+    "install:hooks": "node scripts/install-git-hooks.mjs"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.11.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.11.4",
+    "vite": "^8.1.2"
+  }
+}
