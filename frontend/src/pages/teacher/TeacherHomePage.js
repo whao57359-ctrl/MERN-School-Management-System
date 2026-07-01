@@ -72,6 +72,14 @@ const formatLessonSnapshotStudents = (snapshot) => {
     return `学生 ${count} 人`;
 };
 
+const getLessonSnapshotId = (snapshot) => (
+    snapshot?.lessonSnapshotId ||
+    snapshot?.snapshotId ||
+    snapshot?._id ||
+    snapshot?.id ||
+    ""
+);
+
 const TeacherHomePage = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
@@ -163,7 +171,22 @@ const TeacherHomePage = () => {
     const lessonStatus = activeLessonSnapshot?.lessonStatus;
     const isNonScheduledLesson = lessonStatus && lessonStatus !== "scheduled";
     const openClassList = () => {
-        navigate("/Teacher/class");
+        if (!activeLessonSnapshot) {
+            navigate("/Teacher/class");
+            return;
+        }
+
+        const params = new URLSearchParams();
+        if (activeLessonSnapshot.classId) params.set("classId", activeLessonSnapshot.classId);
+        if (activeLessonSnapshot.className) params.set("className", activeLessonSnapshot.className);
+        if (activeLessonSnapshot.lessonDate) params.set("lessonDate", activeLessonSnapshot.lessonDate);
+        if (activeLessonSnapshot.startTime) params.set("startTime", activeLessonSnapshot.startTime);
+        if (activeLessonSnapshot.endTime) params.set("endTime", activeLessonSnapshot.endTime);
+        const lessonSnapshotId = getLessonSnapshotId(activeLessonSnapshot);
+        if (lessonSnapshotId) params.set("lessonSnapshotId", lessonSnapshotId);
+        params.set("source", "lesson_snapshot");
+
+        navigate(`/Teacher/class?${params.toString()}`);
     };
 
     return (

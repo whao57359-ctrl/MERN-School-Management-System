@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import * as React from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { getDanceClassStudents } from "../../redux/danceClassRelated/danceClassHandle";
 import { Alert, Paper, Box, Typography, ButtonGroup, Button, Popper, Grow, ClickAwayListener, MenuList, MenuItem, CircularProgress, Stack, useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
@@ -30,8 +30,19 @@ const formatDanceClassSchedule = (danceClass) => {
     return "固定上课时间待设置";
 };
 
+const formatLessonContextTime = (lessonContext) => {
+    if (!lessonContext.lessonDate && !lessonContext.startTime && !lessonContext.endTime) {
+        return "";
+    }
+
+    const start = typeof lessonContext.startTime === "string" ? lessonContext.startTime.slice(0, 5) : "";
+    const end = typeof lessonContext.endTime === "string" ? lessonContext.endTime.slice(0, 5) : "";
+    return [lessonContext.lessonDate, start && end ? `${start}-${end}` : ""].filter(Boolean).join(" ");
+};
+
 const TeacherClassDetails = () => {
     const navigate = useNavigate()
+    const location = useLocation();
     const dispatch = useDispatch();
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
@@ -52,6 +63,20 @@ const TeacherClassDetails = () => {
     const courseClass = studentDanceClass || teacherClass;
     const className = getClassName(courseClass);
     const scheduleText = formatDanceClassSchedule(courseClass);
+    const lessonContext = React.useMemo(() => {
+        const params = new URLSearchParams(location.search);
+        return {
+            classId: params.get("classId") || "",
+            className: params.get("className") || "",
+            lessonDate: params.get("lessonDate") || "",
+            startTime: params.get("startTime") || "",
+            endTime: params.get("endTime") || "",
+            lessonSnapshotId: params.get("lessonSnapshotId") || "",
+            source: params.get("source") || "",
+        };
+    }, [location.search]);
+    const hasLessonContext = lessonContext.source === "lesson_snapshot";
+    const lessonContextTime = formatLessonContextTime(lessonContext);
 
     useEffect(() => {
         if (!classID) return;
@@ -265,6 +290,13 @@ const TeacherClassDetails = () => {
                             {scheduleText} · 学生列表 · 课后评价 · 家长报告
                         </Typography>
                     </Paper>
+                    {hasLessonContext && (
+                        <Alert severity="info">
+                            当前课程：{lessonContext.className || className}
+                            {lessonContextTime ? ` / ${lessonContextTime}` : ""}
+                            {lessonContext.lessonSnapshotId ? ` / 快照：${lessonContext.lessonSnapshotId}` : ""}
+                        </Alert>
+                    )}
                     <Paper sx={{ width: '100%', overflowX: { xs: 'visible', sm: 'auto' }, p: { xs: 1.5, sm: 2 } }}>
                         <Typography variant="h5" gutterBottom sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' } }}>
                             Students List:
