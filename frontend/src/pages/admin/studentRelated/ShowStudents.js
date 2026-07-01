@@ -6,6 +6,7 @@ import styled from "styled-components";
 
 const API = process.env.REACT_APP_BASE_URL || 'http://localhost:5001';
 const STUDENT_PROJECTS = ['拉丁舞', '芭蕾', '街舞', '中国舞', '爵士舞', '其他'];
+const GENDER_OPTIONS = ['男', '女'];
 
 const emptyDraft = {
     name: "",
@@ -180,19 +181,25 @@ const ShowStudents = () => {
                             />
                             <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
                                 <TextField
-                                    label="性别（可选）"
+                                    label="性别"
+                                    select
                                     value={draft.gender}
                                     onChange={(event) => updateDraft("gender", event.target.value)}
                                     fullWidth
-                                />
+                                >
+                                    <MenuItem value="">未选择</MenuItem>
+                                    {GENDER_OPTIONS.map((gender) => (
+                                        <MenuItem key={gender} value={gender}>{gender}</MenuItem>
+                                    ))}
+                                </TextField>
                                 <TextField
-                                    label="年龄（可选）"
+                                    label="年龄"
                                     value={draft.age}
                                     onChange={(event) => updateDraft("age", event.target.value)}
                                     fullWidth
                                 />
                                 <TextField
-                                    label="年级（可选）"
+                                    label="年级"
                                     value={draft.grade}
                                     onChange={(event) => updateDraft("grade", event.target.value)}
                                     fullWidth
@@ -200,7 +207,7 @@ const ShowStudents = () => {
                             </Stack>
                             <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
                                 <TextField
-                                    label="家长微信名（可选）"
+                                    label="家长微信名"
                                     value={draft.guardianName}
                                     onChange={(event) => updateDraft("guardianName", event.target.value)}
                                     fullWidth

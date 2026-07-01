@@ -7,6 +7,7 @@ import styled from "styled-components";
 import { createDanceClassStudent, getDanceClassDetails, getDanceClassStudents, updateDanceClassBasicInfo, updateDanceClassSchedule } from "../../../redux/danceClassRelated/danceClassHandle";
 
 const DANCE_STYLES = ['拉丁舞', '芭蕾', '街舞', '中国舞', '爵士舞', '其他'];
+const GENDER_OPTIONS = ['男', '女'];
 const LEVELS = ['初级', '中级', '高级'];
 const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 const API = process.env.REACT_APP_BASE_URL || 'http://localhost:5001';
@@ -542,19 +543,25 @@ const DanceClassDetails = () => {
                                     />
                                     <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
                                         <TextField
-                                            label="性别（可选）"
+                                            label="性别"
+                                            select
                                             value={studentDraft.gender}
                                             onChange={(event) => updateStudentDraft("gender", event.target.value)}
                                             fullWidth
-                                        />
+                                        >
+                                            <MenuItem value="">未选择</MenuItem>
+                                            {GENDER_OPTIONS.map((gender) => (
+                                                <MenuItem key={gender} value={gender}>{gender}</MenuItem>
+                                            ))}
+                                        </TextField>
                                         <TextField
-                                            label="年龄（可选）"
+                                            label="年龄"
                                             value={studentDraft.age}
                                             onChange={(event) => updateStudentDraft("age", event.target.value)}
                                             fullWidth
                                         />
                                         <TextField
-                                            label="年级（可选）"
+                                            label="年级"
                                             value={studentDraft.grade}
                                             onChange={(event) => updateStudentDraft("grade", event.target.value)}
                                             fullWidth
@@ -562,7 +569,7 @@ const DanceClassDetails = () => {
                                     </Stack>
                                     <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
                                         <TextField
-                                            label="家长微信名（可选）"
+                                            label="家长微信名"
                                             value={studentDraft.guardianName}
                                             onChange={(event) => updateStudentDraft("guardianName", event.target.value)}
                                             fullWidth

@@ -10,6 +10,7 @@ import TableTemplate from "../../components/TableTemplate";
 import { KeyboardArrowDown, KeyboardArrowUp } from "@mui/icons-material";
 
 const STUDENT_PROJECTS = ['拉丁舞', '芭蕾', '街舞', '中国舞', '爵士舞', '其他'];
+const GENDER_OPTIONS = ['男', '女'];
 
 const getClassName = (danceClass) => (
     danceClass?.danceClassName ||
@@ -426,18 +427,24 @@ const TeacherClassDetails = () => {
                             />
                             <TextField
                                 name="gender"
-                                label="性别（可选）"
+                                label="性别"
+                                select
                                 value={studentDraft.gender}
                                 onChange={handleStudentDraftChange}
                                 fullWidth
                                 size="small"
                                 disabled={!isAssignedClass || isSubmittingStudent}
-                            />
+                            >
+                                <MenuItem value="">未选择</MenuItem>
+                                {GENDER_OPTIONS.map((gender) => (
+                                    <MenuItem key={gender} value={gender}>{gender}</MenuItem>
+                                ))}
+                            </TextField>
                         </Stack>
                         <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
                             <TextField
                                 name="age"
-                                label="年龄（可选）"
+                                label="年龄"
                                 value={studentDraft.age}
                                 onChange={handleStudentDraftChange}
                                 fullWidth
@@ -446,7 +453,7 @@ const TeacherClassDetails = () => {
                             />
                             <TextField
                                 name="grade"
-                                label="年级（可选）"
+                                label="年级"
                                 value={studentDraft.grade}
                                 onChange={handleStudentDraftChange}
                                 fullWidth
@@ -457,7 +464,7 @@ const TeacherClassDetails = () => {
                         <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
                             <TextField
                                 name="guardianName"
-                                label="家长微信名（可选）"
+                                label="家长微信名"
                                 value={studentDraft.guardianName}
                                 onChange={handleStudentDraftChange}
                                 fullWidth
