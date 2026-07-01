@@ -80,6 +80,29 @@ const getLessonSnapshotId = (snapshot) => (
     ""
 );
 
+const buildClassNavigationPath = ({ lessonSnapshot, fallbackClassId, fallbackClassName, fallbackScheduleText }) => {
+    const params = new URLSearchParams();
+
+    if (lessonSnapshot) {
+        if (lessonSnapshot.classId) params.set("classId", lessonSnapshot.classId);
+        if (lessonSnapshot.className) params.set("className", lessonSnapshot.className);
+        if (lessonSnapshot.lessonDate) params.set("lessonDate", lessonSnapshot.lessonDate);
+        if (lessonSnapshot.startTime) params.set("startTime", lessonSnapshot.startTime);
+        if (lessonSnapshot.endTime) params.set("endTime", lessonSnapshot.endTime);
+        const lessonSnapshotId = getLessonSnapshotId(lessonSnapshot);
+        if (lessonSnapshotId) params.set("lessonSnapshotId", lessonSnapshotId);
+        params.set("source", "lesson_snapshot");
+    } else {
+        if (fallbackClassId) params.set("classId", fallbackClassId);
+        if (fallbackClassName) params.set("className", fallbackClassName);
+        if (fallbackScheduleText) params.set("scheduleText", fallbackScheduleText);
+        params.set("source", "local_fallback");
+    }
+
+    const query = params.toString();
+    return query ? `/Teacher/class?${query}` : "/Teacher/class";
+};
+
 const TeacherHomePage = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
@@ -171,22 +194,12 @@ const TeacherHomePage = () => {
     const lessonStatus = activeLessonSnapshot?.lessonStatus;
     const isNonScheduledLesson = lessonStatus && lessonStatus !== "scheduled";
     const openClassList = () => {
-        if (!activeLessonSnapshot) {
-            navigate("/Teacher/class");
-            return;
-        }
-
-        const params = new URLSearchParams();
-        if (activeLessonSnapshot.classId) params.set("classId", activeLessonSnapshot.classId);
-        if (activeLessonSnapshot.className) params.set("className", activeLessonSnapshot.className);
-        if (activeLessonSnapshot.lessonDate) params.set("lessonDate", activeLessonSnapshot.lessonDate);
-        if (activeLessonSnapshot.startTime) params.set("startTime", activeLessonSnapshot.startTime);
-        if (activeLessonSnapshot.endTime) params.set("endTime", activeLessonSnapshot.endTime);
-        const lessonSnapshotId = getLessonSnapshotId(activeLessonSnapshot);
-        if (lessonSnapshotId) params.set("lessonSnapshotId", lessonSnapshotId);
-        params.set("source", "lesson_snapshot");
-
-        navigate(`/Teacher/class?${params.toString()}`);
+        navigate(buildClassNavigationPath({
+            lessonSnapshot: activeLessonSnapshot,
+            fallbackClassId: classID,
+            fallbackClassName: courseName,
+            fallbackScheduleText: scheduleText,
+        }));
     };
 
     return (

@@ -40,6 +40,12 @@ const formatLessonContextTime = (lessonContext) => {
     return [lessonContext.lessonDate, start && end ? `${start}-${end}` : ""].filter(Boolean).join(" ");
 };
 
+const hasDisplayableLessonContext = (lessonContext) => (
+    lessonContext.source === "lesson_snapshot" ||
+    lessonContext.source === "local_fallback" ||
+    Boolean(lessonContext.className || lessonContext.lessonDate || lessonContext.scheduleText)
+);
+
 const TeacherClassDetails = () => {
     const navigate = useNavigate()
     const location = useLocation();
@@ -49,20 +55,6 @@ const TeacherClassDetails = () => {
     const { danceClassStudents, loading, error } = useSelector((state) => state.danceClass);
 
     const { currentUser } = useSelector((state) => state.user);
-    const getId = (value) => {
-        if (!value) return undefined;
-        if (typeof value === "object") return value._id;
-        return value;
-    };
-    const classID = getId(currentUser?.teachSclass);
-    const subjectID = getId(currentUser?.teachSubject);
-    const teacherClass = typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass : null;
-    const studentDanceClass = Array.isArray(danceClassStudents)
-        ? danceClassStudents.find((student) => typeof student?.danceClass === "object")?.danceClass
-        : null;
-    const courseClass = studentDanceClass || teacherClass;
-    const className = getClassName(courseClass);
-    const scheduleText = formatDanceClassSchedule(courseClass);
     const lessonContext = React.useMemo(() => {
         const params = new URLSearchParams(location.search);
         return {
@@ -71,12 +63,29 @@ const TeacherClassDetails = () => {
             lessonDate: params.get("lessonDate") || "",
             startTime: params.get("startTime") || "",
             endTime: params.get("endTime") || "",
+            scheduleText: params.get("scheduleText") || "",
             lessonSnapshotId: params.get("lessonSnapshotId") || "",
             source: params.get("source") || "",
         };
     }, [location.search]);
-    const hasLessonContext = lessonContext.source === "lesson_snapshot";
+    const getId = (value) => {
+        if (!value) return undefined;
+        if (typeof value === "object") return value._id;
+        return value;
+    };
+    const localTeacherClassId = getId(currentUser?.teachSclass);
+    const classID = localTeacherClassId || (lessonContext.source === "local_fallback" ? lessonContext.classId : undefined);
+    const subjectID = getId(currentUser?.teachSubject);
+    const teacherClass = typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass : null;
+    const studentDanceClass = Array.isArray(danceClassStudents)
+        ? danceClassStudents.find((student) => typeof student?.danceClass === "object")?.danceClass
+        : null;
+    const courseClass = studentDanceClass || teacherClass;
+    const className = getClassName(courseClass);
+    const scheduleText = formatDanceClassSchedule(courseClass);
+    const hasLessonContext = hasDisplayableLessonContext(lessonContext);
     const lessonContextTime = formatLessonContextTime(lessonContext);
+    const lessonContextSchedule = lessonContextTime || lessonContext.scheduleText;
 
     useEffect(() => {
         if (!classID) return;
@@ -257,71 +266,69 @@ const TeacherClassDetails = () => {
 
     return (
         <Box sx={{ width: '100%', maxWidth: '100%', p: { xs: 1, sm: 3 } }}>
-            {loading ? (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 3 }}>
-                    <CircularProgress size={22} />
-                    <Typography variant="body2">Loading class students...</Typography>
-                </Box>
-            ) : (
-                <Stack spacing={2}>
-                    <Typography variant="h4" align="center" gutterBottom sx={{ fontSize: { xs: '1.5rem', sm: '2.125rem' } }}>
-                        Class Details
+            <Stack spacing={2}>
+                <Typography variant="h4" align="center" gutterBottom sx={{ fontSize: { xs: '1.5rem', sm: '2.125rem' } }}>
+                    Class Details
+                </Typography>
+                {!classID && (
+                    <Alert severity="warning">
+                        当前老师账号没有分配班级，请先补齐老师班级信息。
+                    </Alert>
+                )}
+                {error && (
+                    <Alert severity="warning">
+                        班级学生暂时加载失败：{String(error)}。当前课程信息已保留，可返回首页后重试。
+                    </Alert>
+                )}
+                {!subjectID && (
+                    <Alert severity="warning">
+                        当前老师账号没有配置科目，暂时不能使用 Take Attendance / Provide Marks。
+                    </Alert>
+                )}
+                <Paper sx={{ p: { xs: 1.5, sm: 2 }, borderLeft: "4px solid #2e7d32" }}>
+                    <Typography variant="h5" gutterBottom sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' } }}>
+                        {lessonContext.className || className}
                     </Typography>
-                    {!classID && (
-                        <Alert severity="warning">
-                            当前老师账号没有分配班级，请先补齐老师班级信息。
-                        </Alert>
-                    )}
-                    {error && (
-                        <Alert severity="error">
-                            班级数据加载失败：{String(error)}
-                        </Alert>
-                    )}
-                    {!subjectID && (
-                        <Alert severity="warning">
-                            当前老师账号没有配置科目，暂时不能使用 Take Attendance / Provide Marks。
-                        </Alert>
-                    )}
-                    <Paper sx={{ p: { xs: 1.5, sm: 2 }, borderLeft: "4px solid #2e7d32" }}>
-                        <Typography variant="h5" gutterBottom sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' } }}>
-                            {className}
-                        </Typography>
-                        <Typography variant="body2" color="text.secondary">
-                            {scheduleText} · 学生列表 · 课后评价 · 家长报告
-                        </Typography>
-                    </Paper>
-                    {hasLessonContext && (
-                        <Alert severity="info">
-                            当前课程：{lessonContext.className || className}
-                            {lessonContextTime ? ` / ${lessonContextTime}` : ""}
-                            {lessonContext.lessonSnapshotId ? ` / 快照：${lessonContext.lessonSnapshotId}` : ""}
-                        </Alert>
-                    )}
-                    <Paper sx={{ width: '100%', overflowX: { xs: 'visible', sm: 'auto' }, p: { xs: 1.5, sm: 2 } }}>
-                        <Typography variant="h5" gutterBottom sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' } }}>
-                            Students List:
-                        </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                        {lessonContextSchedule || scheduleText} · 学生列表 · 课后评价 · 家长报告
+                    </Typography>
+                </Paper>
+                {hasLessonContext && (
+                    <Alert severity="info">
+                        当前课程：{lessonContext.className || className}
+                        {lessonContextSchedule ? ` / ${lessonContextSchedule}` : ""}
+                        {lessonContext.lessonSnapshotId ? ` / 快照：${lessonContext.lessonSnapshotId}` : ""}
+                    </Alert>
+                )}
+                <Paper sx={{ width: '100%', overflowX: { xs: 'visible', sm: 'auto' }, p: { xs: 1.5, sm: 2 } }}>
+                    <Typography variant="h5" gutterBottom sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' } }}>
+                        Students List:
+                    </Typography>
 
-                        {Array.isArray(danceClassStudents) && danceClassStudents.length > 0 ? (
-                            isMobile ? (
-                                <Stack spacing={1.25}>
-                                    {studentRows.map((row) => (
-                                        <MobileStudentCard key={row.id} row={row} />
-                                    ))}
-                                </Stack>
-                            ) : (
-                                <Box sx={{ minWidth: { sm: 'auto' } }}>
-                                    <TableTemplate buttonHaver={StudentsButtonHaver} columns={studentColumns} rows={studentRows} />
-                                </Box>
-                            )
+                    {loading ? (
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 3 }}>
+                            <CircularProgress size={22} />
+                            <Typography variant="body2">Loading class students...</Typography>
+                        </Box>
+                    ) : Array.isArray(danceClassStudents) && danceClassStudents.length > 0 ? (
+                        isMobile ? (
+                            <Stack spacing={1.25}>
+                                {studentRows.map((row) => (
+                                    <MobileStudentCard key={row.id} row={row} />
+                                ))}
+                            </Stack>
                         ) : (
-                            <Box sx={{ display: 'flex', justifyContent: { xs: 'flex-start', sm: 'flex-end' }, marginTop: '16px' }}>
-                                No Students Found
+                            <Box sx={{ minWidth: { sm: 'auto' } }}>
+                                <TableTemplate buttonHaver={StudentsButtonHaver} columns={studentColumns} rows={studentRows} />
                             </Box>
-                        )}
-                    </Paper>
-                </Stack>
-            )}
+                        )
+                    ) : (
+                        <Box sx={{ display: 'flex', justifyContent: { xs: 'flex-start', sm: 'flex-end' }, marginTop: '16px' }}>
+                            {error ? "学生列表暂未加载成功，请检查网络后刷新。" : "No Students Found"}
+                        </Box>
+                    )}
+                </Paper>
+            </Stack>
         </Box>
     );
 };
