@@ -76,6 +76,49 @@ const getDanceClassStudents = async (req, res) => {
     }
 };
 
+const createDanceClassStudent = async (req, res) => {
+    try {
+        if (!req.params.id) {
+            return res.status(400).send({ message: '缺少班级ID' });
+        }
+
+        const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+        if (!name) {
+            return res.status(400).send({ message: '请填写学生姓名' });
+        }
+
+        const adminId = req.user?._id || req.user?.id || req.body.adminID;
+        const query = adminId
+            ? { _id: req.params.id, school: adminId }
+            : { _id: req.params.id };
+
+        const danceClass = await DanceClass.findOne(query);
+        if (!danceClass) {
+            return res.status(404).send({ message: '未找到该班级' });
+        }
+
+        const student = new Student({
+            name,
+            danceClass: danceClass._id,
+            school: danceClass.school,
+            gender: typeof req.body.gender === 'string' ? req.body.gender.trim() : '',
+            age: typeof req.body.age === 'string' ? req.body.age.trim() : '',
+            grade: typeof req.body.grade === 'string' ? req.body.grade.trim() : '',
+            guardianName: typeof req.body.guardianName === 'string' ? req.body.guardianName.trim() : '',
+            status: req.body.status === 'paused' ? 'paused' : 'active',
+        });
+
+        let result = await student.save();
+        result = await result.populate("danceClass", "danceClassName danceStyle level scheduleDays startTime endTime");
+        const safeStudent = result.toObject();
+        delete safeStudent.password;
+
+        return res.status(201).send(safeStudent);
+    } catch (err) {
+        return res.status(500).json(err);
+    }
+};
+
 const updateDanceClassSchedule = async (req, res) => {
     try {
         if (!req.params.id) {
@@ -125,6 +168,7 @@ module.exports = {
     danceClassList,
     getDanceClassDetail,
     getDanceClassStudents,
+    createDanceClassStudent,
     updateDanceClassSchedule,
     deleteDanceClass,
 };

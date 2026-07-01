@@ -7,20 +7,47 @@ const studentSchema = new mongoose.Schema({
     },
     rollNum: {
         type: Number,
-        required: true
+        required: function () {
+            return !this.danceClass;
+        }
     },
     password: {
         type: String,
-        required: true
+        required: function () {
+            return !this.danceClass;
+        }
     },
     sclassName: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'sclass',
-        required: true,
+        required: function () {
+            return !this.danceClass;
+        },
     },
     danceClass: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'danceClass'
+    },
+    gender: {
+        type: String,
+        default: '',
+    },
+    age: {
+        type: String,
+        default: '',
+    },
+    grade: {
+        type: String,
+        default: '',
+    },
+    guardianName: {
+        type: String,
+        default: '',
+    },
+    status: {
+        type: String,
+        enum: ['active', 'paused'],
+        default: 'active',
     },
     school: {
         type: mongoose.Schema.Types.ObjectId,

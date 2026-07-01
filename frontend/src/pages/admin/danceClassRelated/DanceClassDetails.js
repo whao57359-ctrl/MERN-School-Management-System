@@ -1,9 +1,9 @@
-import { useEffect } from "react";
-import { Alert, Box, Button, CircularProgress, Paper, Stack, Typography } from "@mui/material";
+import { useEffect, useState } from "react";
+import { Alert, Box, Button, CircularProgress, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import styled from "styled-components";
-import { getDanceClassDetails } from "../../../redux/danceClassRelated/danceClassHandle";
+import { createDanceClassStudent, getDanceClassDetails, getDanceClassStudents } from "../../../redux/danceClassRelated/danceClassHandle";
 
 const formatDanceClassSchedule = (danceClass) => {
     const days = Array.isArray(danceClass?.scheduleDays)
@@ -40,17 +40,64 @@ const DanceClassDetails = () => {
     const { id } = useParams();
     const navigate = useNavigate();
     const dispatch = useDispatch();
-    const { danceClassDetails, loading, error } = useSelector((state) => state.danceClass);
+    const { danceClassDetails, danceClassStudents, loading, error } = useSelector((state) => state.danceClass);
+    const [studentDraft, setStudentDraft] = useState({
+        name: "",
+        gender: "",
+        age: "",
+        grade: "",
+        guardianName: "",
+        status: "active",
+    });
+    const [studentMessage, setStudentMessage] = useState("");
+    const [studentError, setStudentError] = useState("");
 
     useEffect(() => {
         if (id) {
             dispatch(getDanceClassDetails(id));
+            dispatch(getDanceClassStudents(id));
         }
     }, [dispatch, id]);
+
+    const updateStudentDraft = (field, value) => {
+        setStudentDraft((prev) => ({ ...prev, [field]: value }));
+    };
+
+    const resetStudentDraft = () => {
+        setStudentDraft({
+            name: "",
+            gender: "",
+            age: "",
+            grade: "",
+            guardianName: "",
+            status: "active",
+        });
+    };
+
+    const submitStudent = async (event) => {
+        event.preventDefault();
+        setStudentMessage("");
+        setStudentError("");
+
+        if (!studentDraft.name.trim()) {
+            setStudentError("请填写学生姓名");
+            return;
+        }
+
+        try {
+            await dispatch(createDanceClassStudent(id, studentDraft));
+            resetStudentDraft();
+            setStudentMessage("学生已添加到当前舞蹈班级");
+            dispatch(getDanceClassStudents(id));
+        } catch (err) {
+            setStudentError(err.message || "学生添加失败");
+        }
+    };
 
     const details = Array.isArray(danceClassDetails) ? null : danceClassDetails;
     const notFoundMessage = details?.message;
     const schoolName = typeof details?.school === "object" ? details.school.schoolName : "";
+    const students = Array.isArray(danceClassStudents) ? danceClassStudents : [];
 
     return (
         <StyledContainer>
@@ -91,6 +138,92 @@ const DanceClassDetails = () => {
                 ) : (
                     <Alert severity="info">暂无班级详情</Alert>
                 )}
+
+                {details && !notFoundMessage && (
+                    <StyledPaper>
+                        <Stack spacing={2}>
+                            <Box>
+                                <Typography variant="h5">学生名单</Typography>
+                                <Typography variant="body2" color="text.secondary">
+                                    给当前舞蹈班级添加学生，老师端班级详情会读取同一份名单。
+                                </Typography>
+                            </Box>
+
+                            {students.length > 0 ? (
+                                <Stack spacing={1}>
+                                    {students.map((student) => (
+                                        <StudentRow key={student._id}>
+                                            <Box>
+                                                <Typography variant="subtitle1">{student.name || "未命名学生"}</Typography>
+                                                <Typography variant="body2" color="text.secondary">
+                                                    {[student.gender, student.age || student.grade, student.guardianName, student.status === "paused" ? "暂停" : "active"].filter(Boolean).join(" · ")}
+                                                </Typography>
+                                            </Box>
+                                        </StudentRow>
+                                    ))}
+                                </Stack>
+                            ) : (
+                                <Alert severity="info">当前班级暂无学生，请先添加一个学生。</Alert>
+                            )}
+
+                            <Box component="form" onSubmit={submitStudent}>
+                                <Stack spacing={1.5}>
+                                    <Typography variant="subtitle1">添加学生</Typography>
+                                    {studentMessage && <Alert severity="success">{studentMessage}</Alert>}
+                                    {studentError && <Alert severity="error">{studentError}</Alert>}
+                                    <TextField
+                                        label="学生姓名"
+                                        value={studentDraft.name}
+                                        onChange={(event) => updateStudentDraft("name", event.target.value)}
+                                        required
+                                        fullWidth
+                                    />
+                                    <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                                        <TextField
+                                            label="性别（可选）"
+                                            value={studentDraft.gender}
+                                            onChange={(event) => updateStudentDraft("gender", event.target.value)}
+                                            fullWidth
+                                        />
+                                        <TextField
+                                            label="年龄（可选）"
+                                            value={studentDraft.age}
+                                            onChange={(event) => updateStudentDraft("age", event.target.value)}
+                                            fullWidth
+                                        />
+                                        <TextField
+                                            label="年级（可选）"
+                                            value={studentDraft.grade}
+                                            onChange={(event) => updateStudentDraft("grade", event.target.value)}
+                                            fullWidth
+                                        />
+                                    </Stack>
+                                    <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                                        <TextField
+                                            label="家长称呼（可选）"
+                                            value={studentDraft.guardianName}
+                                            onChange={(event) => updateStudentDraft("guardianName", event.target.value)}
+                                            fullWidth
+                                        />
+                                        <TextField
+                                            label="学习状态"
+                                            select
+                                            value={studentDraft.status}
+                                            onChange={(event) => updateStudentDraft("status", event.target.value)}
+                                            fullWidth
+                                        >
+                                            <MenuItem value="active">active</MenuItem>
+                                            <MenuItem value="paused">paused</MenuItem>
+                                        </TextField>
+                                    </Stack>
+                                    <Button variant="contained" type="submit" disabled={loading}>
+                                        {loading ? "保存中..." : "保存学生"}
+                                    </Button>
+                                </Stack>
+                            </Box>
+                        </Stack>
+                    </StyledPaper>
+                )}
             </Stack>
         </StyledContainer>
     );
@@ -104,4 +237,9 @@ const DetailGrid = styled(Box)`
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 1rem;
+`;
+const StudentRow = styled(Box)`
+  padding: 0.75rem;
+  border: 1px solid #ddd;
+  border-radius: 4px;
 `;
