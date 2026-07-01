@@ -83,6 +83,31 @@ addIncludesCheck(
   "backend/routes/route.js",
   'router.get("/Teacher/LessonSnapshots", getTeacherLessonSnapshots)'
 );
+addIncludesCheck(
+  "backend health check route",
+  "backend/index.js",
+  "app.get('/health'"
+);
+addIncludesCheck(
+  "backend uses CORS allowlist",
+  "backend/index.js",
+  "app.use(cors(corsOptions))"
+);
+addIncludesCheck(
+  "backend staging requires CORS origin",
+  "backend/index.js",
+  "CORS_ORIGIN is required when NODE_ENV is staging or production"
+);
+addIncludesCheck(
+  "backend env example uses port 5001",
+  "backend/.env.example",
+  "PORT=5001"
+);
+addIncludesCheck(
+  "backend env example documents staging CORS",
+  "backend/.env.example",
+  "# CORS_ORIGIN=https://<h5-staging-domain>"
+);
 
 addIncludesCheck(
   "admin dance classes route",
