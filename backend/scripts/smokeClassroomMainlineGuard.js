@@ -1,0 +1,151 @@
+const fs = require("fs");
+const path = require("path");
+
+const repoRoot = path.resolve(__dirname, "..", "..");
+
+const read = (relativePath) => {
+  const absolutePath = path.join(repoRoot, relativePath);
+  return fs.readFileSync(absolutePath, "utf8");
+};
+
+const checks = [];
+
+const addIncludesCheck = (label, relativePath, expected) => {
+  checks.push(() => {
+    const content = read(relativePath);
+    return {
+      label,
+      pass: content.includes(expected),
+      detail: `${relativePath} includes ${JSON.stringify(expected)}`,
+    };
+  });
+};
+
+const addRegexCheck = (label, relativePath, pattern) => {
+  checks.push(() => {
+    const content = read(relativePath);
+    return {
+      label,
+      pass: pattern.test(content),
+      detail: `${relativePath} matches ${pattern}`,
+    };
+  });
+};
+
+addIncludesCheck(
+  "backend dance class list route",
+  "backend/routes/route.js",
+  "router.get('/DanceClassList/:id', danceClassList)"
+);
+addIncludesCheck(
+  "backend dance class detail route",
+  "backend/routes/route.js",
+  "router.get('/DanceClass/:id', getDanceClassDetail)"
+);
+addIncludesCheck(
+  "backend dance class students route",
+  "backend/routes/route.js",
+  "router.get('/DanceClass/Students/:id', getDanceClassStudents)"
+);
+addIncludesCheck(
+  "backend lesson snapshot route",
+  "backend/routes/route.js",
+  'router.get("/Teacher/LessonSnapshots", getTeacherLessonSnapshots)'
+);
+
+addIncludesCheck(
+  "admin dance classes route",
+  "frontend/src/pages/admin/AdminDashboard.js",
+  '<Route path="/Admin/danceclasses" element={<ShowDanceClasses />} />'
+);
+addIncludesCheck(
+  "admin dance class detail route",
+  "frontend/src/pages/admin/AdminDashboard.js",
+  '<Route path="/Admin/danceclasses/class/:id" element={<DanceClassDetails />} />'
+);
+addIncludesCheck(
+  "admin legacy classes route remains available",
+  "frontend/src/pages/admin/AdminDashboard.js",
+  '<Route path="/Admin/classes" element={<ShowClasses />} />'
+);
+addIncludesCheck(
+  "teacher class route",
+  "frontend/src/pages/teacher/TeacherDashboard.js",
+  '<Route path="/Teacher/class" element={<TeacherClassDetails />} />'
+);
+addIncludesCheck(
+  "teacher training record route",
+  "frontend/src/pages/teacher/TeacherDashboard.js",
+  '<Route path="/Teacher/training-record" element={<TrainingRecord />} />'
+);
+
+addIncludesCheck(
+  "admin sidebar keeps dance classes entry",
+  "frontend/src/pages/admin/SideBar.js",
+  'to="/Admin/danceclasses"'
+);
+addIncludesCheck(
+  "admin sidebar keeps legacy classes entry",
+  "frontend/src/pages/admin/SideBar.js",
+  'to="/Admin/classes"'
+);
+
+addIncludesCheck(
+  "teacher homepage loads dance class students",
+  "frontend/src/pages/teacher/TeacherHomePage.js",
+  "getDanceClassStudents(classID)"
+);
+addIncludesCheck(
+  "teacher homepage keeps LessonSnapshot fallback copy",
+  "frontend/src/pages/teacher/TeacherHomePage.js",
+  "课程快照暂不可用，已显示本地班级入口"
+);
+addIncludesCheck(
+  "teacher class details loads dance class students",
+  "frontend/src/pages/teacher/TeacherClassDetails.js",
+  "getDanceClassStudents(classID)"
+);
+addIncludesCheck(
+  "training record loads dance class students",
+  "frontend/src/pages/teacher/TrainingRecord.js",
+  "getDanceClassStudents(classID)"
+);
+addRegexCheck(
+  "training record preserves selected student query support",
+  "frontend/src/pages/teacher/TrainingRecord.js",
+  /selectedStudentId|studentId/
+);
+
+const run = () => {
+  const results = checks.map((check) => {
+    try {
+      return check();
+    } catch (error) {
+      return {
+        label: "check failed before assertion",
+        pass: false,
+        detail: error.message,
+      };
+    }
+  });
+
+  const failed = results.filter((result) => !result.pass);
+
+  console.log("Classroom mainline static smoke");
+  results.forEach((result) => {
+    console.log(`${result.pass ? "PASS" : "FAIL"} ${result.label}`);
+    if (!result.pass) {
+      console.log(`  ${result.detail}`);
+    }
+  });
+
+  if (failed.length > 0) {
+    console.error(`Classroom mainline static smoke failed: ${failed.length} check(s) failed.`);
+    process.exitCode = 1;
+    return;
+  }
+
+  console.log(`Classroom mainline static smoke passed: ${results.length} checks.`);
+};
+
+run();

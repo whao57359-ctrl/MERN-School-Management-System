@@ -7,7 +7,8 @@
     "start": "nodemon index.js",
     "build": "npm i",
     "test": "echo \"Error: no test specified\" && exit 1",
-    "seed": "node scripts/seed.js"
+    "seed": "node scripts/seed.js",
+    "smoke:classroom-mainline": "node scripts/smokeClassroomMainlineGuard.js"
   },
   "author": "",
   "license": "ISC",
