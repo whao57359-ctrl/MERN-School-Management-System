@@ -6,6 +6,14 @@ This file provides Codex with project-level operating instructions.
 
 The user is a non-programmer building a multi-agent workflow for a dance education / school management system.
 
+This project is a children's Latin dance after-class growth feedback system. Keep the product focus on:
+
+```text
+Admin dance classes -> dance class detail -> fixed class schedule -> teacher home -> TeacherClassDetails -> TrainingRecord -> after-class feedback -> WeChat copy -> growth image/report -> five-dimension trend
+```
+
+Do not expand this project into a general-purpose school management system unless explicitly requested.
+
 The user prefers:
 
 - explicit step-by-step execution
@@ -14,6 +22,34 @@ The user prefers:
 - no hidden destructive actions
 - no automatic push unless requested
 - no fabricated test results
+
+## Main Entry Rules
+
+The main admin entry is:
+
+```text
+Admin /Admin/danceclasses
+```
+
+Do not treat legacy `/Admin/classes` as the product mainline unless explicitly requested.
+
+The teacher mainline is:
+
+```text
+Teacher home -> today's/this week's course -> dance class -> student list -> TrainingRecord
+```
+
+## Scope Control
+
+For each task, stay inside the named phase/task scope.
+
+Do not enter the Latin dance knowledge-base project. That project belongs to kimiwork.
+
+Do not modify unrelated modules, routes, schemas, package files, or build configuration unless the task explicitly requires it.
+
+Do not perform opportunistic cleanup.
+
+Do not refactor working code just because it looks imperfect.
 
 ## Memory Files
 
@@ -52,6 +88,57 @@ Required routing markers:
 - New chat handoff when context is too long: `【上下文过长，生成新对话接力｜NEXT=NEW_CHAT_HANDOFF】`
 
 Codex final responses for project tasks must include a final handoff marker with project, stage, branch, start commit, final commit, modified files, code/frontend/backend/API/schema/build/commit/tag/push status, final git status, next receiver, and receiver action. The final routing line must match the actual next receiver.
+
+## Communication Rules
+
+Do not send optional commentary.
+
+Do not narrate routine scanning, reading, or editing.
+
+Only report when:
+
+- the requested scope is unsafe or ambiguous
+- files outside the expected scope would need to change
+- a verification command fails
+- the task is complete
+- acceptance, tag, or push status must be summarized
+
+## Verification Rules
+
+Run only the smallest relevant verification for the current task.
+
+For docs-only tasks:
+
+- do not run build unless explicitly requested
+- verify markdown/file status where relevant
+
+For frontend or backend code changes:
+
+- run the most relevant lint, test, smoke script, or build command that matches the touched area
+- if a command cannot run because of environment limitations, report the exact limitation
+
+Never claim mobile acceptance. Mobile acceptance requires the user's real phone test or explicit user confirmation.
+
+## Acceptance and Git
+
+Do not create accepted tags unless the user explicitly says the task passed review or acceptance.
+
+Do not push unless explicitly requested.
+
+Do not amend commits unless explicitly requested.
+
+Do not reset or revert unless explicitly requested.
+
+After completing work, report:
+
+- branch
+- starting HEAD
+- final HEAD
+- changed files
+- commands run
+- verification result
+- git status
+- whether commit/tag/push was performed
 
 ## Available Codex Skills
 
