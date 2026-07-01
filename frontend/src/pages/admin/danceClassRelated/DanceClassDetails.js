@@ -3,12 +3,23 @@ import { Alert, Box, Button, CircularProgress, MenuItem, Paper, Stack, TextField
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import styled from "styled-components";
-import { createDanceClassStudent, getDanceClassDetails, getDanceClassStudents, updateDanceClassBasicInfo } from "../../../redux/danceClassRelated/danceClassHandle";
+import { createDanceClassStudent, getDanceClassDetails, getDanceClassStudents, updateDanceClassBasicInfo, updateDanceClassSchedule } from "../../../redux/danceClassRelated/danceClassHandle";
 
 const DANCE_STYLES = ['拉丁舞', '芭蕾', '街舞', '中国舞', '爵士舞', '其他'];
 const LEVELS = ['初级', '中级', '高级'];
+const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
 const formatDanceClassSchedule = (danceClass) => {
+    const weeklySlots = Array.isArray(danceClass?.weeklyScheduleSlots)
+        ? danceClass.weeklyScheduleSlots.filter((slot) => slot?.dayOfWeek && slot?.startTime && slot?.endTime)
+        : [];
+
+    if (weeklySlots.length > 0) {
+        return weeklySlots
+            .map((slot) => `每${slot.dayOfWeek} ${slot.startTime.slice(0, 5)}-${slot.endTime.slice(0, 5)}`)
+            .join("；");
+    }
+
     const days = Array.isArray(danceClass?.scheduleDays)
         ? danceClass.scheduleDays.filter(Boolean)
         : [];
@@ -19,6 +30,34 @@ const formatDanceClassSchedule = (danceClass) => {
         return `每${days.join("、")} ${start}-${end}`;
     }
     return "固定上课时间待设置";
+};
+
+const getScheduleDraftFromClass = (danceClass) => {
+    const weeklySlots = Array.isArray(danceClass?.weeklyScheduleSlots)
+        ? danceClass.weeklyScheduleSlots
+            .filter((slot) => slot?.dayOfWeek && slot?.startTime && slot?.endTime)
+            .map((slot) => ({
+                dayOfWeek: slot.dayOfWeek,
+                startTime: slot.startTime,
+                endTime: slot.endTime,
+            }))
+        : [];
+
+    if (weeklySlots.length > 0) {
+        return weeklySlots;
+    }
+
+    const days = Array.isArray(danceClass?.scheduleDays)
+        ? danceClass.scheduleDays.filter(Boolean)
+        : [];
+    const startTime = typeof danceClass?.startTime === "string" ? danceClass.startTime : "";
+    const endTime = typeof danceClass?.endTime === "string" ? danceClass.endTime : "";
+
+    if (days.length > 0 && startTime && endTime) {
+        return days.map((dayOfWeek) => ({ dayOfWeek, startTime, endTime }));
+    }
+
+    return [{ dayOfWeek: "", startTime: "", endTime: "" }];
 };
 
 const formatDateTime = (value) => {
@@ -51,6 +90,9 @@ const DanceClassDetails = () => {
     });
     const [classMessage, setClassMessage] = useState("");
     const [classError, setClassError] = useState("");
+    const [scheduleDraft, setScheduleDraft] = useState([{ dayOfWeek: "", startTime: "", endTime: "" }]);
+    const [scheduleMessage, setScheduleMessage] = useState("");
+    const [scheduleError, setScheduleError] = useState("");
     const [studentDraft, setStudentDraft] = useState({
         name: "",
         gender: "",
@@ -77,11 +119,30 @@ const DanceClassDetails = () => {
                 danceStyle: details.danceStyle || "",
                 level: details.level || "",
             });
+            setScheduleDraft(getScheduleDraftFromClass(details));
         }
     }, [danceClassDetails]);
 
     const updateClassDraft = (field, value) => {
         setClassDraft((prev) => ({ ...prev, [field]: value }));
+    };
+
+    const updateScheduleDraft = (index, field, value) => {
+        setScheduleDraft((prev) => prev.map((slot, slotIndex) => (
+            slotIndex === index ? { ...slot, [field]: value } : slot
+        )));
+    };
+
+    const addScheduleSlot = () => {
+        setScheduleDraft((prev) => [...prev, { dayOfWeek: "", startTime: "", endTime: "" }]);
+    };
+
+    const removeScheduleSlot = (index) => {
+        setScheduleDraft((prev) => (
+            prev.length > 1
+                ? prev.filter((_, slotIndex) => slotIndex !== index)
+                : [{ dayOfWeek: "", startTime: "", endTime: "" }]
+        ));
     };
 
     const submitClassBasicInfo = async (event) => {
@@ -99,6 +160,32 @@ const DanceClassDetails = () => {
             setClassMessage("班级基础信息已保存");
         } catch (err) {
             setClassError(err.message || "班级基础信息保存失败");
+        }
+    };
+
+    const submitSchedule = async (event) => {
+        event.preventDefault();
+        setScheduleMessage("");
+        setScheduleError("");
+
+        const weeklyScheduleSlots = scheduleDraft.map((slot) => ({
+            dayOfWeek: slot.dayOfWeek,
+            startTime: slot.startTime,
+            endTime: slot.endTime,
+        }));
+        const hasIncompleteSlot = weeklyScheduleSlots.some((slot) => !slot.dayOfWeek || !slot.startTime || !slot.endTime);
+
+        if (weeklyScheduleSlots.length === 0 || hasIncompleteSlot) {
+            setScheduleError("请填写每个上课时段的星期、开始时间和结束时间");
+            return;
+        }
+
+        try {
+            await dispatch(updateDanceClassSchedule(id, { weeklyScheduleSlots }));
+            dispatch(getDanceClassDetails(id));
+            setScheduleMessage("固定上课时间已保存");
+        } catch (err) {
+            setScheduleError(err.message || "固定上课时间保存失败");
         }
     };
 
@@ -180,6 +267,77 @@ const DanceClassDetails = () => {
                     </StyledPaper>
                 ) : (
                     <Alert severity="info">暂无班级详情</Alert>
+                )}
+
+                {details && !notFoundMessage && (
+                    <StyledPaper>
+                        <Box component="form" onSubmit={submitSchedule}>
+                            <Stack spacing={1.5}>
+                                <Box>
+                                    <Typography variant="h5">固定上课时间</Typography>
+                                    <Typography variant="body2" color="text.secondary">
+                                        设置当前班级每周固定上课时段。
+                                    </Typography>
+                                </Box>
+                                {scheduleMessage && <Alert severity="success">{scheduleMessage}</Alert>}
+                                {scheduleError && <Alert severity="error">{scheduleError}</Alert>}
+                                <Stack spacing={1.5}>
+                                    {scheduleDraft.map((slot, index) => (
+                                        <Stack key={`schedule-slot-${index}`} direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                                            <TextField
+                                                label="星期"
+                                                select
+                                                value={slot.dayOfWeek}
+                                                onChange={(event) => updateScheduleDraft(index, "dayOfWeek", event.target.value)}
+                                                required
+                                                fullWidth
+                                            >
+                                                {WEEKDAYS.map((day) => (
+                                                    <MenuItem key={day} value={day}>{day}</MenuItem>
+                                                ))}
+                                            </TextField>
+                                            <TextField
+                                                label="开始时间"
+                                                type="time"
+                                                value={slot.startTime}
+                                                onChange={(event) => updateScheduleDraft(index, "startTime", event.target.value)}
+                                                InputLabelProps={{ shrink: true }}
+                                                inputProps={{ step: 300 }}
+                                                required
+                                                fullWidth
+                                            />
+                                            <TextField
+                                                label="结束时间"
+                                                type="time"
+                                                value={slot.endTime}
+                                                onChange={(event) => updateScheduleDraft(index, "endTime", event.target.value)}
+                                                InputLabelProps={{ shrink: true }}
+                                                inputProps={{ step: 300 }}
+                                                required
+                                                fullWidth
+                                            />
+                                            <Button
+                                                variant="outlined"
+                                                color="error"
+                                                onClick={() => removeScheduleSlot(index)}
+                                                sx={{ minWidth: { sm: 88 } }}
+                                            >
+                                                移除
+                                            </Button>
+                                        </Stack>
+                                    ))}
+                                </Stack>
+                                <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+                                    <Button variant="outlined" type="button" onClick={addScheduleSlot}>
+                                        添加时段
+                                    </Button>
+                                    <Button variant="contained" type="submit" disabled={loading}>
+                                        {loading ? "保存中..." : "保存固定时间"}
+                                    </Button>
+                                </Stack>
+                            </Stack>
+                        </Box>
+                    </StyledPaper>
                 )}
 
                 {details && !notFoundMessage && (

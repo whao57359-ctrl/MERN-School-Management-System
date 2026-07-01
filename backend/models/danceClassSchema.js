@@ -19,6 +19,20 @@ const danceClassSchema = new mongoose.Schema({
         type: String,
         enum: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
     }],
+    weeklyScheduleSlots: [{
+        dayOfWeek: {
+            type: String,
+            enum: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+        },
+        startTime: {
+            type: String,
+            default: '',
+        },
+        endTime: {
+            type: String,
+            default: '',
+        },
+    }],
     startTime: {
         type: String,
         default: '',

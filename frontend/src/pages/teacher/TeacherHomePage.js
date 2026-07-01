@@ -24,6 +24,16 @@ const getClassName = (danceClass) => (
 );
 
 const formatDanceClassSchedule = (danceClass) => {
+    const weeklySlots = Array.isArray(danceClass?.weeklyScheduleSlots)
+        ? danceClass.weeklyScheduleSlots.filter((slot) => slot?.dayOfWeek && slot?.startTime && slot?.endTime)
+        : [];
+
+    if (weeklySlots.length > 0) {
+        return weeklySlots
+            .map((slot) => `每${slot.dayOfWeek} ${slot.startTime.slice(0, 5)}-${slot.endTime.slice(0, 5)}`)
+            .join("；");
+    }
+
     const days = Array.isArray(danceClass?.scheduleDays)
         ? danceClass.scheduleDays.filter(Boolean)
         : [];

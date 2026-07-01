@@ -8,6 +8,17 @@ const normalizeScheduleDays = (days) => {
     return days.filter((day) => validScheduleDays.includes(day));
 };
 
+const normalizeWeeklyScheduleSlots = (slots) => {
+    if (!Array.isArray(slots)) return [];
+    return slots
+        .map((slot) => ({
+            dayOfWeek: validScheduleDays.includes(slot?.dayOfWeek) ? slot.dayOfWeek : '',
+            startTime: typeof slot?.startTime === 'string' ? slot.startTime : '',
+            endTime: typeof slot?.endTime === 'string' ? slot.endTime : '',
+        }))
+        .filter((slot) => slot.dayOfWeek && slot.startTime && slot.endTime);
+};
+
 const danceClassCreate = async (req, res) => {
     try {
         const danceClass = new DanceClass({
@@ -64,7 +75,7 @@ const getDanceClassDetail = async (req, res) => {
 const getDanceClassStudents = async (req, res) => {
     try {
         let students = await Student.find({ danceClass: req.params.id })
-            .populate("danceClass", "danceClassName danceStyle level scheduleDays startTime endTime");
+            .populate("danceClass", "danceClassName danceStyle level scheduleDays weeklyScheduleSlots startTime endTime");
         if (students.length > 0) {
             const modified = students.map((s) => ({ ...s._doc, password: undefined }));
             res.send(modified);
@@ -156,7 +167,7 @@ const createDanceClassStudent = async (req, res) => {
         });
 
         let result = await student.save();
-        result = await result.populate("danceClass", "danceClassName danceStyle level scheduleDays startTime endTime");
+        result = await result.populate("danceClass", "danceClassName danceStyle level scheduleDays weeklyScheduleSlots startTime endTime");
         const safeStudent = result.toObject();
         delete safeStudent.password;
 
@@ -172,11 +183,17 @@ const updateDanceClassSchedule = async (req, res) => {
             return res.status(400).send({ message: '缺少班级ID' });
         }
 
+        const hasWeeklyScheduleSlots = Array.isArray(req.body.weeklyScheduleSlots);
+        const weeklyScheduleSlots = normalizeWeeklyScheduleSlots(req.body.weeklyScheduleSlots);
         const scheduleDays = normalizeScheduleDays(req.body.scheduleDays);
         const startTime = typeof req.body.startTime === 'string' ? req.body.startTime : '';
         const endTime = typeof req.body.endTime === 'string' ? req.body.endTime : '';
 
-        if (scheduleDays.length === 0 || !startTime || !endTime) {
+        if (hasWeeklyScheduleSlots) {
+            if (weeklyScheduleSlots.length === 0) {
+                return res.status(400).send({ message: '请填写固定上课星期、开始时间和结束时间' });
+            }
+        } else if (scheduleDays.length === 0 || !startTime || !endTime) {
             return res.status(400).send({ message: '请填写固定上课星期、开始时间和结束时间' });
         }
 
@@ -187,7 +204,9 @@ const updateDanceClassSchedule = async (req, res) => {
 
         const updated = await DanceClass.findOneAndUpdate(
             query,
-            { scheduleDays, startTime, endTime },
+            hasWeeklyScheduleSlots
+                ? { weeklyScheduleSlots }
+                : { scheduleDays, startTime, endTime },
             { new: true, runValidators: true }
         );
 
