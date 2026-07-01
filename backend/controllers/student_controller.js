@@ -211,12 +211,10 @@ const updateDanceStudent = async (req, res) => {
 
 const deleteDanceStudent = async (req, res) => {
     try {
-        const adminId = req.user?._id || req.user?.id || req.query.adminID || req.body.adminID;
         const query = {
             _id: req.params.id,
             danceClass: { $exists: true, $ne: null },
         };
-        if (adminId) query.school = adminId;
 
         const result = await Student.findOneAndDelete(query);
         if (!result) {
