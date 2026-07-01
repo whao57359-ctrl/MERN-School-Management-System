@@ -252,58 +252,60 @@ const TeacherClassDetails = () => {
                 >
                     View
                 </BlueButton>
-                <React.Fragment>
-                    <ButtonGroup variant="contained" ref={anchorRef} aria-label="split button" fullWidth>
-                        <Button onClick={handleClick} disabled={!subjectID}>{options[selectedIndex]}</Button>
-                        <BlackButton
-                            size="small"
-                            aria-controls={open ? 'split-button-menu' : undefined}
-                            aria-expanded={open ? 'true' : undefined}
-                            aria-label="select merge strategy"
-                            aria-haspopup="menu"
-                            onClick={handleToggle}
-                        >
-                            {open ? <KeyboardArrowUp /> : <KeyboardArrowDown />}
-                        </BlackButton>
-                    </ButtonGroup>
-                    <Popper
-                        sx={{
-                            zIndex: 1,
-                        }}
-                        open={open}
-                        anchorEl={anchorRef.current}
-                        role={undefined}
-                        transition
-                        disablePortal
-                    >
-                        {({ TransitionProps, placement }) => (
-                            <Grow
-                                {...TransitionProps}
-                                style={{
-                                    transformOrigin:
-                                        placement === 'bottom' ? 'center top' : 'center bottom',
-                                }}
+                {subjectID ? (
+                    <React.Fragment>
+                        <ButtonGroup variant="contained" ref={anchorRef} aria-label="split button" fullWidth>
+                            <Button onClick={handleClick} disabled={!subjectID}>{options[selectedIndex]}</Button>
+                            <BlackButton
+                                size="small"
+                                aria-controls={open ? 'split-button-menu' : undefined}
+                                aria-expanded={open ? 'true' : undefined}
+                                aria-label="select merge strategy"
+                                aria-haspopup="menu"
+                                onClick={handleToggle}
                             >
-                                <Paper>
-                                    <ClickAwayListener onClickAway={handleClose}>
-                                        <MenuList id="split-button-menu" autoFocusItem>
-                                            {options.map((option, index) => (
-                                                <MenuItem
-                                                    key={option}
-                                                    disabled={index === 2}
-                                                    selected={index === selectedIndex}
-                                                    onClick={(event) => handleMenuItemClick(event, index)}
-                                                >
-                                                    {option}
-                                                </MenuItem>
-                                            ))}
-                                        </MenuList>
-                                    </ClickAwayListener>
-                                </Paper>
-                            </Grow>
-                        )}
-                    </Popper>
-                </React.Fragment>
+                                {open ? <KeyboardArrowUp /> : <KeyboardArrowDown />}
+                            </BlackButton>
+                        </ButtonGroup>
+                        <Popper
+                            sx={{
+                                zIndex: 1,
+                            }}
+                            open={open}
+                            anchorEl={anchorRef.current}
+                            role={undefined}
+                            transition
+                            disablePortal
+                        >
+                            {({ TransitionProps, placement }) => (
+                                <Grow
+                                    {...TransitionProps}
+                                    style={{
+                                        transformOrigin:
+                                            placement === 'bottom' ? 'center top' : 'center bottom',
+                                    }}
+                                >
+                                    <Paper>
+                                        <ClickAwayListener onClickAway={handleClose}>
+                                            <MenuList id="split-button-menu" autoFocusItem>
+                                                {options.map((option, index) => (
+                                                    <MenuItem
+                                                        key={option}
+                                                        disabled={index === 2}
+                                                        selected={index === selectedIndex}
+                                                        onClick={(event) => handleMenuItemClick(event, index)}
+                                                    >
+                                                        {option}
+                                                    </MenuItem>
+                                                ))}
+                                            </MenuList>
+                                        </ClickAwayListener>
+                                    </Paper>
+                                </Grow>
+                            )}
+                        </Popper>
+                    </React.Fragment>
+                ) : null}
             </Stack>
         );
     };
@@ -353,11 +355,6 @@ const TeacherClassDetails = () => {
                 {error && (
                     <Alert severity="warning">
                         班级学生暂时加载失败：{String(error)}。当前课程信息已保留，可返回首页后重试。
-                    </Alert>
-                )}
-                {!subjectID && (
-                    <Alert severity="warning">
-                        当前老师账号没有配置科目，暂时不能使用 Take Attendance / Provide Marks。
                     </Alert>
                 )}
                 <Paper sx={{ p: { xs: 1.5, sm: 2 }, borderLeft: "4px solid #2e7d32" }}>

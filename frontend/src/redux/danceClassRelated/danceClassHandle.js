@@ -126,8 +126,11 @@ export const createDanceClass = (data) => async (dispatch) => {
     try {
         const result = await axios.post(`${API}/DanceClassCreate`, data);
         dispatch(done(result.data));
+        return result.data;
     } catch (error) {
-        dispatch(requestFailed(error.message));
+        const message = error.response?.data?.message || error.message;
+        dispatch(requestFailed(message));
+        throw new Error(message);
     }
 };
 

@@ -23,27 +23,62 @@ const normalizeWeeklyScheduleSlots = (slots) => {
 
 const danceClassCreate = async (req, res) => {
     try {
+        const danceClassName = typeof req.body.danceClassName === 'string' ? req.body.danceClassName.trim() : '';
+        const danceStyle = typeof req.body.danceStyle === 'string' ? req.body.danceStyle.trim() : '';
+        const level = typeof req.body.level === 'string' ? req.body.level.trim() : '';
+        const school = req.body.school || req.body.adminID;
+        const teacher = req.body.teacher || '';
+        const hasWeeklyScheduleSlots = Array.isArray(req.body.weeklyScheduleSlots);
+        const weeklyScheduleSlots = normalizeWeeklyScheduleSlots(req.body.weeklyScheduleSlots);
+        const scheduleDays = normalizeScheduleDays(req.body.scheduleDays);
+        const startTime = typeof req.body.startTime === 'string' ? req.body.startTime : '';
+        const endTime = typeof req.body.endTime === 'string' ? req.body.endTime : '';
+
+        if (!danceClassName || !danceStyle || !level || !school) {
+            return res.status(400).send({ message: '请填写班级名称、舞种、级别和所属学校/校区' });
+        }
+
+        const schoolExists = await Admin.findById(school);
+        if (!schoolExists) {
+            return res.status(400).send({ message: '所属学校/校区不存在' });
+        }
+
+        let teacherExists = null;
+        if (teacher) {
+            teacherExists = await Teacher.findById(teacher);
+            if (!teacherExists) {
+                return res.status(400).send({ message: '授课教师不存在' });
+            }
+            if (teacherExists.school?.toString() !== school.toString()) {
+                return res.status(400).send({ message: '授课教师不属于所选学校/校区' });
+            }
+        }
+
         const danceClass = new DanceClass({
-            danceClassName: req.body.danceClassName,
-            danceStyle: req.body.danceStyle,
-            level: req.body.level,
-            scheduleDays: normalizeScheduleDays(req.body.scheduleDays),
-            startTime: req.body.startTime || '',
-            endTime: req.body.endTime || '',
-            school: req.body.adminID,
+            danceClassName,
+            danceStyle,
+            level,
+            scheduleDays,
+            weeklyScheduleSlots: hasWeeklyScheduleSlots ? weeklyScheduleSlots : [],
+            startTime,
+            endTime,
+            school,
+            ...(teacher ? { teacher } : {}),
         });
         const existingClass = await DanceClass.findOne({
-            danceClassName: req.body.danceClassName,
-            school: req.body.adminID,
+            danceClassName,
+            school,
         });
         if (existingClass) {
-            res.send({ message: '该班级名已存在' });
-        } else {
-            const result = await danceClass.save();
-            res.send(result);
+            return res.status(400).send({ message: '该班级名已存在' });
         }
+        const result = await danceClass.save();
+        const populated = await DanceClass.findById(result._id)
+            .populate("school", "schoolName")
+            .populate("teacher", "name email school");
+        return res.status(201).send(populated);
     } catch (err) {
-        res.status(500).json(err);
+        return res.status(500).json(err);
     }
 };
 
