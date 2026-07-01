@@ -92,6 +92,20 @@ export const createDanceClassStudent = (id, data) => async (dispatch, getState) 
     }
 };
 
+export const createTeacherDanceClassStudent = (id, data) => async (dispatch, getState) => {
+    dispatch(requestStart());
+    try {
+        const teacherId = getState().user.currentUser?._id;
+        const result = await axios.post(`${API}/Teacher/DanceClass/Students/${id}`, { ...data, teacherId });
+        dispatch(done(result.data));
+        return result.data;
+    } catch (error) {
+        const message = error.response?.data?.message || error.message;
+        dispatch(requestFailed(message));
+        throw new Error(message);
+    }
+};
+
 export const updateDanceClassBasicInfo = (id, data) => async (dispatch, getState) => {
     dispatch(requestStart());
     try {

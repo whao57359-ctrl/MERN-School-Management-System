@@ -235,6 +235,53 @@ const createDanceClassStudent = async (req, res) => {
     }
 };
 
+const createTeacherDanceClassStudent = async (req, res) => {
+    try {
+        if (!req.params.id) {
+            return res.status(400).send({ message: '缺少班级ID' });
+        }
+
+        const teacherId = req.user?._id || req.user?.id || req.body.teacherId || req.body.teacher;
+        if (!teacherId) {
+            return res.status(401).send({ message: '缺少教师身份' });
+        }
+
+        const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+        if (!name) {
+            return res.status(400).send({ message: '请填写学生姓名' });
+        }
+
+        const danceClass = await DanceClass.findOne({ _id: req.params.id, teacher: teacherId });
+        if (!danceClass) {
+            return res.status(403).send({ message: '当前老师无权给该班级添加学生' });
+        }
+
+        const student = new Student({
+            name,
+            danceClass: danceClass._id,
+            school: danceClass.school,
+            guardianName: typeof req.body.guardianName === 'string' ? req.body.guardianName.trim() : '',
+            status: 'active',
+        });
+
+        let result = await student.save();
+        result = await result.populate({
+            path: "danceClass",
+            select: "danceClassName danceStyle level scheduleDays weeklyScheduleSlots startTime endTime school teacher",
+            populate: [
+                { path: "school", select: "schoolName" },
+                { path: "teacher", select: "name email school" },
+            ],
+        });
+        const safeStudent = result.toObject();
+        delete safeStudent.password;
+
+        return res.status(201).send(safeStudent);
+    } catch (err) {
+        return res.status(500).json(err);
+    }
+};
+
 const updateDanceClassSchedule = async (req, res) => {
     try {
         if (!req.params.id) {
@@ -317,6 +364,7 @@ module.exports = {
     getDanceClassStudents,
     updateDanceClassBasicInfo,
     createDanceClassStudent,
+    createTeacherDanceClassStudent,
     updateDanceClassSchedule,
     teacherDanceClassList,
     deleteDanceClass,

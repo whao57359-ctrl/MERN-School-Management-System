@@ -2,8 +2,8 @@ import { useEffect } from "react";
 import * as React from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom'
-import { getDanceClassStudents, getTeacherDanceClasses } from "../../redux/danceClassRelated/danceClassHandle";
-import { Alert, Paper, Box, Typography, ButtonGroup, Button, Popper, Grow, ClickAwayListener, MenuList, MenuItem, CircularProgress, Stack, useMediaQuery } from '@mui/material';
+import { createTeacherDanceClassStudent, getDanceClassStudents, getTeacherDanceClasses } from "../../redux/danceClassRelated/danceClassHandle";
+import { Alert, Paper, Box, Typography, ButtonGroup, Button, Popper, Grow, ClickAwayListener, MenuList, MenuItem, CircularProgress, Stack, useMediaQuery, TextField } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { BlackButton, BlueButton} from "../../components/buttonStyles";
 import TableTemplate from "../../components/TableTemplate";
@@ -69,6 +69,10 @@ const TeacherClassDetails = () => {
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
     const { danceClassesList, danceClassStudents, loading, error } = useSelector((state) => state.danceClass);
+    const [studentDraft, setStudentDraft] = React.useState({ name: "", guardianName: "" });
+    const [studentFormMessage, setStudentFormMessage] = React.useState("");
+    const [studentFormError, setStudentFormError] = React.useState("");
+    const [isSubmittingStudent, setIsSubmittingStudent] = React.useState(false);
 
     const { currentUser } = useSelector((state) => state.user);
     const lessonContext = React.useMemo(() => {
@@ -146,6 +150,42 @@ const TeacherClassDetails = () => {
         if (row.name) params.set("studentName", row.name);
         if (className) params.set("className", className);
         navigate(`/Teacher/training-record?${params.toString()}`);
+    };
+
+    const handleStudentDraftChange = (event) => {
+        const { name, value } = event.target;
+        setStudentDraft((current) => ({ ...current, [name]: value }));
+        setStudentFormError("");
+        setStudentFormMessage("");
+    };
+
+    const handleCreateStudent = async (event) => {
+        event.preventDefault();
+        if (!classID || !isAssignedClass) {
+            setStudentFormError("当前班级未分配给此教师，不能添加学生。");
+            return;
+        }
+        if (!studentDraft.name.trim()) {
+            setStudentFormError("请填写学生姓名。");
+            return;
+        }
+
+        setIsSubmittingStudent(true);
+        setStudentFormError("");
+        setStudentFormMessage("");
+        try {
+            await dispatch(createTeacherDanceClassStudent(classID, {
+                name: studentDraft.name,
+                guardianName: studentDraft.guardianName,
+            }));
+            await dispatch(getDanceClassStudents(classID));
+            setStudentDraft({ name: "", guardianName: "" });
+            setStudentFormMessage("学生已添加到当前舞蹈班级。");
+        } catch (err) {
+            setStudentFormError(err.message || "添加学生失败，请稍后重试。");
+        } finally {
+            setIsSubmittingStudent(false);
+        }
     };
 
     const openStudentProfile = (row) => {
@@ -341,6 +381,50 @@ const TeacherClassDetails = () => {
                         {lessonContext.lessonSnapshotId ? ` / 快照：${lessonContext.lessonSnapshotId}` : ""}
                     </Alert>
                 )}
+                <Paper
+                    component="form"
+                    onSubmit={handleCreateStudent}
+                    sx={{ p: { xs: 1.5, sm: 2 }, borderLeft: "4px solid #1565c0" }}
+                >
+                    <Stack spacing={1.5}>
+                        <Typography variant="h5" sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' } }}>
+                            添加学生
+                        </Typography>
+                        <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                            <TextField
+                                name="name"
+                                label="学生姓名"
+                                value={studentDraft.name}
+                                onChange={handleStudentDraftChange}
+                                required
+                                fullWidth
+                                size="small"
+                                disabled={!isAssignedClass || isSubmittingStudent}
+                            />
+                            <TextField
+                                name="guardianName"
+                                label="家长姓名"
+                                value={studentDraft.guardianName}
+                                onChange={handleStudentDraftChange}
+                                fullWidth
+                                size="small"
+                                disabled={!isAssignedClass || isSubmittingStudent}
+                            />
+                        </Stack>
+                        {studentFormError ? <Alert severity="warning">{studentFormError}</Alert> : null}
+                        {studentFormMessage ? <Alert severity="success">{studentFormMessage}</Alert> : null}
+                        <Box>
+                            <BlueButton
+                                type="submit"
+                                variant="contained"
+                                disabled={!isAssignedClass || isSubmittingStudent}
+                                sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
+                            >
+                                {isSubmittingStudent ? "添加中..." : "添加到当前班级"}
+                            </BlueButton>
+                        </Box>
+                    </Stack>
+                </Paper>
                 <Paper sx={{ width: '100%', overflowX: { xs: 'visible', sm: 'auto' }, p: { xs: 1.5, sm: 2 } }}>
                     <Typography variant="h5" gutterBottom sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' } }}>
                         Students List:
