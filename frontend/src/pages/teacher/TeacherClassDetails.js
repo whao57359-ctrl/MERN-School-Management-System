@@ -7,7 +7,7 @@ import { Alert, Paper, Box, Typography, ButtonGroup, Button, Popper, Grow, Click
 import { useTheme } from '@mui/material/styles';
 import { BlackButton, BlueButton} from "../../components/buttonStyles";
 import TableTemplate from "../../components/TableTemplate";
-import { KeyboardArrowDown, KeyboardArrowUp } from "@mui/icons-material";
+import { ContentCopy, KeyboardArrowDown, KeyboardArrowUp } from "@mui/icons-material";
 
 const STUDENT_PROJECTS = ['拉丁舞', '芭蕾', '街舞', '中国舞', '爵士舞', '其他'];
 const GENDER_OPTIONS = ['男', '女'];
@@ -65,6 +65,69 @@ const getSchoolName = (school) => {
     return "";
 };
 
+const cleanClassReportText = (value, fallback) => {
+    const text = typeof value === "string" ? value.trim() : "";
+    return text || fallback;
+};
+
+const copyTextToClipboard = async (text) => {
+    if (navigator.clipboard?.writeText) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return true;
+        } catch (err) {
+            // Fall back to the textarea path for mobile HTTP browsers.
+        }
+    }
+
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.top = "-1000px";
+    textarea.style.left = "-1000px";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    textarea.setSelectionRange(0, textarea.value.length);
+
+    try {
+        return document.execCommand("copy");
+    } finally {
+        document.body.removeChild(textarea);
+    }
+};
+
+const buildClassWeChatReportText = ({ className, scheduleText, studentCount, draft }) => {
+    const displayClassName = cleanClassReportText(className, "本班");
+    const displaySchedule = cleanClassReportText(scheduleText, "本次课程");
+    const countLine = studentCount > 0 ? `本班目前 ${studentCount} 位同学。` : "";
+    const trainingContent = cleanClassReportText(draft.trainingContent, "今天主要围绕本阶段课堂重点进行练习，先把基础动作、节奏和课堂状态稳定下来。");
+    const progressPoint = cleanClassReportText(draft.progressPoint, "整体看下来，孩子们进入课堂状态比之前更快，也更愿意跟着老师把动作做完整。");
+    const nextFocus = cleanClassReportText(draft.nextFocus, "下次课会继续巩固动作清晰度、节奏稳定性和表现力，不急着追求难度，先把基础练扎实。");
+    const teacherNote = cleanClassReportText(draft.teacherNote, "这段时间请家长多鼓励孩子保持上课节奏，有空可以简单聊聊今天课堂里练了什么。");
+
+    return [
+        `【${displayClassName}课堂小结】`,
+        "",
+        `上课时间：${displaySchedule}`,
+        countLine,
+        "",
+        "1. 今天练习内容",
+        trainingContent,
+        "",
+        "2. 班级整体进步",
+        progressPoint,
+        "",
+        "3. 下次课重点",
+        nextFocus,
+        "",
+        "4. 老师想说",
+        teacherNote,
+    ].filter(Boolean).join("\n");
+};
+
 const TeacherClassDetails = () => {
     const navigate = useNavigate()
     const location = useLocation();
@@ -84,6 +147,13 @@ const TeacherClassDetails = () => {
     const [studentFormMessage, setStudentFormMessage] = React.useState("");
     const [studentFormError, setStudentFormError] = React.useState("");
     const [isSubmittingStudent, setIsSubmittingStudent] = React.useState(false);
+    const [classReportDraft, setClassReportDraft] = React.useState({
+        trainingContent: "",
+        progressPoint: "",
+        nextFocus: "",
+        teacherNote: "",
+    });
+    const [classReportNotice, setClassReportNotice] = React.useState("");
 
     const { currentUser } = useSelector((state) => state.user);
     const lessonContext = React.useMemo(() => {
@@ -156,6 +226,13 @@ const TeacherClassDetails = () => {
             id: student._id,
         };
     })
+    const classStudentCount = studentRows.length;
+    const classReportText = React.useMemo(() => buildClassWeChatReportText({
+        className: lessonContext.className || className,
+        scheduleText: lessonContextSchedule || scheduleText,
+        studentCount: classStudentCount,
+        draft: classReportDraft,
+    }), [className, classReportDraft, classStudentCount, lessonContext.className, lessonContextSchedule, scheduleText]);
 
     const openTrainingRecord = (row) => {
         const params = new URLSearchParams();
@@ -171,6 +248,22 @@ const TeacherClassDetails = () => {
         setStudentDraft((current) => ({ ...current, [name]: value }));
         setStudentFormError("");
         setStudentFormMessage("");
+    };
+
+    const handleClassReportDraftChange = (event) => {
+        const { name, value } = event.target;
+        setClassReportDraft((current) => ({ ...current, [name]: value }));
+        setClassReportNotice("");
+    };
+
+    const copyClassReport = async () => {
+        try {
+            const copied = await copyTextToClipboard(classReportText);
+            if (!copied) throw new Error("copy failed");
+            setClassReportNotice("班级微信群文案已复制，可以粘贴到微信。");
+        } catch (err) {
+            setClassReportNotice("复制失败，请长按下方文案手动复制。");
+        }
     };
 
     const handleCreateStudent = async (event) => {
@@ -405,6 +498,88 @@ const TeacherClassDetails = () => {
                         {lessonContext.lessonSnapshotId ? ` / 快照：${lessonContext.lessonSnapshotId}` : ""}
                     </Alert>
                 )}
+                <Paper sx={{ p: { xs: 1.5, sm: 2 }, borderLeft: "4px solid #8a6b35", bgcolor: "#fffdf8" }}>
+                    <Stack spacing={1.5}>
+                        <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1.5, flexWrap: "wrap", alignItems: "flex-start" }}>
+                            <Box>
+                                <Typography variant="h5" sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' } }}>
+                                    班级微信群文案
+                                </Typography>
+                                <Typography variant="body2" color="text.secondary">
+                                    {lessonContext.className || className} · {lessonContextSchedule || scheduleText} · {classStudentCount || 0} 位同学
+                                </Typography>
+                            </Box>
+                            <Button
+                                type="button"
+                                variant="contained"
+                                startIcon={<ContentCopy />}
+                                onClick={copyClassReport}
+                                disabled={!classID || !isAssignedClass}
+                                sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
+                            >
+                                复制微信群文案
+                            </Button>
+                        </Box>
+                        {classReportNotice ? (
+                            <Alert severity={classReportNotice.includes("失败") ? "warning" : "success"}>
+                                {classReportNotice}
+                            </Alert>
+                        ) : null}
+                        <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                            <TextField
+                                name="trainingContent"
+                                label="本节课/本阶段练习内容"
+                                value={classReportDraft.trainingContent}
+                                onChange={handleClassReportDraftChange}
+                                fullWidth
+                                multiline
+                                minRows={2}
+                                size="small"
+                                disabled={!isAssignedClass}
+                            />
+                            <TextField
+                                name="progressPoint"
+                                label="班级整体进步点"
+                                value={classReportDraft.progressPoint}
+                                onChange={handleClassReportDraftChange}
+                                fullWidth
+                                multiline
+                                minRows={2}
+                                size="small"
+                                disabled={!isAssignedClass}
+                            />
+                        </Stack>
+                        <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                            <TextField
+                                name="nextFocus"
+                                label="常见问题 / 下次重点"
+                                value={classReportDraft.nextFocus}
+                                onChange={handleClassReportDraftChange}
+                                fullWidth
+                                multiline
+                                minRows={2}
+                                size="small"
+                                disabled={!isAssignedClass}
+                            />
+                            <TextField
+                                name="teacherNote"
+                                label="老师补充一句"
+                                value={classReportDraft.teacherNote}
+                                onChange={handleClassReportDraftChange}
+                                fullWidth
+                                multiline
+                                minRows={2}
+                                size="small"
+                                disabled={!isAssignedClass}
+                            />
+                        </Stack>
+                        <Box sx={{ p: 1.5, bgcolor: "white", border: "1px solid #eadbbd", borderRadius: 1, whiteSpace: "pre-wrap" }}>
+                            <Typography variant="body2" sx={{ lineHeight: 1.8 }}>
+                                {classReportText}
+                            </Typography>
+                        </Box>
+                    </Stack>
+                </Paper>
                 <Paper
                     component="form"
                     onSubmit={handleCreateStudent}

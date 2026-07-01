@@ -12,6 +12,7 @@ import { getDanceClassStudents, getTeacherDanceClasses } from '../../redux/dance
 import { useDispatch, useSelector } from 'react-redux';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import DanceWeeklyScheduleBoard from '../../components/DanceWeeklyScheduleBoard';
 
 const API = process.env.REACT_APP_BASE_URL || 'http://localhost:5001';
 
@@ -371,66 +372,27 @@ const TeacherHomePage = () => {
                                         </Button>
                                     </Stack>
                                 ) : null}
-                                {danceClassCards.length > 0 ? (
-                                    <Stack spacing={1.25}>
-                                        {danceClassCards.map((danceClass) => {
-                                            const className = getClassName(danceClass);
-                                            const classScheduleText = formatDanceClassSchedule(danceClass);
-                                            return (
-                                                <Stack
-                                                    key={getId(danceClass) || className}
-                                                    direction={{ xs: "column", md: "row" }}
-                                                    spacing={2}
-                                                    alignItems={{ xs: "stretch", md: "center" }}
-                                                    justifyContent="space-between"
-                                                    sx={{ borderTop: "1px solid #e0e0e0", pt: 1.25 }}
-                                                >
-                                                    <ClassEntryBox onClick={() => openDanceClass(danceClass)}>
-                                                        <Typography
-                                                            variant="h6"
-                                                            sx={{
-                                                                fontSize: { xs: "1.1rem", sm: "1.25rem" },
-                                                                color: "#1b5e20",
-                                                                textDecoration: "underline",
-                                                                textUnderlineOffset: "3px",
-                                                            }}
-                                                        >
-                                                            {className}
-                                                        </Typography>
-                                                        <Typography variant="body2" color="text.secondary">
-                                                            {(danceClass?.danceStyle || subjectName)} · {classScheduleText}
-                                                        </Typography>
-                                                        {getSchoolName(danceClass?.school) ? (
-                                                            <Typography variant="body2" color="text.secondary">
-                                                                学校/校区：{getSchoolName(danceClass.school)}
-                                                            </Typography>
-                                                        ) : null}
-                                                        <Typography variant="body2" color="text.secondary">
-                                                            进入后选择学生填写课后评价
-                                                        </Typography>
-                                                    </ClassEntryBox>
-                                                    <Button
-                                                        variant="contained"
-                                                        size="large"
-                                                        onClick={() => openDanceClass(danceClass)}
-                                                        fullWidth
-                                                        sx={{
-                                                            minHeight: 48,
-                                                            alignSelf: { xs: "stretch", md: "center" },
-                                                            width: { xs: "100%", md: "auto" },
-                                                            px: { md: 3 },
-                                                            flexShrink: 0,
-                                                        }}
-                                                    >
-                                                        查看学生列表
-                                                    </Button>
-                                                </Stack>
-                                            );
-                                        })}
-                                    </Stack>
-                                ) : null}
                             </Stack>
                         </Paper>
+                    </Grid>
+                    <Grid item xs={12}>
+                        <DanceWeeklyScheduleBoard
+                            danceClasses={danceClassCards}
+                            title="我的每周课表"
+                            subtitle="按固定上课时间查看已分配班级，点击班级进入学生列表。"
+                            emptyText="暂无分配班级，请联系 Admin 在班级详情中设置授课教师。"
+                            onClassClick={openDanceClass}
+                            renderActions={(danceClass) => (
+                                <Button
+                                    type="button"
+                                    size="small"
+                                    variant="contained"
+                                    onClick={() => openDanceClass(danceClass)}
+                                >
+                                    查看学生列表
+                                </Button>
+                            )}
+                        />
                     </Grid>
                     <Grid item xs={12} md={3} lg={3}>
                         <StyledPaper>

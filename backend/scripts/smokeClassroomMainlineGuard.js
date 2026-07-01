@@ -124,7 +124,7 @@ addNotIncludesCheck(
 addIncludesCheck(
   "teacher homepage loads assigned dance classes",
   "frontend/src/pages/teacher/TeacherHomePage.js",
-  "getTeacherDanceClasses(teacherID)"
+  "getTeacherDanceClasses(currentUser)"
 );
 addIncludesCheck(
   "teacher homepage loads assigned class students",
@@ -139,7 +139,7 @@ addIncludesCheck(
 addIncludesCheck(
   "teacher class details loads assigned dance classes",
   "frontend/src/pages/teacher/TeacherClassDetails.js",
-  "getTeacherDanceClasses(teacherID)"
+  "getTeacherDanceClasses(currentUser)"
 );
 addIncludesCheck(
   "teacher class details loads assigned class students",
