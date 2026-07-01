@@ -76,6 +76,53 @@ const getDanceClassStudents = async (req, res) => {
     }
 };
 
+const updateDanceClassBasicInfo = async (req, res) => {
+    try {
+        if (!req.params.id) {
+            return res.status(400).send({ message: '缺少班级ID' });
+        }
+
+        const danceClassName = typeof req.body.danceClassName === 'string' ? req.body.danceClassName.trim() : '';
+        const danceStyle = typeof req.body.danceStyle === 'string' ? req.body.danceStyle.trim() : '';
+        const level = typeof req.body.level === 'string' ? req.body.level.trim() : '';
+
+        if (!danceClassName || !danceStyle || !level) {
+            return res.status(400).send({ message: '请填写班级名称、舞种和级别' });
+        }
+
+        const adminId = req.user?._id || req.user?.id || req.body.adminID;
+        const query = adminId
+            ? { _id: req.params.id, school: adminId }
+            : { _id: req.params.id };
+
+        const existingClass = adminId
+            ? await DanceClass.findOne({
+                _id: { $ne: req.params.id },
+                danceClassName,
+                school: adminId,
+            })
+            : null;
+
+        if (existingClass) {
+            return res.status(400).send({ message: '该班级名已存在' });
+        }
+
+        const updated = await DanceClass.findOneAndUpdate(
+            query,
+            { danceClassName, danceStyle, level },
+            { new: true, runValidators: true }
+        ).populate("school", "schoolName");
+
+        if (!updated) {
+            return res.status(404).send({ message: '未找到该班级' });
+        }
+
+        return res.send(updated);
+    } catch (err) {
+        return res.status(500).json(err);
+    }
+};
+
 const createDanceClassStudent = async (req, res) => {
     try {
         if (!req.params.id) {
@@ -168,6 +215,7 @@ module.exports = {
     danceClassList,
     getDanceClassDetail,
     getDanceClassStudents,
+    updateDanceClassBasicInfo,
     createDanceClassStudent,
     updateDanceClassSchedule,
     deleteDanceClass,

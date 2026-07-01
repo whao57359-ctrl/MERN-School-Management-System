@@ -3,7 +3,10 @@ import { Alert, Box, Button, CircularProgress, MenuItem, Paper, Stack, TextField
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import styled from "styled-components";
-import { createDanceClassStudent, getDanceClassDetails, getDanceClassStudents } from "../../../redux/danceClassRelated/danceClassHandle";
+import { createDanceClassStudent, getDanceClassDetails, getDanceClassStudents, updateDanceClassBasicInfo } from "../../../redux/danceClassRelated/danceClassHandle";
+
+const DANCE_STYLES = ['拉丁舞', '芭蕾', '街舞', '中国舞', '爵士舞', '其他'];
+const LEVELS = ['初级', '中级', '高级'];
 
 const formatDanceClassSchedule = (danceClass) => {
     const days = Array.isArray(danceClass?.scheduleDays)
@@ -41,6 +44,13 @@ const DanceClassDetails = () => {
     const navigate = useNavigate();
     const dispatch = useDispatch();
     const { danceClassDetails, danceClassStudents, loading, error } = useSelector((state) => state.danceClass);
+    const [classDraft, setClassDraft] = useState({
+        danceClassName: "",
+        danceStyle: "",
+        level: "",
+    });
+    const [classMessage, setClassMessage] = useState("");
+    const [classError, setClassError] = useState("");
     const [studentDraft, setStudentDraft] = useState({
         name: "",
         gender: "",
@@ -58,6 +68,39 @@ const DanceClassDetails = () => {
             dispatch(getDanceClassStudents(id));
         }
     }, [dispatch, id]);
+
+    useEffect(() => {
+        const details = Array.isArray(danceClassDetails) ? null : danceClassDetails;
+        if (details && !details.message) {
+            setClassDraft({
+                danceClassName: details.danceClassName || "",
+                danceStyle: details.danceStyle || "",
+                level: details.level || "",
+            });
+        }
+    }, [danceClassDetails]);
+
+    const updateClassDraft = (field, value) => {
+        setClassDraft((prev) => ({ ...prev, [field]: value }));
+    };
+
+    const submitClassBasicInfo = async (event) => {
+        event.preventDefault();
+        setClassMessage("");
+        setClassError("");
+
+        if (!classDraft.danceClassName.trim() || !classDraft.danceStyle || !classDraft.level) {
+            setClassError("请填写班级名称、舞种和级别");
+            return;
+        }
+
+        try {
+            await dispatch(updateDanceClassBasicInfo(id, classDraft));
+            setClassMessage("班级基础信息已保存");
+        } catch (err) {
+            setClassError(err.message || "班级基础信息保存失败");
+        }
+    };
 
     const updateStudentDraft = (field, value) => {
         setStudentDraft((prev) => ({ ...prev, [field]: value }));
@@ -137,6 +180,66 @@ const DanceClassDetails = () => {
                     </StyledPaper>
                 ) : (
                     <Alert severity="info">暂无班级详情</Alert>
+                )}
+
+                {details && !notFoundMessage && (
+                    <StyledPaper>
+                        <Box component="form" onSubmit={submitClassBasicInfo}>
+                            <Stack spacing={1.5}>
+                                <Box>
+                                    <Typography variant="h5">班级基础信息</Typography>
+                                    <Typography variant="body2" color="text.secondary">
+                                        维护班级名称、舞种和级别；所属学校沿用当前学校，不在本轮迁移。
+                                    </Typography>
+                                </Box>
+                                {classMessage && <Alert severity="success">{classMessage}</Alert>}
+                                {classError && <Alert severity="error">{classError}</Alert>}
+                                <TextField
+                                    label="班级名称"
+                                    value={classDraft.danceClassName}
+                                    onChange={(event) => updateClassDraft("danceClassName", event.target.value)}
+                                    required
+                                    fullWidth
+                                />
+                                <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                                    <TextField
+                                        label="舞种"
+                                        select
+                                        value={classDraft.danceStyle}
+                                        onChange={(event) => updateClassDraft("danceStyle", event.target.value)}
+                                        required
+                                        fullWidth
+                                    >
+                                        {DANCE_STYLES.map((style) => (
+                                            <MenuItem key={style} value={style}>{style}</MenuItem>
+                                        ))}
+                                    </TextField>
+                                    <TextField
+                                        label="级别"
+                                        select
+                                        value={classDraft.level}
+                                        onChange={(event) => updateClassDraft("level", event.target.value)}
+                                        required
+                                        fullWidth
+                                    >
+                                        {LEVELS.map((level) => (
+                                            <MenuItem key={level} value={level}>{level}</MenuItem>
+                                        ))}
+                                    </TextField>
+                                </Stack>
+                                <TextField
+                                    label="所属学校"
+                                    value={schoolName || "当前学校"}
+                                    InputProps={{ readOnly: true }}
+                                    helperText="本轮不做跨学校迁移。"
+                                    fullWidth
+                                />
+                                <Button variant="contained" type="submit" disabled={loading}>
+                                    {loading ? "保存中..." : "保存班级信息"}
+                                </Button>
+                            </Stack>
+                        </Box>
+                    </StyledPaper>
                 )}
 
                 {details && !notFoundMessage && (

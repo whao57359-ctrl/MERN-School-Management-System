@@ -64,6 +64,21 @@ export const createDanceClassStudent = (id, data) => async (dispatch, getState) 
     }
 };
 
+export const updateDanceClassBasicInfo = (id, data) => async (dispatch, getState) => {
+    dispatch(requestStart());
+    try {
+        const adminID = getState().user.currentUser?._id;
+        const result = await axios.put(`${API}/DanceClass/${id}/basic`, { ...data, adminID });
+        dispatch(getDanceClassDetailsSuccess(result.data));
+        dispatch(done(result.data));
+        return result.data;
+    } catch (error) {
+        const message = error.response?.data?.message || error.message;
+        dispatch(requestFailed(message));
+        throw new Error(message);
+    }
+};
+
 export const createDanceClass = (data) => async (dispatch) => {
     dispatch(requestStart());
     try {
