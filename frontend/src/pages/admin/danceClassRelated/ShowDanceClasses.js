@@ -25,6 +25,7 @@ const formatDanceClassSchedule = (danceClass) => {
 const ShowDanceClasses = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
+    const handledResponseKeyRef = React.useRef("");
     const { currentUser } = useSelector(state => state.user);
     const { danceClassesList, response, error, loading } = useSelector(state => state.danceClass);
 
@@ -43,6 +44,20 @@ const ShowDanceClasses = () => {
 
     useEffect(() => {
         if (response) {
+            const responseKey = [
+                response._id || "",
+                response.message || "",
+                response.updatedAt || "",
+                response.startTime || "",
+                response.endTime || "",
+                Array.isArray(response.scheduleDays) ? response.scheduleDays.join(",") : "",
+            ].join("|");
+
+            if (handledResponseKeyRef.current === responseKey) {
+                return;
+            }
+
+            handledResponseKeyRef.current = responseKey;
             setMessage(response.message || '操作完成');
             setShowPopup(true);
             if (response._id && editingClassId) {
@@ -106,7 +121,7 @@ const ShowDanceClasses = () => {
                                     <Typography>固定上课时间：{formatDanceClassSchedule(cls)}</Typography>
                                 </Box>
                                 <Box>
-                                    <Button size="small" onClick={() => navigate(`/Admin/danceclass/${cls._id}`)}>详情</Button>
+                                    <Button size="small" disabled>详情暂不可用</Button>
                                     <Button size="small" onClick={() => startEditSchedule(cls)}>设置时间</Button>
                                     <Button size="small" color="error" onClick={() => handleDelete(cls._id)}>删除</Button>
                                 </Box>
