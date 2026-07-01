@@ -2,6 +2,61 @@ const bcrypt = require('bcrypt');
 const generateToken = require('../utils/generateToken');
 const Student = require('../models/studentSchema.js');
 const Subject = require('../models/subjectSchema.js');
+const Admin = require('../models/adminSchema.js');
+const DanceClass = require('../models/danceClassSchema.js');
+
+const getId = (value) => {
+    if (!value) return '';
+    if (typeof value === 'object') return value._id || value.id || '';
+    return value;
+};
+
+const getSafeDanceStudentFields = (body) => ({
+    name: typeof body.name === 'string' ? body.name.trim() : '',
+    gender: typeof body.gender === 'string' ? body.gender.trim() : '',
+    age: typeof body.age === 'string' ? body.age.trim() : '',
+    grade: typeof body.grade === 'string' ? body.grade.trim() : '',
+    guardianName: typeof body.guardianName === 'string' ? body.guardianName.trim() : '',
+    status: body.status === 'paused' ? 'paused' : 'active',
+    school: getId(body.school),
+    danceClass: getId(body.danceClass),
+});
+
+const populateDanceStudent = (query) => query
+    .populate('school', 'schoolName name')
+    .populate({
+        path: 'danceClass',
+        select: 'danceClassName danceStyle level school teacher scheduleDays weeklyScheduleSlots startTime endTime',
+        populate: [
+            { path: 'school', select: 'schoolName name' },
+            { path: 'teacher', select: 'name email school' },
+        ],
+    });
+
+const validateDanceStudentBindings = async ({ school, danceClass }) => {
+    if (!school) {
+        return { message: '请选择所属学校/校区' };
+    }
+    if (!danceClass) {
+        return { message: '请选择所属舞蹈班级' };
+    }
+
+    const schoolExists = await Admin.findById(school);
+    if (!schoolExists) {
+        return { message: '所属学校/校区不存在' };
+    }
+
+    const classExists = await DanceClass.findById(danceClass);
+    if (!classExists) {
+        return { message: '所属舞蹈班级不存在' };
+    }
+
+    if (classExists.school.toString() !== school.toString()) {
+        return { message: '所选班级不属于该学校/校区' };
+    }
+
+    return { schoolExists, classExists };
+};
 
 const studentRegister = async (req, res) => {
     try {
@@ -73,6 +128,81 @@ const getStudents = async (req, res) => {
         }
     } catch (err) {
         res.status(500).json(err);
+    }
+};
+
+const getDanceStudents = async (req, res) => {
+    try {
+        const students = await populateDanceStudent(
+            Student.find({ danceClass: { $exists: true, $ne: null } }).sort({ updatedAt: -1, name: 1 })
+        );
+
+        const safeStudents = students.map((student) => {
+            const studentObject = student.toObject();
+            delete studentObject.password;
+            return studentObject;
+        });
+
+        return res.send(safeStudents);
+    } catch (err) {
+        return res.status(500).json(err);
+    }
+};
+
+const createDanceStudent = async (req, res) => {
+    try {
+        const fields = getSafeDanceStudentFields(req.body);
+
+        if (!fields.name) {
+            return res.status(400).send({ message: '请填写学生姓名' });
+        }
+
+        const validation = await validateDanceStudentBindings(fields);
+        if (validation.message) {
+            return res.status(400).send({ message: validation.message });
+        }
+
+        const student = new Student(fields);
+        let result = await student.save();
+        result = await populateDanceStudent(Student.findById(result._id));
+
+        const safeStudent = result.toObject();
+        delete safeStudent.password;
+        return res.status(201).send(safeStudent);
+    } catch (err) {
+        return res.status(500).json(err);
+    }
+};
+
+const updateDanceStudent = async (req, res) => {
+    try {
+        const fields = getSafeDanceStudentFields(req.body);
+
+        if (!fields.name) {
+            return res.status(400).send({ message: '请填写学生姓名' });
+        }
+
+        const validation = await validateDanceStudentBindings(fields);
+        if (validation.message) {
+            return res.status(400).send({ message: validation.message });
+        }
+
+        let result = await Student.findOneAndUpdate(
+            { _id: req.params.id, danceClass: { $exists: true, $ne: null } },
+            { $set: fields },
+            { new: true, runValidators: true }
+        );
+
+        if (!result) {
+            return res.status(404).send({ message: '未找到该舞蹈学员' });
+        }
+
+        result = await populateDanceStudent(Student.findById(result._id));
+        const safeStudent = result.toObject();
+        delete safeStudent.password;
+        return res.send(safeStudent);
+    } catch (err) {
+        return res.status(500).json(err);
     }
 };
 
@@ -281,6 +411,9 @@ module.exports = {
     studentRegister,
     studentLogIn,
     getStudents,
+    getDanceStudents,
+    createDanceStudent,
+    updateDanceStudent,
     getStudentDetail,
     deleteStudents,
     deleteStudent,

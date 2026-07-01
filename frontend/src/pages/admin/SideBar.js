@@ -43,7 +43,7 @@ const SideBar = () => {
                     <ListItemIcon>
                         <PersonOutlineIcon color={location.pathname.startsWith("/Admin/students") ? 'primary' : 'inherit'} />
                     </ListItemIcon>
-                    <ListItemText primary="学员管理" secondary="待开发" />
+                    <ListItemText primary="学员管理" secondary="Students" />
                 </ListItemButton>
             </React.Fragment>
             <Divider sx={{ my: 1 }} />
