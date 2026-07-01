@@ -8,6 +8,7 @@ import ExitToAppIcon from "@mui/icons-material/ExitToApp";
 import AccountCircleOutlinedIcon from "@mui/icons-material/AccountCircleOutlined";
 import AnnouncementOutlinedIcon from '@mui/icons-material/AnnouncementOutlined';
 import ClassOutlinedIcon from '@mui/icons-material/ClassOutlined';
+import BusinessOutlinedIcon from '@mui/icons-material/BusinessOutlined';
 import SupervisorAccountOutlinedIcon from '@mui/icons-material/SupervisorAccountOutlined';
 import ReportIcon from '@mui/icons-material/Report';
 import AssignmentIcon from '@mui/icons-material/Assignment';
@@ -28,6 +29,12 @@ const SideBar = () => {
                         <ClassOutlinedIcon color={location.pathname.startsWith('/Admin/danceclasses') ? 'primary' : 'inherit'} />
                     </ListItemIcon>
                     <ListItemText primary="舞蹈班级" secondary="Dance Classes" />
+                </ListItemButton>
+                <ListItemButton component={Link} to="/Admin/campuses">
+                    <ListItemIcon>
+                        <BusinessOutlinedIcon color={location.pathname.startsWith('/Admin/campuses') ? 'primary' : 'inherit'} />
+                    </ListItemIcon>
+                    <ListItemText primary="校区管理" secondary="Campuses" />
                 </ListItemButton>
                 <ListItemButton component={Link} to="/Admin/subjects">
                     <ListItemIcon>

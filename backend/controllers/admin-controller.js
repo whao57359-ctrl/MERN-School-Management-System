@@ -1,4 +1,5 @@
 const bcrypt = require('bcrypt');
+const crypto = require('crypto');
 const generateToken = require('../utils/generateToken');
 const Admin = require('../models/adminSchema.js');
 const Sclass = require('../models/sclassSchema.js');
@@ -125,6 +126,69 @@ const adminList = async (req, res) => {
     }
 };
 
+const createAdminCampus = async (req, res) => {
+    try {
+        const schoolName = typeof req.body.schoolName === 'string' ? req.body.schoolName.trim() : '';
+
+        if (!schoolName) {
+            return res.status(400).send({ message: '请填写校区名称' });
+        }
+
+        const existingSchool = await Admin.findOne({ schoolName });
+        if (existingSchool) {
+            return res.status(400).send({ message: 'School name already exists' });
+        }
+
+        const campus = new Admin({
+            name: schoolName,
+            schoolName,
+            email: `campus-${Date.now()}-${crypto.randomBytes(4).toString('hex')}@local.invalid`,
+            password: crypto.randomBytes(18).toString('hex'),
+            role: 'Admin',
+        });
+
+        const result = await campus.save();
+        const safeCampus = result.toObject();
+        delete safeCampus.password;
+        return res.status(201).send(safeCampus);
+    } catch (err) {
+        return res.status(500).json(err);
+    }
+};
+
+const updateAdminCampus = async (req, res) => {
+    try {
+        const schoolName = typeof req.body.schoolName === 'string' ? req.body.schoolName.trim() : '';
+
+        if (!schoolName) {
+            return res.status(400).send({ message: '请填写校区名称' });
+        }
+
+        const existingSchool = await Admin.findOne({
+            _id: { $ne: req.params.id },
+            schoolName,
+        });
+
+        if (existingSchool) {
+            return res.status(400).send({ message: 'School name already exists' });
+        }
+
+        const updated = await Admin.findByIdAndUpdate(
+            req.params.id,
+            { schoolName, name: schoolName },
+            { new: true, runValidators: true, select: 'name email schoolName' }
+        );
+
+        if (!updated) {
+            return res.status(404).send({ message: 'No admin found' });
+        }
+
+        return res.send(updated);
+    } catch (err) {
+        return res.status(500).json(err);
+    }
+};
+
 // const deleteAdmin = async (req, res) => {
 //     try {
 //         const result = await Admin.findByIdAndDelete(req.params.id)
@@ -161,4 +225,4 @@ const adminList = async (req, res) => {
 
 // module.exports = { adminRegister, adminLogIn, getAdminDetail, deleteAdmin, updateAdmin };
 
-module.exports = { adminRegister, adminLogIn, getAdminDetail, adminList };
+module.exports = { adminRegister, adminLogIn, getAdminDetail, adminList, createAdminCampus, updateAdminCampus };
