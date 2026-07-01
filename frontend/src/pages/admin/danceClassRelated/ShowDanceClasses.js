@@ -121,7 +121,7 @@ const ShowDanceClasses = () => {
                                     <Typography>固定上课时间：{formatDanceClassSchedule(cls)}</Typography>
                                 </Box>
                                 <Box>
-                                    <Button size="small" disabled>详情暂不可用</Button>
+                                    <Button size="small" onClick={() => navigate(`/Admin/danceclasses/class/${cls._id}`)}>详情</Button>
                                     <Button size="small" onClick={() => startEditSchedule(cls)}>设置时间</Button>
                                     <Button size="small" color="error" onClick={() => handleDelete(cls._id)}>删除</Button>
                                 </Box>

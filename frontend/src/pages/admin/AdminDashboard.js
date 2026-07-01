@@ -41,6 +41,7 @@ import AddClass from './classRelated/AddClass';
 import ClassDetails from './classRelated/ClassDetails';
 import ShowClasses from './classRelated/ShowClasses';
 import AddDanceClass from './danceClassRelated/AddDanceClass';
+import DanceClassDetails from './danceClassRelated/DanceClassDetails';
 import ShowDanceClasses from './danceClassRelated/ShowDanceClasses';
 import AccountMenu from '../../components/AccountMenu';
 
@@ -121,6 +122,7 @@ const AdminDashboard = () => {
                         <Route path="/Admin/classes/class/:id" element={<ClassDetails />} />
                         <Route path="/Admin/class/addstudents/:id" element={<AddStudent situation="Class" />} />
                         <Route path="/Admin/danceclasses" element={<ShowDanceClasses />} />
+                        <Route path="/Admin/danceclasses/class/:id" element={<DanceClassDetails />} />
                         <Route path="/Admin/adddanceclass" element={<AddDanceClass />} />
 
                         {/* Student */}
