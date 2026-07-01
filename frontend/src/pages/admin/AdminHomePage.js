@@ -1,105 +1,108 @@
-import { Container, Grid, Paper } from '@mui/material'
-import SeeNotice from '../../components/SeeNotice';
-import Students from "../../assets/img1.png";
-import Classes from "../../assets/img2.png";
-import Teachers from "../../assets/img3.png";
-import Fees from "../../assets/img4.png";
+import { Box, Button, Chip, Container, Grid, Paper, Stack, Typography } from '@mui/material';
+import BusinessOutlinedIcon from '@mui/icons-material/BusinessOutlined';
+import ClassOutlinedIcon from '@mui/icons-material/ClassOutlined';
+import SupervisorAccountOutlinedIcon from '@mui/icons-material/SupervisorAccountOutlined';
+import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
+import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
-import CountUp from 'react-countup';
-import { useDispatch, useSelector } from 'react-redux';
-import { useEffect } from 'react';
-import { getAllSclasses } from '../../redux/sclassRelated/sclassHandle';
-import { getAllStudents } from '../../redux/studentRelated/studentHandle';
-import { getAllTeachers } from '../../redux/teacherRelated/teacherHandle';
+
+const adminEntries = [
+    {
+        title: '校区管理',
+        status: '已实现',
+        description: '维护班级可选择的学校/校区基础数据。',
+        path: '/Admin/campuses',
+        icon: <BusinessOutlinedIcon />,
+    },
+    {
+        title: '班级管理',
+        status: '已实现',
+        description: '管理舞蹈班级、校区归属、固定上课时间和班级学生。',
+        path: '/Admin/danceclasses',
+        icon: <ClassOutlinedIcon />,
+    },
+    {
+        title: '教师管理',
+        status: '待开发',
+        description: '后续将用于维护教师基础信息。',
+        path: '/Admin/teachers',
+        icon: <SupervisorAccountOutlinedIcon />,
+    },
+    {
+        title: '学员管理',
+        status: '待开发',
+        description: '后续将用于维护学员基础信息。',
+        path: '/Admin/students',
+        icon: <PersonOutlineIcon />,
+    },
+];
 
 const AdminHomePage = () => {
-    const dispatch = useDispatch();
-    const { studentsList } = useSelector((state) => state.student);
-    const { sclassesList } = useSelector((state) => state.sclass);
-    const { teachersList } = useSelector((state) => state.teacher);
-
-    const { currentUser } = useSelector(state => state.user)
-
-    const adminID = currentUser._id
-
-    useEffect(() => {
-        dispatch(getAllStudents(adminID));
-        dispatch(getAllSclasses(adminID, "Sclass"));
-        dispatch(getAllTeachers(adminID));
-    }, [adminID, dispatch]);
-
-    const numberOfStudents = studentsList && studentsList.length;
-    const numberOfClasses = sclassesList && sclassesList.length;
-    const numberOfTeachers = teachersList && teachersList.length;
+    const navigate = useNavigate();
 
     return (
-        <>
-            <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
-                <Grid container spacing={3}>
-                    <Grid item xs={12} md={3} lg={3}>
-                        <StyledPaper>
-                            <img src={Students} alt="Students" />
-                            <Title>
-                                Total Students
-                            </Title>
-                            <Data start={0} end={numberOfStudents} duration={2.5} />
-                        </StyledPaper>
-                    </Grid>
-                    <Grid item xs={12} md={3} lg={3}>
-                        <StyledPaper>
-                            <img src={Classes} alt="Classes" />
-                            <Title>
-                                Total Classes
-                            </Title>
-                            <Data start={0} end={numberOfClasses} duration={5} />
-                        </StyledPaper>
-                    </Grid>
-                    <Grid item xs={12} md={3} lg={3}>
-                        <StyledPaper>
-                            <img src={Teachers} alt="Teachers" />
-                            <Title>
-                                Total Teachers
-                            </Title>
-                            <Data start={0} end={numberOfTeachers} duration={2.5} />
-                        </StyledPaper>
-                    </Grid>
-                    <Grid item xs={12} md={3} lg={3}>
-                        <StyledPaper>
-                            <img src={Fees} alt="Fees" />
-                            <Title>
-                                Fees Collection
-                            </Title>
-                            <Data start={0} end={23000} duration={2.5} prefix="$" />                        </StyledPaper>
-                    </Grid>
-                    <Grid item xs={12} md={12} lg={12}>
-                        <Paper sx={{ p: 2, display: 'flex', flexDirection: 'column' }}>
-                            <SeeNotice />
-                        </Paper>
-                    </Grid>
+        <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
+            <Stack spacing={3}>
+                <Box>
+                    <Typography variant="h4">Admin 校长端工作台</Typography>
+                    <Typography color="text.secondary">
+                        当前只承载真实舞蹈教务课堂链路；未完成模块会明确标记为待开发。
+                    </Typography>
+                </Box>
+
+                <Grid container spacing={2}>
+                    {adminEntries.map((entry) => (
+                        <Grid item xs={12} md={6} key={entry.title}>
+                            <EntryPaper>
+                                <Stack spacing={2} sx={{ height: '100%' }}>
+                                    <Stack direction="row" spacing={1.5} alignItems="center">
+                                        <IconBox>{entry.icon}</IconBox>
+                                        <Box sx={{ flexGrow: 1 }}>
+                                            <Typography variant="h6">{entry.title}</Typography>
+                                            <Chip
+                                                label={entry.status}
+                                                size="small"
+                                                color={entry.status === '已实现' ? 'success' : 'default'}
+                                                variant={entry.status === '已实现' ? 'filled' : 'outlined'}
+                                            />
+                                        </Box>
+                                    </Stack>
+                                    <Typography color="text.secondary" sx={{ flexGrow: 1 }}>
+                                        {entry.description}
+                                    </Typography>
+                                    <Button variant={entry.status === '已实现' ? 'contained' : 'outlined'} onClick={() => navigate(entry.path)}>
+                                        进入{entry.title}
+                                    </Button>
+                                </Stack>
+                            </EntryPaper>
+                        </Grid>
+                    ))}
                 </Grid>
-            </Container>
-        </>
+
+                <Paper sx={{ p: 2 }}>
+                    <Typography variant="h6">下一步待办</Typography>
+                    <Typography color="text.secondary">
+                        教师管理、学员管理仍为待开发；本轮不实现签到、家长端、收费、课包、考勤或完整多校区权限。
+                    </Typography>
+                </Paper>
+            </Stack>
+        </Container>
     );
 };
 
+export default AdminHomePage;
 
-const StyledPaper = styled(Paper)`
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  height: 200px;
-  justify-content: space-between;
-  align-items: center;
-  text-align: center;
+const EntryPaper = styled(Paper)`
+    padding: 1rem;
+    height: 100%;
 `;
 
-const Title = styled.p`
-  font-size: 1.25rem;
+const IconBox = styled(Box)`
+    align-items: center;
+    background: #f5f7fb;
+    border-radius: 6px;
+    display: flex;
+    height: 44px;
+    justify-content: center;
+    width: 44px;
 `;
-
-const Data = styled(CountUp)`
-  font-size: calc(1.3rem + .6vw);
-  color: green;
-`;
-
-export default AdminHomePage
