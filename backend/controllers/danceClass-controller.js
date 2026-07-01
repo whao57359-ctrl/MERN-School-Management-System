@@ -1,6 +1,7 @@
 const DanceClass = require('../models/danceClassSchema.js');
 const Student = require('../models/studentSchema.js');
 const Admin = require('../models/adminSchema.js');
+const Teacher = require('../models/teacherSchema.js');
 
 const validScheduleDays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
@@ -48,7 +49,9 @@ const danceClassCreate = async (req, res) => {
 
 const danceClassList = async (req, res) => {
     try {
-        let classes = await DanceClass.find({ school: req.params.id }).populate("school", "schoolName");
+        let classes = await DanceClass.find({ school: req.params.id })
+            .populate("school", "schoolName")
+            .populate("teacher", "name email school");
         if (classes.length > 0) {
             res.send(classes);
         } else {
@@ -61,7 +64,10 @@ const danceClassList = async (req, res) => {
 
 const danceClassListAll = async (req, res) => {
     try {
-        const classes = await DanceClass.find({}).populate("school", "schoolName").sort({ updatedAt: -1 });
+        const classes = await DanceClass.find({})
+            .populate("school", "schoolName")
+            .populate("teacher", "name email school")
+            .sort({ updatedAt: -1 });
         if (classes.length > 0) {
             res.send(classes);
         } else {
@@ -77,6 +83,7 @@ const getDanceClassDetail = async (req, res) => {
         let danceClass = await DanceClass.findById(req.params.id);
         if (danceClass) {
             danceClass = await danceClass.populate("school", "schoolName");
+            danceClass = await danceClass.populate("teacher", "name email school");
             res.send(danceClass);
         } else {
             res.send({ message: '未找到该班级' });
@@ -91,8 +98,11 @@ const getDanceClassStudents = async (req, res) => {
         let students = await Student.find({ danceClass: req.params.id })
             .populate({
                 path: "danceClass",
-                select: "danceClassName danceStyle level scheduleDays weeklyScheduleSlots startTime endTime school",
-                populate: { path: "school", select: "schoolName" },
+                select: "danceClassName danceStyle level scheduleDays weeklyScheduleSlots startTime endTime school teacher",
+                populate: [
+                    { path: "school", select: "schoolName" },
+                    { path: "teacher", select: "name email school" },
+                ],
             });
         if (students.length > 0) {
             const modified = students.map((s) => ({ ...s._doc, password: undefined }));
@@ -117,6 +127,9 @@ const updateDanceClassBasicInfo = async (req, res) => {
         const school = typeof req.body.school === 'string' && req.body.school.trim()
             ? req.body.school.trim()
             : (typeof req.body.school === 'object' && req.body.school?._id ? req.body.school._id : '');
+        const teacher = typeof req.body.teacher === 'string' && req.body.teacher.trim()
+            ? req.body.teacher.trim()
+            : (typeof req.body.teacher === 'object' && req.body.teacher?._id ? req.body.teacher._id : '');
 
         if (!danceClassName || !danceStyle || !level) {
             return res.status(400).send({ message: '请填写班级名称、舞种和级别' });
@@ -130,6 +143,16 @@ const updateDanceClassBasicInfo = async (req, res) => {
                 return res.status(400).send({ message: '所属学校不存在' });
             }
             update.school = school;
+        }
+
+        if (teacher) {
+            const teacherExists = await Teacher.findById(teacher);
+            if (!teacherExists) {
+                return res.status(400).send({ message: '授课教师不存在' });
+            }
+            update.teacher = teacher;
+        } else if (Object.prototype.hasOwnProperty.call(req.body, 'teacher')) {
+            update.$unset = { teacher: '' };
         }
 
         const duplicateQuery = {
@@ -148,7 +171,9 @@ const updateDanceClassBasicInfo = async (req, res) => {
             { _id: req.params.id },
             update,
             { new: true, runValidators: true }
-        ).populate("school", "schoolName");
+        )
+            .populate("school", "schoolName")
+            .populate("teacher", "name email school");
 
         if (!updated) {
             return res.status(404).send({ message: '未找到该班级' });
@@ -195,8 +220,11 @@ const createDanceClassStudent = async (req, res) => {
         let result = await student.save();
         result = await result.populate({
             path: "danceClass",
-            select: "danceClassName danceStyle level scheduleDays weeklyScheduleSlots startTime endTime school",
-            populate: { path: "school", select: "schoolName" },
+            select: "danceClassName danceStyle level scheduleDays weeklyScheduleSlots startTime endTime school teacher",
+            populate: [
+                { path: "school", select: "schoolName" },
+                { path: "teacher", select: "name email school" },
+            ],
         });
         const safeStudent = result.toObject();
         delete safeStudent.password;
@@ -250,6 +278,28 @@ const updateDanceClassSchedule = async (req, res) => {
     }
 };
 
+const teacherDanceClassList = async (req, res) => {
+    try {
+        const teacherId = req.params.teacherId;
+        if (!teacherId) {
+            return res.status(400).send({ message: '缺少教师ID' });
+        }
+
+        const classes = await DanceClass.find({ teacher: teacherId })
+            .populate("school", "schoolName")
+            .populate("teacher", "name email school")
+            .sort({ updatedAt: -1 });
+
+        if (classes.length > 0) {
+            return res.send(classes);
+        }
+
+        return res.send({ message: '暂无分配班级' });
+    } catch (err) {
+        return res.status(500).json(err);
+    }
+};
+
 const deleteDanceClass = async (req, res) => {
     try {
         const deleted = await DanceClass.findByIdAndDelete(req.params.id);
@@ -268,5 +318,6 @@ module.exports = {
     updateDanceClassBasicInfo,
     createDanceClassStudent,
     updateDanceClassSchedule,
+    teacherDanceClassList,
     deleteDanceClass,
 };

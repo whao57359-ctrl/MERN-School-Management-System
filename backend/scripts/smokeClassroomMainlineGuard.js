@@ -59,6 +59,11 @@ addIncludesCheck(
   "router.get('/DanceClass/Students/:id', getDanceClassStudents)"
 );
 addIncludesCheck(
+  "backend teacher dance classes route",
+  "backend/routes/route.js",
+  "router.get('/Teacher/DanceClasses/:teacherId', teacherDanceClassList)"
+);
+addIncludesCheck(
   "backend lesson snapshot route",
   "backend/routes/route.js",
   'router.get("/Teacher/LessonSnapshots", getTeacherLessonSnapshots)'
@@ -102,9 +107,14 @@ addNotIncludesCheck(
 );
 
 addIncludesCheck(
-  "teacher homepage loads dance class students",
+  "teacher homepage loads assigned dance classes",
   "frontend/src/pages/teacher/TeacherHomePage.js",
-  "getDanceClassStudents(classID)"
+  "getTeacherDanceClasses(teacherID)"
+);
+addIncludesCheck(
+  "teacher homepage loads assigned class students",
+  "frontend/src/pages/teacher/TeacherHomePage.js",
+  "getDanceClassStudents(primaryAssignedClassId)"
 );
 addIncludesCheck(
   "teacher homepage keeps LessonSnapshot fallback copy",
@@ -112,7 +122,12 @@ addIncludesCheck(
   "课程快照暂不可用，已显示本地班级入口"
 );
 addIncludesCheck(
-  "teacher class details loads dance class students",
+  "teacher class details loads assigned dance classes",
+  "frontend/src/pages/teacher/TeacherClassDetails.js",
+  "getTeacherDanceClasses(teacherID)"
+);
+addIncludesCheck(
+  "teacher class details loads assigned class students",
   "frontend/src/pages/teacher/TeacherClassDetails.js",
   "getDanceClassStudents(classID)"
 );

@@ -46,6 +46,10 @@ const danceClassSchema = new mongoose.Schema({
         ref: 'admin',
         required: true,
     },
+    teacher: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'teacher',
+    },
 }, { timestamps: true });
 
 module.exports = mongoose.model("danceClass", danceClassSchema);

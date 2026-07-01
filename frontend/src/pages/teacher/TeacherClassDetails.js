@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import * as React from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom'
-import { getDanceClassStudents } from "../../redux/danceClassRelated/danceClassHandle";
+import { getDanceClassStudents, getTeacherDanceClasses } from "../../redux/danceClassRelated/danceClassHandle";
 import { Alert, Paper, Box, Typography, ButtonGroup, Button, Popper, Grow, ClickAwayListener, MenuList, MenuItem, CircularProgress, Stack, useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { BlackButton, BlueButton} from "../../components/buttonStyles";
@@ -68,7 +68,7 @@ const TeacherClassDetails = () => {
     const dispatch = useDispatch();
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-    const { danceClassStudents, loading, error } = useSelector((state) => state.danceClass);
+    const { danceClassesList, danceClassStudents, loading, error } = useSelector((state) => state.danceClass);
 
     const { currentUser } = useSelector((state) => state.user);
     const lessonContext = React.useMemo(() => {
@@ -90,8 +90,14 @@ const TeacherClassDetails = () => {
         if (typeof value === "object") return value._id;
         return value;
     };
+    const teacherID = getId(currentUser);
     const localTeacherClassId = getId(currentUser?.teachSclass);
     const classID = lessonContext.classId || localTeacherClassId;
+    const assignedClassIds = React.useMemo(
+        () => (Array.isArray(danceClassesList) ? danceClassesList.map((danceClass) => getId(danceClass)).filter(Boolean) : []),
+        [danceClassesList]
+    );
+    const isAssignedClass = Boolean(classID && assignedClassIds.includes(String(classID)));
     const subjectID = getId(currentUser?.teachSubject);
     const teacherClass = typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass : null;
     const studentDanceClass = Array.isArray(danceClassStudents)
@@ -106,9 +112,15 @@ const TeacherClassDetails = () => {
     const lessonContextSchedule = lessonContextTime || lessonContext.scheduleText;
 
     useEffect(() => {
-        if (!classID) return;
+        if (teacherID) {
+            dispatch(getTeacherDanceClasses(teacherID));
+        }
+    }, [dispatch, teacherID]);
+
+    useEffect(() => {
+        if (!classID || !isAssignedClass) return;
         dispatch(getDanceClassStudents(classID));
-    }, [dispatch, classID])
+    }, [dispatch, classID, isAssignedClass])
 
     if (error) {
         console.log(error)
@@ -293,6 +305,11 @@ const TeacherClassDetails = () => {
                         当前老师账号没有分配班级，请先补齐老师班级信息。
                     </Alert>
                 )}
+                {classID && !isAssignedClass && (
+                    <Alert severity="warning">
+                        当前班级未分配给此教师，请从老师首页进入已分配班级。
+                    </Alert>
+                )}
                 {error && (
                     <Alert severity="warning">
                         班级学生暂时加载失败：{String(error)}。当前课程信息已保留，可返回首页后重试。
@@ -334,7 +351,7 @@ const TeacherClassDetails = () => {
                             <CircularProgress size={22} />
                             <Typography variant="body2">Loading class students...</Typography>
                         </Box>
-                    ) : Array.isArray(danceClassStudents) && danceClassStudents.length > 0 ? (
+                    ) : isAssignedClass && Array.isArray(danceClassStudents) && danceClassStudents.length > 0 ? (
                         isMobile ? (
                             <Stack spacing={1.25}>
                                 {studentRows.map((row) => (
@@ -348,7 +365,7 @@ const TeacherClassDetails = () => {
                         )
                     ) : (
                         <Box sx={{ display: 'flex', justifyContent: { xs: 'flex-start', sm: 'flex-end' }, marginTop: '16px' }}>
-                            {error ? "学生列表暂未加载成功，请检查网络后刷新。" : "No Students Found"}
+                            {error ? "学生列表暂未加载成功，请检查网络后刷新。" : isAssignedClass ? "No Students Found" : "暂无可查看的分配班级学生"}
                         </Box>
                     )}
                 </Paper>

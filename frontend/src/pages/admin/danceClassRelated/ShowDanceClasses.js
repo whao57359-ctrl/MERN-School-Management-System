@@ -36,6 +36,12 @@ const getSchoolName = (school) => {
     return String(school);
 };
 
+const getTeacherName = (teacher) => {
+    if (!teacher) return "授课教师待设置";
+    if (typeof teacher === "object") return teacher.name || teacher.email || "授课教师待设置";
+    return String(teacher);
+};
+
 const ShowDanceClasses = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
@@ -98,6 +104,7 @@ const ShowDanceClasses = () => {
                                     <Typography variant="h6">{cls.danceClassName}</Typography>
                                     <Typography>舞种：{cls.danceStyle} | 级别：{cls.level}</Typography>
                                     <Typography>所属学校/校区：{getSchoolName(cls.school)}</Typography>
+                                    <Typography>授课教师：{getTeacherName(cls.teacher)}</Typography>
                                     <Typography>固定上课时间：{formatDanceClassSchedule(cls)}</Typography>
                                 </Box>
                                 <Box>

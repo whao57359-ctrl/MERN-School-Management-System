@@ -8,7 +8,7 @@ import Lessons from "../../assets/subjects.svg";
 import Tests from "../../assets/assignment.svg";
 import Time from "../../assets/time.svg";
 import { getSubjectDetails } from '../../redux/sclassRelated/sclassHandle';
-import { getAllDanceClasses, getDanceClassStudents } from '../../redux/danceClassRelated/danceClassHandle';
+import { getDanceClassStudents, getTeacherDanceClasses } from '../../redux/danceClassRelated/danceClassHandle';
 import { useDispatch, useSelector } from 'react-redux';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -167,20 +167,17 @@ const TeacherHomePage = () => {
     const { danceClassesList, danceClassStudents } = useSelector((state) => state.danceClass);
 
     const classID = getId(currentUser?.teachSclass);
+    const teacherID = getId(currentUser);
     const subjectID = getId(currentUser?.teachSubject);
-    const schoolID = getId(currentUser?.school);
 
     useEffect(() => {
         if (subjectID) {
             dispatch(getSubjectDetails(subjectID, "Subject"));
         }
-        if (classID) {
-            dispatch(getDanceClassStudents(classID));
+        if (teacherID) {
+            dispatch(getTeacherDanceClasses(teacherID));
         }
-        if (schoolID) {
-            dispatch(getAllDanceClasses(schoolID));
-        }
-    }, [dispatch, subjectID, classID, schoolID]);
+    }, [dispatch, subjectID, teacherID]);
 
     useEffect(() => {
         let isMounted = true;
@@ -219,20 +216,40 @@ const TeacherHomePage = () => {
         };
     }, []);
 
+    const assignedDanceClasses = useMemo(
+        () => (Array.isArray(danceClassesList) ? danceClassesList : []),
+        [danceClassesList]
+    );
+    const primaryAssignedClass = assignedDanceClasses[0] || null;
+    const primaryAssignedClassId = getId(primaryAssignedClass);
+    const assignedClassIds = useMemo(
+        () => assignedDanceClasses.map((danceClass) => getId(danceClass)).filter(Boolean),
+        [assignedDanceClasses]
+    );
     const numberOfStudents = Array.isArray(danceClassStudents) ? danceClassStudents.length : 0;
     const numberOfSessions = subjectDetails?.sessions || 0;
-    const teacherClass = typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass : null;
+    const teacherClass = primaryAssignedClass || (typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass : null);
     const studentDanceClass = Array.isArray(danceClassStudents)
         ? danceClassStudents.find((student) => typeof student?.danceClass === "object")?.danceClass
         : null;
     const courseClass = studentDanceClass || teacherClass;
+    useEffect(() => {
+        if (primaryAssignedClassId) {
+            dispatch(getDanceClassStudents(primaryAssignedClassId));
+        }
+    }, [dispatch, primaryAssignedClassId]);
+
     const todayLessonSnapshot = useMemo(
-        () => getFirstValidLessonSnapshot(todayLessonSnapshots),
-        [todayLessonSnapshots]
+        () => getFirstValidLessonSnapshot(todayLessonSnapshots.filter((snapshot) => (
+            snapshot?.classId && assignedClassIds.includes(String(snapshot.classId))
+        ))),
+        [todayLessonSnapshots, assignedClassIds]
     );
     const weekLessonSnapshot = useMemo(
-        () => getFirstValidLessonSnapshot(weekLessonSnapshots),
-        [weekLessonSnapshots]
+        () => getFirstValidLessonSnapshot(weekLessonSnapshots.filter((snapshot) => (
+            snapshot?.classId && assignedClassIds.includes(String(snapshot.classId))
+        ))),
+        [weekLessonSnapshots, assignedClassIds]
     );
     const activeLessonSnapshot = todayLessonSnapshot || weekLessonSnapshot;
     const hasWeekLessonSnapshot = Boolean(weekLessonSnapshot);
@@ -241,16 +258,14 @@ const TeacherHomePage = () => {
         ? formatLessonSnapshotSchedule(activeLessonSnapshot)
         : formatDanceClassSchedule(courseClass);
     const subjectName = subjectDetails?.subName || courseClass?.danceStyle || "少儿拉丁课程";
-    const danceClassCards = Array.isArray(danceClassesList) && danceClassesList.length > 0
-        ? danceClassesList
-        : courseClass ? [courseClass] : [];
+    const danceClassCards = assignedDanceClasses;
     const snapshotStudentText = activeLessonSnapshot ? formatLessonSnapshotStudents(activeLessonSnapshot) : "";
     const lessonStatus = activeLessonSnapshot?.lessonStatus;
     const isNonScheduledLesson = lessonStatus && lessonStatus !== "scheduled";
     const openClassList = () => {
         navigate(buildClassNavigationPath({
             lessonSnapshot: activeLessonSnapshot,
-            fallbackClassId: classID,
+            fallbackClassId: primaryAssignedClassId || classID,
             fallbackClassName: courseName,
             fallbackScheduleText: scheduleText,
             fallbackSchoolName: getSchoolName(courseClass?.school),
@@ -285,9 +300,9 @@ const TeacherHomePage = () => {
                                         舞蹈班级 → 学生列表 → 课后评价 → 家长报告
                                     </Typography>
                                 </Box>
-                                {!classID && danceClassCards.length === 0 ? (
+                                {!teacherID || danceClassCards.length === 0 ? (
                                     <Alert severity="warning">
-                                        当前老师账号没有分配班级，请先补齐老师班级信息。
+                                        暂无分配班级，请联系 Admin 在班级详情中设置授课教师。
                                     </Alert>
                                 ) : null}
                                 {lessonSnapshotLoading ? (

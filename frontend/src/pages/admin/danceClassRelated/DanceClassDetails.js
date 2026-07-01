@@ -92,6 +92,18 @@ const getSchoolName = (school) => {
     return String(school);
 };
 
+const getTeacherId = (teacher) => {
+    if (!teacher) return "";
+    if (typeof teacher === "object") return teacher._id || teacher.id || "";
+    return teacher;
+};
+
+const getTeacherName = (teacher) => {
+    if (!teacher) return "";
+    if (typeof teacher === "object") return teacher.name || teacher.email || "";
+    return String(teacher);
+};
+
 const DanceClassDetails = () => {
     const { id } = useParams();
     const navigate = useNavigate();
@@ -102,11 +114,14 @@ const DanceClassDetails = () => {
         danceStyle: "",
         level: "",
         school: "",
+        teacher: "",
     });
     const [classMessage, setClassMessage] = useState("");
     const [classError, setClassError] = useState("");
     const [schoolOptions, setSchoolOptions] = useState([]);
     const [schoolListError, setSchoolListError] = useState("");
+    const [teacherOptions, setTeacherOptions] = useState([]);
+    const [teacherListError, setTeacherListError] = useState("");
     const [scheduleDraft, setScheduleDraft] = useState([{ dayOfWeek: "", startTime: "", endTime: "" }]);
     const [scheduleMessage, setScheduleMessage] = useState("");
     const [scheduleError, setScheduleError] = useState("");
@@ -131,20 +146,25 @@ const DanceClassDetails = () => {
     useEffect(() => {
         let isMounted = true;
 
-        const loadSchools = async () => {
+        const loadBasicOptions = async () => {
             setSchoolListError("");
+            setTeacherListError("");
             try {
-                const result = await axios.get(`${API}/AdminList`);
+                const [schoolResult, teacherResult] = await Promise.all([
+                    axios.get(`${API}/AdminList`),
+                    axios.get(`${API}/TeacherList`),
+                ]);
                 if (!isMounted) return;
-                setSchoolOptions(Array.isArray(result.data) ? result.data : []);
+                setSchoolOptions(Array.isArray(schoolResult.data) ? schoolResult.data : []);
+                setTeacherOptions(Array.isArray(teacherResult.data) ? teacherResult.data : []);
             } catch (err) {
                 if (!isMounted) return;
-                setSchoolOptions([]);
-                setSchoolListError("学校/校区列表加载失败，暂时不能切换所属学校。");
+                setSchoolListError("学校/校区或教师列表加载失败，暂时不能切换所属学校/授课教师。");
+                setTeacherListError("教师列表加载失败，暂时不能设置授课教师。");
             }
         };
 
-        loadSchools();
+        loadBasicOptions();
 
         return () => {
             isMounted = false;
@@ -159,6 +179,7 @@ const DanceClassDetails = () => {
                 danceStyle: details.danceStyle || "",
                 level: details.level || "",
                 school: getSchoolId(details.school),
+                teacher: getTeacherId(details.teacher),
             });
             setScheduleDraft(getScheduleDraftFromClass(details));
         }
@@ -269,6 +290,7 @@ const DanceClassDetails = () => {
     const details = Array.isArray(danceClassDetails) ? null : danceClassDetails;
     const notFoundMessage = details?.message;
     const schoolName = getSchoolName(details?.school);
+    const teacherName = getTeacherName(details?.teacher);
     const currentSchoolId = getSchoolId(details?.school);
     const hasCurrentSchoolOption = schoolOptions.some((school) => school._id === currentSchoolId);
     const availableSchools = currentSchoolId && !hasCurrentSchoolOption
@@ -307,6 +329,7 @@ const DanceClassDetails = () => {
                                 <DetailRow label="级别" value={details.level} />
                                 <DetailRow label="固定上课时间" value={formatDanceClassSchedule(details)} />
                                 <DetailRow label="所属学校" value={schoolName} />
+                                <DetailRow label="授课教师" value={teacherName || "授课教师待设置"} />
                                 <DetailRow label="创建时间" value={formatDateTime(details.createdAt)} />
                                 <DetailRow label="更新时间" value={formatDateTime(details.updatedAt)} />
                             </DetailGrid>
@@ -394,12 +417,13 @@ const DanceClassDetails = () => {
                                 <Box>
                                     <Typography variant="h5">班级基础信息</Typography>
                                     <Typography variant="body2" color="text.secondary">
-                                        维护班级名称、舞种、级别和所属学校/校区。
+                                        维护班级名称、舞种、级别、所属学校/校区和授课教师。
                                     </Typography>
                                 </Box>
                                 {classMessage && <Alert severity="success">{classMessage}</Alert>}
                                 {classError && <Alert severity="error">{classError}</Alert>}
                                 {schoolListError && <Alert severity="warning">{schoolListError}</Alert>}
+                                {teacherListError && <Alert severity="warning">{teacherListError}</Alert>}
                                 <TextField
                                     label="班级名称"
                                     value={classDraft.danceClassName}
@@ -446,6 +470,23 @@ const DanceClassDetails = () => {
                                     {availableSchools.map((school) => (
                                         <MenuItem key={school._id} value={school._id}>
                                             {school.schoolName || school.name || school.email || school._id}
+                                        </MenuItem>
+                                    ))}
+                                </TextField>
+                                <TextField
+                                    label="授课教师"
+                                    select
+                                    value={classDraft.teacher}
+                                    onChange={(event) => updateClassDraft("teacher", event.target.value)}
+                                    helperText="本轮只支持一个主授课教师；班级绑定后教师端只显示自己负责的班级。"
+                                    fullWidth
+                                    disabled={teacherOptions.length === 0}
+                                >
+                                    <MenuItem value="">授课教师待设置</MenuItem>
+                                    {teacherOptions.map((teacher) => (
+                                        <MenuItem key={teacher._id} value={teacher._id}>
+                                            {teacher.name || teacher.email || teacher._id}
+                                            {getSchoolName(teacher.school) ? `（${getSchoolName(teacher.school)}）` : ""}
                                         </MenuItem>
                                     ))}
                                 </TextField>
