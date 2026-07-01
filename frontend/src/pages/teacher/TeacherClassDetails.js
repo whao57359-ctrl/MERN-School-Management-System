@@ -106,7 +106,7 @@ const TeacherClassDetails = () => {
     const localTeacherClassId = getId(currentUser?.teachSclass);
     const primaryAssignedClass = Array.isArray(danceClassesList) && danceClassesList.length > 0 ? danceClassesList[0] : null;
     const primaryAssignedClassId = getId(primaryAssignedClass);
-    const classID = lessonContext.classId || localTeacherClassId || primaryAssignedClassId;
+    const classID = lessonContext.classId || primaryAssignedClassId || localTeacherClassId;
     const assignedClassIds = React.useMemo(
         () => (Array.isArray(danceClassesList) ? danceClassesList.map((danceClass) => getId(danceClass)).filter(Boolean) : []),
         [danceClassesList]

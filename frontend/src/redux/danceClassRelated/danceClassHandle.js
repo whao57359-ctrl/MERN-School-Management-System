@@ -83,7 +83,7 @@ export const getDanceClassStudents = (id) => async (dispatch) => {
     try {
         const result = await axios.get(`${API}/DanceClass/Students/${id}`);
         if (result.data.message) {
-            dispatch(getDeleteSuccess());
+            dispatch(getDanceClassStudentsSuccess([]));
         } else {
             dispatch(getDanceClassStudentsSuccess(result.data));
         }
