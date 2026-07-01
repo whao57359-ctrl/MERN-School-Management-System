@@ -268,7 +268,7 @@ const TeacherClassDetails = () => {
         <Box sx={{ width: '100%', maxWidth: '100%', p: { xs: 1, sm: 3 } }}>
             <Stack spacing={2}>
                 <Typography variant="h4" align="center" gutterBottom sx={{ fontSize: { xs: '1.5rem', sm: '2.125rem' } }}>
-                    Class Details
+                    班级详情
                 </Typography>
                 {!classID && (
                     <Alert severity="warning">

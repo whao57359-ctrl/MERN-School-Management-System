@@ -19,7 +19,7 @@ const formatDanceClassSchedule = (danceClass) => {
     if (days.length > 0 && start && end) {
         return `每${days.join('、')} ${start}-${end}`;
     }
-    return "上课时间待设置";
+    return "固定上课时间待设置";
 };
 
 const ShowDanceClasses = () => {
