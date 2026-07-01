@@ -146,6 +146,24 @@ const ShowTeachers = () => {
         }
     };
 
+    const deleteTeacher = async (teacher) => {
+        setMessage('');
+        setError('');
+
+        const teacherName = teacher.name || teacher.email || '该教师';
+        if (!window.confirm(`确认删除教师“${teacherName}”？已绑定班级的教师不能删除。`)) {
+            return;
+        }
+
+        try {
+            await axios.delete(`${API}/Teacher/${teacher._id}`);
+            setMessage('教师已删除');
+            loadTeachers();
+        } catch (err) {
+            setError(err.response?.data?.message || '教师删除失败');
+        }
+    };
+
     return (
         <StyledContainer>
             <Stack spacing={2.5}>
@@ -281,9 +299,14 @@ const ShowTeachers = () => {
                                                         所属校区：{getSchoolName(teacher.school) || '未设置'}
                                                     </Typography>
                                                 </Box>
-                                                <Button variant="outlined" onClick={() => startEditTeacher(teacher)}>
-                                                    编辑基础信息
-                                                </Button>
+                                                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                                                    <Button variant="outlined" onClick={() => startEditTeacher(teacher)}>
+                                                        编辑基础信息
+                                                    </Button>
+                                                    <Button variant="outlined" color="error" onClick={() => deleteTeacher(teacher)}>
+                                                        删除
+                                                    </Button>
+                                                </Stack>
                                             </>
                                         )}
                                     </TeacherRow>

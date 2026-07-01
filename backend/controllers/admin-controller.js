@@ -5,6 +5,7 @@ const Admin = require('../models/adminSchema.js');
 const Sclass = require('../models/sclassSchema.js');
 const Student = require('../models/studentSchema.js');
 const Teacher = require('../models/teacherSchema.js');
+const DanceClass = require('../models/danceClassSchema.js');
 const Subject = require('../models/subjectSchema.js');
 const Notice = require('../models/noticeSchema.js');
 const Complain = require('../models/complainSchema.js');
@@ -189,6 +190,46 @@ const updateAdminCampus = async (req, res) => {
     }
 };
 
+const deleteAdminCampus = async (req, res) => {
+    try {
+        const campusId = req.params.id;
+        const currentAdminId = req.body.currentAdminId || req.query.currentAdminId || req.body.adminID || req.query.adminID;
+
+        if (!campusId) {
+            return res.status(400).send({ message: '缺少校区ID' });
+        }
+
+        if (currentAdminId && String(currentAdminId) === String(campusId)) {
+            return res.status(400).send({ message: '不能删除当前登录校区' });
+        }
+
+        const campus = await Admin.findById(campusId);
+        if (!campus) {
+            return res.status(404).send({ message: 'No admin found' });
+        }
+
+        const [danceClassCount, teacherCount, studentCount] = await Promise.all([
+            DanceClass.countDocuments({ school: campusId }),
+            Teacher.countDocuments({ school: campusId }),
+            Student.countDocuments({ school: campusId }),
+        ]);
+
+        if (danceClassCount || teacherCount || studentCount) {
+            const blockers = [
+                danceClassCount ? `${danceClassCount} 个班级` : '',
+                teacherCount ? `${teacherCount} 个教师` : '',
+                studentCount ? `${studentCount} 个学员` : '',
+            ].filter(Boolean).join('、');
+            return res.status(400).send({ message: `该校区仍有关联${blockers}，请先迁移或解绑后再删除` });
+        }
+
+        await Admin.findByIdAndDelete(campusId);
+        return res.send({ message: '校区已删除', deletedCampusId: campusId });
+    } catch (err) {
+        return res.status(500).json(err);
+    }
+};
+
 // const deleteAdmin = async (req, res) => {
 //     try {
 //         const result = await Admin.findByIdAndDelete(req.params.id)
@@ -225,4 +266,4 @@ const updateAdminCampus = async (req, res) => {
 
 // module.exports = { adminRegister, adminLogIn, getAdminDetail, deleteAdmin, updateAdmin };
 
-module.exports = { adminRegister, adminLogIn, getAdminDetail, adminList, createAdminCampus, updateAdminCampus };
+module.exports = { adminRegister, adminLogIn, getAdminDetail, adminList, createAdminCampus, updateAdminCampus, deleteAdminCampus };

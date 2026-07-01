@@ -64,6 +64,21 @@ addIncludesCheck(
   "router.get('/Teacher/DanceClasses/:teacherId', teacherDanceClassList)"
 );
 addIncludesCheck(
+  "backend safe campus delete route",
+  "backend/routes/route.js",
+  'router.delete("/AdminCampus/:id", deleteAdminCampus)'
+);
+addIncludesCheck(
+  "backend teacher delete blocks assigned dance classes",
+  "backend/controllers/teacher-controller.js",
+  "DanceClass.findOne({ teacher: req.params.id })"
+);
+addIncludesCheck(
+  "backend campus delete checks dance classes",
+  "backend/controllers/admin-controller.js",
+  "DanceClass.countDocuments({ school: campusId })"
+);
+addIncludesCheck(
   "backend lesson snapshot route",
   "backend/routes/route.js",
   'router.get("/Teacher/LessonSnapshots", getTeacherLessonSnapshots)'

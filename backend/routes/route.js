@@ -2,7 +2,7 @@ const router = require('express').Router();
 
 // const { adminRegister, adminLogIn, deleteAdmin, getAdminDetail, updateAdmin } = require('../controllers/admin-controller.js');
 
-const { adminRegister, adminLogIn, getAdminDetail, adminList, createAdminCampus, updateAdminCampus} = require('../controllers/admin-controller.js');
+const { adminRegister, adminLogIn, getAdminDetail, adminList, createAdminCampus, updateAdminCampus, deleteAdminCampus} = require('../controllers/admin-controller.js');
 
 const { sclassCreate, sclassList, deleteSclass, deleteSclasses, getSclassDetail, getSclassStudents } = require('../controllers/class-controller.js');
 const { complainCreate, complainList } = require('../controllers/complain-controller.js');
@@ -43,6 +43,7 @@ router.post('/AdminLogin', adminLogIn);
 router.get("/AdminList", adminList)
 router.post("/AdminCampus", createAdminCampus)
 router.put("/AdminCampus/:id", updateAdminCampus)
+router.delete("/AdminCampus/:id", deleteAdminCampus)
 router.get("/Admin/:id", getAdminDetail)
 // router.delete("/Admin/:id", deleteAdmin)
 

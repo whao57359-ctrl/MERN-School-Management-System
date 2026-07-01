@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { Alert, Box, Button, CircularProgress, Paper, Stack, TextField, Typography } from "@mui/material";
+import { useSelector } from "react-redux";
 import styled from "styled-components";
 
 const API = process.env.REACT_APP_BASE_URL || 'http://localhost:5001';
 
 const ShowCampuses = () => {
+    const { currentUser } = useSelector((state) => state.user);
     const [campuses, setCampuses] = useState([]);
     const [loading, setLoading] = useState(false);
     const [message, setMessage] = useState("");
@@ -84,6 +86,26 @@ const ShowCampuses = () => {
         }
     };
 
+    const deleteCampus = async (campus) => {
+        setMessage("");
+        setError("");
+
+        const campusName = campus.schoolName || campus.name || "该校区";
+        if (!window.confirm(`确认删除校区“${campusName}”？有关联班级、教师或学员的校区不能删除。`)) {
+            return;
+        }
+
+        try {
+            await axios.delete(`${API}/AdminCampus/${campus._id}`, {
+                data: { currentAdminId: currentUser?._id },
+            });
+            setMessage("校区已删除");
+            loadCampuses();
+        } catch (err) {
+            setError(err.response?.data?.message || "校区删除失败");
+        }
+    };
+
     return (
         <StyledContainer>
             <Stack spacing={2.5}>
@@ -151,9 +173,14 @@ const ShowCampuses = () => {
                                                         {campus.email || "无邮箱"}
                                                     </Typography>
                                                 </Box>
-                                                <Button variant="outlined" onClick={() => startEditCampus(campus)}>
-                                                    编辑名称
-                                                </Button>
+                                                <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+                                                    <Button variant="outlined" onClick={() => startEditCampus(campus)}>
+                                                        编辑名称
+                                                    </Button>
+                                                    <Button variant="outlined" color="error" onClick={() => deleteCampus(campus)}>
+                                                        删除
+                                                    </Button>
+                                                </Stack>
                                             </>
                                         )}
                                     </CampusRow>

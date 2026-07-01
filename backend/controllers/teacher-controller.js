@@ -2,6 +2,7 @@ const bcrypt = require('bcrypt');
 const generateToken = require('../utils/generateToken');
 const Teacher = require('../models/teacherSchema.js');
 const Subject = require('../models/subjectSchema.js');
+const DanceClass = require('../models/danceClassSchema.js');
 
 const sanitizeTeacher = (teacher) => {
     const teacherObj = teacher.toObject ? teacher.toObject() : { ...teacher };
@@ -200,7 +201,15 @@ const updateTeacherSubject = async (req, res) => {
 
 const deleteTeacher = async (req, res) => {
     try {
+        const boundClass = await DanceClass.findOne({ teacher: req.params.id }).select('danceClassName');
+        if (boundClass) {
+            return res.status(400).send({ message: '该教师仍有关联班级，请先更换/解绑授课教师' });
+        }
+
         const deletedTeacher = await Teacher.findByIdAndDelete(req.params.id);
+        if (!deletedTeacher) {
+            return res.status(404).send({ message: 'No teacher found' });
+        }
 
         await Subject.updateOne(
             { teacher: deletedTeacher._id, teacher: { $exists: true } },
