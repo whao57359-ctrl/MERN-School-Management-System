@@ -1,13 +1,15 @@
 import { useEffect } from "react";
 import * as React from 'react';
+import axios from 'axios';
 import { useDispatch, useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom'
 import { createTeacherDanceClassStudent, getDanceClassStudents, getTeacherDanceClasses } from "../../redux/danceClassRelated/danceClassHandle";
-import { Alert, Paper, Box, Typography, ButtonGroup, Button, Popper, Grow, ClickAwayListener, MenuList, MenuItem, CircularProgress, Stack, useMediaQuery, TextField } from '@mui/material';
+import { Alert, Paper, Box, Typography, ButtonGroup, Button, Popper, Grow, ClickAwayListener, MenuList, MenuItem, CircularProgress, Stack, useMediaQuery, TextField, Chip } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { BlackButton, BlueButton} from "../../components/buttonStyles";
 import TableTemplate from "../../components/TableTemplate";
 import { ContentCopy, KeyboardArrowDown, KeyboardArrowUp, RestartAlt } from "@mui/icons-material";
+import API from "../../config/api";
 
 const STUDENT_PROJECTS = ['拉丁舞', '芭蕾', '街舞', '中国舞', '爵士舞', '其他'];
 const GENDER_OPTIONS = ['男', '女'];
@@ -105,6 +107,14 @@ const copyTextToClipboard = async (text) => {
     }
 };
 
+const getTodayDateString = () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+};
+
 const buildClassWeChatReportText = ({ className, draft }) => {
     const displayClassName = cleanClassReportText(className, "本班");
     const trainingContent = cleanClassReportText(draft.trainingContent, "今天主要围绕本阶段课堂重点进行练习，先把基础动作、节奏和课堂状态稳定下来。");
@@ -150,6 +160,8 @@ const TeacherClassDetails = () => {
     const [isSubmittingStudent, setIsSubmittingStudent] = React.useState(false);
     const [classReportDraft, setClassReportDraft] = React.useState(EMPTY_CLASS_REPORT_DRAFT);
     const [classReportNotice, setClassReportNotice] = React.useState("");
+    const [classReportSaved, setClassReportSaved] = React.useState(false);
+    const [classReportStatusLoading, setClassReportStatusLoading] = React.useState(false);
     const classReportRef = React.useRef(null);
     const studentListRef = React.useRef(null);
 
@@ -196,6 +208,7 @@ const TeacherClassDetails = () => {
     const hasLessonContext = hasDisplayableLessonContext(lessonContext);
     const lessonContextTime = formatLessonContextTime(lessonContext);
     const lessonContextSchedule = lessonContextTime || lessonContext.scheduleText;
+    const classReportDate = lessonContext.lessonDate || getTodayDateString();
 
     useEffect(() => {
         if (teacherKey) {
@@ -207,6 +220,48 @@ const TeacherClassDetails = () => {
         if (!classID || !isAssignedClass) return;
         dispatch(getDanceClassStudents(classID));
     }, [dispatch, classID, isAssignedClass])
+
+    useEffect(() => {
+        if (!teacherID || !classID || !isAssignedClass) {
+            setClassReportSaved(false);
+            return undefined;
+        }
+
+        let isMounted = true;
+        setClassReportStatusLoading(true);
+
+        axios.get(`${API}/Teacher/ClassSessionReports/${teacherID}`, {
+            params: {
+                teacherId: teacherID,
+                reportDate: classReportDate,
+            },
+        }).then((result) => {
+            if (!isMounted) return;
+            const reports = Array.isArray(result.data?.data) ? result.data.data : [];
+            const matchedReport = reports.find((report) => String(getId(report.danceClass)) === String(classID));
+            setClassReportSaved(Boolean(matchedReport));
+            if (matchedReport?.draft) {
+                setClassReportDraft({
+                    trainingContent: matchedReport.draft.trainingContent || "",
+                    progressPoint: matchedReport.draft.progressPoint || "",
+                    nextFocus: matchedReport.draft.nextFocus || "",
+                    teacherNote: matchedReport.draft.teacherNote || "",
+                });
+            }
+        }).catch(() => {
+            if (!isMounted) return;
+            setClassReportSaved(false);
+            setClassReportNotice("今日班级群文案状态暂时无法同步。");
+        }).finally(() => {
+            if (isMounted) {
+                setClassReportStatusLoading(false);
+            }
+        });
+
+        return () => {
+            isMounted = false;
+        };
+    }, [teacherID, classID, isAssignedClass, classReportDate]);
 
     if (error) {
         console.log(error)
@@ -254,10 +309,12 @@ const TeacherClassDetails = () => {
         const { name, value } = event.target;
         setClassReportDraft((current) => ({ ...current, [name]: value }));
         setClassReportNotice("");
+        setClassReportSaved(false);
     };
 
     const resetClassReportDraft = () => {
         setClassReportDraft(EMPTY_CLASS_REPORT_DRAFT);
+        setClassReportSaved(false);
         setClassReportNotice("已清空班级微信群文案，可以重新填写。");
     };
 
@@ -265,9 +322,19 @@ const TeacherClassDetails = () => {
         try {
             const copied = await copyTextToClipboard(classReportText);
             if (!copied) throw new Error("copy failed");
-            setClassReportNotice("班级微信群文案已复制，可以粘贴到微信。");
+            await axios.put(`${API}/Teacher/ClassSessionReport`, {
+                teacherId: teacherID,
+                classId: classID,
+                reportDate: classReportDate,
+                className: lessonContext.className || className,
+                scheduleText: lessonContextSchedule || scheduleText,
+                draft: classReportDraft,
+                generatedText: classReportText,
+            });
+            setClassReportSaved(true);
+            setClassReportNotice("班级微信群文案已复制，并标记为今日已处理。");
         } catch (err) {
-            setClassReportNotice("复制失败，请长按下方文案手动复制。");
+            setClassReportNotice("复制或保存状态失败，请检查网络后重试；如已复制成功，可先粘贴到微信。");
         }
     };
 
@@ -545,8 +612,16 @@ const TeacherClassDetails = () => {
                                 <Typography variant="h5" sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' } }}>
                                     今日班级群文案
                                 </Typography>
-                                <Typography variant="body2" color="text.secondary">
-                                    {lessonContext.className || className} · {lessonContextSchedule || scheduleText} · {classStudentCount || 0} 位同学
+                                <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap sx={{ mt: 0.5 }}>
+                                    <Chip
+                                        size="small"
+                                        color={classReportSaved ? "primary" : "warning"}
+                                        label={classReportStatusLoading ? "状态同步中" : (classReportSaved ? "今日已处理" : "今日待处理")}
+                                    />
+                                    <Chip size="small" variant="outlined" label={`${classStudentCount || 0} 位同学`} />
+                                </Stack>
+                                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
+                                    {lessonContext.className || className} · {lessonContextSchedule || scheduleText}
                                 </Typography>
                             </Box>
                             <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ width: { xs: "100%", sm: "auto" } }}>

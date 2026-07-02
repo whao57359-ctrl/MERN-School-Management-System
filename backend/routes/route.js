@@ -29,6 +29,7 @@ const {
 const { subjectCreate, classSubjects, deleteSubjectsByClass, getSubjectDetail, deleteSubject, freeSubjectList, allSubjects, deleteSubjects } = require('../controllers/subject-controller.js');
 const { teacherRegister, teacherLogIn, getTeachers, teacherList, createTeacher, getTeacherDetail, updateTeacherBasicInfo, deleteTeachers, deleteTeachersByClass, deleteTeacher, updateTeacherSubject, teacherAttendance } = require('../controllers/teacher-controller.js');
 const { getTeacherLessonSnapshots } = require('../controllers/lessonSnapshotController.js');
+const { getTeacherClassSessionReports, upsertTeacherClassSessionReport } = require('../controllers/classSessionReport-controller.js');
 
 const { danceClassCreate, danceClassList, danceClassListAll, getDanceClassDetail, getDanceClassStudents, updateDanceClassBasicInfo, createDanceClassStudent, createTeacherDanceClassStudent, updateDanceClassSchedule, teacherDanceClassList, deleteDanceClass } = require('../controllers/danceClass-controller.js');
 const { skillCategoryCreate, skillCategoryList, getSkillCategoryDetail, deleteSkillCategory } = require('../controllers/skillCategory-controller.js');
@@ -133,6 +134,8 @@ router.get("/TeacherList", teacherList)
 router.post("/Teacher", createTeacher)
 router.get("/Teachers/:id", getTeachers)
 router.get("/Teacher/LessonSnapshots", getTeacherLessonSnapshots)
+router.get("/Teacher/ClassSessionReports/:teacherId", requireRole("Teacher"), getTeacherClassSessionReports)
+router.put("/Teacher/ClassSessionReport", requireRole("Teacher"), upsertTeacherClassSessionReport)
 router.get("/Teacher/:id", getTeacherDetail)
 
 router.delete("/Teachers/:id", deleteTeachers)

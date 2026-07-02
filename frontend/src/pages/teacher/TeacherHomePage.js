@@ -52,6 +52,14 @@ const getCurrentMinutes = () => {
     return now.getHours() * 60 + now.getMinutes();
 };
 
+const getTodayDateString = () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+};
+
 const timeToMinutes = (time) => {
     const [hour, minute] = String(time || "").split(":").map((part) => Number(part));
     if (!Number.isFinite(hour) || !Number.isFinite(minute)) return 0;
@@ -262,6 +270,8 @@ const TeacherHomePage = () => {
     const [todayLessonSnapshots, setTodayLessonSnapshots] = useState([]);
     const [weekLessonSnapshots, setWeekLessonSnapshots] = useState([]);
     const [classStudentCounts, setClassStudentCounts] = useState({});
+    const [classSessionReports, setClassSessionReports] = useState([]);
+    const [classSessionReportError, setClassSessionReportError] = useState("");
 
     const { currentUser } = useSelector((state) => state.user);
     const { subjectDetails } = useSelector((state) => state.sclass);
@@ -272,6 +282,7 @@ const TeacherHomePage = () => {
     const teacherDisplayName = currentUser?.name || currentUser?.teacherName || currentUser?.username || "当前老师";
     const teacherEmail = currentUser?.email || currentUser?.username || "";
     const subjectID = getId(currentUser?.teachSubject);
+    const todayReportDate = getTodayDateString();
 
     useEffect(() => {
         if (subjectID) {
@@ -318,6 +329,35 @@ const TeacherHomePage = () => {
             isMounted = false;
         };
     }, []);
+
+    useEffect(() => {
+        if (!teacherID) {
+            setClassSessionReports([]);
+            return undefined;
+        }
+
+        let isMounted = true;
+        setClassSessionReportError("");
+
+        axios.get(`${API}/Teacher/ClassSessionReports/${teacherID}`, {
+            params: {
+                teacherId: teacherID,
+                reportDate: todayReportDate,
+            },
+        }).then((result) => {
+            if (!isMounted) return;
+            const payload = result.data || {};
+            setClassSessionReports(Array.isArray(payload.data) ? payload.data : []);
+        }).catch(() => {
+            if (!isMounted) return;
+            setClassSessionReports([]);
+            setClassSessionReportError("今日班级群文案状态暂时无法同步");
+        });
+
+        return () => {
+            isMounted = false;
+        };
+    }, [teacherID, todayReportDate]);
 
     const assignedDanceClasses = useMemo(
         () => (Array.isArray(danceClassesList) ? danceClassesList : []),
@@ -400,6 +440,28 @@ const TeacherHomePage = () => {
 
     const nextLessonEntry = todaySnapshotEntry || weekSnapshotEntry || nextLocalEntry;
     const hasTodayCourse = Boolean(todaySnapshotEntry || todayLocalEntries.length > 0);
+    const todayTaskEntries = useMemo(() => {
+        const entries = todayLocalEntries.length > 0
+            ? todayLocalEntries
+            : (todaySnapshotEntry ? [todaySnapshotEntry] : []);
+        const seen = new Set();
+        return entries.filter((entry) => {
+            const key = [entry.classId, entry.startTime, entry.endTime].filter(Boolean).join("|");
+            if (!key || seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+    }, [todayLocalEntries, todaySnapshotEntry]);
+    const completedClassReportIds = useMemo(() => new Set(
+        classSessionReports
+            .filter((report) => report?.status === "completed")
+            .map((report) => String(getId(report.danceClass)))
+            .filter(Boolean)
+    ), [classSessionReports]);
+    const completedTodayCount = todayTaskEntries.filter((entry) => (
+        completedClassReportIds.has(String(entry.classId))
+    )).length;
+    const pendingTodayCount = Math.max(todayTaskEntries.length - completedTodayCount, 0);
     const numberOfStudents = Object.values(classStudentCounts).reduce((total, item) => (
         total + (Number.isFinite(item?.count) ? item.count : 0)
     ), 0);
@@ -448,7 +510,11 @@ const TeacherHomePage = () => {
                                             先进入班级，课后再完成班级群文案和学生点评。
                                         </Typography>
                                     </Box>
-                                    <Chip size="small" color={hasTodayCourse ? "success" : "default"} label={hasTodayCourse ? "今天有课" : "今日暂无课程"} />
+                                    <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
+                                        <Chip size="small" color={hasTodayCourse ? "success" : "default"} label={hasTodayCourse ? "今天有课" : "今日暂无课程"} />
+                                        <Chip size="small" color={pendingTodayCount > 0 ? "warning" : "default"} label={`今日待处理 ${pendingTodayCount}`} />
+                                        <Chip size="small" color={completedTodayCount > 0 ? "primary" : "default"} label={`今日已处理 ${completedTodayCount}`} />
+                                    </Stack>
                                 </Box>
 
                                 {!teacherKey || assignedDanceClasses.length === 0 ? (
@@ -472,6 +538,9 @@ const TeacherHomePage = () => {
                                 ) : null}
                                 {!lessonSnapshotLoading && lessonSnapshotError ? (
                                     <Alert severity="info">{lessonSnapshotError}</Alert>
+                                ) : null}
+                                {classSessionReportError ? (
+                                    <Alert severity="info">{classSessionReportError}</Alert>
                                 ) : null}
                                 {!lessonSnapshotLoading && !lessonSnapshotError && !hasTodayCourse && nextLessonEntry ? (
                                     <Alert severity="info">今日暂无课程，已突出显示本周下一节课。</Alert>
@@ -511,6 +580,11 @@ const TeacherHomePage = () => {
                                                         课程状态：{nextLessonEntry.lessonStatus}
                                                     </Typography>
                                                 ) : null}
+                                                {nextLessonEntry.classId ? (
+                                                    <Typography variant="body2" color={completedClassReportIds.has(String(nextLessonEntry.classId)) ? "primary.main" : "warning.main"}>
+                                                        班级群文案：{completedClassReportIds.has(String(nextLessonEntry.classId)) ? "今日已处理" : "今日待处理"}
+                                                    </Typography>
+                                                ) : null}
                                             </Stack>
                                             <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
                                                 <Button
@@ -531,7 +605,7 @@ const TeacherHomePage = () => {
                                                     onClick={() => openTrainingEntry(nextLessonEntry)}
                                                     sx={{ minHeight: 48 }}
                                                 >
-                                                    学生课后点评
+                                                    学生课后评价
                                                 </Button>
                                             </Stack>
                                         </Stack>
@@ -554,6 +628,9 @@ const TeacherHomePage = () => {
                                                         </Typography>
                                                         <Typography variant="caption" color="text.secondary">
                                                             {entry.schoolName || "校区待确认"} · {formatStudentCount(entry)}
+                                                        </Typography>
+                                                        <Typography variant="caption" color={completedClassReportIds.has(String(entry.classId)) ? "primary.main" : "warning.main"} sx={{ display: "block" }}>
+                                                            班级群文案：{completedClassReportIds.has(String(entry.classId)) ? "今日已处理" : "今日待处理"}
                                                         </Typography>
                                                     </Paper>
                                                 ))}
