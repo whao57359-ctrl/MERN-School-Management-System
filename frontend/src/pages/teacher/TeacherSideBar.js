@@ -8,6 +8,7 @@ import AccountCircleOutlinedIcon from "@mui/icons-material/AccountCircleOutlined
 import AnnouncementOutlinedIcon from '@mui/icons-material/AnnouncementOutlined';
 import ClassOutlinedIcon from '@mui/icons-material/ClassOutlined';
 import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined';
+import AutoStoriesOutlinedIcon from '@mui/icons-material/AutoStoriesOutlined';
 import { useSelector } from 'react-redux';
 
 const TeacherSideBar = () => {
@@ -40,6 +41,12 @@ const TeacherSideBar = () => {
                         <AssignmentOutlinedIcon color={location.pathname.startsWith("/Teacher/training-record") ? 'primary' : 'inherit'} />
                     </ListItemIcon>
                     <ListItemText primary="课后成长报告" />
+                </ListItemButton>
+                <ListItemButton component={Link} to="/Teacher/private-lesson-reports">
+                    <ListItemIcon>
+                        <AutoStoriesOutlinedIcon color={location.pathname.startsWith("/Teacher/private-lesson-reports") ? 'primary' : 'inherit'} />
+                    </ListItemIcon>
+                    <ListItemText primary="私教课成长报告" />
                 </ListItemButton>
                 <ListItemButton component={Link} to="/Teacher/complain">
                     <ListItemIcon>

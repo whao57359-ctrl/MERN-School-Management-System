@@ -9,6 +9,7 @@ import AccountCircleOutlinedIcon from "@mui/icons-material/AccountCircleOutlined
 import ClassOutlinedIcon from '@mui/icons-material/ClassOutlined';
 import BusinessOutlinedIcon from '@mui/icons-material/BusinessOutlined';
 import SupervisorAccountOutlinedIcon from '@mui/icons-material/SupervisorAccountOutlined';
+import AutoStoriesOutlinedIcon from '@mui/icons-material/AutoStoriesOutlined';
 
 const SideBar = () => {
     const location = useLocation();
@@ -44,6 +45,12 @@ const SideBar = () => {
                         <PersonOutlineIcon color={location.pathname.startsWith("/Admin/students") ? 'primary' : 'inherit'} />
                     </ListItemIcon>
                     <ListItemText primary="学员管理" secondary="Students" />
+                </ListItemButton>
+                <ListItemButton component={Link} to="/Admin/private-lesson-reports">
+                    <ListItemIcon>
+                        <AutoStoriesOutlinedIcon color={location.pathname.startsWith("/Admin/private-lesson-reports") ? 'primary' : 'inherit'} />
+                    </ListItemIcon>
+                    <ListItemText primary="私教课成长报告" secondary="Private Reports" />
                 </ListItemButton>
             </React.Fragment>
             <Divider sx={{ my: 1 }} />

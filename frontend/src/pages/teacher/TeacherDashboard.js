@@ -27,6 +27,7 @@ import TeacherProfile from './TeacherProfile';
 import TeacherViewStudent from './TeacherViewStudent';
 import StudentExamMarks from '../admin/studentRelated/StudentExamMarks';
 import TrainingRecord from './TrainingRecord';
+import PrivateLessonReportManager from '../../components/PrivateLessonReportManager';
 
 const TeacherDashboard = () => {
     const [desktopOpen, setDesktopOpen] = useState(true);
@@ -130,6 +131,7 @@ const TeacherDashboard = () => {
                         <Route path="/Teacher/class" element={<TeacherClassDetails />} />
                         <Route path="/Teacher/class/student/:id" element={<TeacherViewStudent />} />
                         <Route path="/Teacher/training-record" element={<TrainingRecord />} />
+                        <Route path="/Teacher/private-lesson-reports" element={<PrivateLessonReportManager mode="teacher" />} />
 
                         <Route path="/Teacher/class/student/attendance/:studentID/:subjectID" element={<StudentAttendance situation="Subject" />} />
                         <Route path="/Teacher/class/student/marks/:studentID/:subjectID" element={<StudentExamMarks situation="Subject" />} />

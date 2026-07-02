@@ -3,6 +3,7 @@ import BusinessOutlinedIcon from '@mui/icons-material/BusinessOutlined';
 import ClassOutlinedIcon from '@mui/icons-material/ClassOutlined';
 import SupervisorAccountOutlinedIcon from '@mui/icons-material/SupervisorAccountOutlined';
 import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
+import AutoStoriesOutlinedIcon from '@mui/icons-material/AutoStoriesOutlined';
 import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 
@@ -34,6 +35,13 @@ const adminEntries = [
         description: '维护舞蹈学员基础信息、所属校区和舞蹈班级绑定。',
         path: '/Admin/students',
         icon: <PersonOutlineIcon />,
+    },
+    {
+        title: '私教课成长报告',
+        status: '已实现',
+        description: '管理私教课个体成长报告，突出动作问题、技术细节和下次目标。',
+        path: '/Admin/private-lesson-reports',
+        icon: <AutoStoriesOutlinedIcon />,
     },
 ];
 

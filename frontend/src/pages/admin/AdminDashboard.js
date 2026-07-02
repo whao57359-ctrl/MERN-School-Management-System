@@ -45,6 +45,7 @@ import DanceClassDetails from './danceClassRelated/DanceClassDetails';
 import ShowDanceClasses from './danceClassRelated/ShowDanceClasses';
 import ShowCampuses from './campusRelated/ShowCampuses';
 import AccountMenu from '../../components/AccountMenu';
+import PrivateLessonReportManager from '../../components/PrivateLessonReportManager';
 
 const AdminDashboard = () => {
     const [open, setOpen] = useState(false);
@@ -126,6 +127,7 @@ const AdminDashboard = () => {
                         <Route path="/Admin/danceclasses" element={<ShowDanceClasses />} />
                         <Route path="/Admin/danceclasses/class/:id" element={<DanceClassDetails />} />
                         <Route path="/Admin/adddanceclass" element={<AddDanceClass />} />
+                        <Route path="/Admin/private-lesson-reports" element={<PrivateLessonReportManager mode="admin" />} />
 
                         {/* Student */}
                         <Route path="/Admin/addstudents" element={<AddStudent situation="Student" />} />
