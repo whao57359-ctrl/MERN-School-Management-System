@@ -442,10 +442,10 @@ const TeacherHomePage = () => {
                                 <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1, alignItems: "center", flexWrap: "wrap" }}>
                                     <Box>
                                         <Typography variant="h5" sx={{ fontSize: { xs: "1.25rem", sm: "1.5rem" }, fontWeight: 800 }}>
-                                            今日课程
+                                            今日任务
                                         </Typography>
                                         <Typography variant="body2" color="text.secondary">
-                                            今天上什么课、点哪里、课后怎么反馈
+                                            先进入班级，课后再完成班级群文案和学生点评。
                                         </Typography>
                                     </Box>
                                     <Chip size="small" color={hasTodayCourse ? "success" : "default"} label={hasTodayCourse ? "今天有课" : "今日暂无课程"} />
@@ -481,7 +481,7 @@ const TeacherHomePage = () => {
                                     <Paper variant="outlined" sx={{ p: { xs: 1.25, sm: 1.75 }, bgcolor: "#fbfff8", borderColor: "#cfe4d1" }}>
                                         <Stack spacing={1.25}>
                                             <Typography variant="overline" sx={{ color: "#1b5e20", fontWeight: 800, lineHeight: 1 }}>
-                                                下一节课
+                                                今天先处理
                                             </Typography>
                                             <Box>
                                                 <Typography variant="h5" sx={{ fontSize: { xs: "1.3rem", sm: "1.65rem" }, fontWeight: 800, color: "#123f1f", wordBreak: "break-word" }}>
@@ -521,7 +521,7 @@ const TeacherHomePage = () => {
                                                     onClick={() => openClassEntry(nextLessonEntry)}
                                                     sx={{ minHeight: 48 }}
                                                 >
-                                                    进入班级
+                                                    进入班级处理
                                                 </Button>
                                                 <Button
                                                     type="button"
@@ -531,7 +531,7 @@ const TeacherHomePage = () => {
                                                     onClick={() => openTrainingEntry(nextLessonEntry)}
                                                     sx={{ minHeight: 48 }}
                                                 >
-                                                    课后评价
+                                                    学生课后点评
                                                 </Button>
                                             </Stack>
                                         </Stack>
@@ -541,7 +541,7 @@ const TeacherHomePage = () => {
                                 {todayLocalEntries.length > 1 ? (
                                     <Box sx={{ pt: 0.5 }}>
                                         <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 0.75 }}>
-                                            今日其他课程
+                                            今日待处理课程
                                         </Typography>
                                         <Stack spacing={0.75}>
                                             {todayLocalEntries
@@ -568,7 +568,7 @@ const TeacherHomePage = () => {
                         <DanceWeeklyScheduleBoard
                             danceClasses={assignedDanceClasses}
                             title="本周课程"
-                            subtitle="每一条上课时间独立显示，今天的课程会高亮。"
+                            subtitle="按固定上课时间查看，今天的课程会高亮。"
                             emptyText="当前老师账号暂未关联舞蹈班级。请 Admin 到舞蹈班级详情中确认授课老师是否选择了当前账号。"
                             currentDay={todayDay}
                             onClassClick={openDanceClass}
@@ -588,7 +588,7 @@ const TeacherHomePage = () => {
                                         variant="outlined"
                                         onClick={() => openDanceClassTraining(danceClass)}
                                     >
-                                        课后评价
+                                        学生点评
                                     </Button>
                                 </Stack>
                             )}
@@ -597,7 +597,7 @@ const TeacherHomePage = () => {
 
                     <Grid item xs={12}>
                         <Typography variant="h6" sx={{ fontWeight: 800 }}>
-                            我的班级入口
+                            班级概览
                         </Typography>
                     </Grid>
                     <Grid item xs={12} md={3} lg={3}>

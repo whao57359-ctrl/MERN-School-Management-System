@@ -150,6 +150,8 @@ const TeacherClassDetails = () => {
     const [isSubmittingStudent, setIsSubmittingStudent] = React.useState(false);
     const [classReportDraft, setClassReportDraft] = React.useState(EMPTY_CLASS_REPORT_DRAFT);
     const [classReportNotice, setClassReportNotice] = React.useState("");
+    const classReportRef = React.useRef(null);
+    const studentListRef = React.useRef(null);
 
     const { currentUser } = useSelector((state) => state.user);
     const lessonContext = React.useMemo(() => {
@@ -235,6 +237,10 @@ const TeacherClassDetails = () => {
         if (row.name) params.set("studentName", row.name);
         if (className) params.set("className", className);
         navigate(`/Teacher/training-record?${params.toString()}`);
+    };
+
+    const scrollToSection = (ref) => {
+        ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     };
 
     const handleStudentDraftChange = (event) => {
@@ -481,7 +487,10 @@ const TeacherClassDetails = () => {
                         {lessonContext.className || className}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                        {lessonContextSchedule || scheduleText} · 学生列表 · 课后评价 · 家长报告
+                        固定时间：{lessonContextSchedule || scheduleText}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                        学生：{classStudentCount || 0} 位
                     </Typography>
                     {schoolName ? (
                         <Typography variant="body2" color="text.secondary">
@@ -497,12 +506,44 @@ const TeacherClassDetails = () => {
                         {lessonContext.lessonSnapshotId ? ` / 快照：${lessonContext.lessonSnapshotId}` : ""}
                     </Alert>
                 )}
-                <Paper sx={{ p: { xs: 1.5, sm: 2 }, borderLeft: "4px solid #8a6b35", bgcolor: "#fffdf8" }}>
+                <Paper sx={{ p: { xs: 1.5, sm: 2 }, borderLeft: "4px solid #1976d2", bgcolor: "#f8fbff" }}>
+                    <Stack spacing={1.5}>
+                        <Box>
+                            <Typography variant="h5" sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' }, fontWeight: 800 }}>
+                                今天先处理
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                                班级群文案用于快速发群，学生课后点评进入个人成长记录。
+                            </Typography>
+                        </Box>
+                        <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+                            <Button
+                                type="button"
+                                variant="contained"
+                                onClick={() => scrollToSection(classReportRef)}
+                                disabled={!isAssignedClass}
+                                sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
+                            >
+                                写班级群文案
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outlined"
+                                onClick={() => scrollToSection(studentListRef)}
+                                disabled={!isAssignedClass}
+                                sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
+                            >
+                                选学生做课后点评
+                            </Button>
+                        </Stack>
+                    </Stack>
+                </Paper>
+                <Paper ref={classReportRef} sx={{ p: { xs: 1.5, sm: 2 }, borderLeft: "4px solid #8a6b35", bgcolor: "#fffdf8" }}>
                     <Stack spacing={1.5}>
                         <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1.5, flexWrap: "wrap", alignItems: "flex-start" }}>
                             <Box>
                                 <Typography variant="h5" sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' } }}>
-                                    班级微信群文案
+                                    今日班级群文案
                                 </Typography>
                                 <Typography variant="body2" color="text.secondary">
                                     {lessonContext.className || className} · {lessonContextSchedule || scheduleText} · {classStudentCount || 0} 位同学
@@ -527,7 +568,7 @@ const TeacherClassDetails = () => {
                                     disabled={!classID || !isAssignedClass}
                                     sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
                                 >
-                                    复制微信群文案
+                                    复制到微信群
                                 </Button>
                             </Stack>
                         </Box>
@@ -706,15 +747,15 @@ const TeacherClassDetails = () => {
                         </Box>
                     </Stack>
                 </Paper>
-                <Paper sx={{ width: '100%', overflowX: { xs: 'visible', sm: 'auto' }, p: { xs: 1.5, sm: 2 } }}>
+                <Paper ref={studentListRef} sx={{ width: '100%', overflowX: { xs: 'visible', sm: 'auto' }, p: { xs: 1.5, sm: 2 } }}>
                     <Typography variant="h5" gutterBottom sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' } }}>
-                        Students List:
+                        学生课后点评
                     </Typography>
 
                     {loading ? (
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 3 }}>
                             <CircularProgress size={22} />
-                            <Typography variant="body2">Loading class students...</Typography>
+                            <Typography variant="body2">正在加载班级学生...</Typography>
                         </Box>
                     ) : isAssignedClass && Array.isArray(danceClassStudents) && danceClassStudents.length > 0 ? (
                         isMobile ? (
@@ -730,7 +771,7 @@ const TeacherClassDetails = () => {
                         )
                     ) : (
                         <Box sx={{ display: 'flex', justifyContent: { xs: 'flex-start', sm: 'flex-end' }, marginTop: '16px' }}>
-                            {error ? "学生列表暂未加载成功，请检查网络后刷新。" : isAssignedClass ? "No Students Found" : "暂无可查看的分配班级学生"}
+                            {error ? "学生列表暂未加载成功，请检查网络后刷新。" : isAssignedClass ? "暂无学生" : "暂无可查看的分配班级学生"}
                         </Box>
                     )}
                 </Paper>

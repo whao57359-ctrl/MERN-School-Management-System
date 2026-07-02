@@ -96,7 +96,7 @@ const TeacherDashboard = () => {
                             noWrap
                             sx={{ flexGrow: 1, fontSize: { xs: '1rem', sm: '1.25rem' } }}
                         >
-                            Teacher Dashboard
+                            老师工作台
                         </Typography>
                         <AccountMenu />
                     </Toolbar>
