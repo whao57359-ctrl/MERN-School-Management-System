@@ -40,9 +40,52 @@ const { progressCreate, progressListByStudent, progressReport } = require('../co
 const { parentAuth, requireRole } = require('../middleware/auth.js');
 const { requireParent, requireParentOwnedStudent } = require('../middleware/miniappParentAuth.js');
 
+const isStaging = process.env.NODE_ENV === 'staging';
+const isPublicRegisterDisabled = isStaging && process.env.STAGING_DISABLE_PUBLIC_REGISTER === 'true';
+const isGuestLoginDisabled = isStaging && process.env.STAGING_DISABLE_GUEST_LOGIN === 'true';
+
+const rejectPublicRegister = (req, res, next) => {
+    if (!isPublicRegisterDisabled) {
+        next();
+        return;
+    }
+
+    res.status(403).json({ message: 'Public registration is disabled for staging smoke.' });
+};
+
+const normalizeValue = (value) => (
+    typeof value === 'string' ? value.trim().toLowerCase() : ''
+);
+
+const isKnownGuestLogin = (role, body = {}) => {
+    if (role === 'Admin') {
+        return normalizeValue(body.email) === 'yogendra@12';
+    }
+
+    if (role === 'Teacher') {
+        return normalizeValue(body.email) === 'tony@12';
+    }
+
+    if (role === 'Student') {
+        return String(body.rollNum || '').trim() === '1'
+            && normalizeValue(body.studentName) === 'dipesh awasthi';
+    }
+
+    return false;
+};
+
+const rejectGuestLogin = (role) => (req, res, next) => {
+    if (!isGuestLoginDisabled || !isKnownGuestLogin(role, req.body)) {
+        next();
+        return;
+    }
+
+    res.status(403).json({ message: 'Guest login is disabled for staging smoke.' });
+};
+
 // Admin
-router.post('/AdminReg', adminRegister);
-router.post('/AdminLogin', adminLogIn);
+router.post('/AdminReg', rejectPublicRegister, adminRegister);
+router.post('/AdminLogin', rejectGuestLogin('Admin'), adminLogIn);
 
 router.get("/AdminList", adminList)
 router.post("/AdminCampus", createAdminCampus)
@@ -55,8 +98,8 @@ router.get("/Admin/:id", getAdminDetail)
 
 // Student
 
-router.post('/StudentReg', studentRegister);
-router.post('/StudentLogin', studentLogIn)
+router.post('/StudentReg', rejectPublicRegister, studentRegister);
+router.post('/StudentLogin', rejectGuestLogin('Student'), studentLogIn)
 
 router.get("/Students/:id", getStudents)
 router.get("/DanceStudents", requireRole("Admin"), getDanceStudents)
@@ -83,8 +126,8 @@ router.put('/RemoveStudentAtten/:id', removeStudentAttendance)
 
 // Teacher
 
-router.post('/TeacherReg', teacherRegister);
-router.post('/TeacherLogin', teacherLogIn)
+router.post('/TeacherReg', rejectPublicRegister, teacherRegister);
+router.post('/TeacherLogin', rejectGuestLogin('Teacher'), teacherLogIn)
 
 router.get("/TeacherList", teacherList)
 router.post("/Teacher", createTeacher)
@@ -172,7 +215,7 @@ router.get('/DanceActions/:schoolId/:categoryId', danceActionsByCategory);
 router.delete('/DanceAction/:id', requireRole("Admin"), deleteDanceAction);
 
 // Parent
-router.post('/ParentReg', parentRegister);
+router.post('/ParentReg', rejectPublicRegister, parentRegister);
 router.post('/ParentLogin', parentLogIn);
 router.get('/Parents/:id', requireRole("Admin"), getParents);
 router.put('/ParentBind/:id', requireRole("Admin"), bindChild);

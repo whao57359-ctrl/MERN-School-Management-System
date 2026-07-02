@@ -10,6 +10,7 @@ import ParentLogin from './pages/parent/ParentLogin';
 import LoginPage from './pages/LoginPage';
 import AdminRegisterPage from './pages/admin/AdminRegisterPage';
 import ChooseUser from './pages/ChooseUser';
+import { isPublicAuthEntryDisabled } from './config/publicAuthEntry';
 
 const App = () => {
   const { currentRole } = useSelector(state => state.user);
@@ -20,14 +21,17 @@ const App = () => {
         <Routes>
           <Route path="/" element={<Homepage />} />
           <Route path="/choose" element={<ChooseUser visitor="normal" />} />
-          <Route path="/chooseasguest" element={<ChooseUser visitor="guest" />} />
+          {!isPublicAuthEntryDisabled &&
+            <Route path="/chooseasguest" element={<ChooseUser visitor="guest" />} />}
 
           <Route path="/Adminlogin" element={<LoginPage role="Admin" />} />
           <Route path="/Studentlogin" element={<LoginPage role="Student" />} />
           <Route path="/Teacherlogin" element={<LoginPage role="Teacher" />} />
-          <Route path="/Parentlogin" element={<ParentLogin />} />
+          {!isPublicAuthEntryDisabled &&
+            <Route path="/Parentlogin" element={<ParentLogin />} />}
 
-          <Route path="/Adminregister" element={<AdminRegisterPage />} />
+          {!isPublicAuthEntryDisabled &&
+            <Route path="/Adminregister" element={<AdminRegisterPage />} />}
 
           <Route path='*' element={<Navigate to="/" />} />
         </Routes>}

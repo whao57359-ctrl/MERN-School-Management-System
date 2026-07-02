@@ -13,6 +13,7 @@ import styled from 'styled-components';
 import { useDispatch, useSelector } from 'react-redux';
 import { loginUser } from '../redux/userRelated/userHandle';
 import Popup from '../components/Popup';
+import { isPublicAuthEntryDisabled } from '../config/publicAuthEntry';
 
 const ChooseUser = ({ visitor }) => {
   const dispatch = useDispatch()
@@ -26,6 +27,8 @@ const ChooseUser = ({ visitor }) => {
   const [message, setMessage] = useState("");
 
   const navigateHandler = (user) => {
+    if (visitor === "guest" && isPublicAuthEntryDisabled) return;
+
     if (user === "Admin") {
       if (visitor === "guest") {
         const email = "yogendra@12"
@@ -65,6 +68,11 @@ const ChooseUser = ({ visitor }) => {
   }
 
   useEffect(() => {
+    if (visitor === "guest" && isPublicAuthEntryDisabled) {
+      navigate('/Teacherlogin', { replace: true });
+      return;
+    }
+
     if (status === 'success' || currentUser !== null) {
       if (currentRole === 'Admin') {
         navigate('/Admin/dashboard');
@@ -80,7 +88,7 @@ const ChooseUser = ({ visitor }) => {
       setMessage("Network Error")
       setShowPopup(true)
     }
-  }, [status, currentRole, navigate, currentUser]);
+  }, [status, currentRole, navigate, currentUser, visitor]);
 
   return (
     <StyledContainer>
