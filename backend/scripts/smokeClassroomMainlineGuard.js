@@ -207,6 +207,31 @@ addRegexCheck(
   /selectedStudentId|studentId/
 );
 
+addIncludesCheck(
+  "P1-C-B-70 admin schedule maintenance shows editable schedule header",
+  "frontend/src/pages/admin/danceClassRelated/DanceClassDetails.js",
+  "编辑固定上课时间"
+);
+addIncludesCheck(
+  "P1-C-B-70 admin schedule maintenance shows read-only schedule label",
+  "frontend/src/pages/admin/danceClassRelated/DanceClassDetails.js",
+  "当前固定上课时间"
+);
+addIncludesCheck(
+  "P1-C-B-70 admin class list shows schedule in cards",
+  "frontend/src/pages/admin/danceClassRelated/ShowDanceClasses.js",
+  "上课时间"
+);
+addIncludesCheck(
+  "P1-C-B-70 admin class list shows irregular schedule helper",
+  "frontend/src/pages/admin/danceClassRelated/ShowDanceClasses.js",
+  "formatDanceClassSchedule"
+);
+addIncludesCheck(
+  "P1-C-B-70 admin class detail shows student count in overview",
+  "frontend/src/pages/admin/danceClassRelated/DanceClassDetails.js",
+  "学生数量"
+);
 const run = () => {
   const results = checks.map((check) => {
     try {

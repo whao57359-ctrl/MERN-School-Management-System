@@ -20,6 +20,26 @@ const getTeacherName = (teacher) => {
     return String(teacher);
 };
 
+const formatDanceClassSchedule = (danceClass) => {
+    const weeklySlots = Array.isArray(danceClass?.weeklyScheduleSlots)
+        ? danceClass.weeklyScheduleSlots.filter((slot) => slot?.dayOfWeek && slot?.startTime && slot?.endTime)
+        : [];
+    if (weeklySlots.length > 0) {
+        return weeklySlots
+            .map((slot) => `${slot.dayOfWeek} ${slot.startTime.slice(0, 5)}-${slot.endTime.slice(0, 5)}`)
+            .join("；");
+    }
+    const days = Array.isArray(danceClass?.scheduleDays)
+        ? danceClass.scheduleDays.filter(Boolean)
+        : [];
+    const start = typeof danceClass?.startTime === "string" ? danceClass.startTime.slice(0, 5) : "";
+    const end = typeof danceClass?.endTime === "string" ? danceClass.endTime.slice(0, 5) : "";
+    if (days.length > 0 && start && end) {
+        return `每${days.join("、")} ${start}-${end}`;
+    }
+    return "固定上课时间待设置";
+};
+
 const ShowDanceClasses = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
@@ -120,6 +140,7 @@ const ShowDanceClasses = () => {
                                         <Box>
                                             <Typography variant="h6">{cls.danceClassName}</Typography>
                                             <Typography>舞种：{cls.danceStyle} | 级别：{cls.level}</Typography>
+                                            <Typography>上课时间：{formatDanceClassSchedule(cls)}</Typography>
                                             <Typography>所属学校/校区：{getSchoolName(cls.school)}</Typography>
                                             <Typography>授课教师：{getTeacherName(cls.teacher)}</Typography>
                                         </Box>

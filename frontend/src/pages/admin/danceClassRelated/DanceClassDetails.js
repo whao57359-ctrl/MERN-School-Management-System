@@ -333,11 +333,12 @@ const DanceClassDetails = () => {
                                 <DetailRow label="班级名" value={details.danceClassName} />
                                 <DetailRow label="舞种" value={details.danceStyle} />
                                 <DetailRow label="级别" value={details.level} />
-                                <DetailRow label="固定上课时间" value={formatDanceClassSchedule(details)} />
+                                <DetailRow label="当前固定上课时间" value={formatDanceClassSchedule(details)} />
                                 <DetailRow label="所属学校" value={schoolName} />
                                 <DetailRow label="授课教师" value={teacherName || "授课教师待设置"} />
                                 <DetailRow label="创建时间" value={formatDateTime(details.createdAt)} />
                                 <DetailRow label="更新时间" value={formatDateTime(details.updatedAt)} />
+                                <DetailRow label="学生数量" value={`${students.length} 人`} />
                             </DetailGrid>
                         </Stack>
                     </StyledPaper>
@@ -350,7 +351,7 @@ const DanceClassDetails = () => {
                         <Box component="form" onSubmit={submitSchedule}>
                             <Stack spacing={1.5}>
                                 <Box>
-                                    <Typography variant="h5">固定上课时间</Typography>
+                                    <Typography variant="h5">编辑固定上课时间</Typography>
                                     <Typography variant="body2" color="text.secondary">
                                         设置当前班级每周固定上课时段。
                                     </Typography>
