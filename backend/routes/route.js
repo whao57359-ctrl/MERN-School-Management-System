@@ -31,6 +31,7 @@ const { teacherRegister, teacherLogIn, getTeachers, teacherList, createTeacher, 
 const { getTeacherLessonSnapshots } = require('../controllers/lessonSnapshotController.js');
 const { getTeacherClassSessionReports, upsertTeacherClassSessionReport } = require('../controllers/classSessionReport-controller.js');
 const { getTeacherPrivateLessonReports, getAdminPrivateLessonReports, createPrivateLessonReport, updatePrivateLessonReport, deletePrivateLessonReport } = require('../controllers/privateLessonReport-controller.js');
+const { getAdminPrivateLessonSchedules, getTeacherPrivateLessonSchedules, createPrivateLessonSchedule, updatePrivateLessonSchedule, deletePrivateLessonSchedule } = require('../controllers/privateLessonSchedule-controller.js');
 
 const { danceClassCreate, danceClassList, danceClassListAll, getDanceClassDetail, getDanceClassStudents, updateDanceClassBasicInfo, createDanceClassStudent, createTeacherDanceClassStudent, updateDanceClassSchedule, teacherDanceClassList, deleteDanceClass } = require('../controllers/danceClass-controller.js');
 const { skillCategoryCreate, skillCategoryList, getSkillCategoryDetail, deleteSkillCategory } = require('../controllers/skillCategory-controller.js');
@@ -93,6 +94,10 @@ router.get("/AdminList", adminList)
 router.post("/AdminCampus", createAdminCampus)
 router.put("/AdminCampus/:id", updateAdminCampus)
 router.delete("/AdminCampus/:id", deleteAdminCampus)
+router.get('/Admin/PrivateLessonSchedules', requireRole("Admin"), getAdminPrivateLessonSchedules);
+router.post('/Admin/PrivateLessonSchedule', requireRole("Admin"), createPrivateLessonSchedule);
+router.put('/Admin/PrivateLessonSchedule/:id', requireRole("Admin"), updatePrivateLessonSchedule);
+router.delete('/Admin/PrivateLessonSchedule/:id', requireRole("Admin"), deletePrivateLessonSchedule);
 router.get('/Admin/PrivateLessonReports', requireRole("Admin"), getAdminPrivateLessonReports);
 router.post('/Admin/PrivateLessonReport', requireRole("Admin"), createPrivateLessonReport);
 router.put('/Admin/PrivateLessonReport/:id', requireRole("Admin"), updatePrivateLessonReport);
@@ -142,6 +147,7 @@ router.get("/Teacher/LessonSnapshots", getTeacherLessonSnapshots)
 router.get("/Teacher/ClassSessionReports/:teacherId", requireRole("Teacher"), getTeacherClassSessionReports)
 router.put("/Teacher/ClassSessionReport", requireRole("Teacher"), upsertTeacherClassSessionReport)
 router.get("/Teacher/PrivateLessonReports/:teacherId", requireRole("Teacher"), getTeacherPrivateLessonReports)
+router.get("/Teacher/PrivateLessonSchedules/:teacherId", requireRole("Teacher"), getTeacherPrivateLessonSchedules)
 router.post("/Teacher/PrivateLessonReport", requireRole("Teacher"), createPrivateLessonReport)
 router.put("/Teacher/PrivateLessonReport/:id", requireRole("Teacher"), updatePrivateLessonReport)
 router.delete("/Teacher/PrivateLessonReport/:id", requireRole("Teacher"), deletePrivateLessonReport)

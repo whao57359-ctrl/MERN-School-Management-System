@@ -1,6 +1,8 @@
 const mongoose = require("mongoose");
 const PrivateLessonReport = require("../models/privateLessonReportSchema.js");
 const Teacher = require("../models/teacherSchema.js");
+const PrivateLessonSchedule = require("../models/privateLessonScheduleSchema.js");
+const { updatePrivateLessonScheduleStatus } = require("./privateLessonSchedule-controller.js");
 
 const normalizeText = (value) => (
     typeof value === "string" ? value.trim() : ""
@@ -17,26 +19,40 @@ const normalizeRating = (value) => {
     return Math.min(Math.max(Math.round(number), 1), 5);
 };
 
+const normalizeStatus = (value) => (
+    ["draft", "ready", "review_pending", "approved"].includes(value)
+        ? value
+        : "draft"
+);
+
 const buildReportPayload = async (body, fallbackTeacherId = "") => {
     const teacherId = normalizeText(body.teacherId || body.teacher || fallbackTeacherId);
+    const scheduleId = normalizeText(body.schedule || body.scheduleId);
+    const schedule = mongoose.Types.ObjectId.isValid(scheduleId)
+        ? await PrivateLessonSchedule.findById(scheduleId)
+        : null;
     const teacher = mongoose.Types.ObjectId.isValid(teacherId)
         ? await Teacher.findById(teacherId).select("name school")
+        : schedule?.teacher && mongoose.Types.ObjectId.isValid(schedule.teacher)
+            ? await Teacher.findById(schedule.teacher).select("name school")
         : null;
     const ratings = body.ratings && typeof body.ratings === "object" ? body.ratings : {};
 
     return {
+        schedule: schedule?._id,
         student: mongoose.Types.ObjectId.isValid(body.student) ? body.student : undefined,
-        studentName: normalizeText(body.studentName),
+        studentName: normalizeText(body.studentName) || schedule?.studentName || "",
         teacher: teacher?._id,
-        teacherName: normalizeText(body.teacherName) || teacher?.name || "",
-        danceClass: mongoose.Types.ObjectId.isValid(body.danceClass || body.classId) ? (body.danceClass || body.classId) : undefined,
-        className: normalizeText(body.className),
-        school: mongoose.Types.ObjectId.isValid(body.school || body.adminID) ? (body.school || body.adminID) : teacher?.school,
-        lessonDate: normalizeDate(body.lessonDate),
-        lessonTime: normalizeText(body.lessonTime),
+        teacherName: normalizeText(body.teacherName) || schedule?.teacherName || teacher?.name || "",
+        danceClass: mongoose.Types.ObjectId.isValid(body.danceClass || body.classId) ? (body.danceClass || body.classId) : schedule?.danceClass,
+        className: normalizeText(body.className) || schedule?.className || "",
+        school: mongoose.Types.ObjectId.isValid(body.school || body.adminID) ? (body.school || body.adminID) : (schedule?.school || teacher?.school),
+        lessonDate: normalizeDate(body.lessonDate) || schedule?.lessonDate || "",
+        lessonTime: normalizeText(body.lessonTime) || (schedule ? `${schedule.startTime}-${schedule.endTime}` : ""),
         focusArea: normalizeText(body.focusArea),
         actionIssue: normalizeText(body.actionIssue),
         technicalDetail: normalizeText(body.technicalDetail),
+        professionalObservation: normalizeText(body.professionalObservation),
         nextGoal: normalizeText(body.nextGoal),
         parentSummary: normalizeText(body.parentSummary),
         ratings: {
@@ -44,8 +60,21 @@ const buildReportPayload = async (body, fallbackTeacherId = "") => {
             rhythm: normalizeRating(ratings.rhythm),
             detail: normalizeRating(ratings.detail),
         },
-        status: normalizeText(body.status) === "ready" ? "ready" : "draft",
+        status: normalizeStatus(body.status),
     };
+};
+
+const updateLinkedScheduleStatus = async (report) => {
+    if (!report?.schedule) return;
+    if (report.status === "approved") {
+        await updatePrivateLessonScheduleStatus(report.schedule, "approved");
+        return;
+    }
+    if (report.status === "review_pending" || report.status === "ready") {
+        await updatePrivateLessonScheduleStatus(report.schedule, "review_pending");
+        return;
+    }
+    await updatePrivateLessonScheduleStatus(report.schedule, "report_pending");
 };
 
 const sendValidationError = (res, payload) => {
@@ -68,6 +97,7 @@ const getTeacherPrivateLessonReports = async (req, res) => {
         }
 
         const reports = await PrivateLessonReport.find({ teacher: teacherId })
+            .populate("schedule", "lessonDate startTime endTime status")
             .populate("teacher", "name email")
             .populate("school", "schoolName")
             .sort({ lessonDate: -1, updatedAt: -1 });
@@ -81,6 +111,7 @@ const getTeacherPrivateLessonReports = async (req, res) => {
 const getAdminPrivateLessonReports = async (req, res) => {
     try {
         const reports = await PrivateLessonReport.find({})
+            .populate("schedule", "lessonDate startTime endTime status")
             .populate("teacher", "name email")
             .populate("school", "schoolName")
             .sort({ lessonDate: -1, updatedAt: -1 });
@@ -97,7 +128,9 @@ const createPrivateLessonReport = async (req, res) => {
         if (sendValidationError(res, payload)) return;
 
         const report = await PrivateLessonReport.create(payload);
+        await updateLinkedScheduleStatus(report);
         const populated = await PrivateLessonReport.findById(report._id)
+            .populate("schedule", "lessonDate startTime endTime status")
             .populate("teacher", "name email")
             .populate("school", "schoolName");
 
@@ -117,12 +150,15 @@ const updatePrivateLessonReport = async (req, res) => {
             payload,
             { new: true }
         )
+            .populate("schedule", "lessonDate startTime endTime status")
             .populate("teacher", "name email")
             .populate("school", "schoolName");
 
         if (!report) {
             return res.status(404).send({ message: "未找到私教课成长报告" });
         }
+
+        await updateLinkedScheduleStatus(report);
 
         return res.send({ success: true, data: report });
     } catch (err) {

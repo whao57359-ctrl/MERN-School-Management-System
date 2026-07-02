@@ -1,6 +1,10 @@
 const mongoose = require("mongoose");
 
 const privateLessonReportSchema = new mongoose.Schema({
+    schedule: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "privateLessonSchedule",
+    },
     student: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "student",
@@ -49,6 +53,10 @@ const privateLessonReportSchema = new mongoose.Schema({
         type: String,
         default: "",
     },
+    professionalObservation: {
+        type: String,
+        default: "",
+    },
     nextGoal: {
         type: String,
         default: "",
@@ -64,7 +72,7 @@ const privateLessonReportSchema = new mongoose.Schema({
     },
     status: {
         type: String,
-        enum: ["draft", "ready"],
+        enum: ["draft", "ready", "review_pending", "approved"],
         default: "draft",
     },
 }, { timestamps: true });
