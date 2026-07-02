@@ -114,7 +114,7 @@ const danceClassCreate = async (req, res) => {
         const result = await danceClass.save();
         const populated = await DanceClass.findById(result._id)
             .populate("school", "schoolName")
-            .populate("teacher", "name email school");
+            .populate("teacher", "name email school displayColor");
         return res.status(201).send(populated);
     } catch (err) {
         return res.status(500).json(err);
@@ -125,7 +125,7 @@ const danceClassList = async (req, res) => {
     try {
         let classes = await DanceClass.find({ school: req.params.id })
             .populate("school", "schoolName")
-            .populate("teacher", "name email school");
+            .populate("teacher", "name email school displayColor");
         if (classes.length > 0) {
             res.send(classes);
         } else {
@@ -140,7 +140,7 @@ const danceClassListAll = async (req, res) => {
     try {
         const classes = await DanceClass.find({})
             .populate("school", "schoolName")
-            .populate("teacher", "name email school")
+            .populate("teacher", "name email school displayColor")
             .sort({ updatedAt: -1 });
         if (classes.length > 0) {
             res.send(classes);
@@ -157,7 +157,7 @@ const getDanceClassDetail = async (req, res) => {
         let danceClass = await DanceClass.findById(req.params.id);
         if (danceClass) {
             danceClass = await danceClass.populate("school", "schoolName");
-            danceClass = await danceClass.populate("teacher", "name email school");
+            danceClass = await danceClass.populate("teacher", "name email school displayColor");
             res.send(danceClass);
         } else {
             res.send({ message: '未找到该班级' });
@@ -175,7 +175,7 @@ const getDanceClassStudents = async (req, res) => {
                 select: "danceClassName danceStyle level scheduleDays weeklyScheduleSlots startTime endTime school teacher",
                 populate: [
                     { path: "school", select: "schoolName" },
-                    { path: "teacher", select: "name email school" },
+                    { path: "teacher", select: "name email school displayColor" },
                 ],
             });
         if (students.length > 0) {
@@ -247,7 +247,7 @@ const updateDanceClassBasicInfo = async (req, res) => {
             { new: true, runValidators: true }
         )
             .populate("school", "schoolName")
-            .populate("teacher", "name email school");
+            .populate("teacher", "name email school displayColor");
 
         if (!updated) {
             return res.status(404).send({ message: '未找到该班级' });
@@ -298,7 +298,7 @@ const createDanceClassStudent = async (req, res) => {
             select: "danceClassName danceStyle level scheduleDays weeklyScheduleSlots startTime endTime school teacher",
             populate: [
                 { path: "school", select: "schoolName" },
-                { path: "teacher", select: "name email school" },
+                { path: "teacher", select: "name email school displayColor" },
             ],
         });
         const safeStudent = result.toObject();
@@ -353,7 +353,7 @@ const createTeacherDanceClassStudent = async (req, res) => {
             select: "danceClassName danceStyle level scheduleDays weeklyScheduleSlots startTime endTime school teacher",
             populate: [
                 { path: "school", select: "schoolName" },
-                { path: "teacher", select: "name email school" },
+                { path: "teacher", select: "name email school displayColor" },
             ],
         });
         const safeStudent = result.toObject();
@@ -421,7 +421,7 @@ const teacherDanceClassList = async (req, res) => {
 
         const classes = await DanceClass.find({ teacher: { $in: teacherIds } })
             .populate("school", "schoolName")
-            .populate("teacher", "name email school")
+            .populate("teacher", "name email school displayColor")
             .sort({ updatedAt: -1 });
 
         if (classes.length > 0) {

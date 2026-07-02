@@ -117,6 +117,7 @@ const ShowDanceClasses = () => {
                     title="Admin 每周课表"
                     subtitle="按固定上课时间查看全部舞蹈班级，待设置时间的班级会单独列出。"
                     emptyText="暂无舞蹈班级，请先创建一个。"
+                    periodLayout
                     onClassClick={openClassDetail}
                     renderActions={(danceClass) => (
                         <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>

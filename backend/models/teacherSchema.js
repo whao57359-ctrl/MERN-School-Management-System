@@ -18,6 +18,10 @@ const teacherSchema = new mongoose.Schema({
         type: String,
         default: "Teacher"
     },
+    displayColor: {
+        type: String,
+        default: "",
+    },
     school: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'admin',

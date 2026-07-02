@@ -10,6 +10,12 @@ const sanitizeTeacher = (teacher) => {
     return teacherObj;
 };
 
+const normalizeTeacherColor = (value) => {
+    if (typeof value !== 'string') return '';
+    const color = value.trim();
+    return /^#[0-9a-fA-F]{6}$/.test(color) ? color : '';
+};
+
 const teacherRegister = async (req, res) => {
     const { name, email, password, role, school, teachSubject, teachSclass } = req.body;
     try {
@@ -92,6 +98,7 @@ const createTeacher = async (req, res) => {
         const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
         const email = typeof req.body.email === 'string' ? req.body.email.trim() : '';
         const password = typeof req.body.password === 'string' ? req.body.password : '';
+        const displayColor = normalizeTeacherColor(req.body.displayColor);
         const school = req.body.school;
 
         if (!name || !email || !password || !school) {
@@ -110,6 +117,7 @@ const createTeacher = async (req, res) => {
             email,
             password: hashedPass,
             role: 'Teacher',
+            displayColor,
             school,
         });
 
@@ -126,6 +134,7 @@ const updateTeacherBasicInfo = async (req, res) => {
         const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
         const email = typeof req.body.email === 'string' ? req.body.email.trim() : '';
         const password = typeof req.body.password === 'string' ? req.body.password : '';
+        const displayColor = normalizeTeacherColor(req.body.displayColor);
         const school = req.body.school;
 
         if (!name || !email || !school) {
@@ -140,7 +149,7 @@ const updateTeacherBasicInfo = async (req, res) => {
             return res.status(400).send({ message: 'Email already exists' });
         }
 
-        const updateFields = { name, email, school, role: 'Teacher' };
+        const updateFields = { name, email, school, role: 'Teacher', displayColor };
         if (password) {
             const salt = await bcrypt.genSalt(10);
             updateFields.password = await bcrypt.hash(password, salt);

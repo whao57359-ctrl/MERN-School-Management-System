@@ -14,12 +14,14 @@ import {
 } from '@mui/material';
 import styled from 'styled-components';
 
+const DEFAULT_TEACHER_COLOR = '#2e7d32';
 
 const emptyTeacherDraft = {
     name: '',
     email: '',
     password: '',
     school: '',
+    displayColor: DEFAULT_TEACHER_COLOR,
 };
 
 const getSchoolName = (school) => {
@@ -27,6 +29,20 @@ const getSchoolName = (school) => {
     if (typeof school === 'object') return school.schoolName || school.name || '';
     return '';
 };
+
+const TeacherColorSwatch = ({ color }) => (
+    <Box
+        aria-hidden="true"
+        sx={{
+            bgcolor: color || DEFAULT_TEACHER_COLOR,
+            border: '1px solid rgba(0,0,0,0.18)',
+            borderRadius: '50%',
+            flex: '0 0 auto',
+            height: 16,
+            width: 16,
+        }}
+    />
+);
 
 const ShowTeachers = () => {
     const [teachers, setTeachers] = useState([]);
@@ -95,6 +111,7 @@ const ShowTeachers = () => {
                 email: teacherDraft.email.trim(),
                 password: teacherDraft.password,
                 school: teacherDraft.school,
+                displayColor: teacherDraft.displayColor || DEFAULT_TEACHER_COLOR,
             });
             setTeacherDraft({ ...emptyTeacherDraft, school: teacherDraft.school });
             setMessage('教师已新增');
@@ -111,6 +128,7 @@ const ShowTeachers = () => {
             email: teacher.email || '',
             password: '',
             school: typeof teacher.school === 'object' ? teacher.school._id : teacher.school || '',
+            displayColor: teacher.displayColor || DEFAULT_TEACHER_COLOR,
         });
         setMessage('');
         setError('');
@@ -136,6 +154,7 @@ const ShowTeachers = () => {
                 email: editingDraft.email.trim(),
                 password: editingDraft.password,
                 school: editingDraft.school,
+                displayColor: editingDraft.displayColor || DEFAULT_TEACHER_COLOR,
             });
             setEditingTeacherId('');
             setEditingDraft(emptyTeacherDraft);
@@ -220,6 +239,23 @@ const ShowTeachers = () => {
                                     </MenuItem>
                                 ))}
                             </TextField>
+                            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', sm: 'center' }}>
+                                <TextField
+                                    label="老师颜色"
+                                    type="color"
+                                    value={teacherDraft.displayColor || DEFAULT_TEACHER_COLOR}
+                                    onChange={(event) => updateTeacherDraft('displayColor', event.target.value)}
+                                    InputLabelProps={{ shrink: true }}
+                                    helperText="用于 Admin 每周课表中的老师标识色。"
+                                    sx={{ width: { xs: '100%', sm: 180 } }}
+                                />
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                    <TeacherColorSwatch color={teacherDraft.displayColor || DEFAULT_TEACHER_COLOR} />
+                                    <Typography variant="body2" color="text.secondary">
+                                        {teacherDraft.displayColor || DEFAULT_TEACHER_COLOR}
+                                    </Typography>
+                                </Box>
+                            </Stack>
                             <Button variant="contained" type="submit" disabled={loading || schools.length === 0}>
                                 新增教师
                             </Button>
@@ -279,6 +315,23 @@ const ShowTeachers = () => {
                                                         </MenuItem>
                                                     ))}
                                                 </TextField>
+                                                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', sm: 'center' }}>
+                                                    <TextField
+                                                        label="老师颜色"
+                                                        type="color"
+                                                        value={editingDraft.displayColor || DEFAULT_TEACHER_COLOR}
+                                                        onChange={(event) => updateEditingDraft('displayColor', event.target.value)}
+                                                        InputLabelProps={{ shrink: true }}
+                                                        helperText="保存后同步到 Admin 每周课表。"
+                                                        sx={{ width: { xs: '100%', sm: 180 } }}
+                                                    />
+                                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                                        <TeacherColorSwatch color={editingDraft.displayColor || DEFAULT_TEACHER_COLOR} />
+                                                        <Typography variant="body2" color="text.secondary">
+                                                            {editingDraft.displayColor || DEFAULT_TEACHER_COLOR}
+                                                        </Typography>
+                                                    </Box>
+                                                </Stack>
                                                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
                                                     <Button variant="contained" onClick={() => saveTeacher(teacher._id)}>
                                                         保存
@@ -291,12 +344,18 @@ const ShowTeachers = () => {
                                         ) : (
                                             <>
                                                 <Box>
-                                                    <Typography variant="subtitle1">{teacher.name || '未命名教师'}</Typography>
+                                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                                        <TeacherColorSwatch color={teacher.displayColor || DEFAULT_TEACHER_COLOR} />
+                                                        <Typography variant="subtitle1">{teacher.name || '未命名教师'}</Typography>
+                                                    </Box>
                                                     <Typography variant="body2" color="text.secondary">
                                                         {teacher.email || '无登录邮箱'}
                                                     </Typography>
                                                     <Typography variant="body2" color="text.secondary">
                                                         所属校区：{getSchoolName(teacher.school) || '未设置'}
+                                                    </Typography>
+                                                    <Typography variant="body2" color="text.secondary">
+                                                        课表颜色：{teacher.displayColor || DEFAULT_TEACHER_COLOR}
                                                     </Typography>
                                                 </Box>
                                                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>

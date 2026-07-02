@@ -2,7 +2,39 @@ import React from "react";
 import { Box, Button, Chip, Paper, Stack, Typography } from "@mui/material";
 
 const WEEKDAYS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+const PERIODS = [
+    { key: "morning", label: "上午", emptyText: "上午暂无固定课程" },
+    { key: "afternoon", label: "下午", emptyText: "下午暂无固定课程" },
+];
 const EMPTY_CLASSES = [];
+const DEFAULT_TEACHER_COLOR = "#2e7d32";
+
+const LEVEL_STYLES = {
+    初级: {
+        border: "#2e7d32",
+        bg: "#f4fbf6",
+        chipBg: "#e4f3e8",
+        chipColor: "#1b5e20",
+    },
+    中级: {
+        border: "#1565c0",
+        bg: "#f5f9ff",
+        chipBg: "#e2efff",
+        chipColor: "#0d47a1",
+    },
+    高级: {
+        border: "#8e6a00",
+        bg: "#fffaf0",
+        chipBg: "#fff1c2",
+        chipColor: "#6f4b00",
+    },
+    default: {
+        border: "#6d6d6d",
+        bg: "#fafafa",
+        chipBg: "#eeeeee",
+        chipColor: "#424242",
+    },
+};
 
 const getId = (value) => {
     if (!value) return "";
@@ -30,9 +62,18 @@ const getTeacherName = (teacher) => {
     return String(teacher);
 };
 
+const getTeacherColor = (teacher) => {
+    const value = typeof teacher === "object" ? teacher?.displayColor : "";
+    return /^#[0-9a-fA-F]{6}$/.test(value || "") ? value : DEFAULT_TEACHER_COLOR;
+};
+
+const getLevelStyle = (level) => LEVEL_STYLES[level] || LEVEL_STYLES.default;
+
 const normalizeTime = (value) => (
     typeof value === "string" && value.trim() ? value.trim().slice(0, 5) : ""
 );
+
+const getPeriodKey = (startTime) => (normalizeTime(startTime) < "12:00" ? "morning" : "afternoon");
 
 const getClassScheduleSlots = (danceClass) => {
     const weeklySlots = Array.isArray(danceClass?.weeklyScheduleSlots)
@@ -60,8 +101,12 @@ const getClassScheduleSlots = (danceClass) => {
     return [];
 };
 
+const createEmptyDayGroups = () => (
+    PERIODS.reduce((acc, period) => ({ ...acc, [period.key]: [] }), {})
+);
+
 const buildScheduleGroups = (danceClasses) => {
-    const groups = WEEKDAYS.reduce((acc, day) => ({ ...acc, [day]: [] }), {});
+    const groups = WEEKDAYS.reduce((acc, day) => ({ ...acc, [day]: createEmptyDayGroups() }), {});
     const unscheduled = [];
 
     danceClasses.forEach((danceClass) => {
@@ -72,23 +117,31 @@ const buildScheduleGroups = (danceClasses) => {
         }
 
         slots.forEach((slot) => {
-            groups[slot.dayOfWeek].push({ danceClass, slot });
+            groups[slot.dayOfWeek][getPeriodKey(slot.startTime)].push({ danceClass, slot });
         });
     });
 
     WEEKDAYS.forEach((day) => {
-        groups[day].sort((a, b) => (
-            `${a.slot.startTime}-${getClassName(a.danceClass)}`.localeCompare(`${b.slot.startTime}-${getClassName(b.danceClass)}`)
-        ));
+        PERIODS.forEach((period) => {
+            groups[day][period.key].sort((a, b) => (
+                `${a.slot.startTime}-${getClassName(a.danceClass)}`.localeCompare(`${b.slot.startTime}-${getClassName(b.danceClass)}`)
+            ));
+        });
     });
 
     return { groups, unscheduled };
 };
 
+const getDaySlotCount = (dayGroups) => (
+    PERIODS.reduce((total, period) => total + dayGroups[period.key].length, 0)
+);
+
 const ScheduleClassCard = ({ danceClass, slot, isToday, actionLabel, onClassClick, renderActions }) => {
     const className = getClassName(danceClass);
     const schoolName = getSchoolName(danceClass?.school);
     const teacherName = getTeacherName(danceClass?.teacher);
+    const teacherColor = getTeacherColor(danceClass?.teacher);
+    const levelStyle = getLevelStyle(danceClass?.level);
     const clickable = Boolean(onClassClick);
 
     return (
@@ -103,15 +156,16 @@ const ScheduleClassCard = ({ danceClass, slot, isToday, actionLabel, onClassClic
                 }
             } : undefined}
             sx={{
-                p: 1.25,
-                border: isToday ? "1px solid #edc889" : "1px solid #d9e4db",
-                borderLeft: isToday ? "4px solid #c77700" : "4px solid #2e7d32",
+                p: 1.1,
+                border: `1px solid ${isToday ? "#c77700" : levelStyle.border}`,
+                borderLeft: `5px solid ${teacherColor}`,
                 borderRadius: 1,
-                bgcolor: isToday ? "#fffdf8" : "white",
+                bgcolor: isToday ? "#fffdf8" : levelStyle.bg,
                 cursor: clickable ? "pointer" : "default",
+                minHeight: 142,
                 WebkitTapHighlightColor: "transparent",
                 "&:focus-visible": {
-                    outline: "2px solid #2e7d32",
+                    outline: `2px solid ${teacherColor}`,
                     outlineOffset: 2,
                 },
             }}
@@ -130,18 +184,45 @@ const ScheduleClassCard = ({ danceClass, slot, isToday, actionLabel, onClassClic
                 <Typography variant="subtitle2" sx={{ fontWeight: 700, lineHeight: 1.35, wordBreak: "break-word" }}>
                     {className}
                 </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.45 }}>
-                    {[danceClass?.danceStyle, danceClass?.level].filter(Boolean).join(" · ") || "舞蹈课程"}
-                </Typography>
+                <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
+                    {danceClass?.level ? (
+                        <Chip
+                            size="small"
+                            label={danceClass.level}
+                            sx={{
+                                height: 22,
+                                bgcolor: levelStyle.chipBg,
+                                color: levelStyle.chipColor,
+                                border: `1px solid ${levelStyle.border}`,
+                                fontWeight: 700,
+                            }}
+                        />
+                    ) : null}
+                    {danceClass?.danceStyle ? (
+                        <Chip size="small" label={danceClass.danceStyle} sx={{ height: 22, bgcolor: "white" }} />
+                    ) : null}
+                </Stack>
                 {schoolName ? (
                     <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.35 }}>
                         校区：{schoolName}
                     </Typography>
                 ) : null}
                 {teacherName ? (
-                    <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.35 }}>
-                        老师：{teacherName}
-                    </Typography>
+                    <Stack direction="row" spacing={0.75} alignItems="center">
+                        <Box
+                            aria-hidden="true"
+                            sx={{
+                                width: 10,
+                                height: 10,
+                                borderRadius: "50%",
+                                bgcolor: teacherColor,
+                                flex: "0 0 auto",
+                            }}
+                        />
+                        <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.35 }}>
+                            老师：{teacherName}
+                        </Typography>
+                    </Stack>
                 ) : null}
                 {renderActions ? (
                     <Box onClick={(event) => event.stopPropagation()}>
@@ -166,6 +247,58 @@ const ScheduleClassCard = ({ danceClass, slot, isToday, actionLabel, onClassClic
     );
 };
 
+const PeriodColumn = ({ period, slots, isToday, actionLabel, onClassClick, renderActions }) => (
+    <Box
+        sx={{
+            border: "1px dashed #cdd8d0",
+            borderRadius: 1,
+            bgcolor: "rgba(255,255,255,0.78)",
+            p: 0.75,
+            minHeight: { xs: 132, md: 250 },
+        }}
+    >
+        <Stack spacing={0.75}>
+            <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1, alignItems: "center" }}>
+                <Typography variant="caption" sx={{ fontWeight: 700, color: "#35533d" }}>
+                    {period.label}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                    {slots.length}
+                </Typography>
+            </Box>
+            {slots.length > 0 ? (
+                slots.map(({ danceClass, slot }, index) => (
+                    <ScheduleClassCard
+                        key={`${getId(danceClass) || getClassName(danceClass)}-${slot.dayOfWeek}-${slot.startTime}-${period.key}-${index}`}
+                        danceClass={danceClass}
+                        slot={slot}
+                        isToday={isToday}
+                        actionLabel={actionLabel}
+                        onClassClick={onClassClick}
+                        renderActions={renderActions}
+                    />
+                ))
+            ) : (
+                <Box
+                    sx={{
+                        alignItems: "center",
+                        border: "1px dashed #d8ded9",
+                        borderRadius: 1,
+                        color: "text.secondary",
+                        display: "flex",
+                        minHeight: 72,
+                        justifyContent: "center",
+                        px: 1,
+                        textAlign: "center",
+                    }}
+                >
+                    <Typography variant="caption">{period.emptyText}</Typography>
+                </Box>
+            )}
+        </Stack>
+    </Box>
+);
+
 const DanceWeeklyScheduleBoard = ({
     danceClasses = EMPTY_CLASSES,
     title = "每周课表",
@@ -173,6 +306,7 @@ const DanceWeeklyScheduleBoard = ({
     actionLabel = "",
     emptyText = "暂无可显示的班级课表。",
     currentDay = "",
+    periodLayout = false,
     onClassClick,
     renderActions,
 }) => {
@@ -180,7 +314,7 @@ const DanceWeeklyScheduleBoard = ({
         Array.isArray(danceClasses) ? danceClasses : EMPTY_CLASSES
     ), [danceClasses]);
     const { groups, unscheduled } = React.useMemo(() => buildScheduleGroups(classes), [classes]);
-    const scheduledSlotCount = WEEKDAYS.reduce((total, day) => total + groups[day].length, 0);
+    const scheduledSlotCount = WEEKDAYS.reduce((total, day) => total + getDaySlotCount(groups[day]), 0);
 
     return (
         <Paper sx={{ p: { xs: 1.5, sm: 2 }, borderLeft: "4px solid #1b5e20" }}>
@@ -219,47 +353,66 @@ const DanceWeeklyScheduleBoard = ({
                     >
                         {WEEKDAYS.map((day) => {
                             const isToday = day === currentDay;
+                            const dayGroups = groups[day];
                             return (
-                            <Paper
-                                key={day}
-                                variant="outlined"
-                                sx={{
-                                    p: 1,
-                                    bgcolor: isToday ? "#fff8ed" : "#f8fbf7",
-                                    borderColor: isToday ? "#edc889" : undefined,
-                                    minHeight: { md: 220 },
-                                }}
-                            >
-                                <Stack spacing={1}>
-                                    <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1 }}>
-                                        <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                                            {day}{isToday ? " · 今天" : ""}
-                                        </Typography>
-                                        <Typography variant="caption" color="text.secondary">
-                                            {groups[day].length}
-                                        </Typography>
-                                    </Box>
-                                    {groups[day].length > 0 ? (
-                                        groups[day].map(({ danceClass, slot }, index) => (
-                                            <ScheduleClassCard
-                                                key={`${getId(danceClass) || getClassName(danceClass)}-${day}-${slot.startTime}-${index}`}
-                                                danceClass={danceClass}
-                                                slot={slot}
-                                                isToday={isToday}
-                                                actionLabel={actionLabel}
-                                                onClassClick={onClassClick}
-                                                renderActions={renderActions}
-                                            />
-                                        ))
-                                    ) : (
-                                        <Box sx={{ border: "1px dashed #cdd8d0", borderRadius: 1, p: 1, bgcolor: "white" }}>
+                                <Paper
+                                    key={day}
+                                    variant="outlined"
+                                    sx={{
+                                        p: 1,
+                                        bgcolor: isToday ? "#fff8ed" : "#f8fbf7",
+                                        borderColor: isToday ? "#edc889" : undefined,
+                                        minHeight: { md: 380 },
+                                    }}
+                                >
+                                    <Stack spacing={1}>
+                                        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1 }}>
+                                            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                                                {day}{isToday ? " · 今天" : ""}
+                                            </Typography>
                                             <Typography variant="caption" color="text.secondary">
-                                                暂无固定课程
+                                                {getDaySlotCount(dayGroups)}
                                             </Typography>
                                         </Box>
-                                    )}
-                                </Stack>
-                            </Paper>
+                                        {periodLayout ? (
+                                            <Stack spacing={1}>
+                                                {PERIODS.map((period) => (
+                                                    <PeriodColumn
+                                                        key={`${day}-${period.key}`}
+                                                        period={period}
+                                                        slots={dayGroups[period.key]}
+                                                        isToday={isToday}
+                                                        actionLabel={actionLabel}
+                                                        onClassClick={onClassClick}
+                                                        renderActions={renderActions}
+                                                    />
+                                                ))}
+                                            </Stack>
+                                        ) : (
+                                            <Stack spacing={1}>
+                                                {PERIODS.flatMap((period) => dayGroups[period.key]).length > 0 ? (
+                                                    PERIODS.flatMap((period) => dayGroups[period.key]).map(({ danceClass, slot }, index) => (
+                                                        <ScheduleClassCard
+                                                            key={`${getId(danceClass) || getClassName(danceClass)}-${day}-${slot.startTime}-${index}`}
+                                                            danceClass={danceClass}
+                                                            slot={slot}
+                                                            isToday={isToday}
+                                                            actionLabel={actionLabel}
+                                                            onClassClick={onClassClick}
+                                                            renderActions={renderActions}
+                                                        />
+                                                    ))
+                                                ) : (
+                                                    <Box sx={{ border: "1px dashed #cdd8d0", borderRadius: 1, p: 1, bgcolor: "white" }}>
+                                                        <Typography variant="caption" color="text.secondary">
+                                                            暂无固定课程
+                                                        </Typography>
+                                                    </Box>
+                                                )}
+                                            </Stack>
+                                        )}
+                                    </Stack>
+                                </Paper>
                             );
                         })}
                     </Box>
