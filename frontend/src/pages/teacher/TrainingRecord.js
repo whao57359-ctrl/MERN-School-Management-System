@@ -1153,24 +1153,84 @@ const GrowthImagePreview = ({ dataUrl, onClose }) => {
     );
 };
 
-const QuickButtonGroup = ({ options, selectedValues, onToggle }) => {
+const QuickButtonGroup = ({
+    options,
+    selectedValues,
+    onToggle,
+    customOptions = [],
+    onRemoveCustom,
+}) => {
     const selectedList = Array.isArray(selectedValues) ? selectedValues : [selectedValues].filter(Boolean);
+    const customSet = new Set(customOptions || []);
+    const hasRemove = typeof onRemoveCustom === "function";
 
     return (
         <Stack direction="row" flexWrap="wrap" gap={1} sx={wrapRowSx}>
             {options.map((option) => {
                 const selected = selectedList.includes(option);
+                const isCustom = customSet.has(option);
+                const removeCustom = isCustom ? () => onRemoveCustom(option) : null;
+
                 return (
-                    <Button
-                        type="button"
-                        key={option}
-                        variant={selected ? "contained" : "outlined"}
-                        size="small"
-                        onClick={() => onToggle(option)}
-                        sx={touchButtonSx}
-                    >
-                        {option}
-                    </Button>
+                    <Box key={option} sx={{ position: "relative", display: "inline-flex", alignItems: "center" }}>
+                        <Button
+                            type="button"
+                            variant={selected ? "contained" : "outlined"}
+                            size="small"
+                            onClick={() => onToggle(option)}
+                            sx={[
+                                touchButtonSx,
+                                isCustom ? {
+                                    backgroundColor: "#eef2ff",
+                                    borderColor: "#9ab4ff",
+                                    color: "#2d4f9a",
+                                    borderWidth: 2,
+                                } : null,
+                            ]}
+                        >
+                            <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+                                <Typography
+                                    component="span"
+                                    variant="caption"
+                                    sx={{
+                                        fontSize: "0.65rem",
+                                        opacity: 0.9,
+                                        display: isCustom ? "inline-flex" : "none",
+                                        mr: 0.2,
+                                    }}
+                                >
+                                    自定义
+                                </Typography>
+                                <span>{option}</span>
+                            </Box>
+                        </Button>
+                        {isCustom && hasRemove && (
+                            <Button
+                                type="button"
+                                variant="text"
+                                size="small"
+                                onClick={(event) => {
+                                    event.stopPropagation();
+                                    removeCustom();
+                                }}
+                                sx={{
+                                    minWidth: 22,
+                                    height: 22,
+                                    px: 0,
+                                    py: 0,
+                                    ml: 0.3,
+                                    fontSize: "1rem",
+                                    lineHeight: 1,
+                                    color: "#6f4a4a",
+                                    backgroundColor: "#fff",
+                                    border: "1px solid #f2c0c0",
+                                }}
+                                aria-label={`删除自定义选项：${option}`}
+                            >
+                                -
+                            </Button>
+                        )}
+                    </Box>
                 );
             })}
         </Stack>
@@ -1998,6 +2058,21 @@ const TrainingRecord = () => {
         showNotice("已添加，可直接点选", "success");
     };
 
+    const handleRemoveCustomQaOption = (targetKey, option) => {
+        const safeOption = normalizeFeedbackOptionText(option);
+        if (!safeOption) return;
+        setCustomQaOptions(prev => ({
+            ...prev,
+            [targetKey]: prev[targetKey].filter((item) => item !== safeOption),
+        }));
+        setQaSelections((prev) => {
+            const current = Array.isArray(prev[targetKey]) ? prev[targetKey] : [];
+            const next = current.filter((item) => item !== safeOption);
+            return { ...prev, [targetKey]: next };
+        });
+        showNotice("已删除自定义选项", "success");
+    };
+
     const nextGoalOptions = useMemo(() => {
         const improvedNextGoal = [...QA_PRESETS.nextGoal, ...customQaOptions.nextGoal];
         const linkedGoal = IMPROVEMENT_TO_NEXT_GOAL_LINK["动作细节"];
@@ -2414,6 +2489,8 @@ const TrainingRecord = () => {
                                         options={improvementOptions}
                                         selectedValues={qaSelections.improvement}
                                         onToggle={(option) => toggleMultiQa("improvement", option)}
+                                        customOptions={customQaOptions.improvement}
+                                        onRemoveCustom={(option) => handleRemoveCustomQaOption("improvement", option)}
                                     />
                                     <Button
                                         type="button"
@@ -2435,6 +2512,8 @@ const TrainingRecord = () => {
                                         options={nextGoalOptions}
                                         selectedValues={qaSelections.nextGoal}
                                         onToggle={(option) => toggleMultiQa("nextGoal", option)}
+                                        customOptions={customQaOptions.nextGoal}
+                                        onRemoveCustom={(option) => handleRemoveCustomQaOption("nextGoal", option)}
                                     />
                                     <Button
                                         type="button"
