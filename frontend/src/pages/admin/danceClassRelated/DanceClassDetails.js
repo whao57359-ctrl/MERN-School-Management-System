@@ -11,6 +11,13 @@ const DANCE_STYLES = ['拉丁舞', '芭蕾', '街舞', '中国舞', '爵士舞',
 const GENDER_OPTIONS = ['男', '女'];
 const LEVELS = ['初级', '中级', '高级'];
 const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+const SCORE_LABELS = {
+    physical: "课堂表现",
+    flexibility: "动作完成",
+    coordination: "节奏音乐",
+    technique: "学习状态",
+    performance: "配合度",
+};
 
 const formatDanceClassSchedule = (danceClass) => {
     const weeklySlots = Array.isArray(danceClass?.weeklyScheduleSlots)
@@ -90,6 +97,38 @@ const getTextOrEmpty = (value) => {
     if (!value || typeof value !== "string") return "暂无";
     const text = value.trim();
     return text || "暂无";
+};
+
+const normalizeTextValue = (value) => {
+    if (typeof value !== "string") return "";
+    const text = value.trim();
+    return text;
+};
+
+const normalizeNumber = (value) => {
+    const num = Number(value);
+    if (!Number.isFinite(num)) return null;
+    return num;
+};
+
+const getScoreRows = (scores = {}) => {
+    return Object.entries(SCORE_LABELS).map(([key, label]) => ({
+        label,
+        value: normalizeNumber(scores?.[key]),
+    }));
+};
+
+const hasScoreData = (scores = {}) => getScoreRows(scores).some((item) => item.value !== null && item.value > 0);
+
+const hasGrowthText = (growthFeedback = {}) => {
+    return [
+        growthFeedback.trainingContent,
+        growthFeedback.observedChange,
+        growthFeedback.completion,
+        growthFeedback.nextGoal,
+        growthFeedback.parentSupport,
+        growthFeedback.parentMessage,
+    ].some((value) => Boolean(normalizeTextValue(value)));
 };
 
 const hasFeedbackContent = (record) => {
@@ -196,6 +235,7 @@ const DanceClassDetails = () => {
     const [classProgress, setClassProgress] = useState([]);
     const [expandedSessionKeys, setExpandedSessionKeys] = useState({});
     const [expandedRecordKeys, setExpandedRecordKeys] = useState({});
+    const [expandedChartKeys, setExpandedChartKeys] = useState({});
     const [deletingRecordId, setDeletingRecordId] = useState("");
     const [deleteError, setDeleteError] = useState("");
     const currentUserId = currentUser?._id;
@@ -325,6 +365,13 @@ const DanceClassDetails = () => {
 
     const toggleRecordExpand = (key) => {
         setExpandedRecordKeys((prev) => ({
+            ...prev,
+            [key]: !prev[key],
+        }));
+    };
+
+    const toggleRecordChartExpand = (key) => {
+        setExpandedChartKeys((prev) => ({
             ...prev,
             [key]: !prev[key],
         }));
@@ -625,6 +672,16 @@ const DanceClassDetails = () => {
                                                             const studentHasFeedback = hasFeedbackContent(record);
                                                             const isRecordOpen = Boolean(expandedRecordKeys[recordKey]);
                                                             const feedback = record?.growthFeedback || {};
+                                                            const chartKey = `${recordKey}-chart`;
+                                                            const isChartOpen = Boolean(expandedChartKeys[chartKey]);
+                                                            const scoreRows = getScoreRows(record?.scores);
+                                                            const hasScores = hasScoreData(record?.scores);
+                                                            const hasGrowth = hasGrowthText(feedback);
+                                                            const classContentText = getTextOrEmpty(feedback.trainingContent);
+                                                            const growthFeedbackText = getTextOrEmpty(feedback.parentMessage);
+                                                            const classDateText = formatDateLabel(record?.date || record?.courseTime || record?.createdAt);
+                                                            const courseTimeText = formatDateTime(record?.courseTime || record?.date || record?.createdAt);
+                                                            const lessonTeacherName = getTeacherName(record?.teacher);
 
                                                             return (
                                                                 <FeedbackRecord key={recordKey}>
@@ -651,6 +708,9 @@ const DanceClassDetails = () => {
                                                                             <Button size="small" onClick={() => toggleRecordExpand(recordKey)}>
                                                                                 {isRecordOpen ? "收起" : "查看"}
                                                                             </Button>
+                                                                            <Button size="small" onClick={() => toggleRecordChartExpand(chartKey)}>
+                                                                                {isChartOpen ? "收起图表" : "查看图表"}
+                                                                            </Button>
                                                                             <Button
                                                                                 size="small"
                                                                                 variant="outlined"
@@ -673,7 +733,56 @@ const DanceClassDetails = () => {
                                                                             <DetailItem label="还需要加强的地方" value={getTextOrEmpty(feedback.completion)} />
                                                                             <DetailItem label="下节课小目标" value={getTextOrEmpty(feedback.nextGoal)} />
                                                                             <DetailItem label="家长微信文案" value={getTextOrEmpty(feedback.parentMessage)} />
-                                                                            <DetailItem label="老师文字评价" value={getTextOrEmpty(record?.teacherComment)} />
+                                                                                <DetailItem label="老师文字评价" value={getTextOrEmpty(record?.teacherComment)} />
+                                                                        </Stack>
+                                                                    ) : null}
+
+                                                                    {isChartOpen ? (
+                                                                        <Stack spacing={1}>
+                                                                            <DetailItem label="学生姓名" value={studentName} />
+                                                                            <DetailItem label="上课日期" value={classDateText} />
+                                                                            <DetailItem label="课次时间" value={courseTimeText} />
+                                                                            <DetailItem label="授课老师" value={lessonTeacherName || "未记录"} />
+                                                                            <DetailItem label="课堂内容" value={classContentText === "暂无" ? "暂无课堂内容" : classContentText} />
+                                                                            <Box>
+                                                                                <Typography variant="subtitle2" sx={{ mb: 0.3 }}>
+                                                                                    五维表现
+                                                                                </Typography>
+                                                                                {hasScores ? (
+                                                                                    <Stack spacing={0.4}>
+                                                                                        {scoreRows
+                                                                                            .filter((row) => row.value !== null)
+                                                                                            .map((row) => (
+                                                                                                <Typography variant="body2" key={row.label}>
+                                                                                                    {row.label}：{row.value}
+                                                                                                </Typography>
+                                                                                            ))}
+                                                                                    </Stack>
+                                                                                ) : (
+                                                                                    <Typography variant="body2" color="text.secondary">
+                                                                                        暂无五维图表数据
+                                                                                    </Typography>
+                                                                                )}
+                                                                            </Box>
+                                                                            <Box>
+                                                                                <Typography variant="subtitle2" sx={{ mb: 0.3 }}>
+                                                                                    成长反馈文案
+                                                                                </Typography>
+                                                                                {hasGrowth ? (
+                                                                                    <Stack spacing={0.4}>
+                                                                                        <DetailItem label="课堂表现/成长反馈" value={getTextOrEmpty(feedback.observedChange || feedback.completion)} />
+                                                                                        <DetailItem label="下节课小目标" value={getTextOrEmpty(feedback.nextGoal)} />
+                                                                                        <DetailItem
+                                                                                            label="家长成长反馈文案"
+                                                                                            value={growthFeedbackText === "暂无" ? "暂无成长反馈文案" : growthFeedbackText}
+                                                                                        />
+                                                                                    </Stack>
+                                                                                ) : (
+                                                                                    <Typography variant="body2" color="text.secondary">
+                                                                                        暂无成长反馈文案
+                                                                                    </Typography>
+                                                                                )}
+                                                                            </Box>
                                                                         </Stack>
                                                                     ) : null}
                                                                 </FeedbackRecord>

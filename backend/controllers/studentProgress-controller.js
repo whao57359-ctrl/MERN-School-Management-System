@@ -68,6 +68,13 @@ const normalizeProgressRecord = (record) => ({
     attendanceStatus: record?.attendance?.status || '',
     teacherComment: record?.teacherComment || '',
     className: record?.className || '',
+    scores: {
+        physical: record?.scores?.physical ?? 0,
+        flexibility: record?.scores?.flexibility ?? 0,
+        coordination: record?.scores?.coordination ?? 0,
+        technique: record?.scores?.technique ?? 0,
+        performance: record?.scores?.performance ?? 0,
+    },
     growthFeedback: {
         trainingContent: normalizeText(record?.growthFeedback?.trainingContent),
         completion: normalizeText(record?.growthFeedback?.completion),
