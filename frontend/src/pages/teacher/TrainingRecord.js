@@ -335,7 +335,7 @@ const buildSmallChangeSummary = (studentName, records, behaviorRows) => {
     const focusMetrics = visibleRows.slice(0, 2).map((row) => row.metric);
 
     if (records.length === 0) {
-        return `${studentName}的课堂变化还在继续观察中，本次先以今天的表现为主。`;
+        return `今天先以${studentName}本节课的表现为主，课堂上能看到孩子在跟随和配合中慢慢进入状态。后面老师会继续留意节奏、动作和表达上的稳定变化。`;
     }
 
     if (focusMetrics.length > 0) {
@@ -359,6 +359,36 @@ const withSentenceEnd = (text) => {
 
 const inlineReportText = (value, fallback) => safeReportText(value, fallback).replace(/[。！？!?]+$/, "");
 
+const cleanParentWeChatText = (value) => {
+    let text = safeReportText(value, "");
+    if (!text) return "";
+
+    const blockedPatterns = [
+        /五维观察里，?[^。\n]*[。]?/g,
+        /[^，。、；;\n]*\d+分是本节课的重点记录[。]?/g,
+        /(?:体能|软开|乐感|表现|专注|协调|动作|表现力|软开度|专注度)\d+分/g,
+        /本条记录仅用于出勤说明，不评价五维能力，也不生成课堂内容完成情况。?/g,
+        /课堂变化还在继续观察中/g,
+        /暂无历史变化/g,
+        /系统还在观察/g,
+        /数据不足/g,
+        /首次记录，无法比较/g,
+    ];
+
+    blockedPatterns.forEach((pattern) => {
+        text = text.replace(pattern, "");
+    });
+
+    text = text
+        .replace(/(对孩子来说，)\s*对孩子来说，/g, "$1")
+        .replace(/(今天这节课，)\s*今天这节课，/g, "$1")
+        .replace(/([，。；：])\1+/g, "$1")
+        .replace(/[ \t]+/g, " ")
+        .replace(/\n{3,}/g, "\n\n");
+
+    return text.trim();
+};
+
 const getCourseItemLabel = (item) => (
     item.branch === "latin"
         ? `${item.dance} · ${item.category} · ${item.name}`
@@ -380,6 +410,20 @@ const joinSelectedText = (items) => {
 const buildCombinedFeedbackText = (selectedValues, fallback = "") => {
     const selected = Array.isArray(selectedValues) ? selectedValues.filter(Boolean) : [selectedValues].filter(Boolean);
     return joinSelectedText(selected) || fallback;
+};
+
+const buildParentCompletionText = (completion) => {
+    const value = safeReportText(completion, "");
+    if (!value) return "课堂上能跟着老师完成主要练习";
+    const naturalMap = {
+        "很好": "本节课整体完成得比较好",
+        "基本完成": "本节课主要练习内容基本能跟下来",
+        "需要带练": "有些动作还需要老师带着一起练",
+        "还在熟悉": "新内容还在熟悉中",
+        "状态一般": "本节课状态有起伏，但能继续跟着课堂走",
+        "有明显进步": "这节课能看到比之前更愿意尝试",
+    };
+    return naturalMap[value] || value;
 };
 
 const buildScoreSummaryText = (scores = {}) => {
@@ -471,13 +515,12 @@ const buildAutoGrowthFeedback = ({
     const observedParts = [
         buildCombinedFeedbackText(qaSelections.observedChange),
         expressionText ? `表达行为上能看到${expressionText}` : "",
-        scoreSummary,
         smallChangeSummary,
     ].filter(Boolean);
 
     return {
         trainingContent: buildCourseContentText(selectedCourseItems),
-        completion: buildCombinedFeedbackText([qaSelections.completion, ...qaSelections.improvement], "本节课完成情况已记录，后续继续观察动作和节奏是否更清楚"),
+        completion: buildParentCompletionText(qaSelections.completion),
         observedChange: observedParts.join("；") || "课堂上能看到孩子愿意跟着老师尝试，状态会继续记录",
         nextGoal: buildCombinedFeedbackText(qaSelections.nextGoal, "下节课继续把今天练过的内容做得更清楚"),
         parentSupport: buildCombinedFeedbackText(qaSelections.parentSupport, "在家轻松聊一聊今天学了什么，给孩子一点鼓励就很好"),
@@ -490,7 +533,7 @@ const buildAutoGrowthFeedback = ({
 
 const buildAttendanceGrowthFeedback = (attendanceStatus) => {
     if (attendanceStatus === "leave") {
-        const message = "本次因请假未参与课堂训练，暂无课堂表现评价。下次回课后，我们会继续观察孩子的节奏、专注和表达状态。";
+        const message = "本次因请假未参与课堂训练，暂无课堂表现评价。下次回课后，我们会继续观察孩子的课堂投入、节奏和表达状态。";
         return {
             attendanceStatus,
             trainingContent: "本次请假，未参与课堂训练",
@@ -572,7 +615,10 @@ const buildProfessionalObservation = (selectedCourseItems, growthFeedback = {}) 
         "后面继续练的时候，",
     ];
 
-    return `${pickBySeed(openings, seed)}${withSentenceEnd(item.parentExplanation)}${pickBySeed(bridges, seed + 1)}${withSentenceEnd(item.growthMeaning)}`;
+    const bridge = pickBySeed(bridges, seed + 1);
+    const growthMeaning = withSentenceEnd(item.growthMeaning);
+    const bridgeText = growthMeaning.startsWith(bridge) ? "" : bridge;
+    return cleanParentWeChatText(`${pickBySeed(openings, seed)}${withSentenceEnd(item.parentExplanation)}${bridgeText}${growthMeaning}`);
 };
 
 const buildWeChatReportText = ({ studentName, growthFeedback, selectedCourseItems = [], reportMeta = {} }) => {
@@ -585,30 +631,27 @@ const buildWeChatReportText = ({ studentName, growthFeedback, selectedCourseItem
 
     if (growthFeedback?.attendanceStatus === "leave" || growthFeedback?.attendanceStatus === "absent") {
         const isLeave = growthFeedback.attendanceStatus === "leave";
-        return [
+        return cleanParentWeChatText([
             "【课后成长反馈】",
             "",
             metaLine,
             metaLine ? "" : null,
             isLeave ? "本次因请假未参与课堂训练，暂无课堂表现评价。" : "本次未到课，暂无课堂训练记录。",
             isLeave
-                ? "下次回课后，我们会继续观察孩子的节奏、专注和表达状态。"
+                ? "下次回课后，我们会继续观察孩子的课堂投入、节奏和表达状态。"
                 : "建议下次正常上课后，再生成完整成长反馈。",
-            "",
-            "本条记录仅用于出勤说明，不评价五维能力，也不生成课堂内容完成情况。"
-        ].filter((line) => line !== null).join("\n");
+        ].filter((line) => line !== null).join("\n"));
     }
 
     const training = withSentenceEnd(safeReportText(growthFeedback.trainingContent, "本节课的基础练习内容"));
     const positive = withSentenceEnd(safeReportText(growthFeedback.observedChange || growthFeedback.completion, "课堂上能看到孩子愿意跟着老师尝试，也比一开始更放松了一些"));
-    const steadyPoint = withSentenceEnd(safeReportText(growthFeedback.completion, "动作完成度和节奏熟悉度还可以继续慢慢加强"));
     const nextGoal = inlineReportText(growthFeedback.nextGoal, "今天练过的内容");
     const parentSupport = withSentenceEnd(safeReportText(growthFeedback.parentSupport, "在家可以轻松地和孩子聊一聊今天学了什么，给孩子一点鼓励就很好"));
     const professionalObservation = buildProfessionalObservation(selectedCourseItems, growthFeedback);
     const expressionLine = safeReportText(growthFeedback.expressionBehavior, "");
     const smallChangeLine = safeReportText(growthFeedback.smallChangeSummary, "");
     const expressionText = expressionLine ? `表达行为上，今天能看到${expressionLine}，这类小表现会继续在课堂里慢慢积累。` : "";
-    return [
+    return cleanParentWeChatText([
         "【课后成长反馈】",
         "",
         metaLine,
@@ -623,11 +666,11 @@ const buildWeChatReportText = ({ studentName, growthFeedback, selectedCourseItem
         [smallChangeLine, expressionText].filter(Boolean).join("\n") || `这节课先以今天的课堂表现为主，后面会继续观察${childName}的小变化。`,
         "",
         "4️⃣ 下节课目标",
-        `接下来还可以继续关注：${steadyPoint}下次课我们可以先把小目标放在${nextGoal}上，不用一下子追求很多，先把这个点练清楚，孩子会更有信心。`,
+        `接下来可以继续把小目标放在${nextGoal}上，不用一下子追求很多，先把这个点练稳定，孩子会更有信心。`,
         "",
         "5️⃣ 家长配合建议",
         `家里这几天可以简单配合一下：${parentSupport}不用练太久，重点是让孩子保持熟悉感和信心。`,
-    ].filter((line) => line !== null).join("\n");
+    ].filter((line) => line !== null).join("\n"));
 };
 
 const isInvalidCardText = (value) => /undefined|null|nan|\[object object\]|object object/i.test(value);
