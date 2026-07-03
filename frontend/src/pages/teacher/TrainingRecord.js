@@ -256,7 +256,7 @@ const wrapRowSx = {
 const COURSE_TYPE_STYLES = {
     latin: { label: "拉丁", bgcolor: "#edf4ff", borderColor: "#9fc0f5", color: "#24518f" },
     foundation: { label: "舞蹈基础", bgcolor: "#edf8f2", borderColor: "#9ed8b8", color: "#256346" },
-    physical: { label: "体能训练", bgcolor: "#fff4e6", borderColor: "#e5b16d", color: "#8a520c" },
+    physical: { label: "素质训练", bgcolor: "#fff4e6", borderColor: "#e5b16d", color: "#8a520c" },
     expression: { label: "表达/其他", bgcolor: "#f7efff", borderColor: "#c8a6e3", color: "#684083" },
     other: { label: "其他", bgcolor: "#f4f5f7", borderColor: "#c9ccd3", color: "#545962" },
 };
@@ -402,7 +402,7 @@ const getCourseItemLabel = (item) => (
     item.branch === "latin"
         ? `${item.dance} · ${item.category} · ${item.name}`
         : item.branch === "physical"
-            ? `体能训练 · ${item.category} · ${item.name}`
+            ? `素质训练 · ${item.category} · ${item.name}`
             : `舞蹈基础 · ${item.category} · ${item.name}`
 );
 
@@ -467,7 +467,7 @@ const buildCourseContentText = (selectedCourseItems) => {
         parts.push(`舞蹈基础里的${foundationItems.join("、")}`);
     }
     if (physicalItems.length > 0) {
-        parts.push(`体能训练里的${physicalItems.join("、")}`);
+        parts.push(`素质训练里的${physicalItems.join("、")}`);
     }
     if (parts.length <= 1) return parts.join("");
     if (parts.length === 2) return `${parts[0]}，也练习了${parts[1]}`;
@@ -495,7 +495,7 @@ const matchCourseItemsFromRecord = (record) => {
     const matched = COURSE_CONTENT_PRESETS.filter((item) => {
         if (!item?.name || !text.includes(item.name)) return false;
         if (item.branch === "latin") return text.includes(item.dance);
-        if (item.branch === "physical") return text.includes("体能训练") || text.includes(item.category);
+        if (item.branch === "physical") return text.includes("素质训练") || text.includes("体能训练") || text.includes(item.category);
         if (item.branch === "foundation") return text.includes("舞蹈基础") || text.includes(item.category);
         return false;
     });
@@ -734,7 +734,7 @@ const buildScreenshotCourseType = (selectedCourseItems) => {
     const firstItem = selectedCourseItems?.[0];
     if (!firstItem) return "舞蹈成长课";
     if (firstItem.branch === "latin") return `${firstItem.dance} · ${firstItem.category}`;
-    if (firstItem.branch === "physical") return `体能训练 · ${firstItem.category}`;
+    if (firstItem.branch === "physical") return `素质训练 · ${firstItem.category}`;
     return `舞蹈基础 · ${firstItem.category}`;
 };
 
@@ -819,7 +819,7 @@ const buildVisualAbilityRows = ({ scores = {}, growthFeedback = {}, selectedCour
 const TRAINING_COMPOSITION_RULES = [
     { key: "latin", label: "拉丁舞动作", color: "#5b8def", keywords: ["恰恰", "伦巴", "桑巴", "牛仔", "斗牛", "拉丁", "基本步", "方步", "纽约步", "手接手", "定点转", "库克拉恰", "walk", "lock step"] },
     { key: "foundation", label: "舞蹈基础", color: "#43a680", keywords: ["舞蹈基础", "站姿体态", "收腹", "立背", "肩膀放松", "头位", "手位", "乐理常识", "节奏感", "协调性", "身体控制"] },
-    { key: "physical", label: "体能训练", color: "#d18a35", keywords: ["体能训练", "静态体能", "动态体能", "舞蹈专项体能", "平板支撑", "靠墙蹲", "核心保持", "控腿", "跳跃", "高抬腿", "开合跳", "爆发力", "脚踝力量", "连续组合耐力", "快速移动", "拉丁专项体能"] },
+    { key: "physical", label: "素质训练", color: "#d18a35", keywords: ["素质训练", "体能训练", "静态体能", "动态体能", "舞蹈专项体能", "平板支撑", "靠墙蹲", "核心保持", "控腿", "跳跃", "高抬腿", "开合跳", "爆发力", "脚踝力量", "连续组合耐力", "快速移动", "拉丁专项体能"] },
     { key: "expression", label: "表现与配合", color: "#b66bd6", keywords: ["表达基础", "表现力与舞台感", "双人配合", "组合与成品舞", "舞台感", "表现力", "配合", "成品舞", "展示", "表演", "自信", "眼神", "亮相"] },
     { key: "other", label: "其他课堂训练", color: "#8c8f98", keywords: [] },
 ];
@@ -894,7 +894,7 @@ const buildConicGradient = (segments) => {
 
 const FIVE_DIMENSION_GROWTH_FIELDS = [
     { key: "flexibility", label: "软开度", color: "#e06f7e" },
-    { key: "physical", label: "体能训练", color: "#4c7f9b" },
+    { key: "physical", label: "素质训练", color: "#4c7f9b" },
     { key: "coordination", label: "协调配合", color: "#43a680" },
     { key: "technique", label: "动作完成度", color: "#5b8def" },
     { key: "performance", label: "表现力", color: "#b66bd6" },
@@ -2094,7 +2094,7 @@ const TrainingRecord = () => {
                                             onClick={() => handleCourseBranchChange("physical")}
                                             sx={touchButtonSx}
                                         >
-                                            体能训练
+                                            素质训练
                                         </Button>
                                     </Stack>
                                 </Box>
