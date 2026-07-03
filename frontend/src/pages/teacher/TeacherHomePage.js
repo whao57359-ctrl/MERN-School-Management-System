@@ -220,6 +220,7 @@ const buildSnapshotEntry = (snapshot, assignedDanceClasses, studentCounts, today
         lessonStatus: snapshot.lessonStatus,
         teacherName: snapshot.teacherName || "",
         lessonSnapshotId: getLessonSnapshotId(snapshot),
+        scheduleId: snapshot.scheduleId || "",
     };
 };
 
@@ -234,10 +235,13 @@ const buildClassNavigationPath = (entry) => {
         if (snapshot.startTime) params.set("startTime", snapshot.startTime);
         if (snapshot.endTime) params.set("endTime", snapshot.endTime);
         if (entry.lessonSnapshotId) params.set("lessonSnapshotId", entry.lessonSnapshotId);
+        if (entry.scheduleId) params.set("scheduleId", entry.scheduleId);
         params.set("source", "lesson_snapshot");
     } else {
         if (entry?.classId) params.set("classId", entry.classId);
         if (entry?.className) params.set("className", entry.className);
+        if (entry?.startTime) params.set("startTime", entry.startTime);
+        if (entry?.endTime) params.set("endTime", entry.endTime);
         if (entry?.scheduleText) params.set("scheduleText", entry.scheduleText);
         if (entry?.schoolName) params.set("schoolName", entry.schoolName);
         params.set("source", "local_fallback");
@@ -251,6 +255,24 @@ const buildTrainingRecordPath = (entry) => {
     const params = new URLSearchParams();
     if (entry?.classId) params.set("classId", entry.classId);
     if (entry?.className) params.set("className", entry.className);
+    if (entry?.kind === "snapshot" && entry.lessonSnapshot) {
+        const snapshot = entry.lessonSnapshot;
+        if (snapshot.lessonDate) params.set("lessonDate", snapshot.lessonDate);
+        if (snapshot.startTime) params.set("startTime", snapshot.startTime);
+        if (snapshot.endTime) params.set("endTime", snapshot.endTime);
+        if (entry.scheduleText) params.set("scheduleText", entry.scheduleText);
+        if (entry.lessonSnapshotId) params.set("lessonSnapshotId", entry.lessonSnapshotId);
+        if (entry.scheduleId) params.set("scheduleId", entry.scheduleId);
+        params.set("source", "lesson_snapshot");
+    } else {
+        if (entry?.startTime) params.set("startTime", entry.startTime);
+        if (entry?.endTime) params.set("endTime", entry.endTime);
+        if (entry?.scheduleText) params.set("scheduleText", entry.scheduleText);
+        if (entry?.schoolName) params.set("schoolName", entry.schoolName);
+        if (entry?.classId || entry?.className || entry?.scheduleText) {
+            params.set("source", "local_fallback");
+        }
+    }
     const query = params.toString();
     return query ? `/Teacher/training-record?${query}` : "/Teacher/training-record";
 };
@@ -487,10 +509,14 @@ const TeacherHomePage = () => {
         openClassEntry(entry);
     };
 
-    const openDanceClassTraining = (danceClass) => {
+    const openDanceClassTraining = (danceClass, slot) => {
         openTrainingEntry({
             classId: getId(danceClass),
             className: getClassName(danceClass),
+            startTime: slot?.startTime || "",
+            endTime: slot?.endTime || "",
+            scheduleText: slot ? `${slot.dayOfWeek} ${slot.startTime}-${slot.endTime}` : formatDanceClassSchedule(danceClass),
+            schoolName: getSchoolName(danceClass?.school),
         });
     };
 
@@ -663,7 +689,7 @@ const TeacherHomePage = () => {
                                         type="button"
                                         size="small"
                                         variant="outlined"
-                                        onClick={() => openDanceClassTraining(danceClass)}
+                                        onClick={() => openDanceClassTraining(danceClass, slot)}
                                     >
                                         学生点评
                                     </Button>

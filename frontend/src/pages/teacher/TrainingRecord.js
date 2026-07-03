@@ -142,6 +142,35 @@ const toDateTimeLocalValue = (date = new Date()) => {
     return localDate.toISOString().slice(0, 16);
 };
 
+const normalizeLessonTime = (time) => {
+    if (typeof time !== "string") return "";
+    const match = time.trim().match(/^(\d{1,2}):(\d{2})/);
+    if (!match) return "";
+    const hour = match[1].padStart(2, "0");
+    return `${hour}:${match[2]}`;
+};
+
+const buildLessonDateTimeValue = (lessonDate, startTime) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(lessonDate || "")) return "";
+    const normalizedStart = normalizeLessonTime(startTime);
+    if (!normalizedStart) return "";
+    return `${lessonDate}T${normalizedStart}`;
+};
+
+const formatLessonTimeRange = (startTime, endTime) => {
+    const normalizedStart = normalizeLessonTime(startTime);
+    const normalizedEnd = normalizeLessonTime(endTime);
+    if (normalizedStart && normalizedEnd) return `${normalizedStart}-${normalizedEnd}`;
+    return normalizedStart || normalizedEnd;
+};
+
+const getLessonSourceLabel = (source) => {
+    if (source === "lesson_snapshot") return "课程快照";
+    if (source === "local_fallback") return "固定课表";
+    if (source === "manual") return "手动入口";
+    return source || "";
+};
+
 const getDanceClassContext = (currentUser, selectedStudent) => {
     const studentDanceClass = typeof selectedStudent?.danceClass === "object" ? selectedStudent.danceClass : null;
     const teacherClass = typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass : null;
@@ -1407,6 +1436,8 @@ const TrainingRecord = () => {
     const dispatch = useDispatch(); const navigate = useNavigate();
     const location = useLocation();
     const reportCardRef = useRef(null);
+    const initialCourseTimeRef = useRef(toDateTimeLocalValue());
+    const lessonPrefillAppliedRef = useRef(false);
     const { currentUser } = useSelector(s => s.user);
     const { danceClassStudents } = useSelector(s => s.danceClass);
     const { progressList, response, error, loading } = useSelector(s => s.studentProgress);
@@ -1417,6 +1448,14 @@ const TrainingRecord = () => {
             classId: params.get("classId") || "",
             studentName: params.get("studentName") || "",
             className: params.get("className") || "",
+            lessonDate: params.get("lessonDate") || "",
+            startTime: params.get("startTime") || "",
+            endTime: params.get("endTime") || "",
+            scheduleText: params.get("scheduleText") || "",
+            schoolName: params.get("schoolName") || "",
+            lessonSnapshotId: params.get("lessonSnapshotId") || "",
+            scheduleId: params.get("scheduleId") || "",
+            source: params.get("source") || "",
         };
     }, [location.search]);
 
@@ -1424,7 +1463,7 @@ const TrainingRecord = () => {
     const [classroomInfo, setClassroomInfo] = useState({
         studentName: "",
         className: "",
-        courseTime: toDateTimeLocalValue(),
+        courseTime: initialCourseTimeRef.current,
     });
     const [attendance, setAttendance] = useState("present");
     const [scores, setScores] = useState(EMPTY_SCORES);
@@ -1453,11 +1492,35 @@ const TrainingRecord = () => {
     const visualRecords = studentRecords;
     const behaviorRows = buildBehaviorRows(recentRecords);
     const studentName = cleanCardText(classroomInfo.studentName, selectedStudent?.name || "该学员");
+    const lessonTimeRange = formatLessonTimeRange(entryContext.startTime, entryContext.endTime);
+    const lessonContextScheduleText = entryContext.scheduleText || [entryContext.lessonDate, lessonTimeRange].filter(Boolean).join(" ");
+    const lessonCourseTime = useMemo(
+        () => buildLessonDateTimeValue(entryContext.lessonDate, entryContext.startTime),
+        [entryContext.lessonDate, entryContext.startTime]
+    );
+    const lessonContextRows = useMemo(() => ([
+        { label: "日期", value: entryContext.lessonDate },
+        { label: "时间", value: lessonTimeRange },
+        { label: "课表", value: entryContext.scheduleText },
+        { label: "校区", value: entryContext.schoolName },
+        { label: "来源", value: getLessonSourceLabel(entryContext.source) },
+        { label: "快照", value: entryContext.lessonSnapshotId },
+        { label: "课表ID", value: entryContext.scheduleId },
+    ].filter((row) => row.value)), [
+        entryContext.lessonDate,
+        entryContext.scheduleId,
+        entryContext.scheduleText,
+        entryContext.lessonSnapshotId,
+        entryContext.schoolName,
+        entryContext.source,
+        lessonTimeRange,
+    ]);
+    const hasLessonContext = lessonContextRows.length > 0;
     const reportMeta = {
         studentName,
         className: cleanCardText(classroomInfo.className, getDefaultClassName(currentUser, selectedStudent)),
         courseTime: classroomInfo.courseTime,
-        scheduleText: formatDanceClassSchedule(getDanceClassContext(currentUser, selectedStudent)),
+        scheduleText: lessonContextScheduleText || formatDanceClassSchedule(getDanceClassContext(currentUser, selectedStudent)),
     };
     const smallChangeSummary = buildSmallChangeSummary(studentName, recentRecords, behaviorRows);
     const teacherName = currentUser?.name || currentUser?.teacherName || "";
@@ -1554,14 +1617,20 @@ const TrainingRecord = () => {
     useEffect(() => {
         setClassroomInfo(prev => {
             const defaultClassName = entryContext.className || getDefaultClassName(currentUser, selectedStudent);
+            const canPrefillLessonTime = lessonCourseTime
+                && !lessonPrefillAppliedRef.current
+                && (!prev.courseTime || prev.courseTime === initialCourseTimeRef.current);
+            if (canPrefillLessonTime) {
+                lessonPrefillAppliedRef.current = true;
+            }
             return {
                 ...prev,
                 studentName: selectedStudent?.name || entryContext.studentName || prev.studentName,
                 className: defaultClassName,
-                courseTime: prev.courseTime || toDateTimeLocalValue(),
+                courseTime: canPrefillLessonTime ? lessonCourseTime : (prev.courseTime || initialCourseTimeRef.current),
             };
         });
-    }, [currentUser, entryContext.className, entryContext.studentName, selectedStudent]);
+    }, [currentUser, entryContext.className, entryContext.studentName, lessonCourseTime, selectedStudent]);
 
     const handleAttendanceChange = (nextAttendance) => {
         setAttendance(nextAttendance);
@@ -1702,6 +1771,38 @@ const TrainingRecord = () => {
                 <Typography variant="h5" sx={{ mb: 3 }}>录入训练记录</Typography>
                 <form onSubmit={submitHandler}>
                     <Stack spacing={{ xs: 2.25, sm: 3 }} sx={{ width: "100%", overflowX: "hidden" }}>
+                        {hasLessonContext ? (
+                            <Paper variant="outlined" sx={{ p: { xs: 1.25, sm: 1.5 }, bgcolor: "#f8fbff", borderColor: "#cfe0fa" }}>
+                                <Stack spacing={1}>
+                                    <Typography variant="subtitle1" sx={{ fontWeight: 800, color: "#24518f" }}>
+                                        本次课程上下文
+                                    </Typography>
+                                    <Stack direction="row" flexWrap="wrap" gap={0.75} sx={wrapRowSx}>
+                                        {lessonContextRows.map((row) => (
+                                            <Chip
+                                                key={row.label}
+                                                size="small"
+                                                variant="outlined"
+                                                label={`${row.label}：${row.value}`}
+                                                sx={{
+                                                    maxWidth: "100%",
+                                                    height: "auto",
+                                                    "& .MuiChip-label": {
+                                                        whiteSpace: "normal",
+                                                        py: 0.5,
+                                                    },
+                                                }}
+                                            />
+                                        ))}
+                                    </Stack>
+                                    {lessonCourseTime ? (
+                                        <Typography variant="caption" color="text.secondary">
+                                            已按课程日期和开始时间预填本次记录时间。
+                                        </Typography>
+                                    ) : null}
+                                </Stack>
+                            </Paper>
+                        ) : null}
                         <TextField label="选择学员" select value={studentId}
                             onChange={(e) => setStudentId(e.target.value)} required>
                             {danceClassStudents && danceClassStudents.map(s => (

@@ -177,6 +177,7 @@ const TeacherClassDetails = () => {
             scheduleText: params.get("scheduleText") || "",
             schoolName: params.get("schoolName") || "",
             lessonSnapshotId: params.get("lessonSnapshotId") || "",
+            scheduleId: params.get("scheduleId") || "",
             source: params.get("source") || "",
         };
     }, [location.search]);
@@ -291,6 +292,16 @@ const TeacherClassDetails = () => {
         if (classID) params.set("classId", classID);
         if (row.name) params.set("studentName", row.name);
         if (className) params.set("className", className);
+        if (lessonContext.lessonDate) params.set("lessonDate", lessonContext.lessonDate);
+        if (lessonContext.startTime) params.set("startTime", lessonContext.startTime);
+        if (lessonContext.endTime) params.set("endTime", lessonContext.endTime);
+        if (lessonContext.scheduleText || lessonContextSchedule || scheduleText) {
+            params.set("scheduleText", lessonContext.scheduleText || lessonContextSchedule || scheduleText);
+        }
+        if (schoolName) params.set("schoolName", schoolName);
+        if (lessonContext.lessonSnapshotId) params.set("lessonSnapshotId", lessonContext.lessonSnapshotId);
+        if (lessonContext.scheduleId) params.set("scheduleId", lessonContext.scheduleId);
+        if (lessonContext.source) params.set("source", lessonContext.source);
         navigate(`/Teacher/training-record?${params.toString()}`);
     };
 
