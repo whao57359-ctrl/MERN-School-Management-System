@@ -10,6 +10,14 @@ import { BlackButton, BlueButton} from "../../components/buttonStyles";
 import TableTemplate from "../../components/TableTemplate";
 import { ContentCopy, KeyboardArrowDown, KeyboardArrowUp, RestartAlt } from "@mui/icons-material";
 import API from "../../config/api";
+import {
+  COURSE_CONTENT_PRESETS,
+  FOUNDATION_CATEGORIES,
+  getCourseItemLabel,
+  LATIN_CATEGORIES,
+  LATIN_DANCES,
+  PHYSICAL_CATEGORIES,
+} from "./TrainingRecord";
 
 const STUDENT_PROJECTS = ['拉丁舞', '芭蕾', '街舞', '中国舞', '爵士舞', '其他'];
 const GENDER_OPTIONS = ['男', '女'];
@@ -77,6 +85,18 @@ const cleanClassReportText = (value, fallback) => {
     const text = typeof value === "string" ? value.trim() : "";
     return text || fallback;
 };
+
+const SHARED_CLASS_CONTENT_STORAGE_PREFIX = "teacherClassSharedContent";
+
+const getClassGroupSharedContentKey = (classId, lessonDate) => (
+    `${SHARED_CLASS_CONTENT_STORAGE_PREFIX}:${classId || "no-class"}:${lessonDate || getTodayDateString()}`
+);
+
+const getSharedCourseContentByIds = (ids = []) => (
+    (Array.isArray(ids) ? ids : [])
+        .map((id) => COURSE_CONTENT_PRESETS.find((item) => String(item.id) === String(id)))
+        .filter(Boolean)
+);
 
 const copyTextToClipboard = async (text) => {
     if (navigator.clipboard?.writeText) {
@@ -162,6 +182,10 @@ const TeacherClassDetails = () => {
     const [classReportNotice, setClassReportNotice] = React.useState("");
     const [classReportSaved, setClassReportSaved] = React.useState(false);
     const [classReportStatusLoading, setClassReportStatusLoading] = React.useState(false);
+    const [sharedCourseBranch, setSharedCourseBranch] = React.useState("latin");
+    const [sharedCourseDance, setSharedCourseDance] = React.useState(LATIN_DANCES[0]);
+    const [sharedCourseCategory, setSharedCourseCategory] = React.useState(LATIN_CATEGORIES[0]);
+    const [selectedSharedCourseItems, setSelectedSharedCourseItems] = React.useState([]);
     const classReportRef = React.useRef(null);
     const studentListRef = React.useRef(null);
 
@@ -291,8 +315,61 @@ const TeacherClassDetails = () => {
         className: lessonContext.className || className,
         draft: classReportDraft,
     }), [className, classReportDraft, lessonContext.className]);
+    const sharedCourseStorageKey = React.useMemo(() => (
+        getClassGroupSharedContentKey(classID, classReportDate)
+    ), [classID, classReportDate]);
+    const visibleSharedCourseItems = React.useMemo(() => {
+        if (sharedCourseBranch === "latin") {
+            return COURSE_CONTENT_PRESETS.filter((item) => (
+                item.branch === "latin" && item.dance === sharedCourseDance && item.category === sharedCourseCategory
+            ));
+        }
+        if (sharedCourseBranch === "physical") {
+            return COURSE_CONTENT_PRESETS.filter((item) => item.branch === "physical" && item.category === sharedCourseCategory);
+        }
+        return COURSE_CONTENT_PRESETS.filter((item) => item.branch === "foundation" && item.category === sharedCourseCategory);
+    }, [sharedCourseBranch, sharedCourseDance, sharedCourseCategory]);
+
+    React.useEffect(() => {
+        if (!classID || !isAssignedClass) {
+            setSelectedSharedCourseItems([]);
+            return;
+        }
+        try {
+            const saved = sessionStorage.getItem(sharedCourseStorageKey);
+            if (!saved) {
+                return;
+            }
+            const parsed = JSON.parse(saved);
+            const resolved = getSharedCourseContentByIds(parsed);
+            setSelectedSharedCourseItems(resolved);
+        } catch (err) {
+            // ignore
+        }
+    }, [classID, isAssignedClass, sharedCourseStorageKey]);
+
+    React.useEffect(() => {
+        if (!classID) return;
+        try {
+            const payload = selectedSharedCourseItems.map((item) => item.id);
+            sessionStorage.setItem(sharedCourseStorageKey, JSON.stringify(payload));
+        } catch (err) {
+            // ignore
+        }
+    }, [classID, sharedCourseStorageKey, selectedSharedCourseItems]);
+
+    const toggleSharedCourseItem = (item) => {
+        setSelectedSharedCourseItems((current) => {
+            const exists = current.some((selected) => selected.id === item.id);
+            if (exists) {
+                return current.filter((selected) => selected.id !== item.id);
+            }
+            return [...current, item];
+        });
+    };
 
     const openTrainingRecord = (row) => {
+        const inheritedClassContent = selectedSharedCourseItems.map((item) => item.id);
         const params = new URLSearchParams();
         params.set("studentId", row.id);
         if (classID) params.set("classId", classID);
@@ -308,7 +385,29 @@ const TeacherClassDetails = () => {
         if (lessonContext.lessonSnapshotId) params.set("lessonSnapshotId", lessonContext.lessonSnapshotId);
         if (lessonContext.scheduleId) params.set("scheduleId", lessonContext.scheduleId);
         if (lessonContext.source) params.set("source", lessonContext.source);
-        navigate(`/Teacher/training-record?${params.toString()}`);
+        navigate(`/Teacher/training-record?${params.toString()}`, {
+            state: {
+                inheritedClassContent,
+                inheritedClassContentSource: "classGroupCopy",
+            },
+        });
+        try {
+            sessionStorage.setItem(sharedCourseStorageKey, JSON.stringify(inheritedClassContent));
+        } catch (err) {
+            // ignore
+        }
+    };
+
+    const handleSharedCourseBranchChange = (branch) => {
+        setSharedCourseBranch(branch);
+        if (branch === "latin") {
+            setSharedCourseDance(LATIN_DANCES[0]);
+            setSharedCourseCategory(LATIN_CATEGORIES[0]);
+        } else if (branch === "physical") {
+            setSharedCourseCategory(PHYSICAL_CATEGORIES[0]);
+        } else {
+            setSharedCourseCategory(FOUNDATION_CATEGORIES[0]);
+        }
     };
 
     const scrollToSection = (ref) => {
@@ -782,6 +881,102 @@ const TeacherClassDetails = () => {
                                     复制到微信群
                                 </Button>
                             </Stack>
+                        </Box>
+                        <Box sx={{ p: 1.25, borderRadius: 1, bgcolor: '#f1f6ff', border: '1px solid #cfe0fa' }}>
+                            <Typography variant="subtitle2" sx={{ mb: 1, color: '#24518f' }}>本节课公共课堂内容（本节课所有孩子可复用）</Typography>
+                            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                                先在这里点选内容，再进入学生课后评价会默认带入；可在学生页继续增删调整。
+                            </Typography>
+                                <Stack direction="row" flexWrap="wrap" gap={1} sx={{ mb: 0.75 }}>
+                                    <Button
+                                        type="button"
+                                        variant={sharedCourseBranch === "latin" ? "contained" : "outlined"}
+                                        size="small"
+                                        onClick={() => handleSharedCourseBranchChange("latin")}
+                                    >
+                                        拉丁
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant={sharedCourseBranch === "foundation" ? "contained" : "outlined"}
+                                        size="small"
+                                        onClick={() => handleSharedCourseBranchChange("foundation")}
+                                    >
+                                        舞蹈基础
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant={sharedCourseBranch === "physical" ? "contained" : "outlined"}
+                                        size="small"
+                                        onClick={() => handleSharedCourseBranchChange("physical")}
+                                    >
+                                        素质训练
+                                    </Button>
+                                </Stack>
+                            {sharedCourseBranch === "latin" && (
+                                <Stack direction="row" flexWrap="wrap" gap={1} sx={{ mb: 0.75 }}>
+                                    {LATIN_DANCES.map((dance) => (
+                                        <Button
+                                            type="button"
+                                            key={dance}
+                                            variant={sharedCourseDance === dance ? "contained" : "outlined"}
+                                            size="small"
+                                            onClick={() => setSharedCourseDance(dance)}
+                                        >
+                                            {dance}
+                                        </Button>
+                                    ))}
+                                </Stack>
+                            )}
+                            <Stack direction="row" flexWrap="wrap" gap={1}>
+                                {(sharedCourseBranch === "latin" ? LATIN_CATEGORIES : sharedCourseBranch === "physical" ? PHYSICAL_CATEGORIES : FOUNDATION_CATEGORIES).map((category) => (
+                                    <Button
+                                        type="button"
+                                        key={category}
+                                        variant={sharedCourseCategory === category ? "contained" : "outlined"}
+                                        size="small"
+                                        onClick={() => setSharedCourseCategory(category)}
+                                    >
+                                        {category}
+                                    </Button>
+                                ))}
+                            </Stack>
+                        </Box>
+                        <Box sx={{ p: 1.25, borderRadius: 1, bgcolor: '#fff7ed', border: '1px solid #efd2ad' }}>
+                            <Typography variant="subtitle2" sx={{ mb: 1, color: '#8a520c' }}>动作项</Typography>
+                            <Stack direction="row" flexWrap="wrap" gap={1}>
+                                {visibleSharedCourseItems.map((item) => {
+                                    const selected = selectedSharedCourseItems.some((selectedItem) => selectedItem.id === item.id);
+                                    return (
+                                        <Button
+                                            type="button"
+                                            key={item.id}
+                                            variant={selected ? "contained" : "outlined"}
+                                            size="small"
+                                            onClick={() => toggleSharedCourseItem(item)}
+                                        >
+                                            {item.name}
+                                        </Button>
+                                    );
+                                })}
+                            </Stack>
+                        </Box>
+                        <Box sx={{ mt: 0.75 }}>
+                            <Typography variant="subtitle2" sx={{ mb: 0.5 }}>已选公共课堂内容</Typography>
+                            {selectedSharedCourseItems.length > 0 ? (
+                                <Stack direction="row" flexWrap="wrap" spacing={1}>
+                                    {selectedSharedCourseItems.map((item) => (
+                                        <Chip
+                                            key={item.id}
+                                            label={item.name || getCourseItemLabel(item)}
+                                            onDelete={() => toggleSharedCourseItem(item)}
+                                            size="small"
+                                        />
+                                    ))}
+                                </Stack>
+                            ) : (
+                                <Typography variant="body2" color="text.secondary">暂未选择本节课公共内容，点击按钮继续添加。</Typography>
+                            )}
                         </Box>
                         {classReportNotice ? (
                             <Alert severity={classReportNotice.includes("失败") ? "warning" : "success"}>

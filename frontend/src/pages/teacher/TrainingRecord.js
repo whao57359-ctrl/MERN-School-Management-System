@@ -12,7 +12,7 @@ import API from "../../config/api";
 import styled from "styled-components";
 import { toPng } from "html-to-image";
 
-const SKILL_LABELS = { physical: '体能', flexibility: '软开', coordination: '协调', technique: '动作', performance: '表现力' };
+export const SKILL_LABELS = { physical: '体能', flexibility: '软开', coordination: '协调', technique: '动作', performance: '表现力' };
 const EMPTY_SCORES = { physical: null, flexibility: null, coordination: null, technique: null, performance: null };
 const EMPTY_QA_SELECTIONS = {
     completion: "",
@@ -29,10 +29,10 @@ const BEHAVIOR_RULES = {
     "敢完整展示": ["完整", "连贯", "一段", "组合", "从头到尾", "完成展示", "展示完整"],
     "敢表演": ["表演", "上前", "站到前面", "面对同学", "面对家长", "被看见", "展示"],
 };
-const LATIN_DANCES = ["恰恰", "伦巴", "桑巴", "斗牛", "牛仔"];
-const LATIN_CATEGORIES = ["基本步", "复杂花步", "竞赛技巧", "竞技组合", "情绪表达", "音乐节奏"];
-const FOUNDATION_CATEGORIES = ["站姿体态", "乐理常识", "节奏感", "协调性", "身体控制", "表达基础", "课堂习惯", "表现力与舞台感", "双人配合", "组合与成品舞"];
-const PHYSICAL_CATEGORIES = ["静态体能", "动态体能", "舞蹈专项体能"];
+export const LATIN_DANCES = ["恰恰", "伦巴", "桑巴", "斗牛", "牛仔"];
+export const LATIN_CATEGORIES = ["基本步", "复杂花步", "竞赛技巧", "竞技组合", "情绪表达", "音乐节奏"];
+export const FOUNDATION_CATEGORIES = ["站姿体态", "乐理常识", "节奏感", "协调性", "身体控制", "表达基础", "课堂习惯", "表现力与舞台感", "双人配合", "组合与成品舞"];
+export const PHYSICAL_CATEGORIES = ["静态体能", "动态体能", "舞蹈专项体能"];
 const QA_PRESETS = {
     completion: ["很好", "基本完成", "需要带练", "还在熟悉", "状态一般", "有明显进步"],
     observedChange: ["注意力集中", "更敢表达", "节奏更稳", "动作更完整", "身体更协调", "记动作更快", "愿意展示", "课堂状态好"],
@@ -70,7 +70,7 @@ const createPhysicalItems = (category, names, parentExplanation, growthMeaning) 
     growthMeaning,
 }));
 
-const COURSE_CONTENT_PRESETS = [
+export const COURSE_CONTENT_PRESETS = [
     // V1.0-D 静态动作补充：优先补齐真实课堂里会高频点选的动作名称。
     ...createLatinItems("恰恰", "基本步", ["时间步", "前进锁步", "后退锁步", "原地换重心", "前进后退步", "旁步控制"], "这些动作主要帮助孩子练习移动中的节奏更清楚和重心控制。", "对孩子来说，能边移动边保持节奏，是从会做动作到会跳舞的重要一步。"),
     ...createLatinItems("恰恰", "复杂花步", ["纽约步", "手接手", "定点转", "开式扭胯", "阿里曼娜", "螺旋转", "闭式扭胯", "影子位基础动作"], "这些花步会让孩子在方向变化中保持身体和脚步配合。", "能把变化动作连接起来，说明孩子开始理解动作之间的关系。"),
@@ -237,6 +237,51 @@ const touchButtonSx = {
     textAlign: "center",
 };
 
+const getTodayDateString = () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+};
+
+const SHARED_CLASS_CONTENT_STORAGE_PREFIX = "teacherClassSharedContent";
+
+const getSharedClassContentStorageKey = (classId, lessonDate) => (
+    `${SHARED_CLASS_CONTENT_STORAGE_PREFIX}:${classId || "no-class"}:${lessonDate || getTodayDateString()}`
+);
+
+const getSharedCourseItemsFromRawInput = (rawItems) => {
+    if (!Array.isArray(rawItems)) return [];
+    const seen = new Set();
+    const result = [];
+
+    rawItems.forEach((item) => {
+        let resolved = null;
+        if (typeof item === "string") {
+            resolved = COURSE_CONTENT_PRESETS.find((preset) => preset.id === item || preset.name === item);
+        } else if (item && typeof item === "object") {
+            if (item.id) {
+                resolved = COURSE_CONTENT_PRESETS.find((preset) => preset.id === item.id);
+            } else if (typeof item.name === "string") {
+                resolved = COURSE_CONTENT_PRESETS.find((preset) => preset.name === item.name);
+            }
+        }
+        if (resolved && !seen.has(resolved.id)) {
+            seen.add(resolved.id);
+            result.push(resolved);
+        }
+    });
+
+    return result;
+};
+
+const getCourseCategories = (branch) => {
+    if (branch === "latin") return LATIN_CATEGORIES;
+    if (branch === "physical") return PHYSICAL_CATEGORIES;
+    return FOUNDATION_CATEGORIES;
+};
+
 const chipWrapSx = {
     maxWidth: "100%",
     minHeight: { xs: 32, sm: 24 },
@@ -398,7 +443,7 @@ const cleanParentWeChatText = (value) => {
     return text.trim();
 };
 
-const getCourseItemLabel = (item) => (
+export const getCourseItemLabel = (item) => (
     item.branch === "latin"
         ? `${item.dance} · ${item.category} · ${item.name}`
         : item.branch === "physical"
@@ -736,12 +781,6 @@ const buildScreenshotCourseType = (selectedCourseItems) => {
     if (firstItem.branch === "latin") return `${firstItem.dance} · ${firstItem.category}`;
     if (firstItem.branch === "physical") return `素质训练 · ${firstItem.category}`;
     return `舞蹈基础 · ${firstItem.category}`;
-};
-
-const getCourseCategories = (branch) => {
-    if (branch === "latin") return LATIN_CATEGORIES;
-    if (branch === "physical") return PHYSICAL_CATEGORIES;
-    return FOUNDATION_CATEGORIES;
 };
 
 const clampScore = (value, fallback = 0) => {
@@ -1564,6 +1603,28 @@ const TrainingRecord = () => {
             source: params.get("source") || "",
         };
     }, [location.search]);
+    const sharedClassContentStorageKey = useMemo(
+        () => getSharedClassContentStorageKey(entryContext.classId, entryContext.lessonDate),
+        [entryContext.classId, entryContext.lessonDate]
+    );
+    const sharedClassContentFromState = useMemo(() => (
+        getSharedCourseItemsFromRawInput(location.state?.inheritedClassContent)
+    ), [location.state]);
+    const sharedClassContentFromStorage = useMemo(() => {
+        if (typeof window === "undefined") return [];
+        try {
+            const raw = sessionStorage.getItem(sharedClassContentStorageKey);
+            const parsed = raw ? JSON.parse(raw) : [];
+            return getSharedCourseItemsFromRawInput(parsed);
+        } catch (error) {
+            return [];
+        }
+    }, [sharedClassContentStorageKey]);
+    const sharedClassContentItems = sharedClassContentFromState.length > 0 ? sharedClassContentFromState : sharedClassContentFromStorage;
+    const sharedClassContentFingerprint = useMemo(
+        () => sharedClassContentItems.map((item) => item?.id).filter(Boolean).sort().join("|"),
+        [sharedClassContentItems]
+    );
 
     const [studentId, setStudentId] = useState("");
     const [classroomInfo, setClassroomInfo] = useState({
@@ -1721,6 +1782,23 @@ const TrainingRecord = () => {
     }, [studentId]);
 
     useEffect(() => {
+        if (isAttendanceExcused || !studentId) return;
+        if (selectedCourseItems.length > 0) return;
+        if (!sharedClassContentItems.length) return;
+        setSelectedCourseItems(sharedClassContentItems);
+        setCourseContinuationMessage("已带入班级群公共课堂内容，可按需调整");
+        setContinuationAttemptKey("");
+    }, [
+        continuationAttemptKey,
+        isAttendanceExcused,
+        sharedClassContentItems,
+        sharedClassContentFingerprint,
+        selectedCourseItems.length,
+        sharedClassContentItems.length,
+        studentId,
+    ]);
+
+    useEffect(() => {
         if (!isAttendanceExcused) return;
         setSelectedCourseItems([]);
         setCourseContinuationMessage("");
@@ -1730,7 +1808,7 @@ const TrainingRecord = () => {
     }, [isAttendanceExcused]);
 
     useEffect(() => {
-        if (isAttendanceExcused || !studentId || selectedCourseItems.length > 0) return;
+        if (sharedClassContentItems.length > 0 || isAttendanceExcused || !studentId || selectedCourseItems.length > 0) return;
 
         const latestCourseRecord = studentRecords.find((record) => {
             const text = buildCourseMatchText(record);
@@ -1747,7 +1825,14 @@ const TrainingRecord = () => {
             setSelectedCourseItems(matchedItems);
             setCourseContinuationMessage("已延续上节课内容，可删除、增加或更改");
         }
-    }, [continuationAttemptKey, isAttendanceExcused, selectedCourseItems.length, studentId, studentRecords]);
+    }, [
+        continuationAttemptKey,
+        isAttendanceExcused,
+        selectedCourseItems.length,
+        sharedClassContentItems.length,
+        studentId,
+        studentRecords,
+    ]);
 
     useEffect(() => {
         setClassroomInfo(prev => {
