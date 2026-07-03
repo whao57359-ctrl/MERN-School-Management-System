@@ -335,7 +335,7 @@ const buildSmallChangeSummary = (studentName, records, behaviorRows) => {
     const focusMetrics = visibleRows.slice(0, 2).map((row) => row.metric);
 
     if (records.length === 0) {
-        return `今天先以${studentName}本节课的表现为主，课堂上能看到孩子在跟随和配合中慢慢进入状态。后面老师会继续留意节奏、动作和表达上的稳定变化。`;
+        return `今天先看${studentName}本节课的表现。课堂上能跟着老师进入练习，整体配合是可以的。`;
     }
 
     if (focusMetrics.length > 0) {
@@ -382,6 +382,13 @@ const cleanParentWeChatText = (value) => {
     text = text
         .replace(/(对孩子来说，)\s*对孩子来说，/g, "$1")
         .replace(/(今天这节课，)\s*今天这节课，/g, "$1")
+        .replace(/(同时[，、\s]*){2,}/g, "同时，")
+        .replace(/(并且[，、\s]*){2,}/g, "并且，")
+        .replace(/(另外[，、\s]*){2,}/g, "另外，")
+        .replace(/(后面[，、\s]*){2,}/g, "后面，")
+        .replace(/同时，另外/g, "另外")
+        .replace(/同时，并且/g, "并且")
+        .replace(/，同时，也/g, "，也")
         .replace(/([，。；：])\1+/g, "$1")
         .replace(/[ \t]+/g, " ")
         .replace(/\n{3,}/g, "\n\n");
@@ -460,7 +467,9 @@ const buildCourseContentText = (selectedCourseItems) => {
     if (physicalItems.length > 0) {
         parts.push(`体能训练里的${physicalItems.join("、")}`);
     }
-    return parts.join("，同时也练习了");
+    if (parts.length <= 1) return parts.join("");
+    if (parts.length === 2) return `${parts[0]}，也练习了${parts[1]}`;
+    return `${parts[0]}，也练习了${parts[1]}，还练习了${parts.slice(2).join("、")}`;
 };
 
 const getRecordTimestamp = (record) => {
@@ -650,8 +659,21 @@ const buildWeChatReportText = ({ studentName, growthFeedback, selectedCourseItem
     const professionalObservation = buildProfessionalObservation(selectedCourseItems, growthFeedback);
     const expressionLine = safeReportText(growthFeedback.expressionBehavior, "");
     const smallChangeLine = safeReportText(growthFeedback.smallChangeSummary, "");
-    const expressionText = expressionLine ? `表达行为上，今天能看到${expressionLine}，这类小表现会继续在课堂里慢慢积累。` : "";
-    return cleanParentWeChatText([
+    const shouldShowSmallChange = smallChangeLine
+        && !/^今天先以/.test(smallChangeLine)
+        && !/^今天先看/.test(smallChangeLine)
+        && !/^这次先按/.test(smallChangeLine)
+        && !smallChangeLine.includes("本节课的表现为主")
+        && !smallChangeLine.includes("整体配合是可以的");
+    const shouldShowExpression = expressionLine
+        && !positive.includes(expressionLine)
+        && !training.includes(expressionLine)
+        && !smallChangeLine.includes(expressionLine);
+    const smallChangeContent = [
+        shouldShowSmallChange ? smallChangeLine : "",
+        shouldShowExpression ? `今天也能看到${expressionLine}，可以继续自然巩固。` : "",
+    ].filter(Boolean).join("\n");
+    const reportSections = [
         "【课后成长反馈】",
         "",
         metaLine,
@@ -660,17 +682,23 @@ const buildWeChatReportText = ({ studentName, growthFeedback, selectedCourseItem
         professionalObservation,
         "",
         "2️⃣ 今天练习内容",
-        `今天这节课，${childName}主要练习了${training}整体看下来，孩子在课堂上是有投入的，尤其是${positive}这一点很值得肯定。`,
+        `今天这节课，${childName}主要练习了${training}${positive}`,
+    ];
+
+    if (smallChangeContent) {
+        reportSections.push("", "3️⃣ 小变化", smallChangeContent);
+    }
+
+    reportSections.push(
         "",
-        "3️⃣ 小变化",
-        [smallChangeLine, expressionText].filter(Boolean).join("\n") || `这节课先以今天的课堂表现为主，后面会继续观察${childName}的小变化。`,
-        "",
-        "4️⃣ 下节课目标",
+        `${smallChangeContent ? "4️⃣" : "3️⃣"} 下节课目标`,
         `接下来可以继续把小目标放在${nextGoal}上，不用一下子追求很多，先把这个点练稳定，孩子会更有信心。`,
         "",
-        "5️⃣ 家长配合建议",
+        `${smallChangeContent ? "5️⃣" : "4️⃣"} 家长配合建议`,
         `家里这几天可以简单配合一下：${parentSupport}不用练太久，重点是让孩子保持熟悉感和信心。`,
-    ].filter((line) => line !== null).join("\n"));
+    );
+
+    return cleanParentWeChatText(reportSections.filter((line) => line !== null).join("\n"));
 };
 
 const isInvalidCardText = (value) => /undefined|null|nan|\[object object\]|object object/i.test(value);
@@ -1566,8 +1594,8 @@ const TrainingRecord = () => {
     const lessonCoreRows = [
         { label: "学生", value: displayStudentName },
         { label: "班级", value: displayClassName || "班级待确认" },
-        { label: "课程日期", value: entryContext.lessonDate || "未带入，可在下方手动填写" },
-        { label: "课程时间", value: lessonTimeRange || formatCourseTimeDisplay(classroomInfo.courseTime) || "可手动填写" },
+        { label: "课程日期", value: entryContext.lessonDate || "本次课程日期未带入" },
+        { label: "课程时间", value: lessonTimeRange || formatCourseTimeDisplay(classroomInfo.courseTime) || "未带入" },
     ];
     const reportMeta = {
         studentName,
@@ -1841,8 +1869,8 @@ const TrainingRecord = () => {
                                     </Typography>
                                     <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.55 }}>
                                         {hasLessonContext
-                                            ? "课程信息已作为本次记录提示，并已尽量预填日期/时间；下方日期时间仍可手动修改。"
-                                            : "未带入本次课程上下文，可手动选择学员并填写日期/时间，不影响提交。"}
+                                            ? "课程信息仅用于本次记录提示，帮助老师确认当前学生、班级和上课时间。"
+                                            : "未带入本次课程上下文，可继续选择学员并完成本次记录。"}
                                     </Typography>
                                 </Box>
                                 <Box
@@ -1873,19 +1901,27 @@ const TrainingRecord = () => {
                                     ))}
                                 </Box>
                                 {lessonContextMetaRows.length > 0 ? (
-                                    <Stack direction="row" flexWrap="wrap" gap={0.75} sx={wrapRowSx}>
+                                    <Stack direction="row" flexWrap="wrap" gap={0.75} sx={wrapRowSx} aria-label="课程来源静态信息">
                                         {lessonContextMetaRows.map((row) => (
-                                            <Chip
+                                            <Box
                                                 key={row.label}
-                                                size="small"
-                                                variant="outlined"
-                                                label={`${row.label}：${row.value}`}
                                                 sx={{
-                                                    ...chipWrapSx,
-                                                    height: "auto",
-                                                    bgcolor: "#fff",
+                                                    maxWidth: "100%",
+                                                    minWidth: 0,
+                                                    px: 0.9,
+                                                    py: 0.45,
+                                                    borderRadius: 1,
+                                                    bgcolor: "rgba(255,255,255,0.72)",
+                                                    border: "1px solid #e5edf7",
+                                                    color: "text.secondary",
+                                                    cursor: "default",
+                                                    pointerEvents: "none",
                                                 }}
-                                            />
+                                            >
+                                                <Typography variant="caption" sx={{ lineHeight: 1.35, overflowWrap: "anywhere" }}>
+                                                    {row.label}：{row.value}
+                                                </Typography>
+                                            </Box>
                                         ))}
                                     </Stack>
                                 ) : null}
