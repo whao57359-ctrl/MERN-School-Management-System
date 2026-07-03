@@ -30,6 +30,7 @@ const { subjectCreate, classSubjects, deleteSubjectsByClass, getSubjectDetail, d
 const { teacherRegister, teacherLogIn, getTeachers, teacherList, createTeacher, getTeacherDetail, updateTeacherBasicInfo, deleteTeachers, deleteTeachersByClass, deleteTeacher, updateTeacherSubject, teacherAttendance } = require('../controllers/teacher-controller.js');
 const { getTeacherLessonSnapshots } = require('../controllers/lessonSnapshotController.js');
 const { getTeacherClassSessionReports, upsertTeacherClassSessionReport } = require('../controllers/classSessionReport-controller.js');
+const { generateTeacherParentFeedbackDraft } = require('../controllers/parentFeedbackDraft-controller.js');
 const { getTeacherPrivateLessonReports, getAdminPrivateLessonReports, createPrivateLessonReport, updatePrivateLessonReport, deletePrivateLessonReport } = require('../controllers/privateLessonReport-controller.js');
 const { getAdminPrivateLessonSchedules, getTeacherPrivateLessonSchedules, createPrivateLessonSchedule, updatePrivateLessonSchedule, deletePrivateLessonSchedule } = require('../controllers/privateLessonSchedule-controller.js');
 
@@ -144,6 +145,7 @@ router.get("/TeacherList", teacherList)
 router.post("/Teacher", createTeacher)
 router.get("/Teachers/:id", getTeachers)
 router.get("/Teacher/LessonSnapshots", getTeacherLessonSnapshots)
+router.post("/Teacher/ParentFeedbackDraft", requireRole("Teacher", "Admin"), generateTeacherParentFeedbackDraft)
 router.get("/Teacher/ClassSessionReports/:teacherId", requireRole("Teacher"), getTeacherClassSessionReports)
 router.put("/Teacher/ClassSessionReport", requireRole("Teacher"), upsertTeacherClassSessionReport)
 router.get("/Teacher/PrivateLessonReports/:teacherId", requireRole("Teacher"), getTeacherPrivateLessonReports)

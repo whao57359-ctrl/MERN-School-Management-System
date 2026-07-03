@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReactDOM from "react-dom";
 import { Alert, Box, Button, Chip, CircularProgress, Divider, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
+import axios from "axios";
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { createProgress, getProgressByStudent } from '../../redux/studentProgressRelated/studentProgressHandle';
 import { resetState } from '../../redux/studentProgressRelated/studentProgressSlice';
 import { getDanceClassStudents } from '../../redux/danceClassRelated/danceClassHandle';
 import { BlueButton } from "../../components/buttonStyles";
+import API from "../../config/api";
 import styled from "styled-components";
 import { toPng } from "html-to-image";
 
@@ -1431,10 +1433,15 @@ const GrowthReportPreview = ({
     selectedCourseItems,
     onCopyReport,
     reportMeta,
+    parentMessage,
+    parentDraftSource,
+    parentDraftWarnings,
+    aiDraftLoading,
+    onGenerateAiDraft,
+    onParentMessageChange,
 }) => {
     const reportDate = new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" });
     const reportTitle = selectedStudent ? `${studentName}同学本节课成长报告` : "请选择学员后生成成长报告";
-    const weChatReportText = buildWeChatReportText({ studentName, growthFeedback, selectedCourseItems, reportMeta });
     const isAttendanceRecord = growthFeedback?.attendanceStatus === "leave" || growthFeedback?.attendanceStatus === "absent";
 
     return (
@@ -1454,6 +1461,9 @@ const GrowthReportPreview = ({
                     </Box>
                     <Stack direction="row" gap={1} flexWrap="wrap" sx={wrapRowSx}>
                         <Chip label="内部测试 V1.0-C" size="small" sx={{ ...chipWrapSx, bgcolor: '#edf7f1', color: '#2f5f4d' }} />
+                        <Button type="button" variant="contained" size="small" onClick={onGenerateAiDraft} disabled={!selectedStudent || aiDraftLoading} sx={touchButtonSx}>
+                            {aiDraftLoading ? <CircularProgress size={18} color="inherit" /> : (parentDraftSource === "ai" ? "重新生成" : "AI生成家长文案")}
+                        </Button>
                         <Button type="button" variant="outlined" size="small" onClick={onCopyReport} disabled={!selectedStudent} sx={touchButtonSx}>
                             复制微信文字
                         </Button>
@@ -1501,7 +1511,26 @@ const GrowthReportPreview = ({
                 </Box>
 
                 <ReportSection title="微信直发文案预览">
-                    {weChatReportText}
+                    <Stack spacing={1}>
+                        <TextField
+                            value={parentMessage}
+                            onChange={(event) => onParentMessageChange(event.target.value)}
+                            multiline
+                            minRows={7}
+                            fullWidth
+                            disabled={!selectedStudent}
+                            placeholder="选择学员后，可使用AI生成家长文案，也可以直接手动编辑。"
+                            inputProps={{ style: { lineHeight: 1.6 } }}
+                        />
+                        <Typography variant="caption" color="text.secondary">
+                            {parentDraftSource === "ai" ? "AI已生成草稿，请老师确认和修改后再复制给家长。" : "当前为基础文案，可手动修改；AI不可用时也不影响提交。"}
+                        </Typography>
+                        {parentDraftWarnings.length > 0 ? (
+                            <Alert severity="info" sx={{ alignItems: "flex-start" }}>
+                                {parentDraftWarnings.join("；")}
+                            </Alert>
+                        ) : null}
+                    </Stack>
                 </ReportSection>
 
             </Stack>
@@ -1553,6 +1582,10 @@ const TrainingRecord = () => {
     const [continuationAttemptKey, setContinuationAttemptKey] = useState("");
     const [savingImage, setSavingImage] = useState(false);
     const [previewImageUrl, setPreviewImageUrl] = useState("");
+    const [parentMessageDraft, setParentMessageDraft] = useState("");
+    const [parentDraftSource, setParentDraftSource] = useState("fallback");
+    const [parentDraftWarnings, setParentDraftWarnings] = useState([]);
+    const [parentDraftLoading, setParentDraftLoading] = useState(false);
     const [notice, setNotice] = useState({ open: false, message: "", severity: "info" });
 
     const classID = entryContext.classId || (typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass?._id : currentUser?.teachSclass);
@@ -1629,10 +1662,31 @@ const TrainingRecord = () => {
             behaviorRows,
         });
     const weChatReportText = buildWeChatReportText({ studentName, growthFeedback: reportGrowthFeedback, selectedCourseItems: reportCourseItems, reportMeta });
+    const parentDraftInputKey = JSON.stringify({
+        studentName: reportMeta.studentName,
+        className: reportMeta.className,
+        courseTime: reportMeta.courseTime,
+        scheduleText: reportMeta.scheduleText,
+        attendance,
+        trainingContent: reportGrowthFeedback.trainingContent,
+        completion: reportGrowthFeedback.completion,
+        observedChange: reportGrowthFeedback.observedChange,
+        expressionBehavior: reportGrowthFeedback.expressionBehavior,
+        nextGoal: reportGrowthFeedback.nextGoal,
+        parentSupport: reportGrowthFeedback.parentSupport,
+        selectedCourseItems: reportCourseItems.map((item) => item.name),
+    });
+    const finalParentMessage = parentMessageDraft || weChatReportText;
 
     const showNotice = useCallback((message, severity = "info") => {
         setNotice({ open: true, message, severity });
     }, []);
+
+    useEffect(() => {
+        setParentMessageDraft(weChatReportText);
+        setParentDraftSource("fallback");
+        setParentDraftWarnings([]);
+    }, [parentDraftInputKey, weChatReportText]);
 
     useEffect(() => {
         if (!notice.open) return undefined;
@@ -1784,11 +1838,47 @@ const TrainingRecord = () => {
             return;
         }
         try {
-            const copied = await copyTextToClipboard(weChatReportText);
+            const copied = await copyTextToClipboard(finalParentMessage);
             if (!copied) throw new Error("copy failed");
             showNotice("微信文字已复制，可以粘贴到微信", "success");
         } catch (err) {
             showNotice("复制失败，请长按预览文字手动复制", "error");
+        }
+    };
+
+    const generateAiParentDraft = async () => {
+        if (!selectedStudent) {
+            showNotice("请先选择学员", "warning");
+            return;
+        }
+        setParentDraftLoading(true);
+        setParentDraftWarnings([]);
+        try {
+            const result = await axios.post(`${API}/Teacher/ParentFeedbackDraft`, {
+                teacherId: currentUser?._id,
+                studentName: reportMeta.studentName || "孩子",
+                className: reportMeta.className,
+                courseTime: reportMeta.scheduleText || reportMeta.courseTime,
+                attendanceStatus: attendance,
+                trainingContent: reportGrowthFeedback.trainingContent,
+                completion: reportGrowthFeedback.completion,
+                observedChange: reportGrowthFeedback.observedChange,
+                expressionBehavior: reportGrowthFeedback.expressionBehavior,
+                nextGoal: reportGrowthFeedback.nextGoal,
+                parentSupport: reportGrowthFeedback.parentSupport,
+            });
+            const draftText = safeReportText(result.data?.draftText, weChatReportText);
+            setParentMessageDraft(draftText);
+            setParentDraftSource(result.data?.source === "ai" ? "ai" : "fallback");
+            setParentDraftWarnings(Array.isArray(result.data?.warnings) ? result.data.warnings : []);
+            showNotice(result.data?.source === "ai" ? "AI家长文案已生成，请确认后复制" : "AI暂不可用，已使用基础文案", "info");
+        } catch (err) {
+            setParentMessageDraft(weChatReportText);
+            setParentDraftSource("fallback");
+            setParentDraftWarnings(["AI生成失败，已使用基础文案。"]);
+            showNotice("AI生成失败，已使用基础文案", "warning");
+        } finally {
+            setParentDraftLoading(false);
         }
     };
 
@@ -1829,7 +1919,7 @@ const TrainingRecord = () => {
             courseTime: reportMeta.courseTime,
             date: reportMeta.courseTime,
             attendance: { status: attendance }, scores: scoresForSubmit, actions: [], teacherComment: "",
-            growthFeedback: { ...reportGrowthFeedback, parentMessage: weChatReportText },
+            growthFeedback: { ...reportGrowthFeedback, parentMessage: finalParentMessage },
             adminID: schoolId || currentUser._id
         }));
     };
@@ -2145,6 +2235,16 @@ const TrainingRecord = () => {
                             selectedCourseItems={reportCourseItems}
                             onCopyReport={copyGrowthReport}
                             reportMeta={reportMeta}
+                            parentMessage={finalParentMessage}
+                            parentDraftSource={parentDraftSource}
+                            parentDraftWarnings={parentDraftWarnings}
+                            aiDraftLoading={parentDraftLoading}
+                            onGenerateAiDraft={generateAiParentDraft}
+                            onParentMessageChange={(value) => {
+                                setParentMessageDraft(value);
+                                setParentDraftSource("edited");
+                                setParentDraftWarnings([]);
+                            }}
                         />
                         {selectedStudent && (
                             <Stack spacing={1.25}>
