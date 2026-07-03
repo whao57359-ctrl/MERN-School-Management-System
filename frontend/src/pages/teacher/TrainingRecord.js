@@ -42,6 +42,10 @@ const QA_PRESETS = {
     expressionBehavior: Object.keys(BEHAVIOR_RULES),
 };
 
+const IMPROVEMENT_TO_NEXT_GOAL_LINK = {
+    "动作细节": "动作细节",
+};
+
 const PARENT_DRAFT_ANGLES = [
     "A. 先肯定课堂状态，再说一个具体进步。",
     "B. 先描述动作表现，再给一个家长配合建议。",
@@ -1915,6 +1919,21 @@ const TrainingRecord = () => {
         });
     };
 
+    const nextGoalOptions = useMemo(() => {
+        const linkedGoal = IMPROVEMENT_TO_NEXT_GOAL_LINK["动作细节"];
+        const shouldRecommend = qaSelections.improvement.includes("动作细节");
+        const merged = new Set(QA_PRESETS.nextGoal);
+
+        if ((shouldRecommend && linkedGoal) || qaSelections.nextGoal.includes(linkedGoal)) {
+            merged.add(linkedGoal);
+        }
+
+        return Array.from(merged);
+    }, [qaSelections.improvement, qaSelections.nextGoal]);
+
+    const shouldShowNextGoalRecommendation = qaSelections.improvement.includes("动作细节")
+        && !QA_PRESETS.nextGoal.includes("动作细节");
+
     const generateGrowthImageDataUrl = async () => {
         if (!selectedStudent) {
             showNotice("请先选择学员", "warning");
@@ -2313,8 +2332,13 @@ const TrainingRecord = () => {
                                     />
                                 </QuickFeedbackSection>
                                 <QuickFeedbackSection title="下次课小目标" tone="nextGoal">
+                                    {shouldShowNextGoalRecommendation && (
+                                        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 0.75 }}>
+                                            推荐目标
+                                        </Typography>
+                                    )}
                                     <QuickButtonGroup
-                                        options={QA_PRESETS.nextGoal}
+                                        options={nextGoalOptions}
                                         selectedValues={qaSelections.nextGoal}
                                         onToggle={(option) => toggleMultiQa("nextGoal", option)}
                                     />
