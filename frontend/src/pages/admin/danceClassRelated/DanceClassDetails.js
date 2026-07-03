@@ -196,6 +196,8 @@ const DanceClassDetails = () => {
     const [classProgress, setClassProgress] = useState([]);
     const [expandedSessionKeys, setExpandedSessionKeys] = useState({});
     const [expandedRecordKeys, setExpandedRecordKeys] = useState({});
+    const [deletingRecordId, setDeletingRecordId] = useState("");
+    const [deleteError, setDeleteError] = useState("");
     const currentUserId = currentUser?._id;
     const currentUserRole = currentRole;
     const currentUserToken = currentUser?.token;
@@ -225,8 +227,9 @@ const DanceClassDetails = () => {
         const token = currentUserToken;
 
         const fetchClassProgress = async () => {
-            setProgressLoading(true);
-            setProgressError("");
+                setProgressLoading(true);
+                setProgressError("");
+                setDeleteError("");
 
             try {
                 const result = await axios.get(`${API}/Admin/DanceClass/${id}/StudentProgress`, {
@@ -325,6 +328,35 @@ const DanceClassDetails = () => {
             ...prev,
             [key]: !prev[key],
         }));
+    };
+
+    const deleteProgressRecord = async (record) => {
+        const recordId = record?.id || record?._id;
+        if (!recordId) {
+            setDeleteError("当前记录暂无可删除ID");
+            return;
+        }
+
+        const studentName = record?.student?.name || "该学生";
+        const dateLabel = formatDateTime(record?.date || record?.courseTime || record?.createdAt);
+        const confirmText = `确认删除 ${studentName} 在 ${dateLabel} 的课后反馈？删除后不可恢复。`;
+        if (!window.confirm(confirmText)) return;
+
+        setDeletingRecordId(recordId);
+        setDeleteError("");
+        try {
+            await axios.delete(`${API}/Progress/${recordId}`, {
+                headers: currentUserToken ? { Authorization: `Bearer ${currentUserToken}` } : undefined,
+                data: {
+                    adminID: currentUserId,
+                },
+            });
+            setClassProgress((prev) => prev.filter((item) => (item?.id || item?._id) !== recordId));
+        } catch (err) {
+            setDeleteError(err.response?.data?.message || err.message || "删除失败，请重试");
+        } finally {
+            setDeletingRecordId("");
+        }
     };
 
     useEffect(() => {
@@ -544,6 +576,8 @@ const DanceClassDetails = () => {
                                 </Box>
                             ) : progressError ? (
                                 <Alert severity="error">课后评价记录加载失败：{progressError}</Alert>
+                            ) : deleteError ? (
+                                <Alert severity="error">删除失败：{deleteError}</Alert>
                             ) : groupedProgress.length === 0 ? (
                                 <Alert severity="info">本班暂无课后评价记录</Alert>
                             ) : (
@@ -584,7 +618,8 @@ const DanceClassDetails = () => {
                                                 {isSessionOpen ? (
                                                     <Stack spacing={1} sx={{ mt: 1 }}>
                                                         {group.records.map((record) => {
-                                                            const recordKey = `${sessionKey}-${record?.id || formatDateTime(record?.updatedAt)}`;
+                                                            const recordId = record?.id || record?._id;
+                                                            const recordKey = `${sessionKey}-${recordId || formatDateTime(record?.updatedAt)}`;
                                                             const studentName = record?.student?.name || "未命名学生";
                                                             const studentHasFeedback = hasFeedbackContent(record);
                                                             const isRecordOpen = Boolean(expandedRecordKeys[recordKey]);
@@ -611,9 +646,20 @@ const DanceClassDetails = () => {
                                                                                 提交/更新时间：{formatDateTime(record?.createdAt)} / {formatDateTime(record?.updatedAt)}
                                                                             </Typography>
                                                                         </Box>
-                                                                        <Button size="small" onClick={() => toggleRecordExpand(recordKey)}>
-                                                                            {isRecordOpen ? "收起" : "查看"}
-                                                                        </Button>
+                                                                        <Box sx={{ display: "flex", flexDirection: "column", gap: 1, alignItems: "flex-start" }}>
+                                                                            <Button size="small" onClick={() => toggleRecordExpand(recordKey)}>
+                                                                                {isRecordOpen ? "收起" : "查看"}
+                                                                            </Button>
+                                                                            <Button
+                                                                                size="small"
+                                                                                variant="outlined"
+                                                                                color="error"
+                                                                                onClick={() => deleteProgressRecord(record)}
+                                                                                disabled={!recordId || deletingRecordId === recordId}
+                                                                            >
+                                                                                {deletingRecordId === recordId ? <CircularProgress size={16} color="inherit" /> : "删除"}
+                                                                            </Button>
+                                                                        </Box>
                                                                     </Box>
 
                                                                     {isRecordOpen ? (

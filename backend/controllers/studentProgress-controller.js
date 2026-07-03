@@ -101,6 +101,36 @@ const progressListByClass = async (req, res) => {
     }
 };
 
+const deleteStudentProgress = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).send({ message: '无效的记录ID' });
+        }
+
+        const record = await StudentProgress.findById(id);
+        if (!record) {
+            return res.status(404).send({ message: '未找到该记录' });
+        }
+
+        const userRole = req.user?.role;
+        const userId = req.user?._id ? req.user._id.toString() : (req.user?.id ? req.user.id.toString() : '');
+        if (!userId || !userRole) {
+            return res.status(401).send({ message: '未提供用户身份' });
+        }
+
+        if (userRole === 'Teacher' && String(record.teacher) !== String(userId)) {
+            return res.status(403).send({ message: '只能删除本人提交的记录' });
+        }
+
+        await StudentProgress.findByIdAndDelete(id);
+        res.send({ message: '训练记录已删除', deletedId: id });
+    } catch (err) {
+        res.status(500).json(err);
+    }
+};
+
 const progressReport = async (req, res) => {
     try {
         const { studentId } = req.params;
@@ -188,4 +218,5 @@ module.exports = {
     progressListByStudent,
     progressReport,
     progressListByClass,
+    deleteStudentProgress,
 };

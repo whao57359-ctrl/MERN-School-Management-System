@@ -1746,6 +1746,7 @@ const TrainingRecord = () => {
     const parentDraftAngleCursorRef = useRef(Date.now());
     const [customQaOptions, setCustomQaOptions] = useState({ improvement: [], nextGoal: [] });
     const [notice, setNotice] = useState({ open: false, message: "", severity: "info" });
+    const [deletingProgressId, setDeletingProgressId] = useState("");
 
     const getNextParentDraftAngle = useCallback(() => {
         const index = Math.abs(parentDraftAngleCursorRef.current) % PARENT_DRAFT_ANGLES.length;
@@ -2204,6 +2205,47 @@ const TrainingRecord = () => {
         }));
     };
 
+    const resolveRecordDisplayDate = (record) => formatRecordDate(record?.date || record?.courseTime || record?.createdAt);
+
+    const getProgressRecordSummary = (record) => {
+        const feedback = record?.growthFeedback || {};
+        if (feedback.trainingContent) return feedback.trainingContent;
+        if (feedback.observedChange) return feedback.observedChange;
+        if (feedback.completion) return feedback.completion;
+        if (record?.teacherComment) return record.teacherComment;
+        return "课堂内容暂无文本记录";
+    };
+
+    const deleteProgressRecord = async (record) => {
+        if (!record?._id) {
+            showNotice('当前暂无可删除记录', "warning");
+            return;
+        }
+
+        const confirmText = `确认删除 ${resolveRecordDisplayDate(record)} 的课后反馈？删除后不可恢复。`;
+        if (!window.confirm(confirmText)) {
+            return;
+        }
+
+        setDeletingProgressId(record._id);
+        try {
+            await axios.delete(`${API}/Progress/${record._id}`, {
+                data: {
+                    teacherId: currentUser?._id || currentUser?.id,
+                    adminID: schoolId,
+                },
+            });
+            showNotice("已删除课后反馈记录", "success");
+            if (studentId) {
+                dispatch(getProgressByStudent(studentId));
+            }
+        } catch (err) {
+            showNotice(err?.response?.data?.message || err.message || "删除失败，请重试", "error");
+        } finally {
+            setDeletingProgressId("");
+        }
+    };
+
     useEffect(() => {
         if (response && response._id) {
             showNotice('训练记录已提交', "success");
@@ -2567,6 +2609,52 @@ const TrainingRecord = () => {
                                     reportMeta={reportMeta}
                                     exportRef={reportCardRef}
                                 />
+                                {studentId ? (
+                                    <Paper variant="outlined" sx={{ p: 1.5, bgcolor: '#fff5f5', borderColor: '#ffd1d6' }}>
+                                        <Typography variant="subtitle2" sx={{ mb: 1, color: '#8a3342' }}>
+                                            可删除记录（最多展示最近 10 条）
+                                        </Typography>
+                                        {studentRecords.length > 0 ? (
+                                            <Stack spacing={0.75}>
+                                                {studentRecords.slice(0, 10).map((record) => {
+                                                    const summary = getProgressRecordSummary(record);
+                                                    return (
+                                                        <Box
+                                                            key={record._id}
+                                                            sx={{
+                                                                display: 'grid',
+                                                                gridTemplateColumns: '1fr auto',
+                                                                gap: 0.85,
+                                                                alignItems: 'center',
+                                                            }}
+                                                        >
+                                                            <Box sx={{ minWidth: 0 }}>
+                                                                <Typography variant="body2" sx={{ color: 'text.primary' }}>
+                                                                    {resolveRecordDisplayDate(record)} · {record?.attendance?.status || '未标记'}
+                                                                </Typography>
+                                                                <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                                    {summary}
+                                                                </Typography>
+                                                            </Box>
+                                                            <Button
+                                                                type="button"
+                                                                variant="outlined"
+                                                                color="error"
+                                                                onClick={() => deleteProgressRecord(record)}
+                                                                disabled={deletingProgressId === record._id}
+                                                                sx={touchButtonSx}
+                                                            >
+                                                                {deletingProgressId === record._id ? <CircularProgress size={16} color="inherit" /> : "删除"}
+                                                            </Button>
+                                                        </Box>
+                                                    );
+                                                })}
+                                            </Stack>
+                                        ) : (
+                                            <Typography variant="body2" color="text.secondary">暂无可删除的课后反馈记录</Typography>
+                                        )}
+                                    </Paper>
+                                ) : null}
                                 <Button
                                     type="button"
                                     variant="outlined"
