@@ -460,7 +460,7 @@ const TeacherHomePage = () => {
         [localScheduleEntries, todayDay]
     );
 
-    const nextLessonEntry = todaySnapshotEntry || weekSnapshotEntry || nextLocalEntry;
+    const nextLessonEntry = weekSnapshotEntry || nextLocalEntry;
     const hasTodayCourse = Boolean(todaySnapshotEntry || todayLocalEntries.length > 0);
     const todayTaskEntries = useMemo(() => {
         const entries = todayLocalEntries.length > 0
@@ -480,6 +480,10 @@ const TeacherHomePage = () => {
             .map((report) => String(getId(report.danceClass)))
             .filter(Boolean)
     ), [classSessionReports]);
+    const primaryTodayTaskEntry = todayTaskEntries.find((entry) => (
+        !completedClassReportIds.has(String(entry.classId))
+    )) || todayTaskEntries[0] || null;
+    const showNextLessonHint = !primaryTodayTaskEntry && Boolean(nextLessonEntry);
     const completedTodayCount = todayTaskEntries.filter((entry) => (
         completedClassReportIds.has(String(entry.classId))
     )).length;
@@ -568,11 +572,11 @@ const TeacherHomePage = () => {
                                 {classSessionReportError ? (
                                     <Alert severity="info">{classSessionReportError}</Alert>
                                 ) : null}
-                                {!lessonSnapshotLoading && !lessonSnapshotError && !hasTodayCourse && nextLessonEntry ? (
-                                    <Alert severity="info">今日暂无课程，已突出显示本周下一节课。</Alert>
+                                {!lessonSnapshotLoading && !lessonSnapshotError && !hasTodayCourse ? (
+                                    <Alert severity="info">今日暂无课程，可查看下方本周课程或下一节课提示。</Alert>
                                 ) : null}
 
-                                {nextLessonEntry ? (
+                                {primaryTodayTaskEntry ? (
                                     <Paper variant="outlined" sx={{ p: { xs: 1.25, sm: 1.75 }, bgcolor: "#fbfff8", borderColor: "#cfe4d1" }}>
                                         <Stack spacing={1.25}>
                                             <Typography variant="overline" sx={{ color: "#1b5e20", fontWeight: 800, lineHeight: 1 }}>
@@ -580,35 +584,35 @@ const TeacherHomePage = () => {
                                             </Typography>
                                             <Box>
                                                 <Typography variant="h5" sx={{ fontSize: { xs: "1.3rem", sm: "1.65rem" }, fontWeight: 800, color: "#123f1f", wordBreak: "break-word" }}>
-                                                    {nextLessonEntry.scheduleText || "固定上课时间待设置"}
+                                                    {primaryTodayTaskEntry.scheduleText || "固定上课时间待设置"}
                                                 </Typography>
                                                 <Typography variant="h6" sx={{ fontSize: { xs: "1.1rem", sm: "1.3rem" }, fontWeight: 800, mt: 0.5, wordBreak: "break-word" }}>
-                                                    {nextLessonEntry.className}
+                                                    {primaryTodayTaskEntry.className}
                                                 </Typography>
                                             </Box>
                                             <Stack spacing={0.5}>
                                                 <Typography variant="body2" color="text.secondary">
-                                                    {nextLessonEntry.subjectName || "少儿拉丁课程"}
+                                                    {primaryTodayTaskEntry.subjectName || "少儿拉丁课程"}
                                                 </Typography>
                                                 <Typography variant="body2" color="text.secondary">
-                                                    校区：{nextLessonEntry.schoolName || "校区待确认"}
+                                                    校区：{primaryTodayTaskEntry.schoolName || "校区待确认"}
                                                 </Typography>
                                                 <Typography variant="body2" color="text.secondary">
-                                                    {formatStudentCount(nextLessonEntry)}
+                                                    {formatStudentCount(primaryTodayTaskEntry)}
                                                 </Typography>
-                                                {nextLessonEntry.teacherName ? (
+                                                {primaryTodayTaskEntry.teacherName ? (
                                                     <Typography variant="body2" color="text.secondary">
-                                                        老师：{nextLessonEntry.teacherName}
+                                                        老师：{primaryTodayTaskEntry.teacherName}
                                                     </Typography>
                                                 ) : null}
-                                                {nextLessonEntry.lessonStatus && nextLessonEntry.lessonStatus !== "scheduled" ? (
+                                                {primaryTodayTaskEntry.lessonStatus && primaryTodayTaskEntry.lessonStatus !== "scheduled" ? (
                                                     <Typography variant="body2" color="warning.main">
-                                                        课程状态：{nextLessonEntry.lessonStatus}
+                                                        课程状态：{primaryTodayTaskEntry.lessonStatus}
                                                     </Typography>
                                                 ) : null}
-                                                {nextLessonEntry.classId ? (
-                                                    <Typography variant="body2" color={completedClassReportIds.has(String(nextLessonEntry.classId)) ? "primary.main" : "warning.main"}>
-                                                        班级群文案：{completedClassReportIds.has(String(nextLessonEntry.classId)) ? "今日已处理" : "今日待处理"}
+                                                {primaryTodayTaskEntry.classId ? (
+                                                    <Typography variant="body2" color={completedClassReportIds.has(String(primaryTodayTaskEntry.classId)) ? "primary.main" : "warning.main"}>
+                                                        班级群文案：{completedClassReportIds.has(String(primaryTodayTaskEntry.classId)) ? "今日已处理" : "今日待处理"}
                                                     </Typography>
                                                 ) : null}
                                             </Stack>
@@ -618,7 +622,7 @@ const TeacherHomePage = () => {
                                                     variant="contained"
                                                     size="large"
                                                     fullWidth
-                                                    onClick={() => openClassEntry(nextLessonEntry)}
+                                                    onClick={() => openClassEntry(primaryTodayTaskEntry)}
                                                     sx={{ minHeight: 48 }}
                                                 >
                                                     进入班级处理
@@ -628,10 +632,53 @@ const TeacherHomePage = () => {
                                                     variant="outlined"
                                                     size="large"
                                                     fullWidth
-                                                    onClick={() => openTrainingEntry(nextLessonEntry)}
+                                                    onClick={() => openTrainingEntry(primaryTodayTaskEntry)}
                                                     sx={{ minHeight: 48 }}
                                                 >
                                                     学生课后评价
+                                                </Button>
+                                            </Stack>
+                                        </Stack>
+                                    </Paper>
+                                ) : null}
+
+                                {showNextLessonHint ? (
+                                    <Paper variant="outlined" sx={{ p: { xs: 1.25, sm: 1.75 }, bgcolor: "#f8fbff", borderColor: "#c8d8ee" }}>
+                                        <Stack spacing={1}>
+                                            <Typography variant="overline" sx={{ color: "#0d47a1", fontWeight: 800, lineHeight: 1 }}>
+                                                下一节课提示
+                                            </Typography>
+                                            <Box>
+                                                <Typography variant="h6" sx={{ fontSize: { xs: "1.1rem", sm: "1.3rem" }, fontWeight: 800, color: "#12365f", wordBreak: "break-word" }}>
+                                                    {nextLessonEntry.scheduleText || "固定上课时间待设置"}
+                                                </Typography>
+                                                <Typography variant="body1" sx={{ fontWeight: 800, mt: 0.5, wordBreak: "break-word" }}>
+                                                    {nextLessonEntry.className}
+                                                </Typography>
+                                            </Box>
+                                            <Typography variant="body2" color="text.secondary">
+                                                可提前查看本周后续安排。
+                                            </Typography>
+                                            <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+                                                <Button
+                                                    type="button"
+                                                    variant="outlined"
+                                                    size="large"
+                                                    fullWidth
+                                                    onClick={() => openClassEntry(nextLessonEntry)}
+                                                    sx={{ minHeight: 44 }}
+                                                >
+                                                    查看班级
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    variant="outlined"
+                                                    size="large"
+                                                    fullWidth
+                                                    onClick={() => openTrainingEntry(nextLessonEntry)}
+                                                    sx={{ minHeight: 44 }}
+                                                >
+                                                    学生点评
                                                 </Button>
                                             </Stack>
                                         </Stack>
@@ -645,7 +692,7 @@ const TeacherHomePage = () => {
                                         </Typography>
                                         <Stack spacing={0.75}>
                                             {todayLocalEntries
-                                                .filter((entry) => entry.classId !== nextLessonEntry?.classId || entry.startTime !== nextLessonEntry?.startTime)
+                                                .filter((entry) => entry.classId !== primaryTodayTaskEntry?.classId || entry.startTime !== primaryTodayTaskEntry?.startTime)
                                                 .slice(0, 3)
                                                 .map((entry) => (
                                                     <Paper key={`${entry.classId}-${entry.startTime}`} variant="outlined" sx={{ p: 1, bgcolor: "white" }}>
