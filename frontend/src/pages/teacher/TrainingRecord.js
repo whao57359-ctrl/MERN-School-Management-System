@@ -42,6 +42,14 @@ const QA_PRESETS = {
     expressionBehavior: Object.keys(BEHAVIOR_RULES),
 };
 
+const PARENT_DRAFT_ANGLES = [
+    "A. 先肯定课堂状态，再说一个具体进步。",
+    "B. 先描述动作表现，再给一个家长配合建议。",
+    "C. 先说今天变化，再说下节课目标。",
+    "D. 先说节奏/音乐/专注状态，再衔接动作细节。",
+    "E. 先说老师观察到的小亮点，再加一句温和提醒。",
+];
+
 const createLatinItems = (dance, category, names, parentExplanation, growthMeaning) => names.map((name) => ({
     id: `latin-${dance}-${category}-${name}`,
     branch: "latin",
@@ -1647,7 +1655,14 @@ const TrainingRecord = () => {
     const [parentDraftSource, setParentDraftSource] = useState("fallback");
     const [parentDraftWarnings, setParentDraftWarnings] = useState([]);
     const [parentDraftLoading, setParentDraftLoading] = useState(false);
+    const parentDraftAngleCursorRef = useRef(Date.now());
     const [notice, setNotice] = useState({ open: false, message: "", severity: "info" });
+
+    const getNextParentDraftAngle = useCallback(() => {
+        const index = Math.abs(parentDraftAngleCursorRef.current) % PARENT_DRAFT_ANGLES.length;
+        parentDraftAngleCursorRef.current += 1;
+        return PARENT_DRAFT_ANGLES[index];
+    }, [parentDraftAngleCursorRef]);
 
     const classID = entryContext.classId || (typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass?._id : currentUser?.teachSclass);
     const schoolId = typeof currentUser?.school === "object" ? currentUser.school?._id : currentUser?.school;
@@ -1951,6 +1966,7 @@ const TrainingRecord = () => {
                 expressionBehavior: reportGrowthFeedback.expressionBehavior,
                 nextGoal: reportGrowthFeedback.nextGoal,
                 parentSupport: reportGrowthFeedback.parentSupport,
+                generationAngle: getNextParentDraftAngle(),
             });
             const draftText = safeReportText(result.data?.draftText, weChatReportText);
             setParentMessageDraft(draftText);

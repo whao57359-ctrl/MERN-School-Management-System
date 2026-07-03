@@ -11,6 +11,7 @@ const pickAllowedInput = (body = {}) => ({
     expressionBehavior: body.expressionBehavior,
     nextGoal: body.nextGoal,
     parentSupport: body.parentSupport,
+    generationAngle: body.generationAngle,
 });
 
 const generateTeacherParentFeedbackDraft = async (req, res) => {
