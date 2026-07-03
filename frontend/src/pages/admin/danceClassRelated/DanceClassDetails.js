@@ -163,6 +163,7 @@ const DanceClassDetails = () => {
     const navigate = useNavigate();
     const dispatch = useDispatch();
     const { danceClassDetails, danceClassStudents, loading, error } = useSelector((state) => state.danceClass);
+    const { currentUser, currentRole } = useSelector((state) => state.user);
     const [classDraft, setClassDraft] = useState({
         danceClassName: "",
         danceStyle: "",
@@ -195,6 +196,9 @@ const DanceClassDetails = () => {
     const [classProgress, setClassProgress] = useState([]);
     const [expandedSessionKeys, setExpandedSessionKeys] = useState({});
     const [expandedRecordKeys, setExpandedRecordKeys] = useState({});
+    const currentUserId = currentUser?._id;
+    const currentUserRole = currentRole;
+    const currentUserToken = currentUser?.token;
 
     useEffect(() => {
         if (id) {
@@ -209,14 +213,26 @@ const DanceClassDetails = () => {
             return;
         }
 
+        if (!currentUserId || currentUserRole !== "Admin") {
+            setProgressError("请先使用 Admin 身份登录后查看课后评价记录");
+            setClassProgress([]);
+            return;
+        }
+
         let isMounted = true;
+
+        const adminID = currentUserId;
+        const token = currentUserToken;
 
         const fetchClassProgress = async () => {
             setProgressLoading(true);
             setProgressError("");
 
             try {
-                const result = await axios.get(`${API}/Admin/DanceClass/${id}/StudentProgress`);
+                const result = await axios.get(`${API}/Admin/DanceClass/${id}/StudentProgress`, {
+                    params: { adminID },
+                    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+                });
                 if (!isMounted) return;
                 const raw = result?.data;
                 if (Array.isArray(raw)) {
@@ -244,7 +260,7 @@ const DanceClassDetails = () => {
         return () => {
             isMounted = false;
         };
-    }, [id]);
+    }, [id, currentUserId, currentUserRole, currentUserToken]);
 
     const groupedProgress = useMemo(() => {
         const grouped = {};
