@@ -33,6 +33,9 @@ export const LATIN_DANCES = ["恰恰", "伦巴", "桑巴", "斗牛", "牛仔"];
 export const LATIN_CATEGORIES = ["基本步", "复杂花步", "竞赛技巧", "竞技组合", "情绪表达", "音乐节奏"];
 export const FOUNDATION_CATEGORIES = ["站姿体态", "乐理常识", "节奏感", "协调性", "身体控制", "表达基础", "课堂习惯", "表现力与舞台感", "双人配合", "组合与成品舞"];
 export const PHYSICAL_CATEGORIES = ["静态体能", "动态体能", "舞蹈专项体能"];
+const TEACHER_CUSTOM_FEEDBACK_OPTIONS_STORAGE_KEY = "teacherCustomFeedbackOptions:v1";
+const FEEDBACK_OPTION_CHAR_MIN = 2;
+const FEEDBACK_OPTION_CHAR_MAX = 12;
 const QA_PRESETS = {
     completion: ["很好", "基本完成", "需要带练", "还在熟悉", "状态一般", "有明显进步"],
     observedChange: ["注意力集中", "更敢表达", "节奏更稳", "动作更完整", "身体更协调", "记动作更快", "愿意展示", "课堂状态好"],
@@ -134,6 +137,27 @@ export const COURSE_CONTENT_PRESETS = [
     ...createPhysicalItems("动态体能", ["跳跃", "跑动", "高抬腿", "开合跳", "快速移动", "连续练习"], "动态体能帮助孩子在移动和连续练习中保持反应和体力。", "体能跟上后，孩子完成组合时会更轻松，也更愿意持续练习。"),
     ...createPhysicalItems("舞蹈专项体能", ["核心力量", "脚踝力量", "爆发力", "转体控制", "胯部控制", "连续组合耐力", "拉丁专项体能"], "舞蹈专项体能会服务于具体舞蹈动作，不是单独追求运动量。", "专项体能变好后，孩子做拉丁动作时会更有控制，也更容易完成连续组合。"),
 ];
+
+const normalizeFeedbackOptionText = (value) => (typeof value === "string" ? value.trim() : "");
+const getCharCount = (value) => Array.from(value).length;
+
+const normalizeStoredFeedbackOptions = (rawList, builtinOptions = []) => {
+    if (!Array.isArray(rawList)) return [];
+    const builtSet = new Set(builtinOptions);
+    const result = [];
+    const seen = new Set();
+
+    rawList.forEach((item) => {
+        const next = normalizeFeedbackOptionText(item);
+        const len = getCharCount(next);
+        if (!next || len < FEEDBACK_OPTION_CHAR_MIN || len > FEEDBACK_OPTION_CHAR_MAX) return;
+        if (builtSet.has(next) || seen.has(next)) return;
+        seen.add(next);
+        result.push(next);
+    });
+
+    return result;
+};
 
 const getRecordStudentId = (record) => {
     const student = record?.student;
@@ -1660,6 +1684,7 @@ const TrainingRecord = () => {
     const [parentDraftWarnings, setParentDraftWarnings] = useState([]);
     const [parentDraftLoading, setParentDraftLoading] = useState(false);
     const parentDraftAngleCursorRef = useRef(Date.now());
+    const [customQaOptions, setCustomQaOptions] = useState({ improvement: [], nextGoal: [] });
     const [notice, setNotice] = useState({ open: false, message: "", severity: "info" });
 
     const getNextParentDraftAngle = useCallback(() => {
@@ -1761,6 +1786,29 @@ const TrainingRecord = () => {
     const showNotice = useCallback((message, severity = "info") => {
         setNotice({ open: true, message, severity });
     }, []);
+
+    useEffect(() => {
+        if (typeof window === "undefined") return;
+        try {
+            const raw = localStorage.getItem(TEACHER_CUSTOM_FEEDBACK_OPTIONS_STORAGE_KEY);
+            const parsed = raw ? JSON.parse(raw) : {};
+            setCustomQaOptions({
+                improvement: normalizeStoredFeedbackOptions(parsed.improvement, QA_PRESETS.improvement),
+                nextGoal: normalizeStoredFeedbackOptions(parsed.nextGoal, QA_PRESETS.nextGoal),
+            });
+        } catch (error) {
+            setCustomQaOptions({ improvement: [], nextGoal: [] });
+        }
+    }, []);
+
+    useEffect(() => {
+        if (typeof window === "undefined") return;
+        try {
+            localStorage.setItem(TEACHER_CUSTOM_FEEDBACK_OPTIONS_STORAGE_KEY, JSON.stringify(customQaOptions));
+        } catch (error) {
+            // 持久化失败不影响主流程
+        }
+    }, [customQaOptions]);
 
     useEffect(() => {
         setParentMessageDraft(weChatReportText);
@@ -1919,17 +1967,54 @@ const TrainingRecord = () => {
         });
     };
 
+    const handleAddCustomQaOption = (targetKey, sectionTitle) => {
+        const rawInput = typeof window === "undefined"
+            ? ""
+            : window.prompt(`在“${sectionTitle}”中新增一个自定义选项（2-12 个字）`);
+
+        if (rawInput === null) return;
+
+        const option = normalizeFeedbackOptionText(rawInput);
+        const len = getCharCount(option);
+        if (!option) {
+            showNotice("自定义选项不能为空", "warning");
+            return;
+        }
+        if (len < FEEDBACK_OPTION_CHAR_MIN || len > FEEDBACK_OPTION_CHAR_MAX) {
+            showNotice("自定义选项请填写 2 到 12 个字符", "warning");
+            return;
+        }
+
+        const builtinOptions = targetKey === "improvement" ? QA_PRESETS.improvement : QA_PRESETS.nextGoal;
+        if (builtinOptions.includes(option) || customQaOptions[targetKey].includes(option)) {
+            showNotice("该选项已存在，不新增重复内容", "warning");
+            return;
+        }
+
+        setCustomQaOptions(prev => ({
+            ...prev,
+            [targetKey]: [...prev[targetKey], option],
+        }));
+        showNotice("已添加，可直接点选", "success");
+    };
+
     const nextGoalOptions = useMemo(() => {
+        const improvedNextGoal = [...QA_PRESETS.nextGoal, ...customQaOptions.nextGoal];
         const linkedGoal = IMPROVEMENT_TO_NEXT_GOAL_LINK["动作细节"];
         const shouldRecommend = qaSelections.improvement.includes("动作细节");
-        const merged = new Set(QA_PRESETS.nextGoal);
+        const merged = new Set(improvedNextGoal);
 
         if ((shouldRecommend && linkedGoal) || qaSelections.nextGoal.includes(linkedGoal)) {
             merged.add(linkedGoal);
         }
 
         return Array.from(merged);
-    }, [qaSelections.improvement, qaSelections.nextGoal]);
+    }, [customQaOptions.nextGoal, qaSelections.improvement, qaSelections.nextGoal]);
+
+    const improvementOptions = useMemo(
+        () => Array.from(new Set([...QA_PRESETS.improvement, ...customQaOptions.improvement])),
+        [customQaOptions.improvement]
+    );
 
     const shouldShowNextGoalRecommendation = qaSelections.improvement.includes("动作细节")
         && !QA_PRESETS.nextGoal.includes("动作细节");
@@ -2326,10 +2411,19 @@ const TrainingRecord = () => {
                                 </QuickFeedbackSection>
                                 <QuickFeedbackSection title="还需要加强的地方" tone="improvement">
                                     <QuickButtonGroup
-                                        options={QA_PRESETS.improvement}
+                                        options={improvementOptions}
                                         selectedValues={qaSelections.improvement}
                                         onToggle={(option) => toggleMultiQa("improvement", option)}
                                     />
+                                    <Button
+                                        type="button"
+                                        variant="text"
+                                        size="small"
+                                        onClick={() => handleAddCustomQaOption("improvement", "还需要加强的地方")}
+                                        sx={touchButtonSx}
+                                    >
+                                        + 自定义
+                                    </Button>
                                 </QuickFeedbackSection>
                                 <QuickFeedbackSection title="下次课小目标" tone="nextGoal">
                                     {shouldShowNextGoalRecommendation && (
@@ -2342,6 +2436,15 @@ const TrainingRecord = () => {
                                         selectedValues={qaSelections.nextGoal}
                                         onToggle={(option) => toggleMultiQa("nextGoal", option)}
                                     />
+                                    <Button
+                                        type="button"
+                                        variant="text"
+                                        size="small"
+                                        onClick={() => handleAddCustomQaOption("nextGoal", "下次课小目标")}
+                                        sx={touchButtonSx}
+                                    >
+                                        + 自定义
+                                    </Button>
                                 </QuickFeedbackSection>
                                 <QuickFeedbackSection title="家长配合建议" tone="parentSupport">
                                     <QuickButtonGroup
