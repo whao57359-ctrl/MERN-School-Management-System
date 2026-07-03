@@ -196,7 +196,13 @@ const TeacherClassDetails = () => {
         () => (Array.isArray(danceClassesList) ? danceClassesList.map((danceClass) => getId(danceClass)).filter(Boolean) : []),
         [danceClassesList]
     );
-    const isAssignedClass = Boolean(classID && assignedClassIds.includes(String(classID)));
+    const hasTrustedLessonContext = Boolean(
+        classID &&
+        lessonContext.classId &&
+        String(lessonContext.classId) === String(classID) &&
+        (lessonContext.source === "lesson_snapshot" || lessonContext.source === "local_fallback" || lessonContext.className)
+    );
+    const isAssignedClass = Boolean(classID && (assignedClassIds.includes(String(classID)) || hasTrustedLessonContext));
     const subjectID = getId(currentUser?.teachSubject);
     const teacherClass = primaryAssignedClass || (typeof currentUser?.teachSclass === "object" ? currentUser.teachSclass : null);
     const studentDanceClass = Array.isArray(danceClassStudents)
@@ -539,6 +545,125 @@ const TeacherClassDetails = () => {
         </Paper>
     );
 
+    const addStudentForm = (
+        <Paper
+            component="form"
+            onSubmit={handleCreateStudent}
+            sx={{ p: { xs: 1.5, sm: 2 }, borderLeft: "4px solid #1565c0" }}
+        >
+            <Stack spacing={1.5}>
+                <Box>
+                    <Typography variant="h5" sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' } }}>
+                        添加学生
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                        低频管理操作，需要新增学员时再填写。
+                    </Typography>
+                </Box>
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                    <TextField
+                        name="name"
+                        label="学生姓名"
+                        value={studentDraft.name}
+                        onChange={handleStudentDraftChange}
+                        required
+                        fullWidth
+                        size="small"
+                        disabled={!isAssignedClass || isSubmittingStudent}
+                    />
+                    <TextField
+                        name="gender"
+                        label="性别"
+                        select
+                        value={studentDraft.gender}
+                        onChange={handleStudentDraftChange}
+                        fullWidth
+                        size="small"
+                        disabled={!isAssignedClass || isSubmittingStudent}
+                    >
+                        <MenuItem value="">未选择</MenuItem>
+                        {GENDER_OPTIONS.map((gender) => (
+                            <MenuItem key={gender} value={gender}>{gender}</MenuItem>
+                        ))}
+                    </TextField>
+                </Stack>
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                    <TextField
+                        name="age"
+                        label="年龄"
+                        value={studentDraft.age}
+                        onChange={handleStudentDraftChange}
+                        fullWidth
+                        size="small"
+                        disabled={!isAssignedClass || isSubmittingStudent}
+                    />
+                    <TextField
+                        name="grade"
+                        label="年级"
+                        value={studentDraft.grade}
+                        onChange={handleStudentDraftChange}
+                        fullWidth
+                        size="small"
+                        disabled={!isAssignedClass || isSubmittingStudent}
+                    />
+                </Stack>
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                    <TextField
+                        name="guardianName"
+                        label="家长微信名"
+                        value={studentDraft.guardianName}
+                        onChange={handleStudentDraftChange}
+                        fullWidth
+                        size="small"
+                        disabled={!isAssignedClass || isSubmittingStudent}
+                    />
+                    <TextField
+                        name="project"
+                        label="项目（可选）"
+                        select
+                        value={studentDraft.project}
+                        onChange={handleStudentDraftChange}
+                        fullWidth
+                        size="small"
+                        disabled={!isAssignedClass || isSubmittingStudent}
+                    >
+                        <MenuItem value="">未选择</MenuItem>
+                        {STUDENT_PROJECTS.map((project) => (
+                            <MenuItem key={project} value={project}>{project}</MenuItem>
+                        ))}
+                    </TextField>
+                </Stack>
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                    <TextField
+                        name="status"
+                        label="学习状态"
+                        select
+                        value={studentDraft.status}
+                        onChange={handleStudentDraftChange}
+                        fullWidth
+                        size="small"
+                        disabled={!isAssignedClass || isSubmittingStudent}
+                    >
+                        <MenuItem value="active">active</MenuItem>
+                        <MenuItem value="paused">paused</MenuItem>
+                    </TextField>
+                </Stack>
+                {studentFormError ? <Alert severity="warning">{studentFormError}</Alert> : null}
+                {studentFormMessage ? <Alert severity="success">{studentFormMessage}</Alert> : null}
+                <Box>
+                    <BlueButton
+                        type="submit"
+                        variant="contained"
+                        disabled={!isAssignedClass || isSubmittingStudent}
+                        sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
+                    >
+                        {isSubmittingStudent ? "添加中..." : "添加到当前班级"}
+                    </BlueButton>
+                </Box>
+            </Stack>
+        </Paper>
+    );
+
     return (
         <Box sx={{ width: '100%', maxWidth: '100%', p: { xs: 1, sm: 3 } }}>
             <Stack spacing={2}>
@@ -550,7 +675,7 @@ const TeacherClassDetails = () => {
                         当前老师账号没有分配班级，请先补齐老师班级信息。
                     </Alert>
                 )}
-                {classID && !isAssignedClass && (
+                {classID && !isAssignedClass && !hasTrustedLessonContext && (
                     <Alert severity="warning">
                         当前班级未分配给此教师，请从老师首页进入已分配班级。
                     </Alert>
@@ -722,117 +847,6 @@ const TeacherClassDetails = () => {
                         </Box>
                     </Stack>
                 </Paper>
-                <Paper
-                    component="form"
-                    onSubmit={handleCreateStudent}
-                    sx={{ p: { xs: 1.5, sm: 2 }, borderLeft: "4px solid #1565c0" }}
-                >
-                    <Stack spacing={1.5}>
-                        <Typography variant="h5" sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' } }}>
-                            添加学生
-                        </Typography>
-                        <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-                            <TextField
-                                name="name"
-                                label="学生姓名"
-                                value={studentDraft.name}
-                                onChange={handleStudentDraftChange}
-                                required
-                                fullWidth
-                                size="small"
-                                disabled={!isAssignedClass || isSubmittingStudent}
-                            />
-                            <TextField
-                                name="gender"
-                                label="性别"
-                                select
-                                value={studentDraft.gender}
-                                onChange={handleStudentDraftChange}
-                                fullWidth
-                                size="small"
-                                disabled={!isAssignedClass || isSubmittingStudent}
-                            >
-                                <MenuItem value="">未选择</MenuItem>
-                                {GENDER_OPTIONS.map((gender) => (
-                                    <MenuItem key={gender} value={gender}>{gender}</MenuItem>
-                                ))}
-                            </TextField>
-                        </Stack>
-                        <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-                            <TextField
-                                name="age"
-                                label="年龄"
-                                value={studentDraft.age}
-                                onChange={handleStudentDraftChange}
-                                fullWidth
-                                size="small"
-                                disabled={!isAssignedClass || isSubmittingStudent}
-                            />
-                            <TextField
-                                name="grade"
-                                label="年级"
-                                value={studentDraft.grade}
-                                onChange={handleStudentDraftChange}
-                                fullWidth
-                                size="small"
-                                disabled={!isAssignedClass || isSubmittingStudent}
-                            />
-                        </Stack>
-                        <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-                            <TextField
-                                name="guardianName"
-                                label="家长微信名"
-                                value={studentDraft.guardianName}
-                                onChange={handleStudentDraftChange}
-                                fullWidth
-                                size="small"
-                                disabled={!isAssignedClass || isSubmittingStudent}
-                            />
-                            <TextField
-                                name="project"
-                                label="项目（可选）"
-                                select
-                                value={studentDraft.project}
-                                onChange={handleStudentDraftChange}
-                                fullWidth
-                                size="small"
-                                disabled={!isAssignedClass || isSubmittingStudent}
-                            >
-                                <MenuItem value="">未选择</MenuItem>
-                                {STUDENT_PROJECTS.map((project) => (
-                                    <MenuItem key={project} value={project}>{project}</MenuItem>
-                                ))}
-                            </TextField>
-                        </Stack>
-                        <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-                            <TextField
-                                name="status"
-                                label="学习状态"
-                                select
-                                value={studentDraft.status}
-                                onChange={handleStudentDraftChange}
-                                fullWidth
-                                size="small"
-                                disabled={!isAssignedClass || isSubmittingStudent}
-                            >
-                                <MenuItem value="active">active</MenuItem>
-                                <MenuItem value="paused">paused</MenuItem>
-                            </TextField>
-                        </Stack>
-                        {studentFormError ? <Alert severity="warning">{studentFormError}</Alert> : null}
-                        {studentFormMessage ? <Alert severity="success">{studentFormMessage}</Alert> : null}
-                        <Box>
-                            <BlueButton
-                                type="submit"
-                                variant="contained"
-                                disabled={!isAssignedClass || isSubmittingStudent}
-                                sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
-                            >
-                                {isSubmittingStudent ? "添加中..." : "添加到当前班级"}
-                            </BlueButton>
-                        </Box>
-                    </Stack>
-                </Paper>
                 <Paper ref={studentListRef} sx={{ width: '100%', overflowX: { xs: 'visible', sm: 'auto' }, p: { xs: 1.5, sm: 2 } }}>
                     <Typography variant="h5" gutterBottom sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' } }}>
                         学生课后点评
@@ -861,6 +875,7 @@ const TeacherClassDetails = () => {
                         </Box>
                     )}
                 </Paper>
+                {addStudentForm}
             </Stack>
         </Box>
     );

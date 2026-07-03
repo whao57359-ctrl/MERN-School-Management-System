@@ -13,7 +13,7 @@ const resolveApiBaseUrl = () => {
         return LOCAL_API_BASE_URL;
     }
 
-    throw new Error('Missing REACT_APP_BASE_URL for staging/production frontend API calls.');
+    return '/api';
 };
 
 const API_BASE_URL = resolveApiBaseUrl();

@@ -32,6 +32,23 @@ const getId = (value) => {
     return value;
 };
 
+const getTeacherIdentity = (teacher) => {
+    if (!teacher) {
+        return { id: "", email: "", name: "", key: "" };
+    }
+
+    const id = getId(teacher);
+    const email = teacher.email || teacher.username || "";
+    const name = teacher.name || teacher.teacherName || "";
+
+    return {
+        id,
+        email,
+        name,
+        key: email || id || name,
+    };
+};
+
 const getSchoolName = (school) => {
     if (!school) return "";
     if (typeof school === "object") return school.schoolName || school.name || "";
@@ -291,6 +308,9 @@ const TeacherHomePage = () => {
     const [lessonSnapshotError, setLessonSnapshotError] = useState("");
     const [todayLessonSnapshots, setTodayLessonSnapshots] = useState([]);
     const [weekLessonSnapshots, setWeekLessonSnapshots] = useState([]);
+    const [teacherClassFallback, setTeacherClassFallback] = useState([]);
+    const [teacherClassFallbackLoading, setTeacherClassFallbackLoading] = useState(false);
+    const [teacherClassFallbackError, setTeacherClassFallbackError] = useState("");
     const [classStudentCounts, setClassStudentCounts] = useState({});
     const [classSessionReports, setClassSessionReports] = useState([]);
     const [classSessionReportError, setClassSessionReportError] = useState("");
@@ -299,10 +319,11 @@ const TeacherHomePage = () => {
     const { subjectDetails } = useSelector((state) => state.sclass);
     const { danceClassesList } = useSelector((state) => state.danceClass);
 
-    const teacherID = getId(currentUser);
-    const teacherKey = teacherID || currentUser?.email || currentUser?.username || currentUser?.name || "";
-    const teacherDisplayName = currentUser?.name || currentUser?.teacherName || currentUser?.username || "当前老师";
-    const teacherEmail = currentUser?.email || currentUser?.username || "";
+    const teacherIdentity = useMemo(() => getTeacherIdentity(currentUser), [currentUser]);
+    const teacherID = teacherIdentity.id;
+    const teacherKey = teacherIdentity.key;
+    const teacherDisplayName = teacherIdentity.name || teacherIdentity.email || "当前老师";
+    const teacherEmail = teacherIdentity.email;
     const subjectID = getId(currentUser?.teachSubject);
     const todayReportDate = getTodayDateString();
 
@@ -314,6 +335,40 @@ const TeacherHomePage = () => {
             dispatch(getTeacherDanceClasses(currentUser));
         }
     }, [dispatch, subjectID, teacherKey, currentUser]);
+
+    useEffect(() => {
+        if (!teacherKey) {
+            setTeacherClassFallback([]);
+            setTeacherClassFallbackLoading(false);
+            setTeacherClassFallbackError("");
+            return undefined;
+        }
+
+        let isMounted = true;
+        setTeacherClassFallbackLoading(true);
+        setTeacherClassFallbackError("");
+        axios.get(`${API}/Teacher/DanceClasses/${encodeURIComponent(teacherKey)}`, {
+            params: {
+                teacherEmail,
+                teacherName: teacherDisplayName,
+            },
+        }).then((result) => {
+            if (!isMounted) return;
+            setTeacherClassFallback(Array.isArray(result.data) ? result.data : []);
+            setTeacherClassFallbackError("");
+        }).catch((error) => {
+            if (!isMounted) return;
+            setTeacherClassFallback([]);
+            setTeacherClassFallbackError(error?.message || "老师班级同步失败");
+        }).finally(() => {
+            if (!isMounted) return;
+            setTeacherClassFallbackLoading(false);
+        });
+
+        return () => {
+            isMounted = false;
+        };
+    }, [teacherKey, teacherEmail, teacherDisplayName]);
 
     useEffect(() => {
         let isMounted = true;
@@ -382,9 +437,15 @@ const TeacherHomePage = () => {
     }, [teacherID, todayReportDate]);
 
     const assignedDanceClasses = useMemo(
-        () => (Array.isArray(danceClassesList) ? danceClassesList : []),
-        [danceClassesList]
+        () => {
+            if (Array.isArray(danceClassesList) && danceClassesList.length > 0) return danceClassesList;
+            return Array.isArray(teacherClassFallback) ? teacherClassFallback : [];
+        },
+        [danceClassesList, teacherClassFallback]
     );
+    const hasReduxClassList = Array.isArray(danceClassesList) && danceClassesList.length > 0;
+    const hasTeacherClassList = assignedDanceClasses.length > 0;
+    const isTeacherClassLookupPending = Boolean(teacherKey && !hasReduxClassList && teacherClassFallbackLoading);
     const assignedClassIds = useMemo(
         () => assignedDanceClasses.map((danceClass) => getId(danceClass)).filter(Boolean),
         [assignedDanceClasses]
@@ -547,7 +608,11 @@ const TeacherHomePage = () => {
                                     </Stack>
                                 </Box>
 
-                                {!teacherKey || assignedDanceClasses.length === 0 ? (
+                                {isTeacherClassLookupPending ? (
+                                    <Alert severity="info">正在同步老师班级，请稍等。</Alert>
+                                ) : null}
+
+                                {!isTeacherClassLookupPending && (!teacherKey || !hasTeacherClassList) ? (
                                     <Alert severity="warning">
                                         <Stack spacing={0.5}>
                                             <Typography variant="body2" sx={{ fontWeight: 700 }}>
@@ -559,6 +624,11 @@ const TeacherHomePage = () => {
                                             <Typography variant="body2">
                                                 请 Admin 到舞蹈班级详情中确认授课老师是否选择了当前账号。
                                             </Typography>
+                                            {teacherClassFallbackError ? (
+                                                <Typography variant="body2">
+                                                    班级同步失败：{teacherClassFallbackError}
+                                                </Typography>
+                                            ) : null}
                                         </Stack>
                                     </Alert>
                                 ) : null}
@@ -719,7 +789,7 @@ const TeacherHomePage = () => {
                             danceClasses={assignedDanceClasses}
                             title="本周课程"
                             subtitle="按固定上课时间查看，今天的课程会高亮。"
-                            emptyText="当前老师账号暂未关联舞蹈班级。请 Admin 到舞蹈班级详情中确认授课老师是否选择了当前账号。"
+                            emptyText={isTeacherClassLookupPending ? "正在同步老师班级，请稍等。" : "当前老师账号暂未关联舞蹈班级。请 Admin 到舞蹈班级详情中确认授课老师是否选择了当前账号。"}
                             currentDay={todayDay}
                             onClassClick={openDanceClass}
                             renderActions={(danceClass, slot) => (
