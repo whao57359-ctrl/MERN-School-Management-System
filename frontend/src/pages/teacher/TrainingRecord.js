@@ -164,6 +164,12 @@ const formatLessonTimeRange = (startTime, endTime) => {
     return normalizedStart || normalizedEnd;
 };
 
+const formatCourseTimeDisplay = (courseTime) => {
+    if (!courseTime) return "";
+    const value = String(courseTime).slice(0, 16);
+    return value.replace("T", " ");
+};
+
 const getLessonSourceLabel = (source) => {
     if (source === "lesson_snapshot") return "课程快照";
     if (source === "local_fallback") return "固定课表";
@@ -1498,27 +1504,31 @@ const TrainingRecord = () => {
         () => buildLessonDateTimeValue(entryContext.lessonDate, entryContext.startTime),
         [entryContext.lessonDate, entryContext.startTime]
     );
-    const lessonContextRows = useMemo(() => ([
-        { label: "日期", value: entryContext.lessonDate },
-        { label: "时间", value: lessonTimeRange },
+    const lessonContextMetaRows = useMemo(() => ([
+        { label: "来源", value: getLessonSourceLabel(entryContext.source) },
         { label: "课表", value: entryContext.scheduleText },
         { label: "校区", value: entryContext.schoolName },
-        { label: "来源", value: getLessonSourceLabel(entryContext.source) },
         { label: "快照", value: entryContext.lessonSnapshotId },
         { label: "课表ID", value: entryContext.scheduleId },
     ].filter((row) => row.value)), [
-        entryContext.lessonDate,
         entryContext.scheduleId,
         entryContext.scheduleText,
         entryContext.lessonSnapshotId,
         entryContext.schoolName,
         entryContext.source,
-        lessonTimeRange,
     ]);
-    const hasLessonContext = lessonContextRows.length > 0;
+    const hasLessonContext = Boolean(entryContext.lessonDate || lessonTimeRange || lessonContextMetaRows.length > 0);
+    const displayClassName = cleanCardText(classroomInfo.className, getDefaultClassName(currentUser, selectedStudent));
+    const displayStudentName = studentName && studentName !== "该学员" ? studentName : "请选择学员";
+    const lessonCoreRows = [
+        { label: "学生", value: displayStudentName },
+        { label: "班级", value: displayClassName || "班级待确认" },
+        { label: "课程日期", value: entryContext.lessonDate || "未带入，可在下方手动填写" },
+        { label: "课程时间", value: lessonTimeRange || formatCourseTimeDisplay(classroomInfo.courseTime) || "可手动填写" },
+    ];
     const reportMeta = {
         studentName,
-        className: cleanCardText(classroomInfo.className, getDefaultClassName(currentUser, selectedStudent)),
+        className: displayClassName,
         courseTime: classroomInfo.courseTime,
         scheduleText: lessonContextScheduleText || formatDanceClassSchedule(getDanceClassContext(currentUser, selectedStudent)),
     };
@@ -1771,38 +1781,73 @@ const TrainingRecord = () => {
                 <Typography variant="h5" sx={{ mb: 3 }}>录入训练记录</Typography>
                 <form onSubmit={submitHandler}>
                     <Stack spacing={{ xs: 2.25, sm: 3 }} sx={{ width: "100%", overflowX: "hidden" }}>
-                        {hasLessonContext ? (
-                            <Paper variant="outlined" sx={{ p: { xs: 1.25, sm: 1.5 }, bgcolor: "#f8fbff", borderColor: "#cfe0fa" }}>
-                                <Stack spacing={1}>
-                                    <Typography variant="subtitle1" sx={{ fontWeight: 800, color: "#24518f" }}>
-                                        本次课程上下文
+                        <Paper
+                            variant="outlined"
+                            sx={{
+                                p: { xs: 1.25, sm: 1.5 },
+                                bgcolor: hasLessonContext ? "#f8fbff" : "#fffaf2",
+                                borderColor: hasLessonContext ? "#cfe0fa" : "#efd1a5",
+                                maxWidth: "100%",
+                                overflowX: "hidden",
+                            }}
+                        >
+                            <Stack spacing={1.1}>
+                                <Box>
+                                    <Typography variant="subtitle1" sx={{ fontWeight: 800, color: hasLessonContext ? "#24518f" : "#8a520c" }}>
+                                        本次课程
                                     </Typography>
+                                    <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.55 }}>
+                                        {hasLessonContext
+                                            ? "课程信息已作为本次记录提示，并已尽量预填日期/时间；下方日期时间仍可手动修改。"
+                                            : "未带入本次课程上下文，可手动选择学员并填写日期/时间，不影响提交。"}
+                                    </Typography>
+                                </Box>
+                                <Box
+                                    sx={{
+                                        display: "grid",
+                                        gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" },
+                                        gap: { xs: 0.75, sm: 1 },
+                                    }}
+                                >
+                                    {lessonCoreRows.map((row) => (
+                                        <Box
+                                            key={row.label}
+                                            sx={{
+                                                minWidth: 0,
+                                                p: { xs: 0.85, sm: 1 },
+                                                borderRadius: 1,
+                                                bgcolor: "#ffffff",
+                                                border: "1px solid #e1e7f0",
+                                            }}
+                                        >
+                                            <Typography variant="caption" color="text.secondary" sx={{ display: "block", lineHeight: 1.3 }}>
+                                                {row.label}
+                                            </Typography>
+                                            <Typography variant="body2" sx={{ fontWeight: 800, lineHeight: 1.45, overflowWrap: "anywhere" }}>
+                                                {row.value}
+                                            </Typography>
+                                        </Box>
+                                    ))}
+                                </Box>
+                                {lessonContextMetaRows.length > 0 ? (
                                     <Stack direction="row" flexWrap="wrap" gap={0.75} sx={wrapRowSx}>
-                                        {lessonContextRows.map((row) => (
+                                        {lessonContextMetaRows.map((row) => (
                                             <Chip
                                                 key={row.label}
                                                 size="small"
                                                 variant="outlined"
                                                 label={`${row.label}：${row.value}`}
                                                 sx={{
-                                                    maxWidth: "100%",
+                                                    ...chipWrapSx,
                                                     height: "auto",
-                                                    "& .MuiChip-label": {
-                                                        whiteSpace: "normal",
-                                                        py: 0.5,
-                                                    },
+                                                    bgcolor: "#fff",
                                                 }}
                                             />
                                         ))}
                                     </Stack>
-                                    {lessonCourseTime ? (
-                                        <Typography variant="caption" color="text.secondary">
-                                            已按课程日期和开始时间预填本次记录时间。
-                                        </Typography>
-                                    ) : null}
-                                </Stack>
-                            </Paper>
-                        ) : null}
+                                ) : null}
+                            </Stack>
+                        </Paper>
                         <TextField label="选择学员" select value={studentId}
                             onChange={(e) => setStudentId(e.target.value)} required>
                             {danceClassStudents && danceClassStudents.map(s => (
