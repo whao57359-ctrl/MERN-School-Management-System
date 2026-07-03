@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Alert, Box, Button, CircularProgress, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
 import axios from "axios";
 import API from "../../../config/api";
@@ -70,6 +70,50 @@ const formatDateTime = (value) => {
     return date.toLocaleString("zh-CN", { hour12: false });
 };
 
+const formatDateLabel = (value) => {
+    if (!value) return "日期未记录";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "日期未记录";
+    return date.toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" });
+};
+
+const getAttendanceText = (status) => {
+    if (!status) return "考勤未记录";
+    if (status === "present") return "已到课";
+    if (status === "absent") return "缺课";
+    if (status === "leave") return "请假";
+    if (status === "late") return "迟到";
+    return "考勤状态未知";
+};
+
+const getTextOrEmpty = (value) => {
+    if (!value || typeof value !== "string") return "暂无";
+    const text = value.trim();
+    return text || "暂无";
+};
+
+const hasFeedbackContent = (record) => {
+    const feedback = record?.growthFeedback || {};
+    return Boolean(
+        getTextOrEmpty(feedback.trainingContent) !== "暂无" ||
+        getTextOrEmpty(feedback.observedChange) !== "暂无" ||
+        getTextOrEmpty(feedback.completion) !== "暂无" ||
+        getTextOrEmpty(feedback.nextGoal) !== "暂无" ||
+        getTextOrEmpty(feedback.parentSupport) !== "暂无" ||
+        getTextOrEmpty(feedback.parentMessage) !== "暂无" ||
+        getTextOrEmpty(record?.teacherComment) !== "暂无"
+    );
+};
+
+const toDateKey = (value) => {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${date.getFullYear()}-${month}-${day}`;
+};
+
 const DetailRow = ({ label, value }) => (
     <Box>
         <Typography variant="caption" color="text.secondary">
@@ -78,6 +122,15 @@ const DetailRow = ({ label, value }) => (
         <Typography variant="body1">
             {value || "暂无"}
         </Typography>
+    </Box>
+);
+
+const DetailItem = ({ label, value }) => (
+    <Box>
+        <Typography variant="caption" color="text.secondary">
+            {label}
+        </Typography>
+        <Typography variant="body2">{value || "暂无"}</Typography>
     </Box>
 );
 
@@ -137,6 +190,11 @@ const DanceClassDetails = () => {
     });
     const [studentMessage, setStudentMessage] = useState("");
     const [studentError, setStudentError] = useState("");
+    const [progressLoading, setProgressLoading] = useState(false);
+    const [progressError, setProgressError] = useState("");
+    const [classProgress, setClassProgress] = useState([]);
+    const [expandedSessionKeys, setExpandedSessionKeys] = useState({});
+    const [expandedRecordKeys, setExpandedRecordKeys] = useState({});
 
     useEffect(() => {
         if (id) {
@@ -144,6 +202,114 @@ const DanceClassDetails = () => {
             dispatch(getDanceClassStudents(id));
         }
     }, [dispatch, id]);
+
+    useEffect(() => {
+        if (!id) {
+            setClassProgress([]);
+            return;
+        }
+
+        let isMounted = true;
+
+        const fetchClassProgress = async () => {
+            setProgressLoading(true);
+            setProgressError("");
+
+            try {
+                const result = await axios.get(`${API}/Admin/DanceClass/${id}/StudentProgress`);
+                if (!isMounted) return;
+                const raw = result?.data;
+                if (Array.isArray(raw)) {
+                    setClassProgress(raw);
+                } else if (Array.isArray(raw?.records)) {
+                    setClassProgress(raw.records);
+                } else {
+                    setClassProgress([]);
+                }
+                setExpandedSessionKeys({});
+                setExpandedRecordKeys({});
+            } catch (err) {
+                if (!isMounted) return;
+                setProgressError(err.response?.data?.message || err.message || "课后评价记录加载失败");
+                setClassProgress([]);
+            } finally {
+                if (isMounted) {
+                    setProgressLoading(false);
+                }
+            }
+        };
+
+        fetchClassProgress();
+
+        return () => {
+            isMounted = false;
+        };
+    }, [id]);
+
+    const groupedProgress = useMemo(() => {
+        const grouped = {};
+
+        classProgress.forEach((record) => {
+            const dateKey = toDateKey(record?.date || record?.courseTime || record?.createdAt) || "date-unknown";
+            const label = formatDateLabel(record?.date || record?.courseTime || record?.createdAt);
+            const ts = new Date(record?.updatedAt || record?.createdAt || record?.date || record?.courseTime || 0).getTime();
+            if (!grouped[dateKey]) {
+                grouped[dateKey] = {
+                    dateKey,
+                    dateLabel: label,
+                    records: [],
+                    latestTs: Number.isNaN(ts) ? 0 : ts,
+                };
+            }
+            grouped[dateKey].records.push(record);
+            const safeTs = Number.isNaN(ts) ? 0 : ts;
+            if (safeTs > grouped[dateKey].latestTs) {
+                grouped[dateKey].latestTs = safeTs;
+            }
+        });
+
+        return Object.values(grouped)
+            .map((group) => {
+                const records = [...group.records].sort((a, b) => {
+                    const aTime = new Date(a?.updatedAt || a?.createdAt || a?.date || 0).getTime();
+                    const bTime = new Date(b?.updatedAt || b?.createdAt || b?.date || 0).getTime();
+                    const aTs = Number.isNaN(aTime) ? 0 : aTime;
+                    const bTs = Number.isNaN(bTime) ? 0 : bTime;
+                    return bTs - aTs;
+                });
+
+                const teacherNames = records
+                    .map((record) => record?.teacher?.name || "")
+                    .filter(Boolean);
+                const uniqueTeacherNames = [...new Set(teacherNames)];
+                const hasFeedbackCount = records.filter((record) => hasFeedbackContent(record)).length;
+
+                return {
+                    ...group,
+                    records,
+                    teacherNames: uniqueTeacherNames,
+                    hasFeedbackCount,
+                    recordCount: records.length,
+                    latestAt: group.latestTs ? formatDateTime(group.latestTs) : "暂无",
+                    updatedAtLabel: group.latestTs ? formatDateTime(group.latestTs) : "暂无",
+                };
+            })
+            .sort((a, b) => (b.latestTs || 0) - (a.latestTs || 0));
+    }, [classProgress]);
+
+    const toggleSessionExpand = (key) => {
+        setExpandedSessionKeys((prev) => ({
+            ...prev,
+            [key]: !prev[key],
+        }));
+    };
+
+    const toggleRecordExpand = (key) => {
+        setExpandedRecordKeys((prev) => ({
+            ...prev,
+            [key]: !prev[key],
+        }));
+    };
 
     useEffect(() => {
         let isMounted = true;
@@ -344,6 +510,121 @@ const DanceClassDetails = () => {
                     </StyledPaper>
                 ) : (
                     <Alert severity="info">暂无班级详情</Alert>
+                )}
+
+                {details && !notFoundMessage && (
+                    <FeedbackPaper>
+                        <Stack spacing={1.5}>
+                            <Box>
+                                <Typography variant="h5">课后评价记录</Typography>
+                                <Typography variant="body2" color="text.secondary">
+                                    按日期查看本班学生提交的课后评价内容（最小查看入口）
+                                </Typography>
+                            </Box>
+
+                            {progressLoading ? (
+                                <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}>
+                                    <CircularProgress size={28} />
+                                </Box>
+                            ) : progressError ? (
+                                <Alert severity="error">课后评价记录加载失败：{progressError}</Alert>
+                            ) : groupedProgress.length === 0 ? (
+                                <Alert severity="info">本班暂无课后评价记录</Alert>
+                            ) : (
+                                <Stack spacing={1.5}>
+                                    {groupedProgress.map((group, index) => {
+                                        const sessionKey = group.dateKey;
+                                        const isSessionOpen = Boolean(expandedSessionKeys[sessionKey]);
+
+                                        return (
+                                            <FeedbackSession key={sessionKey}>
+                                                <Box
+                                                    sx={{
+                                                        display: "flex",
+                                                        justifyContent: "space-between",
+                                                        alignItems: "flex-start",
+                                                        gap: 2,
+                                                        flexWrap: "wrap",
+                                                    }}
+                                                >
+                                                    <Box>
+                                                        <Typography variant="subtitle1">课次 {index + 1}</Typography>
+                                                        <Typography variant="body2" color="text.secondary">
+                                                            日期：{group.dateLabel}
+                                                        </Typography>
+                                                        <Typography variant="body2" color="text.secondary">
+                                                            授课老师：{group.teacherNames.length > 0 ? group.teacherNames.join("、") : "未记录"} ·
+                                                            提交情况：{group.hasFeedbackCount}/{group.recordCount}
+                                                        </Typography>
+                                                        <Typography variant="body2" color="text.secondary">
+                                                            更新时间：{group.updatedAtLabel}
+                                                        </Typography>
+                                                    </Box>
+                                                    <Button size="small" variant="outlined" onClick={() => toggleSessionExpand(sessionKey)}>
+                                                        {isSessionOpen ? "收起" : "展开"}
+                                                    </Button>
+                                                </Box>
+
+                                                {isSessionOpen ? (
+                                                    <Stack spacing={1} sx={{ mt: 1 }}>
+                                                        {group.records.map((record) => {
+                                                            const recordKey = `${sessionKey}-${record?.id || formatDateTime(record?.updatedAt)}`;
+                                                            const studentName = record?.student?.name || "未命名学生";
+                                                            const studentHasFeedback = hasFeedbackContent(record);
+                                                            const isRecordOpen = Boolean(expandedRecordKeys[recordKey]);
+                                                            const feedback = record?.growthFeedback || {};
+
+                                                            return (
+                                                                <FeedbackRecord key={recordKey}>
+                                                                    <Box
+                                                                        sx={{
+                                                                            display: "flex",
+                                                                            justifyContent: "space-between",
+                                                                            alignItems: "flex-start",
+                                                                            gap: 1,
+                                                                            flexWrap: "wrap",
+                                                                        }}
+                                                                    >
+                                                                        <Box>
+                                                                            <Typography variant="subtitle1">{studentName}</Typography>
+                                                                            <Typography variant="body2" color="text.secondary">
+                                                                                {"课后评价："}{studentHasFeedback ? "已提交" : "暂无提交"}
+                                                                                （{getAttendanceText(record?.attendanceStatus)}）
+                                                                            </Typography>
+                                                                            <Typography variant="body2" color="text.secondary">
+                                                                                提交/更新时间：{formatDateTime(record?.createdAt)} / {formatDateTime(record?.updatedAt)}
+                                                                            </Typography>
+                                                                        </Box>
+                                                                        <Button size="small" onClick={() => toggleRecordExpand(recordKey)}>
+                                                                            {isRecordOpen ? "收起" : "查看"}
+                                                                        </Button>
+                                                                    </Box>
+
+                                                                    {isRecordOpen ? (
+                                                                        <Stack spacing={0.8}>
+                                                                            <DetailItem label="课堂内容" value={getTextOrEmpty(feedback.trainingContent)} />
+                                                                            <DetailItem
+                                                                                label="课堂表现/成长反馈"
+                                                                                value={getTextOrEmpty(feedback.observedChange || feedback.completion)}
+                                                                            />
+                                                                            <DetailItem label="还需要加强的地方" value={getTextOrEmpty(feedback.completion)} />
+                                                                            <DetailItem label="下节课小目标" value={getTextOrEmpty(feedback.nextGoal)} />
+                                                                            <DetailItem label="家长微信文案" value={getTextOrEmpty(feedback.parentMessage)} />
+                                                                            <DetailItem label="老师文字评价" value={getTextOrEmpty(record?.teacherComment)} />
+                                                                        </Stack>
+                                                                    ) : null}
+                                                                </FeedbackRecord>
+                                                            );
+                                                        })}
+                                                    </Stack>
+                                                ) : null}
+                                            </FeedbackSession>
+                                        );
+                                    })}
+                                </Stack>
+                            )}
+                        </Stack>
+                    </FeedbackPaper>
                 )}
 
                 {details && !notFoundMessage && (
@@ -624,6 +905,21 @@ const DetailGrid = styled(Box)`
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 1rem;
+`;
+const FeedbackPaper = styled(Paper)`
+  padding: 1.5rem;
+  border-radius: 4px;
+`;
+const FeedbackSession = styled(Box)`
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  padding: 0.9rem;
+`;
+const FeedbackRecord = styled(Box)`
+  border: 1px solid #ececec;
+  border-radius: 3px;
+  padding: 0.75rem;
+  background: #fafafa;
 `;
 const StudentRow = styled(Box)`
   padding: 0.75rem;

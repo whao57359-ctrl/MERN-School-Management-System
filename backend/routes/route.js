@@ -40,7 +40,7 @@ const { danceActionCreate, danceActionList, danceActionsByCategory, deleteDanceA
 const { parentRegister, parentLogIn, getParents, bindChild, unbindChild } = require('../controllers/parent-controller.js');
 const { getMiniappParentMe, getMiniappParentStudents, getMiniappParentStudentDetail, getMiniappParentStudentProgress, getMiniappParentStudentReport } = require('../controllers/miniappParentController.js');
 const { getMiniappDanceClasses, getMiniappDanceClassDetail, getMiniappSkillCategories, getMiniappDanceActions } = require('../controllers/miniappDanceController.js');
-const { progressCreate, progressListByStudent, progressReport } = require('../controllers/studentProgress-controller.js');
+const { progressCreate, progressListByStudent, progressReport, progressListByClass } = require('../controllers/studentProgress-controller.js');
 const { parentAuth, requireRole } = require('../middleware/auth.js');
 const { requireParent, requireParentOwnedStudent } = require('../middleware/miniappParentAuth.js');
 
@@ -257,5 +257,6 @@ router.get('/miniapp/dance/actions', requireParent, getMiniappDanceActions);
 // StudentProgress
 router.post('/ProgressCreate', requireRole("Admin", "Teacher"), progressCreate);
 router.get('/Progress/Student/:studentId', progressListByStudent);
+router.get('/Admin/DanceClass/:classId/StudentProgress', requireRole("Admin"), progressListByClass);
 router.get('/Progress/Report/:studentId/:parentId', parentAuth, progressReport);
 module.exports = router;

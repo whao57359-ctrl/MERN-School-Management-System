@@ -1,4 +1,5 @@
 const StudentProgress = require('../models/studentProgressSchema.js');
+const mongoose = require('mongoose');
 
 const progressCreate = async (req, res) => {
     try {
@@ -43,6 +44,58 @@ const progressListByStudent = async (req, res) => {
             .populate("actions.danceAction", "actionName icon skillCategory")
             .sort({ date: -1 });
         res.send(records);
+    } catch (err) {
+        res.status(500).json(err);
+    }
+};
+
+const normalizeText = (value) => (typeof value === 'string' ? value.trim() : '');
+
+const normalizeProgressRecord = (record) => ({
+    id: record?._id ? record._id.toString() : '',
+    student: {
+        id: record?.student?._id ? record.student._id.toString() : '',
+        name: record?.student?.name || record?.studentName || '',
+    },
+    teacher: {
+        id: record?.teacher?._id ? record.teacher._id.toString() : '',
+        name: record?.teacher?.name || '',
+    },
+    date: record?.date || null,
+    courseTime: record?.courseTime || null,
+    createdAt: record?.createdAt || null,
+    updatedAt: record?.updatedAt || null,
+    attendanceStatus: record?.attendance?.status || '',
+    teacherComment: record?.teacherComment || '',
+    className: record?.className || '',
+    growthFeedback: {
+        trainingContent: normalizeText(record?.growthFeedback?.trainingContent),
+        completion: normalizeText(record?.growthFeedback?.completion),
+        observedChange: normalizeText(record?.growthFeedback?.observedChange),
+        nextGoal: normalizeText(record?.growthFeedback?.nextGoal),
+        parentSupport: normalizeText(record?.growthFeedback?.parentSupport),
+        parentMessage: normalizeText(record?.growthFeedback?.parentMessage),
+    },
+});
+
+const progressListByClass = async (req, res) => {
+    try {
+        const { classId } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(classId)) {
+            return res.status(400).send({ message: '无效的班级ID' });
+        }
+
+        const records = await StudentProgress.find({ danceClass: classId })
+            .populate('student', 'name')
+            .populate('teacher', 'name')
+            .sort({ date: -1, updatedAt: -1, createdAt: -1 });
+
+        res.send({
+            classId,
+            total: records.length,
+            records: records.map(normalizeProgressRecord),
+        });
     } catch (err) {
         res.status(500).json(err);
     }
@@ -134,4 +187,5 @@ module.exports = {
     progressCreate,
     progressListByStudent,
     progressReport,
+    progressListByClass,
 };
