@@ -104,6 +104,7 @@ const progressListByClass = async (req, res) => {
 const deleteStudentProgress = async (req, res) => {
     try {
         const { id } = req.params;
+        const classId = req.query?.classId || req.body?.classId || req.body?.danceClassId;
 
         if (!mongoose.Types.ObjectId.isValid(id)) {
             return res.status(400).send({ message: '无效的记录ID' });
@@ -122,6 +123,17 @@ const deleteStudentProgress = async (req, res) => {
 
         if (userRole === 'Teacher' && String(record.teacher) !== String(userId)) {
             return res.status(403).send({ message: '只能删除本人提交的记录' });
+        }
+
+        if (userRole === 'Admin') {
+            if (!classId) {
+                return res.status(400).send({ message: '缺少班级上下文' });
+            }
+
+            const recordClassId = String(record.danceClass?._id || record.danceClass || '');
+            if (!recordClassId || recordClassId !== String(classId)) {
+                return res.status(403).send({ message: '只能删除当前班级的课后评价记录' });
+            }
         }
 
         await StudentProgress.findByIdAndDelete(id);

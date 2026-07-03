@@ -347,8 +347,9 @@ const DanceClassDetails = () => {
         try {
             await axios.delete(`${API}/Progress/${recordId}`, {
                 headers: currentUserToken ? { Authorization: `Bearer ${currentUserToken}` } : undefined,
-                data: {
+                params: {
                     adminID: currentUserId,
+                    classId: id,
                 },
             });
             setClassProgress((prev) => prev.filter((item) => (item?.id || item?._id) !== recordId));
