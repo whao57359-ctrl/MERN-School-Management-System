@@ -627,7 +627,14 @@ const getRecordForLessonContext = (records, lessonDate, lessonStartTime) => {
     }) || sameDateRecords[0];
 };
 
-const getRecordId = (record) => String(record?._id || record?.id || "");
+const getRecordId = (record) => String(record?._id || record?.id || record?.recordId || "");
+const resolveRecordClassId = (record) => {
+    const raw = record?.danceClass || record?.danceClassId || record?.classId;
+    if (!raw) return "";
+    if (typeof raw === "string") return raw.trim();
+    if (typeof raw === "object") return String(raw._id || raw.id || "");
+    return "";
+};
 
 const parseQaSelectionFromText = (text, candidates = []) => {
     if (!text) return [];
@@ -2633,7 +2640,8 @@ const TrainingRecord = () => {
     };
 
     const deleteProgressRecord = async (record) => {
-        if (!record?._id) {
+        const targetRecordId = getRecordId(record);
+        if (!targetRecordId) {
             showNotice('当前暂无可删除记录', "warning");
             return;
         }
@@ -2643,12 +2651,20 @@ const TrainingRecord = () => {
             return;
         }
 
-        setDeletingProgressId(record._id);
+        const targetClassId = resolveRecordClassId(record) || entryContext.classId || classID;
+        const shouldRequireClassContext = currentUser?.role === "Admin" || currentUser?.Role === "Admin";
+        if (shouldRequireClassContext && !targetClassId) {
+            showNotice("缺少可用的班级上下文，无法删除该记录。请从对应班级页重新进入后再试。", "warning");
+            return;
+        }
+
+        setDeletingProgressId(targetRecordId);
         try {
-            await axios.delete(`${API}/Progress/${record._id}`, {
+            await axios.delete(`${API}/Progress/${targetRecordId}`, {
                 data: {
                     teacherId: currentUser?._id || currentUser?.id,
-                    adminID: schoolId,
+                    adminID: schoolId || currentUser?._id || currentUser?.id,
+                    classId: shouldRequireClassContext ? targetClassId : undefined,
                 },
             });
             showNotice("已删除课后反馈记录", "success");
@@ -2966,7 +2982,7 @@ const TrainingRecord = () => {
                         </Paper>
                         {!isAttendanceExcused && (
                             <>
-                                <QuickFeedbackSection title="完成情况快捷按钮" tone="completion">
+                                <QuickFeedbackSection title="完成情况" tone="completion">
                                     <QuickButtonGroup
                                         options={completionOptions}
                                         selectedValues={qaSelections.completion}
