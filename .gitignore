@@ -21,6 +21,9 @@ dist/
 build/
 .next/
 coverage/
+frontend/test-results/
+preview/
+test-results/
 
 # local backups
 _backups/
