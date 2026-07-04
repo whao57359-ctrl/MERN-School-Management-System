@@ -171,15 +171,14 @@ const getTodayDateString = () => {
     return `${year}-${month}-${day}`;
 };
 
-const buildClassWeChatReportText = ({ className, draft }) => {
-    const displayClassName = cleanClassReportText(className, "本班");
-    const trainingContent = cleanClassReportText(draft.trainingContent, "今天主要围绕本阶段课堂重点进行练习，先把基础动作、节奏和课堂状态稳定下来。");
+const buildClassWeChatReportText = ({ draft }) => {
+    const trainingContent = cleanClassReportText(draft.trainingContent, "今天主要围绕本阶段课堂重点进行练习，先把基础体态、音乐节奏和身体部分状态稳定下来。");
     const progressPoint = cleanClassReportText(draft.progressPoint, "整体看下来，孩子们进入课堂状态比之前更快，也更愿意跟着老师把动作做完整。");
     const nextFocus = cleanClassReportText(draft.nextFocus, "下节课会继续巩固动作清晰度、节奏稳定性和表现力，不急着追求难度，先把基础练扎实。");
-    const teacherNote = cleanClassReportText(draft.teacherNote, "这段时间请家长多鼓励孩子保持上课节奏，有空可以简单聊聊今天课堂里练了什么。");
+    const teacherNote = cleanClassReportText(draft.teacherNote, "暑假课程密集，这段时间请家长多鼓励孩子保持上课节奏，有空可以简单聊聊今天课堂里练了什么[社会社会]");
 
     return [
-        `【${displayClassName}课堂小结】`,
+        "课堂小结",
         "",
         "1. 今天练习内容",
         trainingContent,
@@ -190,7 +189,6 @@ const buildClassWeChatReportText = ({ className, draft }) => {
         "3. 下节课重点",
         nextFocus,
         "",
-        "4. 老师想说",
         teacherNote,
     ].filter(Boolean).join("\n");
 };
