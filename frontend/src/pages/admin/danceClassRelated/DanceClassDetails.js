@@ -153,6 +153,72 @@ const toDateKey = (value) => {
     return `${date.getFullYear()}-${month}-${day}`;
 };
 
+const getProgressRecordId = (record) => record?.id || record?._id || record?.recordId || "";
+
+const getProgressStudentId = (record) => {
+    const student = record?.student;
+    if (!student) return "";
+    if (typeof student === "string") return student;
+    return student?.id || student?._id || student?.recordId || "";
+};
+
+const getStudentIdFromDraft = (student) => {
+    if (!student) return "";
+    if (typeof student === "string") return student;
+    return student._id || student.id || student?.recordId || "";
+};
+
+const groupProgressByDate = (records = []) => {
+    const grouped = {};
+
+    records.forEach((record) => {
+        const dateKey = toDateKey(record?.date || record?.courseTime || record?.createdAt) || "date-unknown";
+        const label = formatDateLabel(record?.date || record?.courseTime || record?.createdAt);
+        const ts = new Date(record?.updatedAt || record?.createdAt || record?.date || record?.courseTime || 0).getTime();
+        if (!grouped[dateKey]) {
+            grouped[dateKey] = {
+                dateKey,
+                dateLabel: label,
+                records: [],
+                latestTs: Number.isNaN(ts) ? 0 : ts,
+            };
+        }
+        grouped[dateKey].records.push(record);
+        const safeTs = Number.isNaN(ts) ? 0 : ts;
+        if (safeTs > grouped[dateKey].latestTs) {
+            grouped[dateKey].latestTs = safeTs;
+        }
+    });
+
+    return Object.values(grouped)
+        .map((group) => {
+            const records = [...group.records].sort((a, b) => {
+                const aTime = new Date(a?.updatedAt || a?.createdAt || a?.date || 0).getTime();
+                const bTime = new Date(b?.updatedAt || b?.createdAt || b?.date || 0).getTime();
+                const aTs = Number.isNaN(aTime) ? 0 : aTime;
+                const bTs = Number.isNaN(bTime) ? 0 : bTime;
+                return bTs - aTs;
+            });
+
+            const teacherNames = records
+                .map((record) => record?.teacher?.name || "")
+                .filter(Boolean);
+            const uniqueTeacherNames = [...new Set(teacherNames)];
+            const hasFeedbackCount = records.filter((record) => hasFeedbackContent(record)).length;
+
+            return {
+                ...group,
+                records,
+                teacherNames: uniqueTeacherNames,
+                hasFeedbackCount,
+                recordCount: records.length,
+                latestAt: group.latestTs ? formatDateTime(group.latestTs) : "暂无",
+                updatedAtLabel: group.latestTs ? formatDateTime(group.latestTs) : "暂无",
+            };
+        })
+        .sort((a, b) => (b.latestTs || 0) - (a.latestTs || 0));
+};
+
 const DetailRow = ({ label, value }) => (
     <Box>
         <Typography variant="caption" color="text.secondary">
@@ -238,9 +304,10 @@ const DanceClassDetails = () => {
     const [expandedChartKeys, setExpandedChartKeys] = useState({});
     const [deletingRecordId, setDeletingRecordId] = useState("");
     const [deleteError, setDeleteError] = useState("");
+    const [selectedStudentSummaryId, setSelectedStudentSummaryId] = useState("");
     const currentUserId = currentUser?._id;
     const currentUserRole = currentRole;
-    const currentUserToken = currentUser?.token;
+    const students = useMemo(() => (Array.isArray(danceClassStudents) ? danceClassStudents : []), [danceClassStudents]);
 
     useEffect(() => {
         if (id) {
@@ -303,56 +370,23 @@ const DanceClassDetails = () => {
         };
     }, [id, currentUserId, currentUserRole]);
 
-    const groupedProgress = useMemo(() => {
-        const grouped = {};
-
-        classProgress.forEach((record) => {
-            const dateKey = toDateKey(record?.date || record?.courseTime || record?.createdAt) || "date-unknown";
-            const label = formatDateLabel(record?.date || record?.courseTime || record?.createdAt);
-            const ts = new Date(record?.updatedAt || record?.createdAt || record?.date || record?.courseTime || 0).getTime();
-            if (!grouped[dateKey]) {
-                grouped[dateKey] = {
-                    dateKey,
-                    dateLabel: label,
-                    records: [],
-                    latestTs: Number.isNaN(ts) ? 0 : ts,
-                };
-            }
-            grouped[dateKey].records.push(record);
-            const safeTs = Number.isNaN(ts) ? 0 : ts;
-            if (safeTs > grouped[dateKey].latestTs) {
-                grouped[dateKey].latestTs = safeTs;
-            }
-        });
-
-        return Object.values(grouped)
-            .map((group) => {
-                const records = [...group.records].sort((a, b) => {
-                    const aTime = new Date(a?.updatedAt || a?.createdAt || a?.date || 0).getTime();
-                    const bTime = new Date(b?.updatedAt || b?.createdAt || b?.date || 0).getTime();
-                    const aTs = Number.isNaN(aTime) ? 0 : aTime;
-                    const bTs = Number.isNaN(bTime) ? 0 : bTime;
-                    return bTs - aTs;
-                });
-
-                const teacherNames = records
-                    .map((record) => record?.teacher?.name || "")
-                    .filter(Boolean);
-                const uniqueTeacherNames = [...new Set(teacherNames)];
-                const hasFeedbackCount = records.filter((record) => hasFeedbackContent(record)).length;
-
-                return {
-                    ...group,
-                    records,
-                    teacherNames: uniqueTeacherNames,
-                    hasFeedbackCount,
-                    recordCount: records.length,
-                    latestAt: group.latestTs ? formatDateTime(group.latestTs) : "暂无",
-                    updatedAtLabel: group.latestTs ? formatDateTime(group.latestTs) : "暂无",
-                };
-            })
-            .sort((a, b) => (b.latestTs || 0) - (a.latestTs || 0));
-    }, [classProgress]);
+    const groupedProgress = useMemo(() => groupProgressByDate(classProgress), [classProgress]);
+    const selectedStudentProgress = useMemo(
+        () => (
+            selectedStudentSummaryId
+                ? classProgress.filter((record) => getProgressStudentId(record) === selectedStudentSummaryId)
+                : []
+        ),
+        [classProgress, selectedStudentSummaryId]
+    );
+    const selectedStudentProgressGroups = useMemo(
+        () => groupProgressByDate(selectedStudentProgress),
+        [selectedStudentProgress]
+    );
+    const selectedStudentName = useMemo(() => {
+        const target = students.find((student) => getStudentIdFromDraft(student) === selectedStudentSummaryId);
+        return target?.name || "该学生";
+    }, [students, selectedStudentSummaryId]);
 
     const toggleSessionExpand = (key) => {
         setExpandedSessionKeys((prev) => ({
@@ -376,7 +410,7 @@ const DanceClassDetails = () => {
     };
 
     const deleteProgressRecord = async (record) => {
-        const recordId = record?.id || record?._id;
+        const recordId = getProgressRecordId(record);
         if (!recordId) {
             setDeleteError("当前记录暂无可删除ID");
             return;
@@ -390,13 +424,8 @@ const DanceClassDetails = () => {
         setDeletingRecordId(recordId);
         setDeleteError("");
         try {
-            await axios.delete(`${API}/Progress/${recordId}`, {
-                params: {
-                    adminID: currentUserId,
-                    classId: id,
-                },
-            });
-            setClassProgress((prev) => prev.filter((item) => (item?.id || item?._id) !== recordId));
+            await axios.delete(`${API}/Progress/${recordId}`);
+            setClassProgress((prev) => prev.filter((item) => getProgressRecordId(item) !== recordId));
         } catch (err) {
             setDeleteError(err.response?.data?.message || err.message || "删除失败，请重试");
         } finally {
@@ -561,7 +590,18 @@ const DanceClassDetails = () => {
     const availableSchools = currentSchoolId && !hasCurrentSchoolOption
         ? [{ _id: currentSchoolId, schoolName: schoolName || "当前学校" }, ...schoolOptions]
         : schoolOptions;
-    const students = Array.isArray(danceClassStudents) ? danceClassStudents : [];
+
+    useEffect(() => {
+        if (!selectedStudentSummaryId) return;
+        const exists = students.some((student) => getStudentIdFromDraft(student) === selectedStudentSummaryId);
+        if (!exists) {
+            setSelectedStudentSummaryId("");
+        }
+    }, [students, selectedStudentSummaryId]);
+
+    useEffect(() => {
+        setSelectedStudentSummaryId("");
+    }, [id]);
 
     return (
         <StyledContainer>
@@ -968,16 +1008,146 @@ const DanceClassDetails = () => {
 
                             {students.length > 0 ? (
                                 <Stack spacing={1}>
-                                    {students.map((student) => (
-                                        <StudentRow key={student._id}>
-                                            <Box>
-                                                <Typography variant="subtitle1">{student.name || "未命名学生"}</Typography>
-                                                <Typography variant="body2" color="text.secondary">
-                                                    {[student.project, student.gender, student.age || student.grade, student.guardianName, student.status === "paused" ? "暂停" : "active"].filter(Boolean).join(" · ")}
-                                                </Typography>
+                                    {students.map((student) => {
+                                        const studentId = getStudentIdFromDraft(student);
+                                        const isViewingSummary = Boolean(studentId && studentId === selectedStudentSummaryId);
+
+                                        return (
+                                            <Box key={studentId || student.name || "student"}>
+                                                <StudentRow>
+                                                    <Box>
+                                                        <Typography variant="subtitle1">{student.name || "未命名学生"}</Typography>
+                                                        <Typography variant="body2" color="text.secondary">
+                                                            {[student.project, student.gender, student.age || student.grade, student.guardianName, student.status === "paused" ? "暂停" : "active"].filter(Boolean).join(" · ")}
+                                                        </Typography>
+                                                    </Box>
+                                                    <Button
+                                                        size="small"
+                                                        variant="outlined"
+                                                        onClick={() => setSelectedStudentSummaryId(isViewingSummary ? "" : studentId)}
+                                                        disabled={!studentId}
+                                                    >
+                                                        查看课后总结
+                                                    </Button>
+                                                </StudentRow>
+                                                {isViewingSummary ? (
+                                                    <StudentSummaryPaper>
+                                                        <Stack spacing={1}>
+                                                            <Typography variant="subtitle1">
+                                                                {selectedStudentName}课后总结
+                                                            </Typography>
+                                                            {selectedStudentProgress.length === 0 ? (
+                                                                <Alert severity="info">暂无课后总结</Alert>
+                                                            ) : (
+                                                                <Stack spacing={1.2}>
+                                                                    {selectedStudentProgressGroups.map((group) => (
+                                                                        <FeedbackSession key={group.dateKey}>
+                                                                            <Box>
+                                                                                <Typography variant="subtitle2" color="text.secondary">
+                                                                                    日期：{group.dateLabel}
+                                                                                </Typography>
+                                                                                <Typography variant="body2" color="text.secondary">
+                                                                                    提交数量：{selectedStudentProgress.length} 条
+                                                                                </Typography>
+                                                                            </Box>
+                                                                            <Stack spacing={1} sx={{ mt: 1 }}>
+                                                                                {group.records.map((record) => {
+                                                                                    const feedback = record?.growthFeedback || {};
+                                                                                    const lessonTeacherName = getTeacherName(record?.teacher);
+                                                                                    const recordId = getProgressRecordId(record);
+                                                                                    const scoreRows = getScoreRows(record?.scores);
+                                                                                    const hasScores = hasScoreData(record?.scores);
+                                                                                    const recordStudentName = record?.student?.name || selectedStudentName;
+                                                                                    const classContentText = getTextOrEmpty(feedback.trainingContent);
+                                                                                    const completionText = getTextOrEmpty(feedback.completion);
+                                                                                    const observedText = getTextOrEmpty(feedback.observedChange);
+                                                                                    const nextGoalText = getTextOrEmpty(feedback.nextGoal);
+                                                                                    const growthFeedbackText = getTextOrEmpty(feedback.parentMessage);
+                                                                                    const parentSupportText = getTextOrEmpty(feedback.parentSupport);
+                                                                                    const teacherCommentText = getTextOrEmpty(record?.teacherComment);
+                                                                                    const classDateText = formatDateLabel(record?.date || record?.courseTime || record?.createdAt);
+
+                                                                                    return (
+                                                                                        <FeedbackRecord key={recordId || `${group.dateKey}-${classDateText}`}>
+                                                                                            <Box
+                                                                                                sx={{
+                                                                                                    display: "flex",
+                                                                                                    justifyContent: "space-between",
+                                                                                                    alignItems: "flex-start",
+                                                                                                    gap: 1,
+                                                                                                    flexWrap: "wrap",
+                                                                                                }}
+                                                                                            >
+                                                                                                <Box>
+                                                                                                    <Typography variant="subtitle1">{recordStudentName}</Typography>
+                                                                                                    <Typography variant="body2" color="text.secondary">
+                                                                                                        日期：{classDateText}
+                                                                                                    </Typography>
+                                                                                                    <Typography variant="body2" color="text.secondary">
+                                                                                                        授课老师：{lessonTeacherName || "未记录"}
+                                                                                                    </Typography>
+                                                                                                </Box>
+                                                                                                <Button
+                                                                                                    size="small"
+                                                                                                    variant="outlined"
+                                                                                                    color="error"
+                                                                                                    onClick={() => deleteProgressRecord(record)}
+                                                                                                    disabled={!recordId || deletingRecordId === recordId}
+                                                                                                >
+                                                                                                    {deletingRecordId === recordId ? <CircularProgress size={16} color="inherit" /> : "删除"}
+                                                                                                </Button>
+                                                                                            </Box>
+                                                                                            <Stack spacing={0.8} sx={{ mt: 0.8 }}>
+                                                                                                <DetailItem label="日期" value={classDateText} />
+                                                                                                <DetailItem label="学生姓名" value={recordStudentName} />
+                                                                                                <DetailItem label="授课老师" value={lessonTeacherName || "未记录"} />
+                                                                                                <DetailItem label="课堂内容 / 训练内容" value={classContentText === "暂无" ? "暂无课堂内容" : classContentText} />
+                                                                                                <DetailItem label="完成情况" value={completionText} />
+                                                                                                <DetailItem label="表现好的地方" value={observedText} />
+                                                                                                <DetailItem label="需要改进的地方" value={nextGoalText} />
+                                                                                                <DetailItem label="成长反馈文案" value={observedText} />
+                                                                                                <DetailItem label="家长反馈文案" value={growthFeedbackText} />
+                                                                                                {parentSupportText !== "暂无" ? (
+                                                                                                    <DetailItem label="家长配合建议" value={parentSupportText} />
+                                                                                                ) : null}
+                                                                                                {teacherCommentText !== "暂无" ? (
+                                                                                                    <DetailItem label="老师文字评价" value={teacherCommentText} />
+                                                                                                ) : null}
+                                                                                                <Box>
+                                                                                                    <Typography variant="subtitle2" sx={{ mb: 0.3 }}>
+                                                                                                        五维评分
+                                                                                                    </Typography>
+                                                                                                    {hasScores ? (
+                                                                                                        <Stack spacing={0.4}>
+                                                                                                            {scoreRows
+                                                                                                                .filter((row) => row.value !== null)
+                                                                                                                .map((row) => (
+                                                                                                                    <Typography variant="body2" key={row.label}>
+                                                                                                                        {row.label}：{row.value}
+                                                                                                                    </Typography>
+                                                                                                                ))}
+                                                                                                        </Stack>
+                                                                                                    ) : (
+                                                                                                        <Typography variant="body2" color="text.secondary">
+                                                                                                            暂无五维评分
+                                                                                                        </Typography>
+                                                                                                    )}
+                                                                                                </Box>
+                                                                                            </Stack>
+                                                                                        </FeedbackRecord>
+                                                                                    );
+                                                                                })}
+                                                                            </Stack>
+                                                                        </FeedbackSession>
+                                                                    ))}
+                                                                </Stack>
+                                                            )}
+                                                        </Stack>
+                                                    </StudentSummaryPaper>
+                                                ) : null}
                                             </Box>
-                                        </StudentRow>
-                                    ))}
+                                        );
+                                    })}
                                 </Stack>
                             ) : (
                                 <Alert severity="info">当前班级暂无学生，请先添加一个学生。</Alert>
@@ -1091,7 +1261,18 @@ const FeedbackRecord = styled(Box)`
   background: #fafafa;
 `;
 const StudentRow = styled(Box)`
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
   padding: 0.75rem;
   border: 1px solid #ddd;
   border-radius: 4px;
+`;
+const StudentSummaryPaper = styled(Box)`
+  margin-top: 0.75rem;
+  margin-bottom: 0.75rem;
+  border: 1px dashed #c9d7e1;
+  border-radius: 4px;
+  padding: 0.75rem;
 `;
