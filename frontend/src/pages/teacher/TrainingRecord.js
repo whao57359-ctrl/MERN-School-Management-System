@@ -44,6 +44,33 @@ const QA_PRESETS = {
     parentSupport: ["简单复习即可", "听音乐数拍", "鼓励展示", "不用加压", "复习动作顺序", "练习站姿", "跟口令练", "观察兴趣"],
     expressionBehavior: Object.keys(BEHAVIOR_RULES),
 };
+const CUSTOM_QA_SECTION_KEYS = ["completion", "observedChange", "improvement", "nextGoal", "parentSupport", "expressionBehavior"];
+const DEFAULT_CUSTOM_QA_OPTIONS = Object.fromEntries(CUSTOM_QA_SECTION_KEYS.map((key) => [key, []]));
+const DEFAULT_CUSTOM_QA_INPUT_STATE = Object.fromEntries(CUSTOM_QA_SECTION_KEYS.map((key) => [key, false]));
+const DEFAULT_CUSTOM_QA_DRAFTS = Object.fromEntries(CUSTOM_QA_SECTION_KEYS.map((key) => [key, ""]));
+const CUSTOM_QA_OPTION_PLACEHOLDER = "请输入老师自定义评价";
+
+const buildDefaultCustomQaOptions = () => ({ ...DEFAULT_CUSTOM_QA_OPTIONS });
+
+const loadCustomQaOptions = () => {
+    const defaultOptions = buildDefaultCustomQaOptions();
+    if (typeof window === "undefined") return defaultOptions;
+
+    try {
+        const raw = localStorage.getItem(TEACHER_CUSTOM_FEEDBACK_OPTIONS_STORAGE_KEY);
+        if (!raw) return defaultOptions;
+
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") return defaultOptions;
+
+        return CUSTOM_QA_SECTION_KEYS.reduce((next, key) => ({
+            ...next,
+            [key]: normalizeStoredFeedbackOptions(parsed[key], QA_PRESETS[key] || []),
+        }), defaultOptions);
+    } catch (error) {
+        return defaultOptions;
+    }
+};
 
 const IMPROVEMENT_TO_NEXT_GOAL_LINK = {
     "动作细节": "动作细节",
@@ -1297,6 +1324,69 @@ const QuickButtonGroup = ({
     );
 };
 
+const CustomQaInput = ({
+    sectionKey,
+    isOpen,
+    draftText,
+    onDraftTextChange,
+    onOpen,
+    onCancel,
+    onSubmit,
+    disabled = false,
+}) => {
+    if (disabled) {
+        return null;
+    }
+
+    if (!isOpen) {
+        return (
+            <Button
+                type="button"
+                variant="text"
+                size="small"
+                onClick={() => onOpen(sectionKey)}
+                sx={touchButtonSx}
+            >
+                + 自定义
+            </Button>
+        );
+    }
+
+    return (
+        <Box sx={{ mt: 1 }}>
+            <TextField
+                value={draftText}
+                onChange={(event) => onDraftTextChange(sectionKey, event.target.value)}
+                placeholder={CUSTOM_QA_OPTION_PLACEHOLDER}
+                size="small"
+                fullWidth
+                multiline
+                minRows={2}
+            />
+            <Stack direction="row" spacing={1} sx={{ mt: 1, flexWrap: "wrap" }}>
+                <Button
+                    type="button"
+                    variant="contained"
+                    size="small"
+                    onClick={() => onSubmit(sectionKey)}
+                    sx={touchButtonSx}
+                >
+                    加入评价
+                </Button>
+                <Button
+                    type="button"
+                    variant="text"
+                    size="small"
+                    onClick={() => onCancel(sectionKey)}
+                    sx={touchButtonSx}
+                >
+                    取消
+                </Button>
+            </Stack>
+        </Box>
+    );
+};
+
 const QuickFeedbackSection = ({ title, tone, children }) => {
     const style = QUICK_FEEDBACK_GROUP_STYLES[tone] || QUICK_FEEDBACK_GROUP_STYLES.completion;
 
@@ -1834,7 +1924,9 @@ const TrainingRecord = () => {
     const [parentDraftWarnings, setParentDraftWarnings] = useState([]);
     const [parentDraftLoading, setParentDraftLoading] = useState(false);
     const parentDraftAngleCursorRef = useRef(Date.now());
-    const [customQaOptions, setCustomQaOptions] = useState({ improvement: [], nextGoal: [] });
+    const [customQaOptions, setCustomQaOptions] = useState(loadCustomQaOptions);
+    const [customQaDrafts, setCustomQaDrafts] = useState(DEFAULT_CUSTOM_QA_DRAFTS);
+    const [customQaInputOpen, setCustomQaInputOpen] = useState(DEFAULT_CUSTOM_QA_INPUT_STATE);
     const [isParentDraftAutoSync, setIsParentDraftAutoSync] = useState(true);
     const [prefillApplied, setPrefillApplied] = useState(false);
     const [hasCurrentLessonRecord, setHasCurrentLessonRecord] = useState(false);
@@ -1944,6 +2036,26 @@ const TrainingRecord = () => {
             behaviorRows,
         });
     const weChatReportText = buildWeChatReportText({ studentName, growthFeedback: reportGrowthFeedback, selectedCourseItems: reportCourseItems, reportMeta });
+    const completionOptions = useMemo(() => Array.from(new Set([...QA_PRESETS.completion, ...customQaOptions.completion])), [customQaOptions.completion]);
+    const observedChangeOptions = useMemo(() => Array.from(new Set([...QA_PRESETS.observedChange, ...customQaOptions.observedChange])), [customQaOptions.observedChange]);
+    const improvementOptions = useMemo(() => Array.from(new Set([...QA_PRESETS.improvement, ...customQaOptions.improvement])), [customQaOptions.improvement]);
+    const nextGoalOptions = useMemo(() => {
+        const improvedNextGoal = [...QA_PRESETS.nextGoal, ...customQaOptions.nextGoal];
+        const linkedGoal = IMPROVEMENT_TO_NEXT_GOAL_LINK["动作细节"];
+        const shouldRecommend = qaSelections.improvement.includes("动作细节");
+        const merged = new Set(improvedNextGoal);
+
+        if ((shouldRecommend && linkedGoal) || qaSelections.nextGoal.includes(linkedGoal)) {
+            merged.add(linkedGoal);
+        }
+
+        return Array.from(merged);
+    }, [customQaOptions.nextGoal, qaSelections.improvement, qaSelections.nextGoal]);
+    const parentSupportOptions = useMemo(() => Array.from(new Set([...QA_PRESETS.parentSupport, ...customQaOptions.parentSupport])), [customQaOptions.parentSupport]);
+    const expressionBehaviorOptions = useMemo(
+        () => Array.from(new Set([...QA_PRESETS.expressionBehavior, ...customQaOptions.expressionBehavior])),
+        [customQaOptions.expressionBehavior],
+    );
     const parentDraftInputKey = JSON.stringify({
         studentName: reportMeta.studentName,
         className: reportMeta.className,
@@ -1978,8 +2090,14 @@ const TrainingRecord = () => {
         if (!record) return;
         const sourceFeedback = record?.growthFeedback || {};
         const matchedCourseItems = matchCourseItemsFromRecord(record);
-        const completionValue = parseQaSelectionFromText(sourceFeedback.completion, QA_PRESETS.completion);
-        const observedValue = parseQaSelectionFromText(sourceFeedback.observedChange, QA_PRESETS.observedChange);
+        const completionValue = parseQaSelectionFromText(
+            sourceFeedback.completion,
+            QA_PRESETS.completion.concat(customQaOptions.completion)
+        );
+        const observedValue = parseQaSelectionFromText(
+            sourceFeedback.observedChange,
+            QA_PRESETS.observedChange.concat(customQaOptions.observedChange)
+        );
         const improvementValue = parseQaSelectionFromText(
             sourceFeedback.improvement,
             QA_PRESETS.improvement.concat(customQaOptions.improvement)
@@ -1988,8 +2106,14 @@ const TrainingRecord = () => {
             sourceFeedback.nextGoal,
             QA_PRESETS.nextGoal.concat(customQaOptions.nextGoal)
         );
-        const parentSupportValue = parseQaSelectionFromText(sourceFeedback.parentSupport, QA_PRESETS.parentSupport);
-        const behaviorValue = parseQaSelectionFromText(sourceFeedback.expressionBehavior, QA_PRESETS.expressionBehavior);
+        const parentSupportValue = parseQaSelectionFromText(
+            sourceFeedback.parentSupport,
+            QA_PRESETS.parentSupport.concat(customQaOptions.parentSupport)
+        );
+        const behaviorValue = parseQaSelectionFromText(
+            sourceFeedback.expressionBehavior,
+            QA_PRESETS.expressionBehavior.concat(customQaOptions.expressionBehavior)
+        );
 
         setAttendance(record?.attendance?.status || "present");
         setScores({
@@ -2016,8 +2140,12 @@ const TrainingRecord = () => {
         setIsParentDraftAutoSync(false);
         setHydratedRecord(record);
     }, [
+        customQaOptions.completion,
+        customQaOptions.observedChange,
         customQaOptions.improvement,
         customQaOptions.nextGoal,
+        customQaOptions.parentSupport,
+        customQaOptions.expressionBehavior,
         weChatReportText,
     ]);
 
@@ -2033,20 +2161,6 @@ const TrainingRecord = () => {
         params.set("reviewRecordId", targetRecordId);
         navigate(`/Teacher/training-record?${params.toString()}`);
     }, [location.search, navigate, showNotice]);
-
-    useEffect(() => {
-        if (typeof window === "undefined") return;
-        try {
-            const raw = localStorage.getItem(TEACHER_CUSTOM_FEEDBACK_OPTIONS_STORAGE_KEY);
-            const parsed = raw ? JSON.parse(raw) : {};
-            setCustomQaOptions({
-                improvement: normalizeStoredFeedbackOptions(parsed.improvement, QA_PRESETS.improvement),
-                nextGoal: normalizeStoredFeedbackOptions(parsed.nextGoal, QA_PRESETS.nextGoal),
-            });
-        } catch (error) {
-            setCustomQaOptions({ improvement: [], nextGoal: [] });
-        }
-    }, []);
 
     useEffect(() => {
         if (typeof window === "undefined") return;
@@ -2304,15 +2418,28 @@ const TrainingRecord = () => {
         });
     };
 
-    const handleAddCustomQaOption = (targetKey, sectionTitle) => {
-        const rawInput = typeof window === "undefined"
-            ? ""
-            : window.prompt(`在“${sectionTitle}”中新增一个自定义选项（2-12 个字）`);
+    const handleCustomQaInputOpen = (targetKey) => {
+        if (isReadOnlyMode) return;
+        setCustomQaInputOpen((prev) => ({ ...prev, [targetKey]: true }));
+    };
 
-        if (rawInput === null) return;
+    const handleCustomQaInputCancel = (targetKey) => {
+        setCustomQaDrafts((prev) => ({ ...prev, [targetKey]: "" }));
+        setCustomQaInputOpen((prev) => ({ ...prev, [targetKey]: false }));
+    };
 
-        const option = normalizeFeedbackOptionText(rawInput);
+    const handleCustomQaInputChange = (targetKey, nextText) => {
+        setCustomQaDrafts((prev) => ({ ...prev, [targetKey]: normalizeFeedbackOptionText(nextText) }));
+    };
+
+    const handleAddCustomQaOption = (targetKey) => {
+        const option = normalizeFeedbackOptionText(customQaDrafts[targetKey]);
         const len = getCharCount(option);
+        const isSingleSelect = targetKey === "completion";
+        const builtinOptions = QA_PRESETS[targetKey] || [];
+        const customOptions = customQaOptions[targetKey] || [];
+        const sourceOptions = Array.isArray(builtinOptions) ? builtinOptions : [];
+
         if (!option) {
             showNotice("自定义选项不能为空", "warning");
             return;
@@ -2322,17 +2449,41 @@ const TrainingRecord = () => {
             return;
         }
 
-        const builtinOptions = targetKey === "improvement" ? QA_PRESETS.improvement : QA_PRESETS.nextGoal;
-        if (builtinOptions.includes(option) || customQaOptions[targetKey].includes(option)) {
-            showNotice("该选项已存在，不新增重复内容", "warning");
+        const existsInPresets = sourceOptions.includes(option);
+        const existsInCustom = customOptions.includes(option);
+        if (existsInPresets || existsInCustom) {
+            setQaSelections((prev) => {
+                if (isSingleSelect) {
+                    if (prev[targetKey] === option) return prev;
+                    return { ...prev, [targetKey]: option };
+                }
+                const current = Array.isArray(prev[targetKey]) ? prev[targetKey] : [];
+                if (current.includes(option)) return prev;
+                return { ...prev, [targetKey]: [...current, option] };
+            });
+            setIsParentDraftAutoSync(true);
+            showNotice("该项已存在，已直接加入当前评价", "success");
+            setCustomQaDrafts((prev) => ({ ...prev, [targetKey]: "" }));
+            setCustomQaInputOpen((prev) => ({ ...prev, [targetKey]: false }));
             return;
         }
 
-        setCustomQaOptions(prev => ({
+        setCustomQaOptions((prev) => ({
             ...prev,
-            [targetKey]: [...prev[targetKey], option],
+            [targetKey]: Array.from(new Set([...(prev[targetKey] || []), option])),
         }));
-        showNotice("已添加，可直接点选", "success");
+
+        setQaSelections((prev) => {
+            if (isSingleSelect) {
+                return { ...prev, [targetKey]: option };
+            }
+            const current = Array.isArray(prev[targetKey]) ? prev[targetKey] : [];
+            return { ...prev, [targetKey]: [...current, option] };
+        });
+        setIsParentDraftAutoSync(true);
+        showNotice("已加入评价", "success");
+        setCustomQaDrafts((prev) => ({ ...prev, [targetKey]: "" }));
+        setCustomQaInputOpen((prev) => ({ ...prev, [targetKey]: false }));
     };
 
     const handleRemoveCustomQaOption = (targetKey, option) => {
@@ -2340,33 +2491,18 @@ const TrainingRecord = () => {
         if (!safeOption) return;
         setCustomQaOptions(prev => ({
             ...prev,
-            [targetKey]: prev[targetKey].filter((item) => item !== safeOption),
+            [targetKey]: (prev[targetKey] || []).filter((item) => item !== safeOption),
         }));
         setQaSelections((prev) => {
             const current = Array.isArray(prev[targetKey]) ? prev[targetKey] : [];
+            if (!Array.isArray(current)) {
+                return prev[targetKey] === safeOption ? { ...prev, [targetKey]: "" } : prev;
+            }
             const next = current.filter((item) => item !== safeOption);
             return { ...prev, [targetKey]: next };
         });
         showNotice("已删除自定义选项", "success");
     };
-
-    const nextGoalOptions = useMemo(() => {
-        const improvedNextGoal = [...QA_PRESETS.nextGoal, ...customQaOptions.nextGoal];
-        const linkedGoal = IMPROVEMENT_TO_NEXT_GOAL_LINK["动作细节"];
-        const shouldRecommend = qaSelections.improvement.includes("动作细节");
-        const merged = new Set(improvedNextGoal);
-
-        if ((shouldRecommend && linkedGoal) || qaSelections.nextGoal.includes(linkedGoal)) {
-            merged.add(linkedGoal);
-        }
-
-        return Array.from(merged);
-    }, [customQaOptions.nextGoal, qaSelections.improvement, qaSelections.nextGoal]);
-
-    const improvementOptions = useMemo(
-        () => Array.from(new Set([...QA_PRESETS.improvement, ...customQaOptions.improvement])),
-        [customQaOptions.improvement]
-    );
 
     const shouldShowNextGoalRecommendation = qaSelections.improvement.includes("动作细节")
         && !QA_PRESETS.nextGoal.includes("动作细节");
@@ -2832,25 +2968,61 @@ const TrainingRecord = () => {
                             <>
                                 <QuickFeedbackSection title="完成情况快捷按钮" tone="completion">
                                     <QuickButtonGroup
-                                        options={QA_PRESETS.completion}
+                                        options={completionOptions}
                                         selectedValues={qaSelections.completion}
                                         onToggle={(option) => toggleSingleQa("completion", option)}
+                                        customOptions={customQaOptions.completion}
+                                        onRemoveCustom={(option) => handleRemoveCustomQaOption("completion", option)}
+                                        disabled={isReadOnlyMode}
+                                    />
+                                    <CustomQaInput
+                                        sectionKey="completion"
+                                        isOpen={customQaInputOpen.completion}
+                                        draftText={customQaDrafts.completion}
+                                        onDraftTextChange={handleCustomQaInputChange}
+                                        onOpen={handleCustomQaInputOpen}
+                                        onCancel={handleCustomQaInputCancel}
+                                        onSubmit={handleAddCustomQaOption}
                                         disabled={isReadOnlyMode}
                                     />
                                 </QuickFeedbackSection>
                                 <QuickFeedbackSection title="今天表现好的地方" tone="observedChange">
                                     <QuickButtonGroup
-                                        options={QA_PRESETS.observedChange}
+                                        options={observedChangeOptions}
                                         selectedValues={qaSelections.observedChange}
                                         onToggle={(option) => toggleMultiQa("observedChange", option)}
+                                        customOptions={customQaOptions.observedChange}
+                                        onRemoveCustom={(option) => handleRemoveCustomQaOption("observedChange", option)}
+                                        disabled={isReadOnlyMode}
+                                    />
+                                    <CustomQaInput
+                                        sectionKey="observedChange"
+                                        isOpen={customQaInputOpen.observedChange}
+                                        draftText={customQaDrafts.observedChange}
+                                        onDraftTextChange={handleCustomQaInputChange}
+                                        onOpen={handleCustomQaInputOpen}
+                                        onCancel={handleCustomQaInputCancel}
+                                        onSubmit={handleAddCustomQaOption}
                                         disabled={isReadOnlyMode}
                                     />
                                 </QuickFeedbackSection>
                                 <QuickFeedbackSection title="表达行为观察" tone="expressionBehavior">
                                     <QuickButtonGroup
-                                        options={QA_PRESETS.expressionBehavior}
+                                        options={expressionBehaviorOptions}
                                         selectedValues={qaSelections.expressionBehavior}
                                         onToggle={(option) => toggleMultiQa("expressionBehavior", option)}
+                                        customOptions={customQaOptions.expressionBehavior}
+                                        onRemoveCustom={(option) => handleRemoveCustomQaOption("expressionBehavior", option)}
+                                        disabled={isReadOnlyMode}
+                                    />
+                                    <CustomQaInput
+                                        sectionKey="expressionBehavior"
+                                        isOpen={customQaInputOpen.expressionBehavior}
+                                        draftText={customQaDrafts.expressionBehavior}
+                                        onDraftTextChange={handleCustomQaInputChange}
+                                        onOpen={handleCustomQaInputOpen}
+                                        onCancel={handleCustomQaInputCancel}
+                                        onSubmit={handleAddCustomQaOption}
                                         disabled={isReadOnlyMode}
                                     />
                                 </QuickFeedbackSection>
@@ -2863,16 +3035,16 @@ const TrainingRecord = () => {
                                         onRemoveCustom={(option) => handleRemoveCustomQaOption("improvement", option)}
                                         disabled={isReadOnlyMode}
                                     />
-                                    <Button
+                                    <CustomQaInput
+                                        sectionKey="improvement"
+                                        isOpen={customQaInputOpen.improvement}
+                                        draftText={customQaDrafts.improvement}
+                                        onDraftTextChange={handleCustomQaInputChange}
+                                        onOpen={handleCustomQaInputOpen}
+                                        onCancel={handleCustomQaInputCancel}
+                                        onSubmit={handleAddCustomQaOption}
                                         disabled={isReadOnlyMode}
-                                        type="button"
-                                        variant="text"
-                                        size="small"
-                                        onClick={() => handleAddCustomQaOption("improvement", "还需要加强的地方")}
-                                        sx={touchButtonSx}
-                                    >
-                                        + 自定义
-                                    </Button>
+                                    />
                                 </QuickFeedbackSection>
                                 <QuickFeedbackSection title="下次课小目标" tone="nextGoal">
                                     {shouldShowNextGoalRecommendation && (
@@ -2888,25 +3060,37 @@ const TrainingRecord = () => {
                                         onRemoveCustom={(option) => handleRemoveCustomQaOption("nextGoal", option)}
                                         disabled={isReadOnlyMode}
                                     />
-                                    <Button
+                                    <CustomQaInput
+                                        sectionKey="nextGoal"
+                                        isOpen={customQaInputOpen.nextGoal}
+                                        draftText={customQaDrafts.nextGoal}
+                                        onDraftTextChange={handleCustomQaInputChange}
+                                        onOpen={handleCustomQaInputOpen}
+                                        onCancel={handleCustomQaInputCancel}
+                                        onSubmit={handleAddCustomQaOption}
                                         disabled={isReadOnlyMode}
-                                        type="button"
-                                        variant="text"
-                                        size="small"
-                                        onClick={() => handleAddCustomQaOption("nextGoal", "下次课小目标")}
-                                        sx={touchButtonSx}
-                                    >
-                                        + 自定义
-                                    </Button>
+                                    />
                                 </QuickFeedbackSection>
                                 <QuickFeedbackSection title="家长配合建议" tone="parentSupport">
-                                        <QuickButtonGroup
-                                            options={QA_PRESETS.parentSupport}
-                                            selectedValues={qaSelections.parentSupport}
-                                            onToggle={(option) => toggleMultiQa("parentSupport", option)}
-                                            disabled={isReadOnlyMode}
-                                        />
-                                    </QuickFeedbackSection>
+                                    <QuickButtonGroup
+                                        options={parentSupportOptions}
+                                        selectedValues={qaSelections.parentSupport}
+                                        onToggle={(option) => toggleMultiQa("parentSupport", option)}
+                                        customOptions={customQaOptions.parentSupport}
+                                        onRemoveCustom={(option) => handleRemoveCustomQaOption("parentSupport", option)}
+                                        disabled={isReadOnlyMode}
+                                    />
+                                    <CustomQaInput
+                                        sectionKey="parentSupport"
+                                        isOpen={customQaInputOpen.parentSupport}
+                                        draftText={customQaDrafts.parentSupport}
+                                        onDraftTextChange={handleCustomQaInputChange}
+                                        onOpen={handleCustomQaInputOpen}
+                                        onCancel={handleCustomQaInputCancel}
+                                        onSubmit={handleAddCustomQaOption}
+                                        disabled={isReadOnlyMode}
+                                    />
+                                </QuickFeedbackSection>
                             </>
                         )}
                         <GrowthReportPreview
