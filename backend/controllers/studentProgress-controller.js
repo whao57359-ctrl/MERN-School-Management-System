@@ -129,7 +129,6 @@ const progressListByClass = async (req, res) => {
 const deleteStudentProgress = async (req, res) => {
     try {
         const { id } = req.params;
-        const classId = req.query?.classId || req.body?.classId || req.body?.danceClassId;
 
         if (!mongoose.Types.ObjectId.isValid(id)) {
             return res.status(400).send({ message: '无效的记录ID' });
@@ -140,7 +139,7 @@ const deleteStudentProgress = async (req, res) => {
             return res.status(404).send({ message: '未找到该记录' });
         }
 
-        const userRole = req.user?.role;
+        const userRole = req.user?.role || req.user?.Role;
         const userId = req.user?._id ? req.user._id.toString() : (req.user?.id ? req.user.id.toString() : '');
         if (!userId || !userRole) {
             return res.status(401).send({ message: '未提供用户身份' });
@@ -151,13 +150,25 @@ const deleteStudentProgress = async (req, res) => {
         }
 
         if (userRole === 'Admin') {
-            if (!classId) {
-                return res.status(400).send({ message: '缺少班级上下文' });
+            const recordClassId = String(record.danceClass?._id || record.danceClass || '');
+            const recordSchoolId = String(record.school?._id || record.school || '');
+
+            if (!recordClassId && !recordSchoolId) {
+                return res.status(400).send({ message: '该记录缺少班级和校区归属，无法校验删除权限' });
             }
 
-            const recordClassId = String(record.danceClass?._id || record.danceClass || '');
-            if (!recordClassId || recordClassId !== String(classId)) {
-                return res.status(403).send({ message: '只能删除当前班级的课后评价记录' });
+            if (recordSchoolId) {
+                if (recordSchoolId !== String(userId)) {
+                    return res.status(403).send({ message: '只能删除本校课后评价记录' });
+                }
+            } else {
+                const classDoc = await DanceClass.findById(recordClassId).select('school').lean();
+                if (!classDoc) {
+                    return res.status(404).send({ message: '未找到该记录对应班级' });
+                }
+                if (!classDoc.school || String(classDoc.school) !== String(userId)) {
+                    return res.status(403).send({ message: '只能删除本校课后评价记录' });
+                }
             }
         }
 

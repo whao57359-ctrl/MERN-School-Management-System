@@ -2653,10 +2653,6 @@ const TrainingRecord = () => {
 
         const targetClassId = resolveRecordClassId(record) || entryContext.classId || classID;
         const shouldRequireClassContext = currentUser?.role === "Admin" || currentUser?.Role === "Admin";
-        if (shouldRequireClassContext && !targetClassId) {
-            showNotice("缺少可用的班级上下文，无法删除该记录。请从对应班级页重新进入后再试。", "warning");
-            return;
-        }
 
         setDeletingProgressId(targetRecordId);
         try {
@@ -2664,7 +2660,7 @@ const TrainingRecord = () => {
                 data: {
                     teacherId: currentUser?._id || currentUser?.id,
                     adminID: schoolId || currentUser?._id || currentUser?.id,
-                    classId: shouldRequireClassContext ? targetClassId : undefined,
+                    classId: shouldRequireClassContext && targetClassId ? targetClassId : undefined,
                 },
             });
             showNotice("已删除课后反馈记录", "success");
