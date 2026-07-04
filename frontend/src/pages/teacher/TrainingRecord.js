@@ -600,6 +600,8 @@ const getRecordForLessonContext = (records, lessonDate, lessonStartTime) => {
     }) || sameDateRecords[0];
 };
 
+const getRecordId = (record) => String(record?._id || record?.id || "");
+
 const parseQaSelectionFromText = (text, candidates = []) => {
     if (!text) return [];
     const candidateSet = new Set(candidates);
@@ -1784,6 +1786,7 @@ const TrainingRecord = () => {
             scheduleId: params.get("scheduleId") || "",
             source: params.get("source") || "",
             mode: params.get("mode") || "edit",
+            reviewRecordId: params.get("reviewRecordId") || params.get("recordId") || "",
         };
     }, [location.search]);
     const sharedClassContentStorageKey = useMemo(
@@ -1838,6 +1841,7 @@ const TrainingRecord = () => {
     const [hydratedRecord, setHydratedRecord] = useState(null);
     const [notice, setNotice] = useState({ open: false, message: "", severity: "info" });
     const [deletingProgressId, setDeletingProgressId] = useState("");
+    const [isReviewRecordReady, setIsReviewRecordReady] = useState(false);
     const isReadOnlyMode = entryContext.mode === "view";
 
     const getNextParentDraftAngle = useCallback(() => {
@@ -1897,6 +1901,11 @@ const TrainingRecord = () => {
     const currentLessonRecord = useMemo(() => (
         getRecordForLessonContext(studentRecords, entryContext.lessonDate, entryContext.startTime)
     ), [entryContext.lessonDate, entryContext.startTime, studentRecords]);
+    const reviewRecord = useMemo(() => {
+        const targetRecordId = entryContext.reviewRecordId;
+        if (!targetRecordId) return null;
+        return studentRecords.find((record) => getRecordId(record) === String(targetRecordId));
+    }, [entryContext.reviewRecordId, studentRecords]);
     const isCurrentLessonFromContext = useMemo(() => {
         const meta = getRecordDateTimeMeta(currentLessonRecord);
         if (!entryContext.lessonDate || !meta) return false;
@@ -1908,6 +1917,7 @@ const TrainingRecord = () => {
         (isCurrentLessonFromContext && hasCurrentLessonRecord)
             || (isCurrentLessonFromContext && hydratedRecord)
     );
+    const isReviewMode = isReadOnlyMode && Boolean(entryContext.reviewRecordId);
     const smallChangeSummary = buildSmallChangeSummary(studentName, recentRecords, behaviorRows);
     const teacherName = currentUser?.name || currentUser?.teacherName || "";
     const organizationName = typeof currentUser?.school === "object"
@@ -1957,8 +1967,72 @@ const TrainingRecord = () => {
     const enterEditMode = useCallback(() => {
         const params = new URLSearchParams(location.search);
         params.set("mode", "edit");
+        params.delete("reviewRecordId");
+        params.delete("recordId");
+        setPrefillApplied(false);
+        setIsReviewRecordReady(false);
         navigate(`/Teacher/training-record?${params.toString()}`);
     }, [location.search, navigate]);
+
+    const applyProgressRecordToForm = useCallback((record, message) => {
+        if (!record) return;
+        const sourceFeedback = record?.growthFeedback || {};
+        const matchedCourseItems = matchCourseItemsFromRecord(record);
+        const completionValue = parseQaSelectionFromText(sourceFeedback.completion, QA_PRESETS.completion);
+        const observedValue = parseQaSelectionFromText(sourceFeedback.observedChange, QA_PRESETS.observedChange);
+        const improvementValue = parseQaSelectionFromText(
+            sourceFeedback.improvement,
+            QA_PRESETS.improvement.concat(customQaOptions.improvement)
+        );
+        const nextGoalValue = parseQaSelectionFromText(
+            sourceFeedback.nextGoal,
+            QA_PRESETS.nextGoal.concat(customQaOptions.nextGoal)
+        );
+        const parentSupportValue = parseQaSelectionFromText(sourceFeedback.parentSupport, QA_PRESETS.parentSupport);
+        const behaviorValue = parseQaSelectionFromText(sourceFeedback.expressionBehavior, QA_PRESETS.expressionBehavior);
+
+        setAttendance(record?.attendance?.status || "present");
+        setScores({
+            physical: record?.scores?.physical ?? 0,
+            flexibility: record?.scores?.flexibility ?? 0,
+            coordination: record?.scores?.coordination ?? 0,
+            technique: record?.scores?.technique ?? 0,
+            performance: record?.scores?.performance ?? 0,
+        });
+        setSelectedCourseItems(matchedCourseItems);
+        setQaSelections({
+            completion: completionValue.length > 0 ? completionValue[0] : "",
+            observedChange: observedValue,
+            improvement: improvementValue,
+            nextGoal: nextGoalValue,
+            parentSupport: parentSupportValue,
+            expressionBehavior: behaviorValue,
+        });
+        setCourseContinuationMessage(message || "已恢复课后反馈内容。");
+        setParentMessageDraft(
+            safeReportText(sourceFeedback.parentMessage, weChatReportText)
+        );
+        setParentDraftSource("fallback");
+        setIsParentDraftAutoSync(false);
+        setHydratedRecord(record);
+    }, [
+        customQaOptions.improvement,
+        customQaOptions.nextGoal,
+        weChatReportText,
+    ]);
+
+    const enterReviewMode = useCallback((record) => {
+        const targetRecordId = getRecordId(record);
+        if (!targetRecordId) {
+            showNotice("当前记录未检测到可回看ID", "warning");
+            return;
+        }
+
+        const params = new URLSearchParams(location.search);
+        params.set("mode", "view");
+        params.set("reviewRecordId", targetRecordId);
+        navigate(`/Teacher/training-record?${params.toString()}`);
+    }, [location.search, navigate, showNotice]);
 
     useEffect(() => {
         if (typeof window === "undefined") return;
@@ -2023,20 +2097,56 @@ const TrainingRecord = () => {
         setPrefillApplied(false);
         setHasCurrentLessonRecord(false);
         setHydratedRecord(null);
+        setIsReviewRecordReady(false);
         if (!studentId || isReadOnlyMode) {
             return;
         }
     }, [studentId]);
 
     useEffect(() => {
-        if (!studentId || prefillApplied) return;
+        if (!isReadOnlyMode || !entryContext.reviewRecordId) {
+            setIsReviewRecordReady(false);
+            return;
+        }
+        if (isReviewRecordReady) return;
+        if (loading) return;
+
+        if (!reviewRecord) {
+            setIsReviewRecordReady(true);
+            showNotice("未找到对应课后评价记录，请返回列表选择。", "warning");
+            setCourseContinuationMessage("未找到对应课后评价记录。");
+            setHydratedRecord(null);
+            setParentMessageDraft(weChatReportText);
+            setParentDraftSource("fallback");
+            setHasCurrentLessonRecord(false);
+            return;
+        }
+
+        applyProgressRecordToForm(reviewRecord, "已恢复回看内容，可查看并重新保存成长图片。");
+        setHasCurrentLessonRecord(isCurrentLessonFromContext);
+        setIsReviewRecordReady(true);
+        setPrefillApplied(true);
+    }, [
+        applyProgressRecordToForm,
+        entryContext.reviewRecordId,
+        isCurrentLessonFromContext,
+        isReadOnlyMode,
+        isReviewRecordReady,
+        loading,
+        reviewRecord,
+        showNotice,
+        weChatReportText,
+    ]);
+
+    useEffect(() => {
+        if (!studentId || prefillApplied || entryContext.reviewRecordId) return;
         if (loading) return;
         if (!entryContext.lessonDate) {
             setPrefillApplied(true);
             return;
         }
 
-        const targetRecord = getRecordForLessonContext(studentRecords, entryContext.lessonDate, entryContext.startTime);
+        const targetRecord = currentLessonRecord;
         if (!targetRecord) {
             setPrefillApplied(true);
             return;
@@ -2045,60 +2155,18 @@ const TrainingRecord = () => {
         const targetRecordMeta = getRecordDateTimeMeta(targetRecord);
         const isCurrent = Boolean(entryContext.lessonDate && targetRecordMeta?.date === entryContext.lessonDate
             && (!entryContext.startTime || targetRecordMeta.time === toPaddedTimeValue(entryContext.startTime)));
-        const sourceFeedback = targetRecord?.growthFeedback || {};
-
-        const matchedCourseItems = matchCourseItemsFromRecord(targetRecord);
-        const completionValue = parseQaSelectionFromText(sourceFeedback.completion, QA_PRESETS.completion);
-        const observedValue = parseQaSelectionFromText(sourceFeedback.observedChange, QA_PRESETS.observedChange);
-        const improvementValue = parseQaSelectionFromText(
-            sourceFeedback.improvement,
-            QA_PRESETS.improvement.concat(customQaOptions.improvement)
-        );
-        const nextGoalValue = parseQaSelectionFromText(
-            sourceFeedback.nextGoal,
-            QA_PRESETS.nextGoal.concat(customQaOptions.nextGoal)
-        );
-        const parentSupportValue = parseQaSelectionFromText(sourceFeedback.parentSupport, QA_PRESETS.parentSupport);
-        const behaviorValue = parseQaSelectionFromText(sourceFeedback.expressionBehavior, QA_PRESETS.expressionBehavior);
-
-        setAttendance(targetRecord?.attendance?.status || "present");
-        setScores({
-            physical: targetRecord?.scores?.physical ?? 0,
-            flexibility: targetRecord?.scores?.flexibility ?? 0,
-            coordination: targetRecord?.scores?.coordination ?? 0,
-            technique: targetRecord?.scores?.technique ?? 0,
-            performance: targetRecord?.scores?.performance ?? 0,
-        });
-        setSelectedCourseItems(matchedCourseItems);
-        setQaSelections({
-            completion: completionValue.length > 0 ? completionValue[0] : "",
-            observedChange: observedValue,
-            improvement: improvementValue,
-            nextGoal: nextGoalValue,
-            parentSupport: parentSupportValue,
-            expressionBehavior: behaviorValue,
-        });
-        setCourseContinuationMessage("已恢复本次课程已提交内容。");
-        setParentMessageDraft(
-            safeReportText(sourceFeedback.parentMessage, weChatReportText)
-        );
-        setParentDraftSource("fallback");
-        setIsParentDraftAutoSync(false);
-        setHydratedRecord(targetRecord);
+        applyProgressRecordToForm(targetRecord, "已恢复本次课程已提交内容。");
         setHasCurrentLessonRecord(isCurrent);
         setPrefillApplied(true);
     }, [
         currentLessonRecord,
-        customQaOptions.nextGoal,
-        customQaOptions.improvement,
         entryContext.lessonDate,
         entryContext.startTime,
-        isReadOnlyMode,
+        entryContext.reviewRecordId,
         loading,
         prefillApplied,
         studentId,
-        studentRecords,
-        weChatReportText,
+        applyProgressRecordToForm,
     ]);
 
     useEffect(() => {
@@ -2488,6 +2556,11 @@ const TrainingRecord = () => {
                         已提交，请勿重复提交。如需调整，可点击“修改评价”后重新保存。
                     </Alert>
                 ) : null}
+                {isReviewMode ? (
+                    <Alert severity="info" sx={{ mb: 1.5 }}>
+                        回看模式：该记录仅用于查看与保存成长图片；如需重新编辑，请点击“修改评价”。
+                    </Alert>
+                ) : null}
                 {isReadOnlyMode ? (
                     <Stack direction="row" spacing={1} sx={{ mb: 1.5 }}>
                         <Button type="button" variant="outlined" onClick={enterEditMode} sx={touchButtonSx}>
@@ -2874,41 +2947,52 @@ const TrainingRecord = () => {
                                         <Typography variant="subtitle2" sx={{ mb: 1, color: '#8a3342' }}>
                                             可删除记录（最多展示最近 10 条）
                                         </Typography>
-                                        {studentRecords.length > 0 ? (
-                                            <Stack spacing={0.75}>
-                                                {studentRecords.slice(0, 10).map((record) => {
-                                                    const summary = getProgressRecordSummary(record);
-                                                    return (
-                                                        <Box
-                                                            key={record._id}
-                                                            sx={{
-                                                                display: 'grid',
-                                                                gridTemplateColumns: '1fr auto',
-                                                                gap: 0.85,
-                                                                alignItems: 'center',
-                                                            }}
-                                                        >
-                                                            <Box sx={{ minWidth: 0 }}>
-                                                                <Typography variant="body2" sx={{ color: 'text.primary' }}>
-                                                                    {resolveRecordDisplayDate(record)} · {record?.attendance?.status || '未标记'}
-                                                                </Typography>
-                                                                <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                                                    {summary}
-                                                                </Typography>
-                                                            </Box>
-                                                            <Button
-                                                                type="button"
-                                                                variant="outlined"
-                                                                color="error"
-                                                                onClick={() => deleteProgressRecord(record)}
-                                                                disabled={deletingProgressId === record._id}
-                                                                sx={touchButtonSx}
-                                                            >
-                                                                {deletingProgressId === record._id ? <CircularProgress size={16} color="inherit" /> : "删除"}
-                                                            </Button>
-                                                        </Box>
-                                                    );
-                                                })}
+                                                {studentRecords.length > 0 ? (
+                                                    <Stack spacing={0.75}>
+                                                        {studentRecords.slice(0, 10).map((record) => {
+                                                            const recordId = getRecordId(record);
+                                                            const summary = getProgressRecordSummary(record);
+                                                            return (
+                                                                <Box
+                                                                    key={recordId || record._id}
+                                                                    sx={{
+                                                                        display: 'grid',
+                                                                        gridTemplateColumns: '1fr auto',
+                                                                        gap: 0.85,
+                                                                        alignItems: 'center',
+                                                                    }}
+                                                                >
+                                                                    <Box sx={{ minWidth: 0 }}>
+                                                                        <Typography variant="body2" sx={{ color: 'text.primary' }}>
+                                                                            {resolveRecordDisplayDate(record)} · {record?.attendance?.status || '未标记'}
+                                                                        </Typography>
+                                                                        <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                                            {summary}
+                                                                        </Typography>
+                                                                    </Box>
+                                                                    <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", justifyContent: "flex-end" }}>
+                                                                        <Button
+                                                                            type="button"
+                                                                            variant="outlined"
+                                                                            onClick={() => enterReviewMode(record)}
+                                                                            sx={touchButtonSx}
+                                                                        >
+                                                                            回看
+                                                                        </Button>
+                                                                        <Button
+                                                                            type="button"
+                                                                            variant="outlined"
+                                                                            color="error"
+                                                                            onClick={() => deleteProgressRecord(record)}
+                                                                            disabled={deletingProgressId === recordId}
+                                                                            sx={touchButtonSx}
+                                                                        >
+                                                                            {deletingProgressId === recordId ? <CircularProgress size={16} color="inherit" /> : "删除"}
+                                                                        </Button>
+                                                                    </Stack>
+                                                                </Box>
+                                                            );
+                                                        })}
                                             </Stack>
                                         ) : (
                                             <Typography variant="body2" color="text.secondary">暂无可删除的课后反馈记录</Typography>
