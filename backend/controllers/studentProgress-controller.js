@@ -1,4 +1,5 @@
 const StudentProgress = require('../models/studentProgressSchema.js');
+const DanceClass = require('../models/danceClassSchema.js');
 const mongoose = require('mongoose');
 
 const progressCreate = async (req, res) => {
@@ -91,6 +92,23 @@ const progressListByClass = async (req, res) => {
 
         if (!mongoose.Types.ObjectId.isValid(classId)) {
             return res.status(400).send({ message: '无效的班级ID' });
+        }
+
+        const userRole = req.user?.role || req.user?.Role;
+        if (userRole === 'Teacher') {
+            const teacherId = req.user?._id || req.user?.id;
+            if (!teacherId) {
+                return res.status(401).send({ message: '未提供用户身份' });
+            }
+
+            const classDoc = await DanceClass.findById(classId).select('teacher').lean();
+            if (!classDoc) {
+                return res.status(404).send({ message: '未找到班级' });
+            }
+
+            if (!classDoc.teacher || String(classDoc.teacher) !== String(teacherId)) {
+                return res.status(403).send({ message: '只能查看本班课后反馈' });
+            }
         }
 
         const records = await StudentProgress.find({ danceClass: classId })

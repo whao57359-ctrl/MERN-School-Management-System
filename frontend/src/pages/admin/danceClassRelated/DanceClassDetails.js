@@ -264,7 +264,6 @@ const DanceClassDetails = () => {
         let isMounted = true;
 
         const adminID = currentUserId;
-        const token = currentUserToken;
 
         const fetchClassProgress = async () => {
                 setProgressLoading(true);
@@ -274,7 +273,6 @@ const DanceClassDetails = () => {
             try {
                 const result = await axios.get(`${API}/Admin/DanceClass/${id}/StudentProgress`, {
                     params: { adminID },
-                    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
                 });
                 if (!isMounted) return;
                 const raw = result?.data;
@@ -303,7 +301,7 @@ const DanceClassDetails = () => {
         return () => {
             isMounted = false;
         };
-    }, [id, currentUserId, currentUserRole, currentUserToken]);
+    }, [id, currentUserId, currentUserRole]);
 
     const groupedProgress = useMemo(() => {
         const grouped = {};
@@ -393,7 +391,6 @@ const DanceClassDetails = () => {
         setDeleteError("");
         try {
             await axios.delete(`${API}/Progress/${recordId}`, {
-                headers: currentUserToken ? { Authorization: `Bearer ${currentUserToken}` } : undefined,
                 params: {
                     adminID: currentUserId,
                     classId: id,

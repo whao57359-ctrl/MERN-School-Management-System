@@ -5,7 +5,7 @@ import axios from "axios";
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { createProgress, getProgressByStudent } from '../../redux/studentProgressRelated/studentProgressHandle';
-import { resetState } from '../../redux/studentProgressRelated/studentProgressSlice';
+import { clearSubmitState } from '../../redux/studentProgressRelated/studentProgressSlice';
 import { getDanceClassStudents } from '../../redux/danceClassRelated/danceClassHandle';
 import { BlueButton } from "../../components/buttonStyles";
 import API from "../../config/api";
@@ -558,6 +558,57 @@ const buildCourseContentText = (selectedCourseItems) => {
 const getRecordTimestamp = (record) => {
     const parsed = new Date(record?.date || record?.courseTime || record?.createdAt || 0);
     return Number.isNaN(parsed.getTime()) ? 0 : parsed.getTime();
+};
+
+const toPaddedTimeValue = (value) => {
+    if (typeof value !== "string") return "";
+    const match = value.trim().match(/^(\d{1,2}):(\d{2})/);
+    if (!match) return "";
+    return `${match[1].padStart(2, "0")}:${match[2]}`;
+};
+
+const getRecordDateTimeMeta = (record) => {
+    const raw = record?.courseTime || record?.date || record?.createdAt;
+    if (!raw) return null;
+    const parsed = new Date(raw);
+    if (Number.isNaN(parsed.getTime())) return null;
+
+    return {
+        date: `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}-${String(parsed.getDate()).padStart(2, "0")}`,
+        time: `${String(parsed.getHours()).padStart(2, "0")}:${String(parsed.getMinutes()).padStart(2, "0")}`,
+    };
+};
+
+const getRecordForLessonContext = (records, lessonDate, lessonStartTime) => {
+    if (!Array.isArray(records) || records.length === 0) return null;
+    if (!lessonDate) return null;
+
+    const sameDateRecords = records
+        .map((record) => ({ record, meta: getRecordDateTimeMeta(record) }))
+        .filter((entry) => entry.meta && entry.meta.date === lessonDate)
+        .map((entry) => entry.record);
+
+    if (!sameDateRecords.length) return records[0] || null;
+    if (!lessonStartTime) return sameDateRecords[0];
+
+    const expectedTime = toPaddedTimeValue(lessonStartTime);
+    if (!expectedTime) return sameDateRecords[0];
+
+    return sameDateRecords.find((record) => {
+        const meta = getRecordDateTimeMeta(record);
+        return meta && meta.time === expectedTime;
+    }) || sameDateRecords[0];
+};
+
+const parseQaSelectionFromText = (text, candidates = []) => {
+    if (!text) return [];
+    const candidateSet = new Set(candidates);
+    const values = String(text)
+        .split(/[，,；;、]/)
+        .map((item) => item.trim())
+        .filter(Boolean);
+    const filtered = values.filter((value) => candidateSet.has(value));
+    return Array.from(new Set(filtered));
 };
 
 const buildCourseMatchText = (record) => {
@@ -1159,6 +1210,7 @@ const QuickButtonGroup = ({
     onToggle,
     customOptions = [],
     onRemoveCustom,
+    disabled = false,
 }) => {
     const selectedList = Array.isArray(selectedValues) ? selectedValues : [selectedValues].filter(Boolean);
     const customSet = new Set(customOptions || []);
@@ -1173,13 +1225,17 @@ const QuickButtonGroup = ({
 
                 return (
                     <Box key={option} sx={{ position: "relative", display: "inline-flex", alignItems: "center" }}>
-                        <Button
-                            type="button"
-                            variant={selected ? "contained" : "outlined"}
-                            size="small"
-                            onClick={() => onToggle(option)}
-                            sx={[
-                                touchButtonSx,
+                    <Button
+                        type="button"
+                        disabled={disabled}
+                        variant={selected ? "contained" : "outlined"}
+                        size="small"
+                        onClick={() => {
+                            if (disabled) return;
+                            onToggle(option);
+                        }}
+                        sx={[
+                            touchButtonSx,
                                 isCustom ? {
                                     backgroundColor: "#eef2ff",
                                     borderColor: "#9ab4ff",
@@ -1208,9 +1264,11 @@ const QuickButtonGroup = ({
                             <Button
                                 type="button"
                                 variant="text"
+                                disabled={disabled}
                                 size="small"
                                 onClick={(event) => {
                                     event.stopPropagation();
+                                    if (disabled) return;
                                     removeCustom();
                                 }}
                                 sx={{
@@ -1248,7 +1306,7 @@ const QuickFeedbackSection = ({ title, tone, children }) => {
     );
 };
 
-const ScoreButtonControl = ({ label, value, onChange }) => {
+const ScoreButtonControl = ({ label, value, onChange, disabled = false }) => {
     const ratedScore = getRatedScore(value);
     const displayScore = ratedScore === null ? "未评分" : ratedScore;
     const adjust = (delta) => onChange(clampScore((ratedScore ?? 60) + delta));
@@ -1263,15 +1321,43 @@ const ScoreButtonControl = ({ label, value, onChange }) => {
                     </Typography>
                 </Box>
                 <Stack direction="row" flexWrap="wrap" gap={1} sx={wrapRowSx}>
-                    <Button type="button" variant="outlined" size="small" onClick={() => adjust(-5)} sx={touchButtonSx}>-5</Button>
-                    <Button type="button" variant="outlined" size="small" onClick={() => adjust(5)} sx={touchButtonSx}>+5</Button>
+                    <Button
+                        type="button"
+                        variant="outlined"
+                        size="small"
+                        disabled={disabled}
+                        onClick={() => {
+                            if (disabled) return;
+                            adjust(-5);
+                        }}
+                        sx={touchButtonSx}
+                    >
+                        -5
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="outlined"
+                        size="small"
+                        disabled={disabled}
+                        onClick={() => {
+                            if (disabled) return;
+                            adjust(5);
+                        }}
+                        sx={touchButtonSx}
+                    >
+                        +5
+                    </Button>
                     {[40, 60, 80, 100].map((preset) => (
                         <Button
                             type="button"
                             key={preset}
+                            disabled={disabled}
                             variant={ratedScore === preset ? "contained" : "outlined"}
                             size="small"
-                            onClick={() => onChange(preset)}
+                            onClick={() => {
+                                if (disabled) return;
+                                onChange(preset);
+                            }}
                             sx={touchButtonSx}
                         >
                             {preset}
@@ -1697,6 +1783,7 @@ const TrainingRecord = () => {
             lessonSnapshotId: params.get("lessonSnapshotId") || "",
             scheduleId: params.get("scheduleId") || "",
             source: params.get("source") || "",
+            mode: params.get("mode") || "edit",
         };
     }, [location.search]);
     const sharedClassContentStorageKey = useMemo(
@@ -1745,8 +1832,13 @@ const TrainingRecord = () => {
     const [parentDraftLoading, setParentDraftLoading] = useState(false);
     const parentDraftAngleCursorRef = useRef(Date.now());
     const [customQaOptions, setCustomQaOptions] = useState({ improvement: [], nextGoal: [] });
+    const [isParentDraftAutoSync, setIsParentDraftAutoSync] = useState(true);
+    const [prefillApplied, setPrefillApplied] = useState(false);
+    const [hasCurrentLessonRecord, setHasCurrentLessonRecord] = useState(false);
+    const [hydratedRecord, setHydratedRecord] = useState(null);
     const [notice, setNotice] = useState({ open: false, message: "", severity: "info" });
     const [deletingProgressId, setDeletingProgressId] = useState("");
+    const isReadOnlyMode = entryContext.mode === "view";
 
     const getNextParentDraftAngle = useCallback(() => {
         const index = Math.abs(parentDraftAngleCursorRef.current) % PARENT_DRAFT_ANGLES.length;
@@ -1802,6 +1894,20 @@ const TrainingRecord = () => {
         courseTime: classroomInfo.courseTime,
         scheduleText: lessonContextScheduleText || formatDanceClassSchedule(getDanceClassContext(currentUser, selectedStudent)),
     };
+    const currentLessonRecord = useMemo(() => (
+        getRecordForLessonContext(studentRecords, entryContext.lessonDate, entryContext.startTime)
+    ), [entryContext.lessonDate, entryContext.startTime, studentRecords]);
+    const isCurrentLessonFromContext = useMemo(() => {
+        const meta = getRecordDateTimeMeta(currentLessonRecord);
+        if (!entryContext.lessonDate || !meta) return false;
+        if (meta.date !== entryContext.lessonDate) return false;
+        if (!entryContext.startTime) return true;
+        return meta.time === toPaddedTimeValue(entryContext.startTime);
+    }, [currentLessonRecord, entryContext.lessonDate, entryContext.startTime]);
+    const hasSubmittedCurrentLessonRecord = Boolean(
+        (isCurrentLessonFromContext && hasCurrentLessonRecord)
+            || (isCurrentLessonFromContext && hydratedRecord)
+    );
     const smallChangeSummary = buildSmallChangeSummary(studentName, recentRecords, behaviorRows);
     const teacherName = currentUser?.name || currentUser?.teacherName || "";
     const organizationName = typeof currentUser?.school === "object"
@@ -1848,6 +1954,12 @@ const TrainingRecord = () => {
         setNotice({ open: true, message, severity });
     }, []);
 
+    const enterEditMode = useCallback(() => {
+        const params = new URLSearchParams(location.search);
+        params.set("mode", "edit");
+        navigate(`/Teacher/training-record?${params.toString()}`);
+    }, [location.search, navigate]);
+
     useEffect(() => {
         if (typeof window === "undefined") return;
         try {
@@ -1872,10 +1984,11 @@ const TrainingRecord = () => {
     }, [customQaOptions]);
 
     useEffect(() => {
+        if (!isParentDraftAutoSync) return;
         setParentMessageDraft(weChatReportText);
         setParentDraftSource("fallback");
         setParentDraftWarnings([]);
-    }, [parentDraftInputKey, weChatReportText]);
+    }, [parentDraftInputKey, weChatReportText, isParentDraftAutoSync]);
 
     useEffect(() => {
         if (!notice.open) return undefined;
@@ -1907,7 +2020,86 @@ const TrainingRecord = () => {
         setSelectedCourseItems([]);
         setCourseContinuationMessage("");
         setContinuationAttemptKey("");
+        setPrefillApplied(false);
+        setHasCurrentLessonRecord(false);
+        setHydratedRecord(null);
+        if (!studentId || isReadOnlyMode) {
+            return;
+        }
     }, [studentId]);
+
+    useEffect(() => {
+        if (!studentId || prefillApplied) return;
+        if (loading) return;
+        if (!entryContext.lessonDate) {
+            setPrefillApplied(true);
+            return;
+        }
+
+        const targetRecord = getRecordForLessonContext(studentRecords, entryContext.lessonDate, entryContext.startTime);
+        if (!targetRecord) {
+            setPrefillApplied(true);
+            return;
+        }
+
+        const targetRecordMeta = getRecordDateTimeMeta(targetRecord);
+        const isCurrent = Boolean(entryContext.lessonDate && targetRecordMeta?.date === entryContext.lessonDate
+            && (!entryContext.startTime || targetRecordMeta.time === toPaddedTimeValue(entryContext.startTime)));
+        const sourceFeedback = targetRecord?.growthFeedback || {};
+
+        const matchedCourseItems = matchCourseItemsFromRecord(targetRecord);
+        const completionValue = parseQaSelectionFromText(sourceFeedback.completion, QA_PRESETS.completion);
+        const observedValue = parseQaSelectionFromText(sourceFeedback.observedChange, QA_PRESETS.observedChange);
+        const improvementValue = parseQaSelectionFromText(
+            sourceFeedback.improvement,
+            QA_PRESETS.improvement.concat(customQaOptions.improvement)
+        );
+        const nextGoalValue = parseQaSelectionFromText(
+            sourceFeedback.nextGoal,
+            QA_PRESETS.nextGoal.concat(customQaOptions.nextGoal)
+        );
+        const parentSupportValue = parseQaSelectionFromText(sourceFeedback.parentSupport, QA_PRESETS.parentSupport);
+        const behaviorValue = parseQaSelectionFromText(sourceFeedback.expressionBehavior, QA_PRESETS.expressionBehavior);
+
+        setAttendance(targetRecord?.attendance?.status || "present");
+        setScores({
+            physical: targetRecord?.scores?.physical ?? 0,
+            flexibility: targetRecord?.scores?.flexibility ?? 0,
+            coordination: targetRecord?.scores?.coordination ?? 0,
+            technique: targetRecord?.scores?.technique ?? 0,
+            performance: targetRecord?.scores?.performance ?? 0,
+        });
+        setSelectedCourseItems(matchedCourseItems);
+        setQaSelections({
+            completion: completionValue.length > 0 ? completionValue[0] : "",
+            observedChange: observedValue,
+            improvement: improvementValue,
+            nextGoal: nextGoalValue,
+            parentSupport: parentSupportValue,
+            expressionBehavior: behaviorValue,
+        });
+        setCourseContinuationMessage("已恢复本次课程已提交内容。");
+        setParentMessageDraft(
+            safeReportText(sourceFeedback.parentMessage, weChatReportText)
+        );
+        setParentDraftSource("fallback");
+        setIsParentDraftAutoSync(false);
+        setHydratedRecord(targetRecord);
+        setHasCurrentLessonRecord(isCurrent);
+        setPrefillApplied(true);
+    }, [
+        currentLessonRecord,
+        customQaOptions.nextGoal,
+        customQaOptions.improvement,
+        entryContext.lessonDate,
+        entryContext.startTime,
+        isReadOnlyMode,
+        loading,
+        prefillApplied,
+        studentId,
+        studentRecords,
+        weChatReportText,
+    ]);
 
     useEffect(() => {
         if (isAttendanceExcused || !studentId) return;
@@ -1933,6 +2125,8 @@ const TrainingRecord = () => {
         setContinuationAttemptKey("");
         setQaSelections(EMPTY_QA_SELECTIONS);
         setScores(EMPTY_SCORES);
+        if (isReadOnlyMode) return;
+        setIsParentDraftAutoSync(true);
     }, [isAttendanceExcused]);
 
     useEffect(() => {
@@ -1981,6 +2175,8 @@ const TrainingRecord = () => {
     }, [currentUser, entryContext.className, entryContext.studentName, lessonCourseTime, selectedStudent]);
 
     const handleAttendanceChange = (nextAttendance) => {
+        if (isReadOnlyMode) return;
+        setIsParentDraftAutoSync(true);
         setAttendance(nextAttendance);
         if (nextAttendance === "absent" || nextAttendance === "leave") {
             setSelectedCourseItems([]);
@@ -1991,9 +2187,15 @@ const TrainingRecord = () => {
         }
     };
 
-    const handleScoreChange = (key, val) => setScores(prev => ({ ...prev, [key]: val }));
+    const handleScoreChange = (key, val) => {
+        if (isReadOnlyMode) return;
+        setIsParentDraftAutoSync(true);
+        setScores(prev => ({ ...prev, [key]: val }));
+    };
 
     const handleCourseBranchChange = (branch) => {
+        if (isReadOnlyMode) return;
+        setIsParentDraftAutoSync(true);
         setCourseBranch(branch);
         if (branch === "latin") {
             setCourseDance(LATIN_DANCES[0]);
@@ -2007,6 +2209,8 @@ const TrainingRecord = () => {
 
     const toggleCourseItem = (item) => {
         if (isAttendanceExcused) return;
+        if (isReadOnlyMode) return;
+        setIsParentDraftAutoSync(true);
         setSelectedCourseItems(prev => (
             prev.some((selected) => selected.id === item.id)
                 ? prev.filter((selected) => selected.id !== item.id)
@@ -2015,10 +2219,14 @@ const TrainingRecord = () => {
     };
 
     const toggleSingleQa = (key, value) => {
+        if (isReadOnlyMode) return;
+        setIsParentDraftAutoSync(true);
         setQaSelections(prev => ({ ...prev, [key]: prev[key] === value ? "" : value }));
     };
 
     const toggleMultiQa = (key, value) => {
+        if (isReadOnlyMode) return;
+        setIsParentDraftAutoSync(true);
         setQaSelections(prev => {
             const current = prev[key] || [];
             const next = current.includes(value)
@@ -2177,8 +2385,12 @@ const TrainingRecord = () => {
         }
     };
 
-    const submitHandler = (e) => {
+  const submitHandler = (e) => {
         e.preventDefault();
+        if (isReadOnlyMode) {
+            showNotice("当前为查看模式，请先点击“修改评价”进入编辑。", "warning");
+            return;
+        }
         if (!studentId) { showNotice('请选择学员', "warning"); return; }
         if (!classID) { showNotice('无法确定舞蹈班级', "error"); return; }
         if (!currentUser?._id) { showNotice('教师身份异常', "error"); return; }
@@ -2248,20 +2460,41 @@ const TrainingRecord = () => {
 
     useEffect(() => {
         if (response && response._id) {
-            showNotice('训练记录已提交', "success");
-            dispatch(resetState());
+            setHasCurrentLessonRecord(true);
+            setHydratedRecord(response);
+            setIsParentDraftAutoSync(false);
+            showNotice('已提交，请勿反复提交。如需调整，请点击修改评价。', "success");
             if (studentId) {
                 dispatch(getProgressByStudent(studentId));
             }
+            dispatch(clearSubmitState());
         }
-        else if (response && response.message) { showNotice(response.message, "warning"); dispatch(resetState()); }
-        else if (error && error !== '暂无训练记录') { showNotice("提交失败，请检查网络后重试", "error"); }
+        else if (response && response.message) {
+            showNotice(response.message, "warning");
+            dispatch(clearSubmitState());
+        }
+        else if (error && error !== '暂无训练记录') {
+            showNotice("提交失败，请检查网络后重试", "error");
+            dispatch(clearSubmitState());
+        }
     }, [response, error, dispatch, showNotice, studentId]);
 
     return (
         <StyledContainer>
             <StyledBox>
                 <Typography variant="h5" sx={{ mb: 3 }}>录入训练记录</Typography>
+                {hasSubmittedCurrentLessonRecord ? (
+                    <Alert severity="warning" sx={{ mb: 1.5 }}>
+                        已提交，请勿重复提交。如需调整，可点击“修改评价”后重新保存。
+                    </Alert>
+                ) : null}
+                {isReadOnlyMode ? (
+                    <Stack direction="row" spacing={1} sx={{ mb: 1.5 }}>
+                        <Button type="button" variant="outlined" onClick={enterEditMode} sx={touchButtonSx}>
+                            修改评价
+                        </Button>
+                    </Stack>
+                ) : null}
                 <form onSubmit={submitHandler}>
                     <Stack spacing={{ xs: 2.25, sm: 3 }} sx={{ width: "100%", overflowX: "hidden" }}>
                         <Paper
@@ -2339,8 +2572,14 @@ const TrainingRecord = () => {
                                 ) : null}
                             </Stack>
                         </Paper>
-                        <TextField label="选择学员" select value={studentId}
-                            onChange={(e) => setStudentId(e.target.value)} required>
+                        <TextField
+                            label="选择学员"
+                            select
+                            value={studentId}
+                            onChange={(e) => setStudentId(e.target.value)}
+                            required
+                            disabled={isReadOnlyMode}
+                        >
                             {danceClassStudents && danceClassStudents.map(s => (
                                 <MenuItem key={s._id} value={s._id}>
                                     <Typography variant="body2" sx={{ whiteSpace: "normal", lineHeight: 1.45 }}>
@@ -2349,8 +2588,14 @@ const TrainingRecord = () => {
                                 </MenuItem>
                             ))}
                         </TextField>
-                        <TextField label="出勤" select value={attendance}
-                            onChange={(e) => handleAttendanceChange(e.target.value)} required>
+                        <TextField
+                            label="出勤"
+                            select
+                            value={attendance}
+                            onChange={(e) => handleAttendanceChange(e.target.value)}
+                            required
+                            disabled={isReadOnlyMode}
+                        >
                             {[{ k: 'present', v: '出勤' }, { k: 'absent', v: '缺课' },
                               { k: 'leave', v: '请假' }, { k: 'late', v: '迟到' }]
                               .map(o => <MenuItem key={o.k} value={o.k}>{o.v}</MenuItem>)}
@@ -2367,6 +2612,7 @@ const TrainingRecord = () => {
                                     label={label}
                                     value={scores[key]}
                                     onChange={(value) => handleScoreChange(key, value)}
+                                    disabled={isReadOnlyMode}
                                 />
                             ))
                         )}
@@ -2396,6 +2642,7 @@ const TrainingRecord = () => {
                                             variant={courseBranch === "latin" ? "contained" : "outlined"}
                                             size="small"
                                             onClick={() => handleCourseBranchChange("latin")}
+                                            disabled={isReadOnlyMode}
                                             sx={touchButtonSx}
                                         >
                                             拉丁
@@ -2405,6 +2652,7 @@ const TrainingRecord = () => {
                                             variant={courseBranch === "foundation" ? "contained" : "outlined"}
                                             size="small"
                                             onClick={() => handleCourseBranchChange("foundation")}
+                                            disabled={isReadOnlyMode}
                                             sx={touchButtonSx}
                                         >
                                             舞蹈基础
@@ -2414,6 +2662,7 @@ const TrainingRecord = () => {
                                             variant={courseBranch === "physical" ? "contained" : "outlined"}
                                             size="small"
                                             onClick={() => handleCourseBranchChange("physical")}
+                                            disabled={isReadOnlyMode}
                                             sx={touchButtonSx}
                                         >
                                             素质训练
@@ -2431,6 +2680,7 @@ const TrainingRecord = () => {
                                                     variant={courseDance === dance ? "contained" : "outlined"}
                                                     size="small"
                                                     onClick={() => setCourseDance(dance)}
+                                                    disabled={isReadOnlyMode}
                                                     sx={touchButtonSx}
                                                 >
                                                     {dance}
@@ -2440,14 +2690,15 @@ const TrainingRecord = () => {
                                     )}
                                     <Stack direction="row" flexWrap="wrap" gap={1} sx={wrapRowSx}>
                                         {getCourseCategories(courseBranch).map((category) => (
-                                            <Button
-                                                type="button"
-                                                key={category}
-                                                variant={courseCategory === category ? "contained" : "outlined"}
-                                                size="small"
-                                                onClick={() => setCourseCategory(category)}
-                                                sx={touchButtonSx}
-                                            >
+                                                <Button
+                                                    type="button"
+                                                    key={category}
+                                                    variant={courseCategory === category ? "contained" : "outlined"}
+                                                    size="small"
+                                                    onClick={() => setCourseCategory(category)}
+                                                    disabled={isReadOnlyMode}
+                                                    sx={touchButtonSx}
+                                                >
                                                 {category}
                                             </Button>
                                         ))}
@@ -2465,6 +2716,7 @@ const TrainingRecord = () => {
                                                     variant={selected ? "contained" : "outlined"}
                                                     size="small"
                                                     onClick={() => toggleCourseItem(item)}
+                                                    disabled={isReadOnlyMode}
                                                     sx={touchButtonSx}
                                                 >
                                                     {item.name}
@@ -2487,7 +2739,7 @@ const TrainingRecord = () => {
                                                 <Chip
                                                     key={item.id}
                                                     label={getCourseItemLabel(item)}
-                                                    onDelete={() => toggleCourseItem(item)}
+                                                    onDelete={isReadOnlyMode ? undefined : () => toggleCourseItem(item)}
                                                     size="small"
                                                     sx={getCourseItemChipSx(item)}
                                                 />
@@ -2510,6 +2762,7 @@ const TrainingRecord = () => {
                                         options={QA_PRESETS.completion}
                                         selectedValues={qaSelections.completion}
                                         onToggle={(option) => toggleSingleQa("completion", option)}
+                                        disabled={isReadOnlyMode}
                                     />
                                 </QuickFeedbackSection>
                                 <QuickFeedbackSection title="今天表现好的地方" tone="observedChange">
@@ -2517,6 +2770,7 @@ const TrainingRecord = () => {
                                         options={QA_PRESETS.observedChange}
                                         selectedValues={qaSelections.observedChange}
                                         onToggle={(option) => toggleMultiQa("observedChange", option)}
+                                        disabled={isReadOnlyMode}
                                     />
                                 </QuickFeedbackSection>
                                 <QuickFeedbackSection title="表达行为观察" tone="expressionBehavior">
@@ -2524,6 +2778,7 @@ const TrainingRecord = () => {
                                         options={QA_PRESETS.expressionBehavior}
                                         selectedValues={qaSelections.expressionBehavior}
                                         onToggle={(option) => toggleMultiQa("expressionBehavior", option)}
+                                        disabled={isReadOnlyMode}
                                     />
                                 </QuickFeedbackSection>
                                 <QuickFeedbackSection title="还需要加强的地方" tone="improvement">
@@ -2533,8 +2788,10 @@ const TrainingRecord = () => {
                                         onToggle={(option) => toggleMultiQa("improvement", option)}
                                         customOptions={customQaOptions.improvement}
                                         onRemoveCustom={(option) => handleRemoveCustomQaOption("improvement", option)}
+                                        disabled={isReadOnlyMode}
                                     />
                                     <Button
+                                        disabled={isReadOnlyMode}
                                         type="button"
                                         variant="text"
                                         size="small"
@@ -2556,8 +2813,10 @@ const TrainingRecord = () => {
                                         onToggle={(option) => toggleMultiQa("nextGoal", option)}
                                         customOptions={customQaOptions.nextGoal}
                                         onRemoveCustom={(option) => handleRemoveCustomQaOption("nextGoal", option)}
+                                        disabled={isReadOnlyMode}
                                     />
                                     <Button
+                                        disabled={isReadOnlyMode}
                                         type="button"
                                         variant="text"
                                         size="small"
@@ -2568,12 +2827,13 @@ const TrainingRecord = () => {
                                     </Button>
                                 </QuickFeedbackSection>
                                 <QuickFeedbackSection title="家长配合建议" tone="parentSupport">
-                                    <QuickButtonGroup
-                                        options={QA_PRESETS.parentSupport}
-                                        selectedValues={qaSelections.parentSupport}
-                                        onToggle={(option) => toggleMultiQa("parentSupport", option)}
-                                    />
-                                </QuickFeedbackSection>
+                                        <QuickButtonGroup
+                                            options={QA_PRESETS.parentSupport}
+                                            selectedValues={qaSelections.parentSupport}
+                                            onToggle={(option) => toggleMultiQa("parentSupport", option)}
+                                            disabled={isReadOnlyMode}
+                                        />
+                                    </QuickFeedbackSection>
                             </>
                         )}
                         <GrowthReportPreview
@@ -2655,13 +2915,13 @@ const TrainingRecord = () => {
                                         )}
                                     </Paper>
                                 ) : null}
-                                <Button
-                                    type="button"
-                                    variant="outlined"
-                                    onClick={previewGrowthImage}
-                                    disabled={savingImage}
-                                    sx={[touchButtonSx, { alignSelf: { xs: 'stretch', sm: 'flex-start' } }]}
-                                >
+                                    <Button
+                                        type="button"
+                                        variant="outlined"
+                                        onClick={previewGrowthImage}
+                                        disabled={savingImage}
+                                        sx={[touchButtonSx, { alignSelf: { xs: 'stretch', sm: 'flex-start' } }]}
+                                    >
                                     {savingImage ? <CircularProgress size={20} color="inherit" /> : "显示成长图片"}
                                 </Button>
                                 <Alert severity="info" sx={{ alignItems: "flex-start" }}>
@@ -2669,9 +2929,15 @@ const TrainingRecord = () => {
                                 </Alert>
                             </Stack>
                         )}
-                        <BlueButton fullWidth size="large" variant="contained" type="submit" disabled={loading}>
-                            {loading ? <CircularProgress size={24} color="inherit" /> : "提交记录"}
-                        </BlueButton>
+                                <BlueButton
+                                    fullWidth
+                                    size="large"
+                                    variant="contained"
+                                    type="submit"
+                                    disabled={loading || isReadOnlyMode}
+                                >
+                                    {loading ? <CircularProgress size={24} color="inherit" /> : "提交记录"}
+                                </BlueButton>
                         <Button type="button" variant="outlined" onClick={() => navigate(-1)} sx={touchButtonSx}>返回</Button>
                     </Stack>
                 </form>

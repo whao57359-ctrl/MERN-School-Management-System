@@ -75,6 +75,42 @@ const hasDisplayableLessonContext = (lessonContext) => (
     Boolean(lessonContext.className || lessonContext.lessonDate || lessonContext.scheduleText || lessonContext.schoolName)
 );
 
+const toPaddedTimeValue = (value) => {
+    if (typeof value !== "string") return "";
+    const match = value.trim().match(/^(\d{1,2}):(\d{2})/);
+    if (!match) return "";
+    return `${match[1].padStart(2, "0")}:${match[2]}`;
+};
+
+const getRecordDateTimeKey = (record, lessonDate, lessonStartTime) => {
+    const rawDate = record?.courseTime || record?.date || record?.createdAt;
+    const parsed = rawDate ? new Date(rawDate) : null;
+    if (!parsed || Number.isNaN(parsed.getTime())) return null;
+
+    const recordDate = `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}-${String(parsed.getDate()).padStart(2, "0")}`;
+    const recordTime = `${String(parsed.getHours()).padStart(2, "0")}:${String(parsed.getMinutes()).padStart(2, "0")}`;
+
+    if (!lessonDate) {
+        return { recordDate, recordTime };
+    }
+    if (recordDate !== lessonDate) return null;
+    if (!lessonStartTime) return { recordDate, recordTime };
+
+    const expectedTime = toPaddedTimeValue(lessonStartTime);
+    if (!expectedTime) return null;
+    return recordTime === expectedTime ? { recordDate, recordTime } : null;
+};
+
+const getProgressStudentId = (record) => {
+    const rawStudent = record?.student;
+    if (!rawStudent) return "";
+    if (typeof rawStudent === "string") return String(rawStudent);
+    if (typeof rawStudent === "object") {
+        return String(rawStudent._id || rawStudent.id || "");
+    }
+    return "";
+};
+
 const getSchoolName = (school) => {
     if (!school) return "";
     if (typeof school === "object") return school.schoolName || school.name || "";
@@ -182,6 +218,9 @@ const TeacherClassDetails = () => {
     const [classReportNotice, setClassReportNotice] = React.useState("");
     const [classReportSaved, setClassReportSaved] = React.useState(false);
     const [classReportStatusLoading, setClassReportStatusLoading] = React.useState(false);
+    const [classProgressRecords, setClassProgressRecords] = React.useState([]);
+    const [classProgressLoading, setClassProgressLoading] = React.useState(false);
+    const [classProgressError, setClassProgressError] = React.useState("");
     const [sharedCourseBranch, setSharedCourseBranch] = React.useState("latin");
     const [sharedCourseDance, setSharedCourseDance] = React.useState(LATIN_DANCES[0]);
     const [sharedCourseCategory, setSharedCourseCategory] = React.useState(LATIN_CATEGORIES[0]);
@@ -294,9 +333,59 @@ const TeacherClassDetails = () => {
         };
     }, [teacherID, classID, isAssignedClass, classReportDate]);
 
+    React.useEffect(() => {
+        if (!classID || !isAssignedClass) {
+            setClassProgressRecords([]);
+            setClassProgressError("");
+            return;
+        }
+
+        let isMounted = true;
+        setClassProgressLoading(true);
+        setClassProgressError("");
+
+        axios.get(`${API}/Teacher/DanceClass/${classID}/StudentProgress`)
+            .then((result) => {
+                if (!isMounted) return;
+                const records = Array.isArray(result.data?.records) ? result.data.records : [];
+                setClassProgressRecords(records);
+            })
+            .catch((err) => {
+                if (!isMounted) return;
+                setClassProgressRecords([]);
+                setClassProgressError(err?.response?.data?.message || "课程课后反馈状态同步失败");
+            })
+            .finally(() => {
+                if (isMounted) {
+                    setClassProgressLoading(false);
+                }
+            });
+
+        return () => {
+            isMounted = false;
+        };
+    }, [classID, isAssignedClass]);
+
     if (error) {
         console.log(error)
     }
+
+    const classProgressMap = React.useMemo(() => {
+        const next = new Map();
+        classProgressRecords.forEach((record) => {
+            const studentId = getProgressStudentId(record);
+            if (!studentId) return;
+            const previous = next.get(studentId) || [];
+            next.set(studentId, [...previous, record]);
+        });
+        return next;
+    }, [classProgressRecords]);
+
+    const hasCurrentLessonRecord = React.useCallback((studentId) => {
+        if (!lessonContext.lessonDate) return false;
+        const records = classProgressMap.get(String(studentId)) || [];
+        return records.some((record) => getRecordDateTimeKey(record, lessonContext.lessonDate, lessonContext.startTime));
+    }, [classProgressMap, lessonContext.lessonDate, lessonContext.startTime]);
 
     const studentColumns = [
         { id: 'name', label: 'Name', minWidth: 170 },
@@ -308,6 +397,7 @@ const TeacherClassDetails = () => {
             name: student.name,
             rollNum: student.rollNum,
             id: student._id,
+            hasEvaluatedForCurrentLesson: hasCurrentLessonRecord(student._id),
         };
     })
     const classStudentCount = studentRows.length;
@@ -315,6 +405,17 @@ const TeacherClassDetails = () => {
         className: lessonContext.className || className,
         draft: classReportDraft,
     }), [className, classReportDraft, lessonContext.className]);
+
+    const classProgressStatusNotice = classProgressError ? (
+        <Alert severity="warning" sx={{ mt: 1 }}>
+            {classProgressError}
+        </Alert>
+    ) : classProgressLoading ? (
+        <Alert severity="info" sx={{ mt: 1 }}>
+            正在同步学生课后反馈状态...
+        </Alert>
+    ) : null;
+
     const sharedCourseStorageKey = React.useMemo(() => (
         getClassGroupSharedContentKey(classID, classReportDate)
     ), [classID, classReportDate]);
@@ -368,7 +469,7 @@ const TeacherClassDetails = () => {
         });
     };
 
-    const openTrainingRecord = (row) => {
+    const openTrainingRecord = (row, mode = "edit") => {
         const inheritedClassContent = selectedSharedCourseItems.map((item) => item.id);
         const params = new URLSearchParams();
         params.set("studentId", row.id);
@@ -385,6 +486,9 @@ const TeacherClassDetails = () => {
         if (lessonContext.lessonSnapshotId) params.set("lessonSnapshotId", lessonContext.lessonSnapshotId);
         if (lessonContext.scheduleId) params.set("scheduleId", lessonContext.scheduleId);
         if (lessonContext.source) params.set("source", lessonContext.source);
+        if (mode === "view") {
+            params.set("mode", "view");
+        }
         navigate(`/Teacher/training-record?${params.toString()}`, {
             state: {
                 inheritedClassContent,
@@ -548,12 +652,30 @@ const TeacherClassDetails = () => {
         };
         return (
             <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ xs: "stretch", sm: "center" }}>
-                <BlueButton
-                    variant="contained"
-                    onClick={() => openTrainingRecord(row)}
-                >
-                    课后评价
-                </BlueButton>
+                {row.hasEvaluatedForCurrentLesson ? (
+                    <>
+                        <Chip label="已评价" color="success" size="small" />
+                        <BlueButton
+                            variant="outlined"
+                            onClick={() => openTrainingRecord(row, "view")}
+                        >
+                            查看评价
+                        </BlueButton>
+                        <BlueButton
+                            variant="contained"
+                            onClick={() => openTrainingRecord(row, "edit")}
+                        >
+                            修改评价
+                        </BlueButton>
+                    </>
+                ) : (
+                    <BlueButton
+                        variant="contained"
+                        onClick={() => openTrainingRecord(row, "edit")}
+                    >
+                        课后评价
+                    </BlueButton>
+                )}
                 <BlueButton
                     variant="contained"
                     onClick={() => openStudentProfile(row)}
@@ -630,15 +752,39 @@ const TeacherClassDetails = () => {
                     </Typography>
                 </Box>
                 <Stack spacing={1}>
-                    <BlueButton
-                        fullWidth
-                        size="large"
-                        variant="contained"
-                        onClick={() => openTrainingRecord(row)}
-                        sx={{ minHeight: 44 }}
-                    >
-                        课后评价
-                    </BlueButton>
+                    {row.hasEvaluatedForCurrentLesson ? (
+                        <>
+                            <Chip label="已评价" color="success" size="small" />
+                            <BlueButton
+                                fullWidth
+                                size="large"
+                                variant="outlined"
+                                onClick={() => openTrainingRecord(row, "view")}
+                                sx={{ minHeight: 44 }}
+                            >
+                                查看评价
+                            </BlueButton>
+                            <BlueButton
+                                fullWidth
+                                size="large"
+                                variant="contained"
+                                onClick={() => openTrainingRecord(row, "edit")}
+                                sx={{ minHeight: 44 }}
+                            >
+                                修改评价
+                            </BlueButton>
+                        </>
+                    ) : (
+                        <BlueButton
+                            fullWidth
+                            size="large"
+                            variant="contained"
+                            onClick={() => openTrainingRecord(row, "edit")}
+                            sx={{ minHeight: 44 }}
+                        >
+                            课后评价
+                        </BlueButton>
+                    )}
                 </Stack>
             </Stack>
         </Paper>
@@ -808,6 +954,7 @@ const TeacherClassDetails = () => {
                         {lessonContext.lessonSnapshotId ? ` / 快照：${lessonContext.lessonSnapshotId}` : ""}
                     </Alert>
                 )}
+                {classProgressStatusNotice}
                 <Paper sx={{ p: { xs: 1.5, sm: 2 }, borderLeft: "4px solid #1976d2", bgcolor: "#f8fbff" }}>
                     <Stack spacing={1.5}>
                         <Box>

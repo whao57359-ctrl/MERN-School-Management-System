@@ -26,6 +26,11 @@ const studentProgressSlice = createSlice({
             state.loading = false;
             state.error = null;
         },
+        clearSubmitState: (state) => {
+            state.response = null;
+            state.error = null;
+            state.loading = false;
+        },
         requestFailed: (state, action) => {
             state.error = action.payload;
             state.loading = false;
@@ -42,7 +47,7 @@ const studentProgressSlice = createSlice({
 
 export const {
     requestStart, getProgressListSuccess, getReportSuccess,
-    done, requestFailed, resetState,
+    done, clearSubmitState, requestFailed, resetState,
 } = studentProgressSlice.actions;
 
 export const studentProgressReducer = studentProgressSlice.reducer;

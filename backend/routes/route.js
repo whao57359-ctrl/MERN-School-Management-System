@@ -257,6 +257,7 @@ router.get('/miniapp/dance/actions', requireParent, getMiniappDanceActions);
 // StudentProgress
 router.post('/ProgressCreate', requireRole("Admin", "Teacher"), progressCreate);
 router.get('/Progress/Student/:studentId', progressListByStudent);
+router.get('/Teacher/DanceClass/:classId/StudentProgress', requireRole("Teacher"), progressListByClass);
 router.get('/Admin/DanceClass/:classId/StudentProgress', requireRole("Admin"), progressListByClass);
 router.delete('/Progress/:id', requireRole("Admin", "Teacher"), deleteStudentProgress);
 router.get('/Progress/Report/:studentId/:parentId', parentAuth, progressReport);
