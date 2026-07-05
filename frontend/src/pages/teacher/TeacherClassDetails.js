@@ -4,7 +4,7 @@ import axios from 'axios';
 import { useDispatch, useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom'
 import { createTeacherDanceClassStudent, getDanceClassStudents, getTeacherDanceClasses } from "../../redux/danceClassRelated/danceClassHandle";
-import { Alert, Paper, Box, Typography, ButtonGroup, Button, Popper, Grow, ClickAwayListener, MenuList, MenuItem, CircularProgress, Stack, useMediaQuery, TextField, Chip } from '@mui/material';
+import { Alert, Paper, Box, Typography, ButtonGroup, Button, Popper, Grow, ClickAwayListener, MenuList, MenuItem, CircularProgress, Stack, useMediaQuery, TextField, Chip, Divider } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { BlackButton, BlueButton} from "../../components/buttonStyles";
 import TableTemplate from "../../components/TableTemplate";
@@ -21,6 +21,7 @@ import {
 
 const STUDENT_PROJECTS = ['拉丁舞', '芭蕾', '街舞', '中国舞', '爵士舞', '其他'];
 const GENDER_OPTIONS = ['男', '女'];
+const ENABLE_ONE_MINUTE_TRAINING_RECORD_FLOW = process.env.REACT_APP_ENABLE_ONE_MINUTE_TRAINING_RECORD_FLOW === "true";
 const EMPTY_CLASS_REPORT_DRAFT = {
     trainingContent: "",
     progressPoint: "",
@@ -193,6 +194,37 @@ const buildClassWeChatReportText = ({ draft }) => {
     ].filter(Boolean).join("\n");
 };
 
+const buildOneMinuteKeywords = ({ selectedItems, classProgressText }) => {
+    const itemKeywords = (Array.isArray(selectedItems) ? selectedItems : [])
+        .map((item) => item.name || getCourseItemLabel(item))
+        .filter(Boolean);
+    const textKeywords = (classProgressText || "")
+        .split(/[，,。、\s\n]+/)
+        .map((item) => item.trim())
+        .filter((item) => item.length >= 2)
+        .slice(0, 6);
+    return Array.from(new Set([...itemKeywords, ...textKeywords])).slice(0, 8);
+};
+
+const buildOneMinuteClassCopy = ({ className, keywords, classProgressText }) => (
+    [
+        "课堂小结",
+        "",
+        `今天${className || "班级"}主要围绕${keywords.length ? keywords.join("、") : "本节课重点内容"}进行练习。`,
+        classProgressText ? `课堂进度：${classProgressText}` : "孩子们整体能跟随老师完成本节课练习。",
+        "下节课会继续巩固动作完成度、节奏稳定性和课堂表现力。",
+    ].join("\n")
+);
+
+const buildOneMinuteParentCopy = ({ studentName, classCopy, teacherNote, keywords }) => (
+    [
+        `${studentName || "孩子"}今天课堂状态不错。`,
+        classCopy ? `本节课班级重点：${classCopy.split("\n").filter(Boolean).slice(2, 4).join(" ")}` : `本节课主要练习${keywords.length ? keywords.join("、") : "课堂重点内容"}。`,
+        teacherNote ? `老师观察：${teacherNote}` : "个人练习部分可以继续保持课堂专注和动作完成度。",
+        "回家后不用加压，简单回顾今天练过的内容即可。",
+    ].join("\n")
+);
+
 const TeacherClassDetails = () => {
     const navigate = useNavigate()
     const location = useLocation();
@@ -219,6 +251,20 @@ const TeacherClassDetails = () => {
     const [classProgressRecords, setClassProgressRecords] = React.useState([]);
     const [classProgressLoading, setClassProgressLoading] = React.useState(false);
     const [classProgressError, setClassProgressError] = React.useState("");
+    const [oneMinuteStep, setOneMinuteStep] = React.useState("A");
+    const [oneMinuteClassProgress, setOneMinuteClassProgress] = React.useState("");
+    const [oneMinuteKeywords, setOneMinuteKeywords] = React.useState([]);
+    const [oneMinuteClassCopy, setOneMinuteClassCopy] = React.useState("");
+    const [oneMinuteAdvice, setOneMinuteAdvice] = React.useState({
+        progress: "",
+        blocker: "",
+        nextGoal: "",
+    });
+    const [oneMinuteSelectedStudentId, setOneMinuteSelectedStudentId] = React.useState("");
+    const [oneMinuteTeacherNote, setOneMinuteTeacherNote] = React.useState("");
+    const [oneMinuteParentCopy, setOneMinuteParentCopy] = React.useState("");
+    const [oneMinuteDoneMap, setOneMinuteDoneMap] = React.useState({});
+    const [oneMinuteCopyNotice, setOneMinuteCopyNotice] = React.useState("");
     const [sharedCourseBranch, setSharedCourseBranch] = React.useState("latin");
     const [sharedCourseDance, setSharedCourseDance] = React.useState(LATIN_DANCES[0]);
     const [sharedCourseCategory, setSharedCourseCategory] = React.useState(LATIN_CATEGORIES[0]);
@@ -403,6 +449,17 @@ const TeacherClassDetails = () => {
         className: lessonContext.className || className,
         draft: classReportDraft,
     }), [className, classReportDraft, lessonContext.className]);
+    const oneMinuteSelectedStudent = React.useMemo(() => (
+        studentRows.find((row) => String(row.id) === String(oneMinuteSelectedStudentId)) || null
+    ), [oneMinuteSelectedStudentId, studentRows]);
+    const oneMinuteInheritedClassContent = React.useMemo(() => {
+        const selectedNames = selectedSharedCourseItems.map((item) => item.name || getCourseItemLabel(item)).filter(Boolean);
+        return [
+            oneMinuteClassProgress,
+            selectedNames.length ? `已点选：${selectedNames.join("、")}` : "",
+            oneMinuteKeywords.length ? `关键词：${oneMinuteKeywords.join("、")}` : "",
+        ].filter(Boolean).join("\n");
+    }, [oneMinuteClassProgress, oneMinuteKeywords, selectedSharedCourseItems]);
 
     const classProgressStatusNotice = classProgressError ? (
         <Alert severity="warning" sx={{ mt: 1 }}>
@@ -554,6 +611,75 @@ const TeacherClassDetails = () => {
         } catch (err) {
             setClassReportNotice("复制或保存状态失败，请检查网络后重试；如已复制成功，可先粘贴到微信。");
         }
+    };
+
+    const handleOneMinuteClassProgressChange = (event) => {
+        setOneMinuteClassProgress(event.target.value);
+        setOneMinuteCopyNotice("");
+    };
+
+    const refreshOneMinuteClassDraft = () => {
+        const keywords = buildOneMinuteKeywords({
+            selectedItems: selectedSharedCourseItems,
+            classProgressText: oneMinuteClassProgress,
+        });
+        const generatedClassCopy = buildOneMinuteClassCopy({
+            className: lessonContext.className || className,
+            keywords,
+            classProgressText: oneMinuteClassProgress,
+        });
+        setOneMinuteKeywords(keywords);
+        setOneMinuteClassCopy(generatedClassCopy);
+        setOneMinuteAdvice({
+            progress: oneMinuteClassProgress || (keywords.length ? keywords.join("、") : "本节课班级进度待补充"),
+            blocker: keywords.length ? `${keywords[0]}的稳定性和完成度需要继续观察。` : "当前卡点待老师确认。",
+            nextGoal: keywords.length ? `下节课继续巩固${keywords.slice(0, 3).join("、")}。` : "下节课目标待老师确认。",
+        });
+        setOneMinuteCopyNotice("已整理关键词，并生成测试版草稿。");
+    };
+
+    const copyOneMinuteText = async (text, successMessage) => {
+        try {
+            const copied = await copyTextToClipboard(text || "");
+            setOneMinuteCopyNotice(copied ? successMessage : "复制失败，请手动选择文本复制。");
+        } catch (err) {
+            setOneMinuteCopyNotice("复制失败，请手动选择文本复制。");
+        }
+    };
+
+    const selectOneMinuteStudent = (row) => {
+        setOneMinuteSelectedStudentId(row.id);
+        setOneMinuteTeacherNote("");
+        setOneMinuteParentCopy(buildOneMinuteParentCopy({
+            studentName: row.name,
+            classCopy: oneMinuteClassCopy,
+            teacherNote: "",
+            keywords: oneMinuteKeywords,
+        }));
+        setOneMinuteStep("C1");
+        setOneMinuteCopyNotice("");
+    };
+
+    const handleOneMinuteTeacherNoteChange = (event) => {
+        const nextNote = event.target.value;
+        setOneMinuteTeacherNote(nextNote);
+        setOneMinuteParentCopy(buildOneMinuteParentCopy({
+            studentName: oneMinuteSelectedStudent?.name,
+            classCopy: oneMinuteClassCopy,
+            teacherNote: nextNote,
+            keywords: oneMinuteKeywords,
+        }));
+        setOneMinuteCopyNotice("");
+    };
+
+    const confirmOneMinuteStudent = () => {
+        if (!oneMinuteSelectedStudentId) return;
+        setOneMinuteDoneMap((current) => ({
+            ...current,
+            [oneMinuteSelectedStudentId]: true,
+        }));
+        setOneMinuteStep("C");
+        setOneMinuteCopyNotice(`${oneMinuteSelectedStudent?.name || "当前学生"}已标记为 done。`);
     };
 
     const handleCreateStudent = async (event) => {
@@ -787,6 +913,295 @@ const TeacherClassDetails = () => {
             </Stack>
         </Paper>
     );
+
+    const oneMinuteFlowPanel = ENABLE_ONE_MINUTE_TRAINING_RECORD_FLOW ? (
+        <Paper sx={{ p: { xs: 1.5, sm: 2 }, borderLeft: "4px solid #7b1fa2", bgcolor: "#fcf8ff" }}>
+            <Stack spacing={1.5}>
+                <Box>
+                    <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+                        <Typography variant="h5" sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' }, fontWeight: 800 }}>
+                            一分钟评价测试版
+                        </Typography>
+                        <Chip size="small" color="secondary" label="staging feature flag" />
+                    </Stack>
+                    <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                        仅用于测试 A / B / C / C1 / C2 前端流程；旧课后评价入口和保存逻辑不变。
+                    </Typography>
+                </Box>
+
+                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                    {["A", "B", "C", "C1", "C2"].map((step) => (
+                        <Button
+                            key={step}
+                            type="button"
+                            size="small"
+                            variant={oneMinuteStep === step ? "contained" : "outlined"}
+                            onClick={() => setOneMinuteStep(step)}
+                        >
+                            {step}
+                        </Button>
+                    ))}
+                </Stack>
+
+                {oneMinuteCopyNotice ? (
+                    <Alert severity={oneMinuteCopyNotice.includes("失败") ? "warning" : "info"}>
+                        {oneMinuteCopyNotice}
+                    </Alert>
+                ) : null}
+
+                {oneMinuteStep === "A" ? (
+                    <Stack spacing={1.5}>
+                        <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                            A：班级进度
+                        </Typography>
+                        <TextField
+                            label="本节课班级进度"
+                            value={oneMinuteClassProgress}
+                            onChange={handleOneMinuteClassProgressChange}
+                            placeholder="例如：今天练习恰恰前进锁步、节奏数拍和核心控制。"
+                            multiline
+                            minRows={2}
+                            fullWidth
+                            size="small"
+                        />
+                        <Box>
+                            <Typography variant="body2" color="text.secondary" sx={{ mb: 0.75 }}>
+                                可复用已点选公共课堂内容：
+                            </Typography>
+                            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                                {selectedSharedCourseItems.length > 0 ? selectedSharedCourseItems.map((item) => (
+                                    <Chip key={item.id} size="small" label={item.name || getCourseItemLabel(item)} />
+                                )) : (
+                                    <Typography variant="body2" color="text.secondary">暂未点选公共课堂内容。</Typography>
+                                )}
+                            </Stack>
+                        </Box>
+                        <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+                            <Button type="button" variant="contained" onClick={refreshOneMinuteClassDraft}>
+                                整理关键词 / 生成测试草稿
+                            </Button>
+                            <Button type="button" variant="outlined" onClick={() => setOneMinuteStep("B")}>
+                                下一步：教师建议版
+                            </Button>
+                        </Stack>
+                        <Box>
+                            <Typography variant="body2" color="text.secondary" sx={{ mb: 0.75 }}>
+                                关键词
+                            </Typography>
+                            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                                {oneMinuteKeywords.length > 0 ? oneMinuteKeywords.map((keyword) => (
+                                    <Chip key={keyword} size="small" color="primary" variant="outlined" label={keyword} />
+                                )) : (
+                                    <Typography variant="body2" color="text.secondary">点击生成后显示。</Typography>
+                                )}
+                            </Stack>
+                        </Box>
+                        <TextField
+                            label="班级群文案"
+                            value={oneMinuteClassCopy}
+                            onChange={(event) => setOneMinuteClassCopy(event.target.value)}
+                            multiline
+                            minRows={5}
+                            fullWidth
+                            size="small"
+                        />
+                        <Button
+                            type="button"
+                            variant="outlined"
+                            startIcon={<ContentCopy />}
+                            onClick={() => copyOneMinuteText(oneMinuteClassCopy, "班级群文案已复制。")}
+                            disabled={!oneMinuteClassCopy}
+                            sx={{ alignSelf: { xs: "stretch", sm: "flex-start" } }}
+                        >
+                            复制班级群文案
+                        </Button>
+                    </Stack>
+                ) : null}
+
+                {oneMinuteStep === "B" ? (
+                    <Stack spacing={1.5}>
+                        <Box>
+                            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                                B：教师建议版
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                                老师内部使用，不默认发给家长。
+                            </Typography>
+                        </Box>
+                        <TextField
+                            label="进度"
+                            value={oneMinuteAdvice.progress}
+                            onChange={(event) => setOneMinuteAdvice((current) => ({ ...current, progress: event.target.value }))}
+                            multiline
+                            minRows={2}
+                            fullWidth
+                            size="small"
+                        />
+                        <TextField
+                            label="卡点"
+                            value={oneMinuteAdvice.blocker}
+                            onChange={(event) => setOneMinuteAdvice((current) => ({ ...current, blocker: event.target.value }))}
+                            multiline
+                            minRows={2}
+                            fullWidth
+                            size="small"
+                        />
+                        <TextField
+                            label="下节课目标"
+                            value={oneMinuteAdvice.nextGoal}
+                            onChange={(event) => setOneMinuteAdvice((current) => ({ ...current, nextGoal: event.target.value }))}
+                            multiline
+                            minRows={2}
+                            fullWidth
+                            size="small"
+                        />
+                        <Button type="button" variant="contained" onClick={() => setOneMinuteStep("C")}>
+                            下一步：学生待办
+                        </Button>
+                    </Stack>
+                ) : null}
+
+                {oneMinuteStep === "C" ? (
+                    <Stack spacing={1.5}>
+                        <Box>
+                            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                                C：学生评价待办页
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                                点击学生进入个人评价，自动继承 A 页班级内容。
+                            </Typography>
+                        </Box>
+                        <Box sx={{ p: 1.25, bgcolor: "white", border: "1px solid #eadff2", borderRadius: 1, whiteSpace: "pre-wrap" }}>
+                            <Typography variant="body2">{oneMinuteInheritedClassContent || "暂无班级内容，可先回到 A 补充。"}</Typography>
+                        </Box>
+                        <Stack spacing={1}>
+                            {studentRows.length > 0 ? studentRows.map((row) => (
+                                <Paper key={row.id} variant="outlined" sx={{ p: 1.25 }}>
+                                    <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ xs: "stretch", sm: "center" }} justifyContent="space-between">
+                                        <Box>
+                                            <Typography variant="subtitle2">{row.name || "未命名学生"}</Typography>
+                                            <Chip
+                                                size="small"
+                                                color={oneMinuteDoneMap[row.id] ? "success" : "warning"}
+                                                label={oneMinuteDoneMap[row.id] ? "done" : "pending"}
+                                            />
+                                        </Box>
+                                        <Button type="button" variant="contained" onClick={() => selectOneMinuteStudent(row)}>
+                                            进入该学员评价
+                                        </Button>
+                                    </Stack>
+                                </Paper>
+                            )) : (
+                                <Typography variant="body2" color="text.secondary">暂无学生列表。</Typography>
+                            )}
+                        </Stack>
+                    </Stack>
+                ) : null}
+
+                {oneMinuteStep === "C1" ? (
+                    <Stack spacing={1.5}>
+                        <Box>
+                            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                                C1：老师补充 + 家长文案
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                                当前学生：{oneMinuteSelectedStudent?.name || "未选择"}
+                            </Typography>
+                        </Box>
+                        <Box sx={{ p: 1.25, bgcolor: "white", border: "1px solid #eadff2", borderRadius: 1, whiteSpace: "pre-wrap" }}>
+                            <Typography variant="body2">{oneMinuteInheritedClassContent || "暂无继承班级内容。"}</Typography>
+                        </Box>
+                        <TextField
+                            label="老师补充"
+                            value={oneMinuteTeacherNote}
+                            onChange={handleOneMinuteTeacherNoteChange}
+                            placeholder="例如：今天节奏进入更快，前进锁步还需要继续稳定。"
+                            multiline
+                            minRows={2}
+                            fullWidth
+                            size="small"
+                            disabled={!oneMinuteSelectedStudent}
+                        />
+                        <TextField
+                            label="家长文案"
+                            value={oneMinuteParentCopy}
+                            onChange={(event) => setOneMinuteParentCopy(event.target.value)}
+                            multiline
+                            minRows={5}
+                            fullWidth
+                            size="small"
+                            disabled={!oneMinuteSelectedStudent}
+                        />
+                        <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+                            <Button
+                                type="button"
+                                variant="outlined"
+                                startIcon={<ContentCopy />}
+                                onClick={() => copyOneMinuteText(oneMinuteParentCopy, "家长文案已复制。")}
+                                disabled={!oneMinuteParentCopy}
+                            >
+                                复制家长文案
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="contained"
+                                onClick={() => setOneMinuteStep("C2")}
+                                disabled={!oneMinuteSelectedStudent}
+                            >
+                                下一步：家长卡片
+                            </Button>
+                        </Stack>
+                    </Stack>
+                ) : null}
+
+                {oneMinuteStep === "C2" ? (
+                    <Stack spacing={1.5}>
+                        <Box>
+                            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                                C2：家长卡片
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                                当前学生：{oneMinuteSelectedStudent?.name || "未选择"}
+                            </Typography>
+                        </Box>
+                        <Paper variant="outlined" sx={{ p: 1.5, bgcolor: "white" }}>
+                            <Stack spacing={1}>
+                                <Typography variant="h6" sx={{ fontSize: "1.05rem" }}>
+                                    {oneMinuteSelectedStudent?.name || "学生"} · 课后成长卡片
+                                </Typography>
+                                <Divider />
+                                <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", lineHeight: 1.8 }}>
+                                    {oneMinuteParentCopy || "暂无家长文案。"}
+                                </Typography>
+                                <Typography variant="body2" color="text.secondary">
+                                    关键词：{oneMinuteKeywords.length ? oneMinuteKeywords.join("、") : "待补充"}
+                                </Typography>
+                            </Stack>
+                        </Paper>
+                        <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+                            <Button
+                                type="button"
+                                variant="outlined"
+                                startIcon={<ContentCopy />}
+                                onClick={() => copyOneMinuteText(oneMinuteParentCopy, "家长卡片文案已复制。")}
+                                disabled={!oneMinuteParentCopy}
+                            >
+                                复制家长卡片
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="contained"
+                                onClick={confirmOneMinuteStudent}
+                                disabled={!oneMinuteSelectedStudent}
+                            >
+                                确认保存并返回待办
+                            </Button>
+                        </Stack>
+                    </Stack>
+                ) : null}
+            </Stack>
+        </Paper>
+    ) : null;
 
     const addStudentForm = (
         <Paper
@@ -1187,6 +1602,7 @@ const TeacherClassDetails = () => {
                         </Box>
                     </Stack>
                 </Paper>
+                {oneMinuteFlowPanel}
                 <Paper ref={studentListRef} sx={{ width: '100%', overflowX: { xs: 'visible', sm: 'auto' }, p: { xs: 1.5, sm: 2 } }}>
                     <Typography variant="h5" gutterBottom sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' } }}>
                         学生课后点评
