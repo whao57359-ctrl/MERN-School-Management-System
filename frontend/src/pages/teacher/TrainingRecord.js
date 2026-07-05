@@ -710,6 +710,34 @@ const buildAutoGrowthFeedback = ({
     };
 };
 
+const buildInternalAdviceDraft = ({
+    teacherObservationText,
+    growthFeedback = {},
+    qaSelections = {},
+}) => {
+    const observationSeed = safeReportText(teacherObservationText, "");
+    const observation = observationSeed || safeReportText(growthFeedback.observedChange, "本节观察尚未填写，可补充课堂状态与动作表现。");
+    const improvementSeed = Array.isArray(qaSelections.improvement) ? qaSelections.improvement.filter(Boolean) : [];
+    const bottleneckSeed = improvementSeed.length > 0
+        ? improvementSeed
+        : safeReportText(growthFeedback.observedChange)
+            ? [growthFeedback.observedChange]
+            : [];
+    const nextGoalSeed = Array.isArray(qaSelections.nextGoal) ? qaSelections.nextGoal.filter(Boolean) : [];
+
+    return {
+        observation,
+        bottleneck: bottleneckSeed.length > 0
+            ? joinSelectedText(bottleneckSeed)
+            : "可关注课堂参与度、动作完整性和课堂节奏。",
+        nextFocus: nextGoalSeed.length > 0
+            ? joinSelectedText(nextGoalSeed)
+            : safeReportText(growthFeedback.nextGoal, "下节课建议延续今日重点动作并强化节奏衔接。"),
+        remark: `${safeReportText(growthFeedback.completion, "课后表现整体可继续观察")}`
+            + `${safeReportText(growthFeedback.parentSupport, "，与家长可补充家庭小练习支持")}`,
+    };
+};
+
 const buildAttendanceGrowthFeedback = (attendanceStatus) => {
     if (attendanceStatus === "leave") {
         const message = "本次因请假未参与课堂训练，暂无课堂表现评价。下次回课后，我们会继续观察孩子的课堂投入、节奏和表达状态。";
@@ -1915,6 +1943,7 @@ const TrainingRecord = () => {
         className: "",
         courseTime: initialCourseTimeRef.current,
     });
+    const [teacherObservationText, setTeacherObservationText] = useState("");
     const [attendance, setAttendance] = useState("present");
     const [scores, setScores] = useState(EMPTY_SCORES);
     const [courseBranch, setCourseBranch] = useState("latin");
@@ -2078,6 +2107,14 @@ const TrainingRecord = () => {
         selectedCourseItems: reportCourseItems.map((item) => item.name),
     });
     const finalParentMessage = parentMessageDraft || weChatReportText;
+    const internalAdviceDraft = useMemo(
+        () => buildInternalAdviceDraft({
+            teacherObservationText,
+            growthFeedback: reportGrowthFeedback,
+            qaSelections,
+        }),
+        [teacherObservationText, qaSelections, reportGrowthFeedback]
+    );
 
     const showNotice = useCallback((message, severity = "info") => {
         setNotice({ open: true, message, severity });
@@ -2140,6 +2177,7 @@ const TrainingRecord = () => {
             expressionBehavior: behaviorValue,
         });
         setCourseContinuationMessage(message || "已恢复课后反馈内容。");
+        setTeacherObservationText(safeReportText(record?.teacherObservationText || sourceFeedback.teacherObservationText, ""));
         setParentMessageDraft(
             safeReportText(sourceFeedback.parentMessage, weChatReportText)
         );
@@ -2219,6 +2257,7 @@ const TrainingRecord = () => {
         setHasCurrentLessonRecord(false);
         setHydratedRecord(null);
         setIsReviewRecordReady(false);
+        setTeacherObservationText("");
         if (!studentId || isReadOnlyMode) {
             return;
         }
@@ -2263,6 +2302,16 @@ const TrainingRecord = () => {
         if (!studentId || prefillApplied || entryContext.reviewRecordId) return;
         if (loading) return;
         if (!entryContext.lessonDate) {
+            if (studentRecords.length === 0) return;
+            const latestRecordWithObservation = studentRecords.find((record) => {
+                const recordClassId = resolveRecordClassId(record);
+                const matchesClass = !classID || !recordClassId || recordClassId === classID;
+                return matchesClass && safeReportText(record?.teacherObservationText, "");
+            });
+            if (latestRecordWithObservation) {
+                applyProgressRecordToForm(latestRecordWithObservation, "已恢复最近一次课后观察内容。");
+                setHasCurrentLessonRecord(false);
+            }
             setPrefillApplied(true);
             return;
         }
@@ -2284,9 +2333,11 @@ const TrainingRecord = () => {
         entryContext.lessonDate,
         entryContext.startTime,
         entryContext.reviewRecordId,
+        classID,
         loading,
         prefillApplied,
         studentId,
+        studentRecords,
         applyProgressRecordToForm,
     ]);
 
@@ -2623,6 +2674,7 @@ const TrainingRecord = () => {
             courseTime: reportMeta.courseTime,
             date: reportMeta.courseTime,
             attendance: { status: attendance }, scores: scoresForSubmit, actions: [], teacherComment: "",
+            teacherObservationText,
             growthFeedback: { ...reportGrowthFeedback, parentMessage: finalParentMessage },
             adminID: schoolId || currentUser._id
         }));
@@ -2632,6 +2684,7 @@ const TrainingRecord = () => {
 
     const getProgressRecordSummary = (record) => {
         const feedback = record?.growthFeedback || {};
+        if (record?.teacherObservationText) return record.teacherObservationText;
         if (feedback.trainingContent) return feedback.trainingContent;
         if (feedback.observedChange) return feedback.observedChange;
         if (feedback.completion) return feedback.completion;
@@ -2837,6 +2890,40 @@ const TrainingRecord = () => {
                                 />
                             ))
                         )}
+                        <Paper
+                            variant="outlined"
+                            sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: '#f8fbff', borderColor: '#c8d9f2' }}
+                        >
+                            <Typography variant="subtitle2" sx={{ color: '#2f4f91', fontWeight: 700, mb: 0.5 }}>
+                                老师课后观察
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.25 }}>
+                                记录本节课老师对该学生的原始观察，后续用于教师内部建议卡和下节课教学决策。
+                            </Typography>
+                            <TextField
+                                label="老师课后观察"
+                                value={teacherObservationText}
+                                onChange={(event) => setTeacherObservationText(event.target.value)}
+                                multiline
+                                minRows={3}
+                                fullWidth
+                                required={false}
+                                disabled={isReadOnlyMode}
+                                inputProps={{ maxLength: 800 }}
+                                placeholder="例如：今天这位学生在恰恰前进锁步时节奏比上节课更稳定，但重心转换还会提前，下节课可以继续用慢速分解和数拍练习。"
+                            />
+                        </Paper>
+                        <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: '#f4f7ff', borderColor: '#c8d9f2' }}>
+                            <Stack spacing={1.25}>
+                                <Typography variant="subtitle2" sx={{ color: '#2f4f91', fontWeight: 700 }}>
+                                    教师内部建议卡（草稿）
+                                </Typography>
+                                <OutputRow label="本节观察">{internalAdviceDraft.observation}</OutputRow>
+                                <OutputRow label="当前卡点">{internalAdviceDraft.bottleneck}</OutputRow>
+                                <OutputRow label="下节课重点">{internalAdviceDraft.nextFocus}</OutputRow>
+                                <OutputRow label="老师备注">{internalAdviceDraft.remark}</OutputRow>
+                            </Stack>
+                        </Paper>
                         <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: isAttendanceExcused ? '#f7f7f7' : '#fbfdfb', borderColor: isAttendanceExcused ? '#d6d6d6' : '#d7e8dd', maxWidth: '100%', overflowX: 'hidden' }}>
                             <Stack spacing={1.5}>
                                 <Box>

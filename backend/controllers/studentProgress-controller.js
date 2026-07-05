@@ -4,7 +4,16 @@ const mongoose = require('mongoose');
 
 const progressCreate = async (req, res) => {
     try {
-        const { student, danceClass, teacher, attendance, scores, actions, teacherComment } = req.body;
+        const {
+            student,
+            danceClass,
+            teacher,
+            attendance,
+            scores,
+            actions,
+            teacherComment,
+            teacherObservationText = "",
+        } = req.body;
         const courseTime = req.body.courseTime || req.body.date || new Date();
         const rawGrowthFeedback = req.body.growthFeedback || {};
         const growthFeedback = {
@@ -27,6 +36,7 @@ const progressCreate = async (req, res) => {
             scores,
             actions: actions || [],
             teacherComment: teacherComment || '',
+            teacherObservationText: String(teacherObservationText || ''),
             growthFeedback,
             school: req.body.adminID,
         });
@@ -68,6 +78,7 @@ const normalizeProgressRecord = (record) => ({
     updatedAt: record?.updatedAt || null,
     attendanceStatus: record?.attendance?.status || '',
     teacherComment: record?.teacherComment || '',
+    teacherObservationText: normalizeText(record?.teacherObservationText || ''),
     className: record?.className || '',
     scores: {
         physical: record?.scores?.physical ?? 0,

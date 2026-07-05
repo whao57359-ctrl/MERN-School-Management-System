@@ -66,6 +66,10 @@ const studentProgressSchema = new mongoose.Schema({
         type: String,
         default: '',
     },
+    teacherObservationText: {
+        type: String,
+        default: '',
+    },
     growthFeedback: {
         trainingContent: { type: String, default: "" },
         completion: { type: String, default: "" },
