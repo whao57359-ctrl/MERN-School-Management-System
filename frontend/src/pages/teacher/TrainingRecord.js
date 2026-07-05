@@ -725,18 +725,52 @@ const buildInternalAdviceDraft = ({
             : [];
     const nextGoalSeed = Array.isArray(qaSelections.nextGoal) ? qaSelections.nextGoal.filter(Boolean) : [];
 
-    return {
-        observation,
-        bottleneck: bottleneckSeed.length > 0
+    const currentBlocker = bottleneckSeed.length > 0
             ? joinSelectedText(bottleneckSeed)
-            : "可关注课堂参与度、动作完整性和课堂节奏。",
-        nextFocus: nextGoalSeed.length > 0
+            : "可关注课堂参与度、动作完整性和课堂节奏。";
+    const nextLessonFocus = nextGoalSeed.length > 0
             ? joinSelectedText(nextGoalSeed)
-            : safeReportText(growthFeedback.nextGoal, "下节课建议延续今日重点动作并强化节奏衔接。"),
-        remark: `${safeReportText(growthFeedback.completion, "课后表现整体可继续观察")}`
-            + `${safeReportText(growthFeedback.parentSupport, "，与家长可补充家庭小练习支持")}`,
+            : safeReportText(growthFeedback.nextGoal, "下节课建议延续今日重点动作并强化节奏衔接。");
+    const parentSupportSuggestion = safeReportText(growthFeedback.parentSupport, "家长可轻松复述今天课堂重点，鼓励孩子保持练习兴趣。");
+
+    return {
+        lessonObservation: observation,
+        currentBlocker,
+        nextLessonFocus,
+        teachingStrategy: `${currentBlocker} 下节课可用慢速分解、数拍提示和短组合复练来巩固。`,
+        parentSupportSuggestion,
+        teacherNote: `${safeReportText(growthFeedback.completion, "课后表现整体可继续观察")}`
+            + `${parentSupportSuggestion ? `；${parentSupportSuggestion}` : ""}`,
+        status: "draft",
+        source: "rule_based",
+        confirmedAt: "",
     };
 };
+
+const INTERNAL_ADVICE_CARD_FIELDS = [
+    { key: "lessonObservation", label: "本节观察", minRows: 3 },
+    { key: "currentBlocker", label: "当前卡点", minRows: 2 },
+    { key: "nextLessonFocus", label: "下节课重点", minRows: 2 },
+    { key: "teachingStrategy", label: "下节课教法", minRows: 2 },
+    { key: "parentSupportSuggestion", label: "家长配合建议", minRows: 2 },
+    { key: "teacherNote", label: "老师备注", minRows: 2 },
+];
+
+const normalizeInternalAdviceCardForForm = (card = {}) => ({
+    lessonObservation: safeReportText(card.lessonObservation, ""),
+    currentBlocker: safeReportText(card.currentBlocker, ""),
+    nextLessonFocus: safeReportText(card.nextLessonFocus, ""),
+    teachingStrategy: safeReportText(card.teachingStrategy, ""),
+    parentSupportSuggestion: safeReportText(card.parentSupportSuggestion, ""),
+    teacherNote: safeReportText(card.teacherNote, ""),
+    status: card.status === "confirmed" ? "confirmed" : "draft",
+    source: "rule_based",
+    confirmedAt: card.confirmedAt || "",
+});
+
+const hasInternalAdviceCardContent = (card = {}) => (
+    INTERNAL_ADVICE_CARD_FIELDS.some((field) => safeReportText(card[field.key], ""))
+);
 
 const buildAttendanceGrowthFeedback = (attendanceStatus) => {
     if (attendanceStatus === "leave") {
@@ -1963,6 +1997,8 @@ const TrainingRecord = () => {
     const [customQaOptions, setCustomQaOptions] = useState(loadCustomQaOptions);
     const [customQaDrafts, setCustomQaDrafts] = useState(DEFAULT_CUSTOM_QA_DRAFTS);
     const [customQaInputOpen, setCustomQaInputOpen] = useState(DEFAULT_CUSTOM_QA_INPUT_STATE);
+    const [internalAdviceCard, setInternalAdviceCard] = useState(() => normalizeInternalAdviceCardForForm());
+    const [internalAdviceSaving, setInternalAdviceSaving] = useState(false);
     const [isParentDraftAutoSync, setIsParentDraftAutoSync] = useState(true);
     const [prefillApplied, setPrefillApplied] = useState(false);
     const [hasCurrentLessonRecord, setHasCurrentLessonRecord] = useState(false);
@@ -2107,14 +2143,26 @@ const TrainingRecord = () => {
         selectedCourseItems: reportCourseItems.map((item) => item.name),
     });
     const finalParentMessage = parentMessageDraft || weChatReportText;
-    const internalAdviceDraft = useMemo(
+    const internalAdviceDraftInputKey = JSON.stringify({
+        teacherObservationText,
+        completion: reportGrowthFeedback.completion,
+        observedChange: reportGrowthFeedback.observedChange,
+        nextGoal: reportGrowthFeedback.nextGoal,
+        parentSupport: reportGrowthFeedback.parentSupport,
+        improvement: qaSelections.improvement,
+    });
+    const ruleBasedInternalAdviceDraft = useMemo(
         () => buildInternalAdviceDraft({
             teacherObservationText,
             growthFeedback: reportGrowthFeedback,
             qaSelections,
         }),
-        [teacherObservationText, qaSelections, reportGrowthFeedback]
+        // The JSON key above is the stable dependency for the rule-based draft inputs.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [internalAdviceDraftInputKey]
     );
+    const activeProgressRecordId = getRecordId(hydratedRecord || currentLessonRecord);
+    const isInternalAdviceConfirmed = internalAdviceCard.status === "confirmed";
 
     const showNotice = useCallback((message, severity = "info") => {
         setNotice({ open: true, message, severity });
@@ -2224,6 +2272,15 @@ const TrainingRecord = () => {
     }, [parentDraftInputKey, weChatReportText, isParentDraftAutoSync]);
 
     useEffect(() => {
+        const savedCard = hydratedRecord?.internalAdviceCard;
+        if (savedCard && hasInternalAdviceCardContent(savedCard)) {
+            setInternalAdviceCard(normalizeInternalAdviceCardForForm(savedCard));
+            return;
+        }
+        setInternalAdviceCard(normalizeInternalAdviceCardForForm(ruleBasedInternalAdviceDraft));
+    }, [hydratedRecord, ruleBasedInternalAdviceDraft]);
+
+    useEffect(() => {
         if (!notice.open) return undefined;
         const timer = window.setTimeout(() => {
             setNotice(prev => ({ ...prev, open: false }));
@@ -2258,6 +2315,7 @@ const TrainingRecord = () => {
         setHydratedRecord(null);
         setIsReviewRecordReady(false);
         setTeacherObservationText("");
+        setInternalAdviceCard(normalizeInternalAdviceCardForForm());
         if (!studentId || isReadOnlyMode) {
             return;
         }
@@ -2647,6 +2705,58 @@ const TrainingRecord = () => {
         }
     };
 
+    const handleInternalAdviceCardChange = (key, value) => {
+        if (isReadOnlyMode) return;
+        setInternalAdviceCard((prev) => ({
+            ...prev,
+            [key]: value,
+            status: prev.status === "confirmed" ? "confirmed" : "draft",
+            source: "rule_based",
+        }));
+    };
+
+    const saveInternalAdviceCard = async () => {
+        if (isReadOnlyMode) {
+            showNotice("当前为查看模式，请先点击“修改评价”进入编辑。", "warning");
+            return;
+        }
+        if (!activeProgressRecordId) {
+            showNotice("请先提交课后记录，再确认保存教师建议卡。", "warning");
+            return;
+        }
+
+        const nextCard = normalizeInternalAdviceCardForForm({
+            ...internalAdviceCard,
+            status: "confirmed",
+            source: "rule_based",
+            confirmedAt: new Date().toISOString(),
+        });
+
+        setInternalAdviceSaving(true);
+        try {
+            const result = await axios.patch(`${API}/Progress/${activeProgressRecordId}/InternalAdviceCard`, {
+                internalAdviceCard: nextCard,
+                teacherId: currentUser?._id,
+                adminID: schoolId || currentUser?._id,
+                classId: classID,
+                studentId,
+            }, {
+                headers: currentUser?.token ? { Authorization: `Bearer ${currentUser.token}` } : {},
+            });
+            const savedRecord = result.data || {};
+            setHydratedRecord(savedRecord);
+            setInternalAdviceCard(normalizeInternalAdviceCardForForm(savedRecord.internalAdviceCard || nextCard));
+            if (studentId) {
+                dispatch(getProgressByStudent(studentId));
+            }
+            showNotice("教师建议卡已确认保存。", "success");
+        } catch (err) {
+            showNotice(err?.response?.data?.message || err.message || "教师建议卡保存失败，请重试", "error");
+        } finally {
+            setInternalAdviceSaving(false);
+        }
+    };
+
   const submitHandler = (e) => {
         e.preventDefault();
         if (isReadOnlyMode) {
@@ -2675,6 +2785,12 @@ const TrainingRecord = () => {
             date: reportMeta.courseTime,
             attendance: { status: attendance }, scores: scoresForSubmit, actions: [], teacherComment: "",
             teacherObservationText,
+            internalAdviceCard: normalizeInternalAdviceCardForForm({
+                ...internalAdviceCard,
+                status: "draft",
+                source: "rule_based",
+                confirmedAt: "",
+            }),
             growthFeedback: { ...reportGrowthFeedback, parentMessage: finalParentMessage },
             adminID: schoolId || currentUser._id
         }));
@@ -2915,13 +3031,38 @@ const TrainingRecord = () => {
                         </Paper>
                         <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: '#f4f7ff', borderColor: '#c8d9f2' }}>
                             <Stack spacing={1.25}>
-                                <Typography variant="subtitle2" sx={{ color: '#2f4f91', fontWeight: 700 }}>
-                                    教师内部建议卡（草稿）
-                                </Typography>
-                                <OutputRow label="本节观察">{internalAdviceDraft.observation}</OutputRow>
-                                <OutputRow label="当前卡点">{internalAdviceDraft.bottleneck}</OutputRow>
-                                <OutputRow label="下节课重点">{internalAdviceDraft.nextFocus}</OutputRow>
-                                <OutputRow label="老师备注">{internalAdviceDraft.remark}</OutputRow>
+                                <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ xs: "flex-start", sm: "center" }} justifyContent="space-between">
+                                    <Typography variant="subtitle2" sx={{ color: '#2f4f91', fontWeight: 700 }}>
+                                        教师内部建议卡（草稿）
+                                    </Typography>
+                                    {isInternalAdviceConfirmed ? (
+                                        <Chip size="small" color="success" label="教师建议卡已确认" />
+                                    ) : (
+                                        <Chip size="small" variant="outlined" label="规则化草稿" />
+                                    )}
+                                </Stack>
+                                {INTERNAL_ADVICE_CARD_FIELDS.map((field) => (
+                                    <TextField
+                                        key={field.key}
+                                        label={field.label}
+                                        value={internalAdviceCard[field.key] || ""}
+                                        onChange={(event) => handleInternalAdviceCardChange(field.key, event.target.value)}
+                                        multiline
+                                        minRows={field.minRows}
+                                        fullWidth
+                                        disabled={isReadOnlyMode}
+                                        inputProps={{ maxLength: 800 }}
+                                    />
+                                ))}
+                                <Button
+                                    type="button"
+                                    variant="contained"
+                                    onClick={saveInternalAdviceCard}
+                                    disabled={isReadOnlyMode || internalAdviceSaving}
+                                    sx={touchButtonSx}
+                                >
+                                    {internalAdviceSaving ? "保存中..." : "确认并保存教师建议卡"}
+                                </Button>
                             </Stack>
                         </Paper>
                         <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: isAttendanceExcused ? '#f7f7f7' : '#fbfdfb', borderColor: isAttendanceExcused ? '#d6d6d6' : '#d7e8dd', maxWidth: '100%', overflowX: 'hidden' }}>

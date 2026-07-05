@@ -70,6 +70,28 @@ const studentProgressSchema = new mongoose.Schema({
         type: String,
         default: '',
     },
+    internalAdviceCard: {
+        lessonObservation: { type: String, default: '' },
+        currentBlocker: { type: String, default: '' },
+        nextLessonFocus: { type: String, default: '' },
+        teachingStrategy: { type: String, default: '' },
+        parentSupportSuggestion: { type: String, default: '' },
+        teacherNote: { type: String, default: '' },
+        status: {
+            type: String,
+            enum: ['draft', 'confirmed'],
+            default: 'draft',
+        },
+        source: {
+            type: String,
+            enum: ['rule_based'],
+            default: 'rule_based',
+        },
+        confirmedAt: {
+            type: Date,
+            default: null,
+        },
+    },
     growthFeedback: {
         trainingContent: { type: String, default: "" },
         completion: { type: String, default: "" },

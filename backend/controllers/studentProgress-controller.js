@@ -2,6 +2,23 @@ const StudentProgress = require('../models/studentProgressSchema.js');
 const DanceClass = require('../models/danceClassSchema.js');
 const mongoose = require('mongoose');
 
+const normalizeText = (value) => (typeof value === 'string' ? value.trim() : '');
+
+const normalizeInternalAdviceCard = (rawCard = {}, { confirmed = false } = {}) => {
+    const status = confirmed ? 'confirmed' : (rawCard.status === 'confirmed' ? 'confirmed' : 'draft');
+    return {
+        lessonObservation: normalizeText(rawCard.lessonObservation),
+        currentBlocker: normalizeText(rawCard.currentBlocker),
+        nextLessonFocus: normalizeText(rawCard.nextLessonFocus),
+        teachingStrategy: normalizeText(rawCard.teachingStrategy),
+        parentSupportSuggestion: normalizeText(rawCard.parentSupportSuggestion),
+        teacherNote: normalizeText(rawCard.teacherNote),
+        status,
+        source: 'rule_based',
+        confirmedAt: status === 'confirmed' ? (rawCard.confirmedAt || new Date()) : null,
+    };
+};
+
 const progressCreate = async (req, res) => {
     try {
         const {
@@ -13,6 +30,7 @@ const progressCreate = async (req, res) => {
             actions,
             teacherComment,
             teacherObservationText = "",
+            internalAdviceCard,
         } = req.body;
         const courseTime = req.body.courseTime || req.body.date || new Date();
         const rawGrowthFeedback = req.body.growthFeedback || {};
@@ -37,6 +55,7 @@ const progressCreate = async (req, res) => {
             actions: actions || [],
             teacherComment: teacherComment || '',
             teacherObservationText: String(teacherObservationText || ''),
+            internalAdviceCard: normalizeInternalAdviceCard(internalAdviceCard),
             growthFeedback,
             school: req.body.adminID,
         });
@@ -60,8 +79,6 @@ const progressListByStudent = async (req, res) => {
     }
 };
 
-const normalizeText = (value) => (typeof value === 'string' ? value.trim() : '');
-
 const normalizeProgressRecord = (record) => ({
     id: record?._id ? record._id.toString() : '',
     student: {
@@ -79,6 +96,7 @@ const normalizeProgressRecord = (record) => ({
     attendanceStatus: record?.attendance?.status || '',
     teacherComment: record?.teacherComment || '',
     teacherObservationText: normalizeText(record?.teacherObservationText || ''),
+    internalAdviceCard: normalizeInternalAdviceCard(record?.internalAdviceCard || {}),
     className: record?.className || '',
     scores: {
         physical: record?.scores?.physical ?? 0,
@@ -96,6 +114,54 @@ const normalizeProgressRecord = (record) => ({
         parentMessage: normalizeText(record?.growthFeedback?.parentMessage),
     },
 });
+
+const updateInternalAdviceCard = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).send({ message: '无效的记录ID' });
+        }
+
+        const record = await StudentProgress.findById(id);
+        if (!record) {
+            return res.status(404).send({ message: '未找到该记录' });
+        }
+
+        const userRole = req.user?.role || req.user?.Role;
+        const userId = req.user?._id ? req.user._id.toString() : (req.user?.id ? req.user.id.toString() : '');
+        if (!userId || !userRole) {
+            return res.status(401).send({ message: '未提供用户身份' });
+        }
+
+        if (userRole === 'Teacher') {
+            const recordTeacherId = String(record.teacher?._id || record.teacher || '');
+            let canUpdateTeacherAdvice = recordTeacherId === String(userId);
+
+            if (!canUpdateTeacherAdvice) {
+                const classDoc = await DanceClass.findById(record.danceClass).select('teacher').lean();
+                canUpdateTeacherAdvice = Boolean(classDoc?.teacher && String(classDoc.teacher) === String(userId));
+            }
+
+            if (!canUpdateTeacherAdvice) {
+                return res.status(403).send({ message: '只能保存本人班级的教师建议卡' });
+            }
+        }
+
+        if (userRole === 'Admin') {
+            const recordSchoolId = String(record.school?._id || record.school || '');
+            if (!recordSchoolId || recordSchoolId !== String(userId)) {
+                return res.status(403).send({ message: '只能保存本校课后评价记录' });
+            }
+        }
+
+        record.internalAdviceCard = normalizeInternalAdviceCard(req.body.internalAdviceCard || {}, { confirmed: true });
+        const result = await record.save();
+        res.send(result);
+    } catch (err) {
+        res.status(500).json(err);
+    }
+};
 
 const progressListByClass = async (req, res) => {
     try {
@@ -278,4 +344,5 @@ module.exports = {
     progressReport,
     progressListByClass,
     deleteStudentProgress,
+    updateInternalAdviceCard,
 };
