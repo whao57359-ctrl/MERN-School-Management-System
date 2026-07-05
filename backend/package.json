@@ -5,6 +5,8 @@
   "main": "index.js",
   "scripts": {
     "start": "nodemon index.js",
+    "start:prod": "DOTENV_CONFIG_PATH=.env.production.local nodemon index.js",
+    "start:staging": "DOTENV_CONFIG_PATH=.env.staging.local nodemon index.js",
     "build": "npm i",
     "test": "echo \"Error: no test specified\" && exit 1",
     "seed": "node scripts/seed.js",

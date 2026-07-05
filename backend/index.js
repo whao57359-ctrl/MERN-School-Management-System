@@ -2,7 +2,14 @@ const express = require("express")
 const cors = require("cors")
 const mongoose = require("mongoose")
 const dotenv = require("dotenv")
-dotenv.config();
+const path = require("path")
+
+const dotenvConfigPath = process.env.DOTENV_CONFIG_PATH
+dotenv.config(
+    dotenvConfigPath
+        ? { path: path.resolve(__dirname, dotenvConfigPath) }
+        : undefined
+);
 // const bodyParser = require("body-parser")
 const app = express()
 const Routes = require("./routes/route.js")

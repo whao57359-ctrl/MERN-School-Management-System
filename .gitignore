@@ -19,6 +19,8 @@ pnpm-debug.log*
 # builds
 dist/
 build/
+build-prod/
+build-staging/
 .next/
 coverage/
 frontend/test-results/
