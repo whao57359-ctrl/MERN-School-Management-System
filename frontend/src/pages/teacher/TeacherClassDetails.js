@@ -124,9 +124,14 @@ const cleanClassReportText = (value, fallback) => {
 };
 
 const SHARED_CLASS_CONTENT_STORAGE_PREFIX = "teacherClassSharedContent";
+const ONE_MINUTE_DONE_STORAGE_PREFIX = "teacherOneMinuteDone";
 
 const getClassGroupSharedContentKey = (classId, lessonDate) => (
     `${SHARED_CLASS_CONTENT_STORAGE_PREFIX}:${classId || "no-class"}:${lessonDate || getTodayDateString()}`
+);
+
+const getOneMinuteDoneStorageKey = (classId, lessonDate) => (
+    `${ONE_MINUTE_DONE_STORAGE_PREFIX}:${classId || "no-class"}:${lessonDate || getTodayDateString()}`
 );
 
 const getSharedCourseContentByIds = (ids = []) => (
@@ -311,6 +316,7 @@ const TeacherClassDetails = () => {
     const [oneMinuteCardCopied, setOneMinuteCardCopied] = React.useState(false);
     const [oneMinuteStudentDrafts, setOneMinuteStudentDrafts] = React.useState({});
     const [oneMinuteDoneMap, setOneMinuteDoneMap] = React.useState({});
+    const [oneMinuteDoneLoaded, setOneMinuteDoneLoaded] = React.useState(false);
     const [oneMinuteCopyNotice, setOneMinuteCopyNotice] = React.useState("");
     const [oneMinuteCoursePickerTouched, setOneMinuteCoursePickerTouched] = React.useState(false);
     const [sharedCourseBranch, setSharedCourseBranch] = React.useState("latin");
@@ -319,6 +325,7 @@ const TeacherClassDetails = () => {
     const [selectedSharedCourseItems, setSelectedSharedCourseItems] = React.useState([]);
     const classReportRef = React.useRef(null);
     const studentListRef = React.useRef(null);
+    const classReportDraftTouchedRef = React.useRef(false);
 
     const { currentUser } = useSelector((state) => state.user);
     const lessonContext = React.useMemo(() => {
@@ -402,7 +409,7 @@ const TeacherClassDetails = () => {
             const reports = Array.isArray(result.data?.data) ? result.data.data : [];
             const matchedReport = reports.find((report) => String(getId(report.danceClass)) === String(classID));
             setClassReportSaved(Boolean(matchedReport));
-            if (matchedReport?.draft) {
+            if (matchedReport?.draft && !(ENABLE_ONE_MINUTE_TRAINING_RECORD_FLOW && classReportDraftTouchedRef.current)) {
                 setClassReportDraft({
                     trainingContent: matchedReport.draft.trainingContent || "",
                     progressPoint: matchedReport.draft.progressPoint || "",
@@ -482,12 +489,22 @@ const TeacherClassDetails = () => {
     const studentColumns = [
         { id: 'name', label: 'Name', minWidth: 170 },
         { id: 'rollNum', label: 'Roll Number', minWidth: 100 },
+        ...(ENABLE_ONE_MINUTE_TRAINING_RECORD_FLOW ? [{ id: 'oneMinuteStatus', label: '测试版状态', minWidth: 100 }] : []),
     ]
 
     const studentRows = (Array.isArray(danceClassStudents) ? danceClassStudents : []).map((student) => {
         return {
             name: student.name,
             rollNum: student.rollNum,
+            oneMinuteStatus: ENABLE_ONE_MINUTE_TRAINING_RECORD_FLOW
+                ? (
+                    <Chip
+                        label={oneMinuteDoneMap[student._id] ? "已完成" : "待办"}
+                        color={oneMinuteDoneMap[student._id] ? "success" : "warning"}
+                        size="small"
+                    />
+                )
+                : undefined,
             id: student._id,
             hasEvaluatedForCurrentLesson: hasCurrentLessonRecord(student._id),
         };
@@ -542,6 +559,9 @@ const TeacherClassDetails = () => {
     const sharedCourseStorageKey = React.useMemo(() => (
         getClassGroupSharedContentKey(classID, classReportDate)
     ), [classID, classReportDate]);
+    const oneMinuteDoneStorageKey = React.useMemo(() => (
+        getOneMinuteDoneStorageKey(classID, classReportDate)
+    ), [classID, classReportDate]);
     const visibleSharedCourseItems = React.useMemo(() => {
         if (sharedCourseBranch === "latin") {
             return COURSE_CONTENT_PRESETS.filter((item) => (
@@ -581,6 +601,37 @@ const TeacherClassDetails = () => {
             // ignore
         }
     }, [classID, sharedCourseStorageKey, selectedSharedCourseItems]);
+
+    React.useEffect(() => {
+        if (!ENABLE_ONE_MINUTE_TRAINING_RECORD_FLOW || !classID || !isAssignedClass) {
+            return;
+        }
+        setOneMinuteDoneLoaded(false);
+        try {
+            const saved = sessionStorage.getItem(oneMinuteDoneStorageKey);
+            if (!saved) {
+                setOneMinuteDoneMap({});
+                setOneMinuteDoneLoaded(true);
+                return;
+            }
+            const parsed = JSON.parse(saved);
+            setOneMinuteDoneMap(parsed && typeof parsed === "object" ? parsed : {});
+            setOneMinuteDoneLoaded(true);
+        } catch (err) {
+            setOneMinuteDoneMap({});
+            setOneMinuteDoneLoaded(true);
+        }
+    }, [classID, isAssignedClass, oneMinuteDoneStorageKey]);
+
+    React.useEffect(() => {
+        if (!ENABLE_ONE_MINUTE_TRAINING_RECORD_FLOW || !classID) return;
+        if (!oneMinuteDoneLoaded) return;
+        try {
+            sessionStorage.setItem(oneMinuteDoneStorageKey, JSON.stringify(oneMinuteDoneMap));
+        } catch (err) {
+            // Local staging status persistence is best-effort only.
+        }
+    }, [classID, oneMinuteDoneLoaded, oneMinuteDoneMap, oneMinuteDoneStorageKey]);
 
     const toggleSharedCourseItem = (item) => {
         setOneMinuteCoursePickerTouched(true);
@@ -670,12 +721,14 @@ const TeacherClassDetails = () => {
 
     const handleClassReportDraftChange = (event) => {
         const { name, value } = event.target;
+        classReportDraftTouchedRef.current = true;
         setClassReportDraft((current) => ({ ...current, [name]: value }));
         setClassReportNotice("");
         setClassReportSaved(false);
     };
 
     const resetClassReportDraft = () => {
+        classReportDraftTouchedRef.current = true;
         setClassReportDraft(EMPTY_CLASS_REPORT_DRAFT);
         setClassReportSaved(false);
         setClassReportNotice("已清空班级微信群文案，可以重新填写。");

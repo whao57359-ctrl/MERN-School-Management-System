@@ -709,6 +709,21 @@ const buildAutoGrowthFeedback = ({
     };
 };
 
+const buildSparseGrowthFeedback = ({ selectedCourseItems, scores, qaSelections, behaviorRows }) => {
+    const expressionText = buildExpressionBehaviorText(qaSelections.expressionBehavior, behaviorRows);
+    return {
+        trainingContent: selectedCourseItems.length > 0 ? buildCourseContentText(selectedCourseItems) : "",
+        completion: buildCombinedFeedbackText(qaSelections.completion),
+        observedChange: buildCombinedFeedbackText(qaSelections.observedChange),
+        nextGoal: buildCombinedFeedbackText(qaSelections.nextGoal),
+        parentSupport: buildCombinedFeedbackText(qaSelections.parentSupport),
+        parentMessage: "",
+        expressionBehavior: expressionText,
+        scoreSummary: buildScoreSummaryText(scores),
+        smallChangeSummary: "",
+    };
+};
+
 const truncateChineseText = (value, maxLength = 80) => {
     const text = safeReportText(value, "");
     if (!text || text.length <= maxLength) return text;
@@ -1311,6 +1326,7 @@ const TRAINING_RECORD_WIZARD_STEPS = [
 
 // Temporary staging-only gate: keep the internal advice card hidden unless explicitly enabled.
 const ENABLE_INTERNAL_ADVICE_CARD = process.env.REACT_APP_ENABLE_INTERNAL_ADVICE_CARD === "true";
+const ENABLE_ONE_MINUTE_TRAINING_RECORD_FLOW = process.env.REACT_APP_ENABLE_ONE_MINUTE_TRAINING_RECORD_FLOW === "true";
 
 const getTrainingRecordWizardSteps = (enableInternalAdviceCard) => (
     enableInternalAdviceCard
@@ -1988,6 +2004,8 @@ const GrowthReportPreview = ({
     aiDraftLoading,
     onGenerateAiDraft,
     onParentMessageChange,
+    isOneMinuteSparseMode = false,
+    hideDetailCard = false,
 }) => {
     const reportDate = new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" });
     const reportTitle = selectedStudent ? `${studentName}同学本节课成长报告` : "请选择学员后生成成长报告";
@@ -2013,7 +2031,7 @@ const GrowthReportPreview = ({
                         <Button type="button" variant="contained" size="small" onClick={onGenerateAiDraft} disabled={!selectedStudent || aiDraftLoading} sx={touchButtonSx}>
                             {aiDraftLoading ? <CircularProgress size={18} color="inherit" /> : (parentDraftSource === "ai" ? "重新生成" : "AI生成家长文案")}
                         </Button>
-                        <Button type="button" variant="outlined" size="small" onClick={onCopyReport} disabled={!selectedStudent} sx={touchButtonSx}>
+                        <Button type="button" variant="outlined" size="small" onClick={onCopyReport} disabled={!selectedStudent || (isOneMinuteSparseMode && !parentMessage)} sx={touchButtonSx}>
                             复制微信文字
                         </Button>
                     </Stack>
@@ -2021,43 +2039,45 @@ const GrowthReportPreview = ({
 
                 <Divider />
 
-                <Box sx={{ p: 2, bgcolor: 'white', border: '1px solid #eadbbd', borderRadius: 1 }}>
-                    <Stack spacing={1.5}>
-                        <OutputRow label="学生">
-                            {selectedStudent ? studentName : "请选择学员"}
-                        </OutputRow>
-                        <OutputRow label="班级">
-                            {cleanCardText(reportMeta?.className, "请填写班级")}
-                        </OutputRow>
-                        <OutputRow label="上课时间">
-                            {cleanCardText(reportMeta?.scheduleText, "上课时间待设置")}
-                        </OutputRow>
-                        <OutputRow label="本节课练习内容">
-                            {safeReportText(growthFeedback.trainingContent, "老师填写后，这里会展示本节课练习内容。")}
-                        </OutputRow>
-                        <OutputRow label="今天表现好的地方">
-                            {isAttendanceRecord
-                                ? safeReportText(growthFeedback.observedChange, "本次未参与课堂训练，暂无课堂表现评价。")
-                                : safeReportText(growthFeedback.observedChange || growthFeedback.completion, "老师填写后，这里会展示孩子今天值得肯定的表现。")}
-                        </OutputRow>
-                        {!isAttendanceRecord && (
-                            <>
-                                <OutputRow label="表达行为观察">
-                                    {safeReportText(growthFeedback.expressionBehavior, behaviorRows.filter((row) => row.level !== "未观察到").map((row) => `${row.metric} ${row.level}`).join("；") || "继续观察孩子在表达、节奏和展示上的小变化。")}
-                                </OutputRow>
-                                <OutputRow label="还需要加强的地方">
-                                    {safeReportText(growthFeedback.completion, "接下来继续把今天练习的内容做得更清楚。")}
-                                </OutputRow>
-                            </>
-                        )}
-                        <OutputRow label="下周小目标">
-                            {safeReportText(growthFeedback.nextGoal, "老师填写后，这里会展示下一节课目标。")}
-                        </OutputRow>
-                        <OutputRow label="家长配合建议">
-                            {safeReportText(growthFeedback.parentSupport, "老师填写后，这里会展示家长在家可以怎样配合。")}
-                        </OutputRow>
-                    </Stack>
-                </Box>
+                {!hideDetailCard && (
+                    <Box sx={{ p: 2, bgcolor: 'white', border: '1px solid #eadbbd', borderRadius: 1 }}>
+                        <Stack spacing={1.5}>
+                            <OutputRow label="学生">
+                                {selectedStudent ? studentName : "请选择学员"}
+                            </OutputRow>
+                            <OutputRow label="班级">
+                                {cleanCardText(reportMeta?.className, "请填写班级")}
+                            </OutputRow>
+                            <OutputRow label="上课时间">
+                                {cleanCardText(reportMeta?.scheduleText, "上课时间待设置")}
+                            </OutputRow>
+                            <OutputRow label="本节课练习内容">
+                                {safeReportText(growthFeedback.trainingContent, isOneMinuteSparseMode ? "暂无内容，请先填写或生成。" : "老师填写后，这里会展示本节课练习内容。")}
+                            </OutputRow>
+                            <OutputRow label="今天表现好的地方">
+                                {isAttendanceRecord
+                                    ? safeReportText(growthFeedback.observedChange, "本次未参与课堂训练，暂无课堂表现评价。")
+                                    : safeReportText(growthFeedback.observedChange || growthFeedback.completion, isOneMinuteSparseMode ? "暂无内容，请先填写或生成。" : "老师填写后，这里会展示孩子今天值得肯定的表现。")}
+                            </OutputRow>
+                            {!isAttendanceRecord && (
+                                <>
+                                    <OutputRow label="表达行为观察">
+                                        {safeReportText(growthFeedback.expressionBehavior, isOneMinuteSparseMode ? "暂无内容，请先填写或生成。" : behaviorRows.filter((row) => row.level !== "未观察到").map((row) => `${row.metric} ${row.level}`).join("；") || "继续观察孩子在表达、节奏和展示上的小变化。")}
+                                    </OutputRow>
+                                    <OutputRow label="还需要加强的地方">
+                                        {safeReportText(growthFeedback.completion, isOneMinuteSparseMode ? "暂无内容，请先填写或生成。" : "接下来继续把今天练习的内容做得更清楚。")}
+                                    </OutputRow>
+                                </>
+                            )}
+                            <OutputRow label="下周小目标">
+                                {safeReportText(growthFeedback.nextGoal, isOneMinuteSparseMode ? "暂无内容，请先填写或生成。" : "老师填写后，这里会展示下一节课目标。")}
+                            </OutputRow>
+                            <OutputRow label="家长配合建议">
+                                {safeReportText(growthFeedback.parentSupport, isOneMinuteSparseMode ? "暂无内容，请先填写或生成。" : "老师填写后，这里会展示家长在家可以怎样配合。")}
+                            </OutputRow>
+                        </Stack>
+                    </Box>
+                )}
 
                 <ReportSection title="微信直发文案预览">
                     <Stack spacing={1}>
@@ -2137,6 +2157,14 @@ const TrainingRecord = () => {
         () => sharedClassContentItems.map((item) => item?.id).filter(Boolean).sort().join("|"),
         [sharedClassContentItems]
     );
+    const isOneMinuteTrainingRecordFlow = ENABLE_ONE_MINUTE_TRAINING_RECORD_FLOW && (
+        location.state?.inheritedClassContentSource === "classGroupCopy"
+        || sharedClassContentItems.length > 0
+    );
+    const inheritedCourseItemIds = useMemo(
+        () => new Set(sharedClassContentItems.map((item) => item?.id).filter(Boolean)),
+        [sharedClassContentItems]
+    );
 
     const [studentId, setStudentId] = useState("");
     const [classroomInfo, setClassroomInfo] = useState({
@@ -2151,6 +2179,7 @@ const TrainingRecord = () => {
     const [courseDance, setCourseDance] = useState(LATIN_DANCES[0]);
     const [courseCategory, setCourseCategory] = useState(LATIN_CATEGORIES[0]);
     const [selectedCourseItems, setSelectedCourseItems] = useState([]);
+    const [removedInheritedCourseIds, setRemovedInheritedCourseIds] = useState([]);
     const [qaSelections, setQaSelections] = useState(EMPTY_QA_SELECTIONS);
     const [courseContinuationMessage, setCourseContinuationMessage] = useState("");
     const [continuationAttemptKey, setContinuationAttemptKey] = useState("");
@@ -2280,14 +2309,23 @@ const TrainingRecord = () => {
     const reportCourseItems = isAttendanceExcused ? [] : selectedCourseItems;
     const reportGrowthFeedback = isAttendanceExcused
         ? buildAttendanceGrowthFeedback(attendance)
-        : buildAutoGrowthFeedback({
-            selectedCourseItems: reportCourseItems,
-            scores,
-            qaSelections,
-            smallChangeSummary,
-            behaviorRows,
-        });
-    const weChatReportText = buildWeChatReportText({ studentName, growthFeedback: reportGrowthFeedback, selectedCourseItems: reportCourseItems, reportMeta });
+        : isOneMinuteTrainingRecordFlow
+            ? buildSparseGrowthFeedback({
+                selectedCourseItems: reportCourseItems,
+                scores,
+                qaSelections,
+                behaviorRows,
+            })
+            : buildAutoGrowthFeedback({
+                selectedCourseItems: reportCourseItems,
+                scores,
+                qaSelections,
+                smallChangeSummary,
+                behaviorRows,
+            });
+    const weChatReportText = isOneMinuteTrainingRecordFlow
+        ? ""
+        : buildWeChatReportText({ studentName, growthFeedback: reportGrowthFeedback, selectedCourseItems: reportCourseItems, reportMeta });
     const completionOptions = useMemo(() => Array.from(new Set([...QA_PRESETS.completion, ...customQaOptions.completion])), [customQaOptions.completion]);
     const observedChangeOptions = useMemo(() => Array.from(new Set([...QA_PRESETS.observedChange, ...customQaOptions.observedChange])), [customQaOptions.observedChange]);
     const improvementOptions = useMemo(() => Array.from(new Set([...QA_PRESETS.improvement, ...customQaOptions.improvement])), [customQaOptions.improvement]);
@@ -2322,7 +2360,7 @@ const TrainingRecord = () => {
         parentSupport: reportGrowthFeedback.parentSupport,
         selectedCourseItems: reportCourseItems.map((item) => item.name),
     });
-    const finalParentMessage = parentMessageDraft || weChatReportText;
+    const finalParentMessage = isOneMinuteTrainingRecordFlow ? parentMessageDraft : (parentMessageDraft || weChatReportText);
     const internalAdviceDraftInputKey = JSON.stringify({
         teacherObservationText,
         completion: reportGrowthFeedback.completion,
@@ -2445,7 +2483,7 @@ const TrainingRecord = () => {
             record?.teacherObservationText || sourceFeedback.teacherObservationText
         ));
         setParentMessageDraft(
-            safeReportText(sourceFeedback.parentMessage, weChatReportText)
+            safeReportText(sourceFeedback.parentMessage, isOneMinuteTrainingRecordFlow ? "" : weChatReportText)
         );
         setParentDraftSource("fallback");
         setIsParentDraftAutoSync(false);
@@ -2460,6 +2498,7 @@ const TrainingRecord = () => {
         customQaOptions.parentSupport,
         customQaOptions.expressionBehavior,
         weChatReportText,
+        isOneMinuteTrainingRecordFlow,
     ]);
 
     const enterReviewMode = useCallback((record) => {
@@ -2486,13 +2525,17 @@ const TrainingRecord = () => {
 
     useEffect(() => {
         if (!isParentDraftAutoSync) return;
+        if (isOneMinuteTrainingRecordFlow) return;
         setParentMessageDraft(weChatReportText);
         setParentDraftSource("fallback");
         setParentDraftWarnings([]);
-    }, [parentDraftInputKey, weChatReportText, isParentDraftAutoSync]);
+    }, [parentDraftInputKey, weChatReportText, isParentDraftAutoSync, isOneMinuteTrainingRecordFlow]);
 
     useEffect(() => {
         if (!isInternalAdviceCardEnabled) {
+            return;
+        }
+        if (isOneMinuteTrainingRecordFlow) {
             return;
         }
         if (internalAdviceNeedsReconfirmation) {
@@ -2516,6 +2559,7 @@ const TrainingRecord = () => {
         hydratedRecord,
         internalAdviceCard.status,
         isInternalAdviceCardEnabled,
+        isOneMinuteTrainingRecordFlow,
         internalAdviceNeedsReconfirmation,
         ruleBasedInternalAdviceDraft,
     ]);
@@ -2548,6 +2592,7 @@ const TrainingRecord = () => {
 
     useEffect(() => {
         setSelectedCourseItems([]);
+        setRemovedInheritedCourseIds([]);
         setCourseContinuationMessage("");
         setContinuationAttemptKey("");
         setPrefillApplied(false);
@@ -2579,7 +2624,7 @@ const TrainingRecord = () => {
             showNotice("未找到对应课后评价记录，请返回列表选择。", "warning");
             setCourseContinuationMessage("未找到对应课后评价记录。");
             setHydratedRecord(null);
-            setParentMessageDraft(weChatReportText);
+            setParentMessageDraft(isOneMinuteTrainingRecordFlow ? "" : weChatReportText);
             setParentDraftSource("fallback");
             setHasCurrentLessonRecord(false);
             return;
@@ -2599,6 +2644,7 @@ const TrainingRecord = () => {
         reviewRecord,
         showNotice,
         weChatReportText,
+        isOneMinuteTrainingRecordFlow,
     ]);
 
     useEffect(() => {
@@ -2606,7 +2652,7 @@ const TrainingRecord = () => {
         if (loading) return;
         if (!entryContext.lessonDate) {
             if (studentRecords.length === 0) return;
-            if (isInternalAdviceCardEnabled) {
+            if (isInternalAdviceCardEnabled && !isOneMinuteTrainingRecordFlow) {
                 const latestRecordWithObservation = studentRecords.find((record) => {
                     const recordClassId = resolveRecordClassId(record);
                     const matchesClass = !classID || !recordClassId || recordClassId === classID;
@@ -2640,6 +2686,7 @@ const TrainingRecord = () => {
         entryContext.reviewRecordId,
         classID,
         isInternalAdviceCardEnabled,
+        isOneMinuteTrainingRecordFlow,
         loading,
         prefillApplied,
         studentId,
@@ -2649,14 +2696,27 @@ const TrainingRecord = () => {
 
     useEffect(() => {
         if (isAttendanceExcused || !studentId) return;
-        if (selectedCourseItems.length > 0) return;
         if (!sharedClassContentItems.length) return;
-        setSelectedCourseItems(sharedClassContentItems);
+        if (isOneMinuteTrainingRecordFlow) {
+            setSelectedCourseItems((current) => {
+                const removedInheritedIdSet = new Set(removedInheritedCourseIds);
+                const studentSpecificItems = current.filter((item) => !inheritedCourseItemIds.has(item.id));
+                const inheritedItems = sharedClassContentItems.filter((item) => !removedInheritedIdSet.has(item.id));
+                const merged = [...inheritedItems, ...studentSpecificItems];
+                return Array.from(new Map(merged.map((item) => [item.id, item])).values());
+            });
+        } else {
+            if (selectedCourseItems.length > 0) return;
+            setSelectedCourseItems(sharedClassContentItems);
+        }
         setCourseContinuationMessage("已带入班级群公共课堂内容，可按需调整");
         setContinuationAttemptKey("");
     }, [
         continuationAttemptKey,
+        inheritedCourseItemIds,
         isAttendanceExcused,
+        isOneMinuteTrainingRecordFlow,
+        removedInheritedCourseIds,
         sharedClassContentItems,
         sharedClassContentFingerprint,
         selectedCourseItems.length,
@@ -2676,6 +2736,7 @@ const TrainingRecord = () => {
     }, [isAttendanceExcused, isReadOnlyMode]);
 
     useEffect(() => {
+        if (isOneMinuteTrainingRecordFlow) return;
         if (sharedClassContentItems.length > 0 || isAttendanceExcused || !studentId || selectedCourseItems.length > 0) return;
 
         const latestCourseRecord = studentRecords.find((record) => {
@@ -2696,6 +2757,7 @@ const TrainingRecord = () => {
     }, [
         continuationAttemptKey,
         isAttendanceExcused,
+        isOneMinuteTrainingRecordFlow,
         selectedCourseItems.length,
         sharedClassContentItems.length,
         studentId,
@@ -2726,6 +2788,7 @@ const TrainingRecord = () => {
         setAttendance(nextAttendance);
         if (nextAttendance === "absent" || nextAttendance === "leave") {
             setSelectedCourseItems([]);
+            setRemovedInheritedCourseIds([]);
             setCourseContinuationMessage("");
             setContinuationAttemptKey("");
             setQaSelections(EMPTY_QA_SELECTIONS);
@@ -2757,6 +2820,12 @@ const TrainingRecord = () => {
         if (isAttendanceExcused) return;
         if (isReadOnlyMode) return;
         setIsParentDraftAutoSync(true);
+        if (isOneMinuteTrainingRecordFlow && inheritedCourseItemIds.has(item.id)) {
+            setRemovedInheritedCourseIds((current) => {
+                const exists = current.includes(item.id);
+                return exists ? current.filter((id) => id !== item.id) : [...current, item.id];
+            });
+        }
         setSelectedCourseItems(prev => (
             prev.some((selected) => selected.id === item.id)
                 ? prev.filter((selected) => selected.id !== item.id)
@@ -2893,6 +2962,10 @@ const TrainingRecord = () => {
             showNotice("请先选择学员", "warning");
             return;
         }
+        if (isOneMinuteTrainingRecordFlow && !safeReportText(finalParentMessage, "")) {
+            showNotice("暂无家长文案，请先填写或生成。", "warning");
+            return;
+        }
         try {
             const copied = await copyTextToClipboard(finalParentMessage);
             if (!copied) throw new Error("copy failed");
@@ -2924,16 +2997,16 @@ const TrainingRecord = () => {
                 parentSupport: reportGrowthFeedback.parentSupport,
                 generationAngle: getNextParentDraftAngle(),
             });
-            const draftText = safeReportText(result.data?.draftText, weChatReportText);
+            const draftText = safeReportText(result.data?.draftText, isOneMinuteTrainingRecordFlow ? "" : weChatReportText);
             setParentMessageDraft(draftText);
             setParentDraftSource(result.data?.source === "ai" ? "ai" : "fallback");
             setParentDraftWarnings(Array.isArray(result.data?.warnings) ? result.data.warnings : []);
             showNotice(result.data?.source === "ai" ? "AI家长文案已生成，请确认后复制" : "AI暂不可用，已使用基础文案", "info");
         } catch (err) {
-            setParentMessageDraft(weChatReportText);
+            setParentMessageDraft(isOneMinuteTrainingRecordFlow ? "" : weChatReportText);
             setParentDraftSource("fallback");
-            setParentDraftWarnings(["AI生成失败，已使用基础文案。"]);
-            showNotice("AI生成失败，已使用基础文案", "warning");
+            setParentDraftWarnings([isOneMinuteTrainingRecordFlow ? "AI生成失败，请先手动填写家长文案。" : "AI生成失败，已使用基础文案。"]);
+            showNotice(isOneMinuteTrainingRecordFlow ? "AI生成失败，请先手动填写家长文案" : "AI生成失败，已使用基础文案", "warning");
         } finally {
             setParentDraftLoading(false);
         }
@@ -2966,6 +3039,10 @@ const TrainingRecord = () => {
         }
         setInternalAdviceNeedsReconfirmation(true);
         if (!hasManualInternalAdviceEdit) {
+            if (isOneMinuteTrainingRecordFlow && !cleanPostClassTextField("teacherObservationText", value)) {
+                setInternalAdviceCard(normalizeInternalAdviceCardForForm());
+                return;
+            }
             setInternalAdviceCard(normalizeInternalAdviceCardForForm(buildInternalAdviceDraft({
                 teacherObservationText: value,
                 growthFeedback: reportGrowthFeedback,
@@ -2998,6 +3075,13 @@ const TrainingRecord = () => {
         if (!isInternalAdviceCardEnabled) return;
         if (isReadOnlyMode) {
             showNotice("当前为查看模式，请先点击“修改评价”进入编辑。", "warning");
+            return;
+        }
+        if (isOneMinuteTrainingRecordFlow && !cleanPostClassTextField("teacherObservationText", teacherObservationText)) {
+            setInternalAdviceCard(normalizeInternalAdviceCardForForm());
+            setHasManualInternalAdviceEdit(false);
+            setInternalAdviceNeedsReconfirmation(true);
+            showNotice("请先填写老师课后观察，再更新教师建议卡。", "info");
             return;
         }
         setInternalAdviceCard(normalizeInternalAdviceCardForForm(buildInternalAdviceDraft({
@@ -3749,6 +3833,8 @@ const TrainingRecord = () => {
                             parentDraftWarnings={parentDraftWarnings}
                             aiDraftLoading={parentDraftLoading}
                             onGenerateAiDraft={generateAiParentDraft}
+                            isOneMinuteSparseMode={isOneMinuteTrainingRecordFlow}
+                            hideDetailCard={isOneMinuteTrainingRecordFlow}
                             onParentMessageChange={(value) => {
                                 setParentMessageDraft(value);
                                 setParentDraftSource("edited");
