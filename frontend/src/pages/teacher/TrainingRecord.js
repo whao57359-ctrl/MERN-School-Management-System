@@ -7,7 +7,6 @@ import { useDispatch, useSelector } from 'react-redux';
 import { createProgress, getProgressByStudent } from '../../redux/studentProgressRelated/studentProgressHandle';
 import { clearSubmitState } from '../../redux/studentProgressRelated/studentProgressSlice';
 import { getDanceClassStudents } from '../../redux/danceClassRelated/danceClassHandle';
-import { BlueButton } from "../../components/buttonStyles";
 import API from "../../config/api";
 import styled from "styled-components";
 import { toPng } from "html-to-image";
@@ -710,15 +709,57 @@ const buildAutoGrowthFeedback = ({
     };
 };
 
+const truncateChineseText = (value, maxLength = 80) => {
+    const text = safeReportText(value, "");
+    if (!text || text.length <= maxLength) return text;
+    return `${text.slice(0, maxLength)}...`;
+};
+
+const extractTeacherObservationClause = (text, keywords = []) => {
+    const sourceText = cleanPostClassTextField("teacherObservationText", text);
+    if (!sourceText) return "";
+    const clauses = sourceText
+        .split(/[，,。；;！!？?\n]/)
+        .map((item) => item.trim())
+        .filter(Boolean);
+    return truncateChineseText(
+        clauses.find((clause) => keywords.some((keyword) => clause.includes(keyword))) || "",
+        70
+    );
+};
+
 const buildInternalAdviceDraft = ({
     teacherObservationText,
     growthFeedback = {},
     qaSelections = {},
 }) => {
-    const observationSeed = safeReportText(teacherObservationText, "");
-    const observation = observationSeed || safeReportText(growthFeedback.observedChange, "本节观察尚未填写，可补充课堂状态与动作表现。");
+    const cleanTeacherObservation = cleanPostClassTextField("teacherObservationText", teacherObservationText);
+    const hasTeacherObservation = Boolean(cleanTeacherObservation);
+    const observationBlocker = extractTeacherObservationClause(cleanTeacherObservation, [
+        "还需提高",
+        "有待提高",
+        "待提高",
+        "卡在",
+        "不稳定",
+        "需要加强",
+        "继续加强",
+        "不够",
+        "注意",
+    ]);
+    const observationNextFocus = extractTeacherObservationClause(cleanTeacherObservation, [
+        "下节课",
+        "接下来",
+        "继续",
+        "增加",
+        "巩固",
+        "加强",
+    ]);
     const improvementSeed = Array.isArray(qaSelections.improvement) ? qaSelections.improvement.filter(Boolean) : [];
-    const bottleneckSeed = improvementSeed.length > 0
+    const bottleneckSeed = observationBlocker
+        ? [observationBlocker]
+        : hasTeacherObservation
+            ? []
+        : improvementSeed.length > 0
         ? improvementSeed
         : safeReportText(growthFeedback.observedChange)
             ? [growthFeedback.observedChange]
@@ -727,20 +768,28 @@ const buildInternalAdviceDraft = ({
 
     const currentBlocker = bottleneckSeed.length > 0
             ? joinSelectedText(bottleneckSeed)
+            : hasTeacherObservation
+                ? "请根据老师观察补充当前卡点"
             : "可关注课堂参与度、动作完整性和课堂节奏。";
-    const nextLessonFocus = nextGoalSeed.length > 0
+    const nextLessonFocus = observationNextFocus
+            ? observationNextFocus
+            : hasTeacherObservation
+                ? "请根据老师观察补充下节课重点"
+            : nextGoalSeed.length > 0
             ? joinSelectedText(nextGoalSeed)
             : safeReportText(growthFeedback.nextGoal, "下节课建议延续今日重点动作并强化节奏衔接。");
-    const parentSupportSuggestion = safeReportText(growthFeedback.parentSupport, "家长可轻松复述今天课堂重点，鼓励孩子保持练习兴趣。");
+    const shouldUseManualStrategyPlaceholder = hasTeacherObservation
+        && (currentBlocker.includes("请根据老师观察") || nextLessonFocus.includes("请根据老师观察"));
 
     return {
-        lessonObservation: observation,
+        lessonObservation: "",
         currentBlocker,
         nextLessonFocus,
-        teachingStrategy: `${currentBlocker} 下节课可用慢速分解、数拍提示和短组合复练来巩固。`,
-        parentSupportSuggestion,
-        teacherNote: `${safeReportText(growthFeedback.completion, "课后表现整体可继续观察")}`
-            + `${parentSupportSuggestion ? `；${parentSupportSuggestion}` : ""}`,
+        teachingStrategy: shouldUseManualStrategyPlaceholder
+            ? "请根据老师观察补充下节课教法"
+            : `${currentBlocker} 下节课可用慢速分解、数拍提示和短组合复练来巩固。`,
+        parentSupportSuggestion: "",
+        teacherNote: "",
         status: "draft",
         source: "rule_based",
         confirmedAt: "",
@@ -755,14 +804,73 @@ const INTERNAL_ADVICE_CARD_FIELDS = [
     { key: "parentSupportSuggestion", label: "家长配合建议", minRows: 2 },
     { key: "teacherNote", label: "老师备注", minRows: 2 },
 ];
+const VISIBLE_INTERNAL_ADVICE_CARD_FIELDS = INTERNAL_ADVICE_CARD_FIELDS.filter((field) => (
+    ["currentBlocker", "nextLessonFocus", "teachingStrategy"].includes(field.key)
+));
+
+const INTERNAL_ADVICE_RAW_FIELD_KEYS = INTERNAL_ADVICE_CARD_FIELDS.map((field) => field.key);
+const ISO_TIMESTAMP_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
+const PROJECT_TASK_LOG_PREFIX_PATTERN = /^P\d+(?:-[A-Z0-9]+)+(?:-HOTFIX-\d+)?\s+\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z\b/i;
+const INVALID_INTERNAL_ADVICE_PLACEHOLDERS = [
+    "test",
+    "testing",
+    "测试",
+    "占位",
+    "placeholder",
+    "todo",
+    "null",
+    "undefined",
+    "n/a",
+    "na",
+    "-",
+    "--",
+];
+const PROJECT_LOG_KEYWORDS = [
+    "commit",
+    "tag",
+    "push",
+    "git status",
+    "head",
+    "hotfix",
+    "页面同等链接权限验证",
+    "权限验证",
+    "项目日志",
+];
+
+const cleanPostClassTextField = (fieldKey, value) => {
+    const text = safeReportText(value, "");
+    if (!text) return "";
+
+    const rawFieldKeys = Array.from(new Set([
+        ...INTERNAL_ADVICE_RAW_FIELD_KEYS,
+        "teacherObservation",
+        "teacherObservationText",
+        "lessonObservation",
+    ]));
+
+    const strippedText = rawFieldKeys.reduce((nextText, key) => {
+        const rawKeyPrefixPattern = new RegExp(`^${key}\\s*[:：,，\\-—]*\\s*`, "i");
+        return rawKeyPrefixPattern.test(nextText) ? nextText.replace(rawKeyPrefixPattern, "").trim() : nextText;
+    }, text).replace(new RegExp(`^${fieldKey}\\s*[:：,，\\-—]*\\s*`, "i"), "").trim();
+
+    const normalizedText = strippedText.toLowerCase();
+    if (!strippedText) return "";
+    if (ISO_TIMESTAMP_ONLY_PATTERN.test(strippedText)) return "";
+    if (PROJECT_TASK_LOG_PREFIX_PATTERN.test(strippedText)) return "";
+    if (rawFieldKeys.some((key) => normalizedText === key.toLowerCase())) return "";
+    if (INVALID_INTERNAL_ADVICE_PLACEHOLDERS.includes(normalizedText)) return "";
+    if (PROJECT_LOG_KEYWORDS.some((keyword) => normalizedText.includes(keyword.toLowerCase()))) return "";
+
+    return strippedText;
+};
 
 const normalizeInternalAdviceCardForForm = (card = {}) => ({
-    lessonObservation: safeReportText(card.lessonObservation, ""),
-    currentBlocker: safeReportText(card.currentBlocker, ""),
-    nextLessonFocus: safeReportText(card.nextLessonFocus, ""),
-    teachingStrategy: safeReportText(card.teachingStrategy, ""),
-    parentSupportSuggestion: safeReportText(card.parentSupportSuggestion, ""),
-    teacherNote: safeReportText(card.teacherNote, ""),
+    lessonObservation: "",
+    currentBlocker: cleanPostClassTextField("currentBlocker", card.currentBlocker),
+    nextLessonFocus: cleanPostClassTextField("nextLessonFocus", card.nextLessonFocus),
+    teachingStrategy: cleanPostClassTextField("teachingStrategy", card.teachingStrategy),
+    parentSupportSuggestion: "",
+    teacherNote: "",
     status: card.status === "confirmed" ? "confirmed" : "draft",
     source: "rule_based",
     confirmedAt: card.confirmedAt || "",
@@ -1193,6 +1301,65 @@ const OutputRow = ({ label, children }) => (
         </Typography>
     </Box>
 );
+
+const TRAINING_RECORD_WIZARD_STEPS = [
+    "本节课内容",
+    "学生表现",
+    "老师补充",
+    "结果总览",
+];
+
+// Temporary staging-only gate: keep the internal advice card hidden unless explicitly enabled.
+const ENABLE_INTERNAL_ADVICE_CARD = process.env.REACT_APP_ENABLE_INTERNAL_ADVICE_CARD === "true";
+
+const getTrainingRecordWizardSteps = (enableInternalAdviceCard) => (
+    enableInternalAdviceCard
+        ? TRAINING_RECORD_WIZARD_STEPS
+        : TRAINING_RECORD_WIZARD_STEPS.filter((step) => step !== "老师补充")
+);
+
+const WizardProgress = ({ currentStep, steps = TRAINING_RECORD_WIZARD_STEPS }) => (
+    <Paper variant="outlined" sx={{ p: 1.25, bgcolor: "#f8fbff", borderColor: "#cfe0fa" }}>
+        <Stack spacing={1}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 800, color: "#24518f" }}>
+                Step {currentStep + 1} / {steps.length}：{steps[currentStep]}
+            </Typography>
+            <Stack direction="row" flexWrap="wrap" gap={0.75} sx={wrapRowSx}>
+                {steps.map((label, index) => (
+                    <Chip
+                        key={label}
+                        size="small"
+                        color={index === currentStep ? "primary" : "default"}
+                        variant={index === currentStep ? "filled" : "outlined"}
+                        label={`${index + 1}. ${label}`}
+                    />
+                ))}
+            </Stack>
+        </Stack>
+    </Paper>
+);
+
+const WizardSummaryCard = ({ title, tone = "default", children }) => {
+    const toneStyles = {
+        lesson: { bgcolor: "#f8fbff", borderColor: "#cfe0fa", color: "#24518f" },
+        performance: { bgcolor: "#fbfdfb", borderColor: "#d7e8dd", color: "#256346" },
+        internal: { bgcolor: "#f4f7ff", borderColor: "#c8d9f2", color: "#2f4f91" },
+        parent: { bgcolor: "#fffaf2", borderColor: "#efd1a5", color: "#8a520c" },
+        default: { bgcolor: "#ffffff", borderColor: "#e1e7f0", color: "text.primary" },
+    };
+    const style = toneStyles[tone] || toneStyles.default;
+
+    return (
+        <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: style.bgcolor, borderColor: style.borderColor }}>
+            <Stack spacing={1.1}>
+                <Typography variant="subtitle2" sx={{ fontWeight: 800, color: style.color }}>
+                    {title}
+                </Typography>
+                {children}
+            </Stack>
+        </Paper>
+    );
+};
 
 const NOTICE_STYLES = {
     success: { background: "#1f7a4d", border: "#155f3a" },
@@ -1998,6 +2165,8 @@ const TrainingRecord = () => {
     const [customQaDrafts, setCustomQaDrafts] = useState(DEFAULT_CUSTOM_QA_DRAFTS);
     const [customQaInputOpen, setCustomQaInputOpen] = useState(DEFAULT_CUSTOM_QA_INPUT_STATE);
     const [internalAdviceCard, setInternalAdviceCard] = useState(() => normalizeInternalAdviceCardForForm());
+    const [hasManualInternalAdviceEdit, setHasManualInternalAdviceEdit] = useState(false);
+    const [internalAdviceNeedsReconfirmation, setInternalAdviceNeedsReconfirmation] = useState(false);
     const [internalAdviceSaving, setInternalAdviceSaving] = useState(false);
     const [isParentDraftAutoSync, setIsParentDraftAutoSync] = useState(true);
     const [prefillApplied, setPrefillApplied] = useState(false);
@@ -2006,7 +2175,18 @@ const TrainingRecord = () => {
     const [notice, setNotice] = useState({ open: false, message: "", severity: "info" });
     const [deletingProgressId, setDeletingProgressId] = useState("");
     const [isReviewRecordReady, setIsReviewRecordReady] = useState(false);
+    const [currentStep, setCurrentStep] = useState(0);
+    const [isSavingRecord, setIsSavingRecord] = useState(false);
+    const [savedProgressRecordId, setSavedProgressRecordId] = useState("");
+    const savingRecordRef = useRef(false);
     const isReadOnlyMode = entryContext.mode === "view";
+    const isInternalAdviceCardEnabled = ENABLE_INTERNAL_ADVICE_CARD;
+    const trainingRecordWizardSteps = useMemo(
+        () => getTrainingRecordWizardSteps(isInternalAdviceCardEnabled),
+        [isInternalAdviceCardEnabled]
+    );
+    const internalAdviceStepIndex = isInternalAdviceCardEnabled ? 2 : -1;
+    const summaryStepIndex = trainingRecordWizardSteps.length - 1;
 
     const getNextParentDraftAngle = useCallback(() => {
         const index = Math.abs(parentDraftAngleCursorRef.current) % PARENT_DRAFT_ANGLES.length;
@@ -2161,8 +2341,43 @@ const TrainingRecord = () => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [internalAdviceDraftInputKey]
     );
-    const activeProgressRecordId = getRecordId(hydratedRecord || currentLessonRecord);
+    const activeEditableProgressRecord = (isReadOnlyMode || hasCurrentLessonRecord)
+        ? (hydratedRecord || currentLessonRecord)
+        : currentLessonRecord;
+    const activeProgressRecordId = getRecordId(activeEditableProgressRecord);
     const isInternalAdviceConfirmed = internalAdviceCard.status === "confirmed";
+    const isFirstWizardStep = currentStep === 0;
+    const isLastWizardStep = currentStep === summaryStepIndex;
+    const hasSavedRecordInCurrentFlow = Boolean(savedProgressRecordId);
+    const hasPersistedCurrentLessonRecord = Boolean(
+        hasSubmittedCurrentLessonRecord
+            || hasSavedRecordInCurrentFlow
+            || (isCurrentLessonFromContext && activeProgressRecordId)
+    );
+    const selectedCourseSummary = reportCourseItems.length > 0
+        ? reportCourseItems.map(getCourseItemLabel).join("、")
+        : (isAttendanceExcused ? "本次未参与课堂训练" : "暂未选择课堂内容");
+    const scoreSummary = Object.entries(SKILL_LABELS)
+        .map(([key, label]) => `${label}：${getRatedScore(scores[key]) ?? "未评分"}`)
+        .join(" / ");
+    const improvementSummary = qaSelections.improvement.length > 0
+        ? qaSelections.improvement.join("、")
+        : (isAttendanceExcused ? "本次未参与课堂训练" : "暂未选择加强点");
+    const internalAdviceSummary = VISIBLE_INTERNAL_ADVICE_CARD_FIELDS
+        .map((field) => {
+            const value = safeReportText(internalAdviceCard[field.key], "");
+            return value ? `${field.label}：${value}` : "";
+        })
+        .filter(Boolean)
+        .join("\n");
+
+    const goToPreviousStep = () => {
+        setCurrentStep((prev) => Math.max(0, prev - 1));
+    };
+
+    const goToNextStep = () => {
+        setCurrentStep((prev) => Math.min(summaryStepIndex, prev + 1));
+    };
 
     const showNotice = useCallback((message, severity = "info") => {
         setNotice({ open: true, message, severity });
@@ -2225,13 +2440,18 @@ const TrainingRecord = () => {
             expressionBehavior: behaviorValue,
         });
         setCourseContinuationMessage(message || "已恢复课后反馈内容。");
-        setTeacherObservationText(safeReportText(record?.teacherObservationText || sourceFeedback.teacherObservationText, ""));
+        setTeacherObservationText(cleanPostClassTextField(
+            "teacherObservationText",
+            record?.teacherObservationText || sourceFeedback.teacherObservationText
+        ));
         setParentMessageDraft(
             safeReportText(sourceFeedback.parentMessage, weChatReportText)
         );
         setParentDraftSource("fallback");
         setIsParentDraftAutoSync(false);
         setHydratedRecord(record);
+        setHasManualInternalAdviceEdit(false);
+        setInternalAdviceNeedsReconfirmation(false);
     }, [
         customQaOptions.completion,
         customQaOptions.observedChange,
@@ -2272,13 +2492,33 @@ const TrainingRecord = () => {
     }, [parentDraftInputKey, weChatReportText, isParentDraftAutoSync]);
 
     useEffect(() => {
+        if (!isInternalAdviceCardEnabled) {
+            return;
+        }
+        if (internalAdviceNeedsReconfirmation) {
+            return;
+        }
         const savedCard = hydratedRecord?.internalAdviceCard;
         if (savedCard && hasInternalAdviceCardContent(savedCard)) {
+            if (hasManualInternalAdviceEdit) {
+                return;
+            }
             setInternalAdviceCard(normalizeInternalAdviceCardForForm(savedCard));
+            setHasManualInternalAdviceEdit(false);
+            return;
+        }
+        if (hasManualInternalAdviceEdit || internalAdviceCard.status === "confirmed") {
             return;
         }
         setInternalAdviceCard(normalizeInternalAdviceCardForForm(ruleBasedInternalAdviceDraft));
-    }, [hydratedRecord, ruleBasedInternalAdviceDraft]);
+    }, [
+        hasManualInternalAdviceEdit,
+        hydratedRecord,
+        internalAdviceCard.status,
+        isInternalAdviceCardEnabled,
+        internalAdviceNeedsReconfirmation,
+        ruleBasedInternalAdviceDraft,
+    ]);
 
     useEffect(() => {
         if (!notice.open) return undefined;
@@ -2316,10 +2556,15 @@ const TrainingRecord = () => {
         setIsReviewRecordReady(false);
         setTeacherObservationText("");
         setInternalAdviceCard(normalizeInternalAdviceCardForForm());
+        setHasManualInternalAdviceEdit(false);
+        setInternalAdviceNeedsReconfirmation(false);
+        setSavedProgressRecordId("");
+        setIsSavingRecord(false);
+        savingRecordRef.current = false;
         if (!studentId || isReadOnlyMode) {
             return;
         }
-    }, [studentId]);
+    }, [isReadOnlyMode, studentId]);
 
     useEffect(() => {
         if (!isReadOnlyMode || !entryContext.reviewRecordId) {
@@ -2361,14 +2606,16 @@ const TrainingRecord = () => {
         if (loading) return;
         if (!entryContext.lessonDate) {
             if (studentRecords.length === 0) return;
-            const latestRecordWithObservation = studentRecords.find((record) => {
-                const recordClassId = resolveRecordClassId(record);
-                const matchesClass = !classID || !recordClassId || recordClassId === classID;
-                return matchesClass && safeReportText(record?.teacherObservationText, "");
-            });
-            if (latestRecordWithObservation) {
-                applyProgressRecordToForm(latestRecordWithObservation, "已恢复最近一次课后观察内容。");
-                setHasCurrentLessonRecord(false);
+            if (isInternalAdviceCardEnabled) {
+                const latestRecordWithObservation = studentRecords.find((record) => {
+                    const recordClassId = resolveRecordClassId(record);
+                    const matchesClass = !classID || !recordClassId || recordClassId === classID;
+                    return matchesClass && cleanPostClassTextField("teacherObservationText", record?.teacherObservationText);
+                });
+                if (latestRecordWithObservation) {
+                    applyProgressRecordToForm(latestRecordWithObservation, "已恢复最近一次课后观察内容。");
+                    setHasCurrentLessonRecord(false);
+                }
             }
             setPrefillApplied(true);
             return;
@@ -2392,6 +2639,7 @@ const TrainingRecord = () => {
         entryContext.startTime,
         entryContext.reviewRecordId,
         classID,
+        isInternalAdviceCardEnabled,
         loading,
         prefillApplied,
         studentId,
@@ -2425,7 +2673,7 @@ const TrainingRecord = () => {
         setScores(EMPTY_SCORES);
         if (isReadOnlyMode) return;
         setIsParentDraftAutoSync(true);
-    }, [isAttendanceExcused]);
+    }, [isAttendanceExcused, isReadOnlyMode]);
 
     useEffect(() => {
         if (sharedClassContentItems.length > 0 || isAttendanceExcused || !studentId || selectedCourseItems.length > 0) return;
@@ -2692,6 +2940,10 @@ const TrainingRecord = () => {
     };
 
     const previewGrowthImage = async () => {
+        if (!activeProgressRecordId && !hasSavedRecordInCurrentFlow) {
+            showNotice("请先保存课后记录，再显示成长图片。", "warning");
+            return;
+        }
         setSavingImage(true);
         try {
             const dataUrl = await generateGrowthImageDataUrl();
@@ -2705,23 +2957,68 @@ const TrainingRecord = () => {
         }
     };
 
-    const handleInternalAdviceCardChange = (key, value) => {
+    const handleTeacherObservationTextChange = (value) => {
+        if (!isInternalAdviceCardEnabled) return;
         if (isReadOnlyMode) return;
-        setInternalAdviceCard((prev) => ({
+        setTeacherObservationText(value);
+        if (!hasCurrentLessonRecord && !hasSavedRecordInCurrentFlow) {
+            setHydratedRecord(null);
+        }
+        setInternalAdviceNeedsReconfirmation(true);
+        if (!hasManualInternalAdviceEdit) {
+            setInternalAdviceCard(normalizeInternalAdviceCardForForm(buildInternalAdviceDraft({
+                teacherObservationText: value,
+                growthFeedback: reportGrowthFeedback,
+                qaSelections,
+            })));
+            return;
+        }
+        setInternalAdviceCard((prev) => normalizeInternalAdviceCardForForm({
             ...prev,
-            [key]: value,
-            status: prev.status === "confirmed" ? "confirmed" : "draft",
-            source: "rule_based",
+            status: "draft",
+            confirmedAt: "",
         }));
     };
 
-    const saveInternalAdviceCard = async () => {
+    const handleInternalAdviceCardChange = (key, value) => {
+        if (!isInternalAdviceCardEnabled) return;
+        if (isReadOnlyMode) return;
+        setHasManualInternalAdviceEdit(true);
+        setInternalAdviceNeedsReconfirmation(true);
+        setInternalAdviceCard((prev) => ({
+            ...prev,
+            [key]: value,
+            status: "draft",
+            source: "rule_based",
+            confirmedAt: "",
+        }));
+    };
+
+    const refreshInternalAdviceCardFromObservation = () => {
+        if (!isInternalAdviceCardEnabled) return;
         if (isReadOnlyMode) {
             showNotice("当前为查看模式，请先点击“修改评价”进入编辑。", "warning");
             return;
         }
-        if (!activeProgressRecordId) {
-            showNotice("请先提交课后记录，再确认保存教师建议卡。", "warning");
+        setInternalAdviceCard(normalizeInternalAdviceCardForForm(buildInternalAdviceDraft({
+            teacherObservationText,
+            growthFeedback: reportGrowthFeedback,
+            qaSelections,
+        })));
+        setHasManualInternalAdviceEdit(false);
+        setInternalAdviceNeedsReconfirmation(true);
+        showNotice(
+            isInternalAdviceConfirmed
+                ? "已取消确认，并根据老师观察更新规则草稿，请重新确认。"
+                : "已根据老师观察更新规则草稿，请确认后再保存。",
+            "success"
+        );
+    };
+
+    const saveInternalAdviceCard = async () => {
+        if (!isInternalAdviceCardEnabled) return;
+        if (isReadOnlyMode) {
+            showNotice("当前为查看模式，请先点击“修改评价”进入编辑。", "warning");
             return;
         }
 
@@ -2731,6 +3028,15 @@ const TrainingRecord = () => {
             source: "rule_based",
             confirmedAt: new Date().toISOString(),
         });
+
+        setInternalAdviceCard(nextCard);
+        setHasManualInternalAdviceEdit(false);
+        setInternalAdviceNeedsReconfirmation(false);
+
+        if (!activeProgressRecordId) {
+            showNotice("教师建议卡已确认，下一步保存课后记录。", "success");
+            return;
+        }
 
         setInternalAdviceSaving(true);
         try {
@@ -2746,6 +3052,8 @@ const TrainingRecord = () => {
             const savedRecord = result.data || {};
             setHydratedRecord(savedRecord);
             setInternalAdviceCard(normalizeInternalAdviceCardForForm(savedRecord.internalAdviceCard || nextCard));
+            setHasManualInternalAdviceEdit(false);
+            setInternalAdviceNeedsReconfirmation(false);
             if (studentId) {
                 dispatch(getProgressByStudent(studentId));
             }
@@ -2763,6 +3071,14 @@ const TrainingRecord = () => {
             showNotice("当前为查看模式，请先点击“修改评价”进入编辑。", "warning");
             return;
         }
+        if (savingRecordRef.current || isSavingRecord || loading) {
+            showNotice("课后记录正在保存中，请勿重复点击。", "warning");
+            return;
+        }
+        if (hasPersistedCurrentLessonRecord) {
+            showNotice("本次课后评价已保存，请勿重复生成记录。如需调整，请先使用修改评价流程。", "warning");
+            return;
+        }
         if (!studentId) { showNotice('请选择学员', "warning"); return; }
         if (!classID) { showNotice('无法确定舞蹈班级', "error"); return; }
         if (!currentUser?._id) { showNotice('教师身份异常', "error"); return; }
@@ -2777,30 +3093,40 @@ const TrainingRecord = () => {
         const scoresForSubmit = Object.fromEntries(
             Object.keys(SKILL_LABELS).map((key) => [key, getRatedScore(scores[key]) ?? 0])
         );
-        dispatch(createProgress({
+        savingRecordRef.current = true;
+        setIsSavingRecord(true);
+        const progressPayload = {
             student: studentId, danceClass: classID, teacher: currentUser._id,
             studentName: reportMeta.studentName,
             className: reportMeta.className,
             courseTime: reportMeta.courseTime,
             date: reportMeta.courseTime,
             attendance: { status: attendance }, scores: scoresForSubmit, actions: [], teacherComment: "",
-            teacherObservationText,
-            internalAdviceCard: normalizeInternalAdviceCardForForm({
-                ...internalAdviceCard,
-                status: "draft",
-                source: "rule_based",
-                confirmedAt: "",
-            }),
             growthFeedback: { ...reportGrowthFeedback, parentMessage: finalParentMessage },
             adminID: schoolId || currentUser._id
-        }));
+        };
+
+        if (isInternalAdviceCardEnabled) {
+            progressPayload.teacherObservationText = teacherObservationText;
+            progressPayload.internalAdviceCard = normalizeInternalAdviceCardForForm({
+                ...internalAdviceCard,
+                status: internalAdviceCard.status === "confirmed" ? "confirmed" : "draft",
+                source: "rule_based",
+                confirmedAt: internalAdviceCard.status === "confirmed"
+                    ? (internalAdviceCard.confirmedAt || new Date().toISOString())
+                    : "",
+            });
+        }
+
+        dispatch(createProgress(progressPayload));
     };
 
     const resolveRecordDisplayDate = (record) => formatRecordDate(record?.date || record?.courseTime || record?.createdAt);
 
     const getProgressRecordSummary = (record) => {
         const feedback = record?.growthFeedback || {};
-        if (record?.teacherObservationText) return record.teacherObservationText;
+        const safeTeacherObservation = cleanPostClassTextField("teacherObservationText", record?.teacherObservationText);
+        if (safeTeacherObservation) return safeTeacherObservation;
         if (feedback.trainingContent) return feedback.trainingContent;
         if (feedback.observedChange) return feedback.observedChange;
         if (feedback.completion) return feedback.completion;
@@ -2845,6 +3171,12 @@ const TrainingRecord = () => {
 
     useEffect(() => {
         if (response && response._id) {
+            const nextRecordId = getRecordId(response);
+            if (nextRecordId) {
+                setSavedProgressRecordId(nextRecordId);
+            }
+            savingRecordRef.current = false;
+            setIsSavingRecord(false);
             setHasCurrentLessonRecord(true);
             setHydratedRecord(response);
             setIsParentDraftAutoSync(false);
@@ -2855,10 +3187,14 @@ const TrainingRecord = () => {
             dispatch(clearSubmitState());
         }
         else if (response && response.message) {
+            savingRecordRef.current = false;
+            setIsSavingRecord(false);
             showNotice(response.message, "warning");
             dispatch(clearSubmitState());
         }
         else if (error && error !== '暂无训练记录') {
+            savingRecordRef.current = false;
+            setIsSavingRecord(false);
             showNotice("提交失败，请检查网络后重试", "error");
             dispatch(clearSubmitState());
         }
@@ -2868,6 +3204,9 @@ const TrainingRecord = () => {
         <StyledContainer>
             <StyledBox>
                 <Typography variant="h5" sx={{ mb: 3 }}>录入训练记录</Typography>
+                <Alert severity="success" variant="filled" sx={{ mb: 1.5, fontWeight: 800 }}>
+                    课后评价分步模式 · P1-C-B-100B
+                </Alert>
                 {hasSubmittedCurrentLessonRecord ? (
                     <Alert severity="warning" sx={{ mb: 1.5 }}>
                         已提交，请勿重复提交。如需调整，可点击“修改评价”后重新保存。
@@ -2887,6 +3226,9 @@ const TrainingRecord = () => {
                 ) : null}
                 <form onSubmit={submitHandler}>
                     <Stack spacing={{ xs: 2.25, sm: 3 }} sx={{ width: "100%", overflowX: "hidden" }}>
+                        <WizardProgress currentStep={currentStep} steps={trainingRecordWizardSteps} />
+                        {currentStep === 0 && (
+                            <>
                         <Paper
                             variant="outlined"
                             sx={{
@@ -2990,6 +3332,10 @@ const TrainingRecord = () => {
                               { k: 'leave', v: '请假' }, { k: 'late', v: '迟到' }]
                               .map(o => <MenuItem key={o.k} value={o.k}>{o.v}</MenuItem>)}
                         </TextField>
+                            </>
+                        )}
+                        {currentStep === 1 && (
+                            <>
                         <Typography variant="subtitle1">五维评分 (0-100)</Typography>
                         {isAttendanceExcused ? (
                             <Alert severity="info">
@@ -3006,6 +3352,10 @@ const TrainingRecord = () => {
                                 />
                             ))
                         )}
+                            </>
+                        )}
+                        {isInternalAdviceCardEnabled && currentStep === internalAdviceStepIndex && (
+                            <>
                         <Paper
                             variant="outlined"
                             sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: '#f8fbff', borderColor: '#c8d9f2' }}
@@ -3019,7 +3369,7 @@ const TrainingRecord = () => {
                             <TextField
                                 label="老师课后观察"
                                 value={teacherObservationText}
-                                onChange={(event) => setTeacherObservationText(event.target.value)}
+                                onChange={(event) => handleTeacherObservationTextChange(event.target.value)}
                                 multiline
                                 minRows={3}
                                 fullWidth
@@ -3033,15 +3383,29 @@ const TrainingRecord = () => {
                             <Stack spacing={1.25}>
                                 <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ xs: "flex-start", sm: "center" }} justifyContent="space-between">
                                     <Typography variant="subtitle2" sx={{ color: '#2f4f91', fontWeight: 700 }}>
-                                        教师内部建议卡（草稿）
+                                        教师内部建议卡（规则草稿）
                                     </Typography>
-                                    {isInternalAdviceConfirmed ? (
+                                    {internalAdviceNeedsReconfirmation ? (
+                                        <Chip size="small" color="warning" label="需重新确认" />
+                                    ) : isInternalAdviceConfirmed ? (
                                         <Chip size="small" color="success" label="教师建议卡已确认" />
                                     ) : (
-                                        <Chip size="small" variant="outlined" label="规则化草稿" />
+                                        <Chip size="small" variant="outlined" label="规则草稿，非AI生成" />
                                     )}
                                 </Stack>
-                                {INTERNAL_ADVICE_CARD_FIELDS.map((field) => (
+                                <Typography variant="body2" color="text.secondary">
+                                    当前仅根据老师观察生成规则草稿；AI教师建议卡另开任务。
+                                </Typography>
+                                <Button
+                                    type="button"
+                                    variant="outlined"
+                                    onClick={refreshInternalAdviceCardFromObservation}
+                                    disabled={isReadOnlyMode}
+                                    sx={touchButtonSx}
+                                >
+                                    {isInternalAdviceConfirmed ? "取消确认并根据老师观察更新" : "根据老师观察更新建议卡"}
+                                </Button>
+                                {VISIBLE_INTERNAL_ADVICE_CARD_FIELDS.map((field) => (
                                     <TextField
                                         key={field.key}
                                         label={field.label}
@@ -3061,10 +3425,13 @@ const TrainingRecord = () => {
                                     disabled={isReadOnlyMode || internalAdviceSaving}
                                     sx={touchButtonSx}
                                 >
-                                    {internalAdviceSaving ? "保存中..." : "确认并保存教师建议卡"}
+                                    {internalAdviceSaving ? "保存中..." : "确认教师建议卡"}
                                 </Button>
                             </Stack>
                         </Paper>
+                            </>
+                        )}
+                        {currentStep === 0 && (
                         <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: isAttendanceExcused ? '#f7f7f7' : '#fbfdfb', borderColor: isAttendanceExcused ? '#d6d6d6' : '#d7e8dd', maxWidth: '100%', overflowX: 'hidden' }}>
                             <Stack spacing={1.5}>
                                 <Box>
@@ -3204,7 +3571,8 @@ const TrainingRecord = () => {
                                 )}
                             </Stack>
                         </Paper>
-                        {!isAttendanceExcused && (
+                        )}
+                        {currentStep === 1 && !isAttendanceExcused && (
                             <>
                                 <QuickFeedbackSection title="完成情况" tone="completion">
                                     <QuickButtonGroup
@@ -3333,6 +3701,41 @@ const TrainingRecord = () => {
                                 </QuickFeedbackSection>
                             </>
                         )}
+                        {currentStep === summaryStepIndex && (
+                            <>
+                        <WizardSummaryCard title="本节课记录" tone="lesson">
+                            <OutputRow label="学生">{displayStudentName}</OutputRow>
+                            <OutputRow label="班级">{displayClassName || "班级待确认"}</OutputRow>
+                            <OutputRow label="上课时间">{reportMeta.scheduleText || formatCourseTimeDisplay(reportMeta.courseTime) || "未带入"}</OutputRow>
+                            <OutputRow label="出勤">{attendance || "未标记"}</OutputRow>
+                            <OutputRow label="已选课堂内容">{selectedCourseSummary}</OutputRow>
+                        </WizardSummaryCard>
+                        <WizardSummaryCard title="学生表现" tone="performance">
+                            <OutputRow label="五维评分">{scoreSummary}</OutputRow>
+                            <OutputRow label="完成情况">{safeReportText(reportGrowthFeedback.completion, isAttendanceExcused ? "本次未参与课堂训练" : "暂未选择完成情况")}</OutputRow>
+                            <OutputRow label="表现好的地方">{safeReportText(reportGrowthFeedback.observedChange, isAttendanceExcused ? "本次未参与课堂训练" : "暂未选择表现记录")}</OutputRow>
+                            <OutputRow label="需要加强">{improvementSummary}</OutputRow>
+                            <OutputRow label="下次课小目标">{safeReportText(reportGrowthFeedback.nextGoal, isAttendanceExcused ? "本次未参与课堂训练" : "暂未选择下次目标")}</OutputRow>
+                        </WizardSummaryCard>
+                        {isInternalAdviceCardEnabled && (
+                        <WizardSummaryCard title="老师下节课提醒 / 内部建议" tone="internal">
+                            <OutputRow label="老师课后观察">{safeReportText(teacherObservationText, "暂未填写老师课后观察。")}</OutputRow>
+                            <OutputRow label="教师内部建议卡">
+                                {internalAdviceSummary || "暂未生成教师内部建议卡内容。"}
+                            </OutputRow>
+                            <OutputRow label="确认状态">
+                                {internalAdviceNeedsReconfirmation
+                                    ? "老师观察已修改，请返回 Step 3 重新确认教师建议卡"
+                                    : isInternalAdviceConfirmed
+                                        ? "教师建议卡已确认"
+                                        : "规则草稿，非AI生成，可返回 Step 3 确认"}
+                            </OutputRow>
+                        </WizardSummaryCard>
+                        )}
+                        <WizardSummaryCard title="发给家长的内容" tone="parent">
+                            <OutputRow label="家长微信文案">{safeReportText(finalParentMessage, "暂未生成家长文案。")}</OutputRow>
+                            <OutputRow label="成长报告 / 成长图片">下方保留现有家长可读版报告、微信复制和成长图片入口。</OutputRow>
+                        </WizardSummaryCard>
                         <GrowthReportPreview
                             studentName={studentName}
                             selectedStudent={selectedStudent}
@@ -3437,15 +3840,39 @@ const TrainingRecord = () => {
                                 </Alert>
                             </Stack>
                         )}
-                                <BlueButton
-                                    fullWidth
-                                    size="large"
-                                    variant="contained"
-                                    type="submit"
-                                    disabled={loading || isReadOnlyMode}
+                            </>
+                        )}
+                        <Paper variant="outlined" sx={{ p: 1.25, bgcolor: "#ffffff", borderColor: "#e1e7f0" }}>
+                            <Stack direction={{ xs: "column", sm: "row" }} spacing={1} justifyContent="space-between">
+                                <Button
+                                    type="button"
+                                    variant="outlined"
+                                    onClick={goToPreviousStep}
+                                    disabled={isFirstWizardStep}
+                                    sx={touchButtonSx}
                                 >
-                                    {loading ? <CircularProgress size={24} color="inherit" /> : "提交记录"}
-                                </BlueButton>
+                                    上一步
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="contained"
+                                    onClick={goToNextStep}
+                                    disabled={isLastWizardStep}
+                                    sx={touchButtonSx}
+                                >
+                                    下一步
+                                </Button>
+                                <Button
+                                    type="submit"
+                                    variant="contained"
+                                    color="success"
+                                    disabled={loading || isSavingRecord || isReadOnlyMode || !isLastWizardStep || hasPersistedCurrentLessonRecord}
+                                    sx={touchButtonSx}
+                                >
+                                    {loading || isSavingRecord ? "保存中..." : (hasPersistedCurrentLessonRecord ? "已保存" : "保存记录")}
+                                </Button>
+                            </Stack>
+                        </Paper>
                         <Button type="button" variant="outlined" onClick={() => navigate(-1)} sx={touchButtonSx}>返回</Button>
                     </Stack>
                 </form>
