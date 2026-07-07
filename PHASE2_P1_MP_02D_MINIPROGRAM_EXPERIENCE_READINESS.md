@@ -52,7 +52,7 @@ Scope: docs-only readiness checklist. This document does not modify frontend cod
 ## 4. 决策规则
 
 - 如果主要问题只是 HTTPS / 域名 / 校验文件：
-  下一步进入 `P1-MP-02E`（人话：体验版域名与 HTTPS 准备清单），仍然优先 docs-only 或配置前检查，不改业务主链。
+  在老师端完整移动 UI 蓝图完成后，再进入 `P1-MP-02F`（人话：体验版域名与 HTTPS 准备清单），仍然优先 docs-only 或配置前检查，不改业务主链。
 - 如果登录态、复制微信文案、输入体验、AI loading 阻断老师课堂主链：
   下一步先回到 H5 专项修复，不进入原生小程序重写。
 - 如果 `web-view` 在真实微信体验版中长期被平台能力卡死：
@@ -74,12 +74,35 @@ Scope: docs-only readiness checklist. This document does not modify frontend cod
 
 ## 6. 推荐下一步
 
-推荐下一步不是原生小程序开发，而是：
+用户新决策：正式上线小程序前，先把完整老师端移动 UI 蓝图建立好。完整 UI 蓝图不等于原生小程序重写；当前仍然保持 `web-view` 验证路线。
+
+推荐下一步不是原生小程序开发，而是先后进入：
 
 ```text
-P1-MP-02E-MINIPROGRAM-EXPERIENCE-DOMAIN-PRECHECK
+1. P1-MP-02E-TEACHER-MOBILE-UI-BLUEPRINT
+2. P1-MP-02F-MINIPROGRAM-EXPERIENCE-DOMAIN-PRECHECK
 ```
+
+`P1-MP-02E-TEACHER-MOBILE-UI-BLUEPRINT`
+
+人话：正式上线小程序前，先建立老师端完整移动 UI 蓝图。
+
+02E 的范围只允许是 docs-only / UI 蓝图，不允许直接进入原生小程序重写。02E 后续应覆盖：
+
+- 老师首页。
+- 今日 / 本周课程。
+- 班级详情。
+- 学生列表。
+- 单个学生课后评价。
+- 班级微信群文案。
+- AI 家长微信文案。
+- 历史记录。
+- 学生成长轨迹 / 单节图表入口。
+- 登录过期 / 重新登录。
+- `loading` / `empty` / `error` / `copy success` / `copy fail` / `AI timeout` / iPhone 输入体验等状态。
+
+`P1-MP-02F-MINIPROGRAM-EXPERIENCE-DOMAIN-PRECHECK`
 
 人话：体验版前的 HTTPS、业务域名、域名校验文件、request 合法域名准备检查。
 
-02E 只作为推荐下一步。本任务不实现 02E，不创建体验版，不改业务代码，不触碰 `miniprogram-webview-shell/` 已冻结内容。
+02E / 02F 只作为推荐下一步。本任务不实现 02E，不实现 02F，不创建体验版，不改业务代码，不触碰 `miniprogram-webview-shell/` 已冻结内容。
