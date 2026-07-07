@@ -1,0 +1,19 @@
+{
+  "description": "Disposable web-view shell spike for teacher H5 validation.",
+  "packOptions": {
+    "ignore": []
+  },
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "newFeature": true
+  },
+  "compileType": "miniprogram",
+  "libVersion": "latest",
+  "appid": "touristappid",
+  "projectname": "miniprogram-webview-shell",
+  "condition": {}
+}
