@@ -1,5 +1,6 @@
 import React from "react";
 import { Box, Button, Chip, Paper, Stack, Typography } from "@mui/material";
+import { teacherMobileContextCapsuleSx, teacherMobileTokens } from "../pages/teacher/TeacherMobileShell";
 
 const WEEKDAYS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
 const PERIODS = [
@@ -7,32 +8,32 @@ const PERIODS = [
     { key: "afternoon", label: "下午", emptyText: "下午暂无固定课程" },
 ];
 const EMPTY_CLASSES = [];
-const DEFAULT_TEACHER_COLOR = "#2e7d32";
+const DEFAULT_TEACHER_COLOR = teacherMobileTokens.colors.primary;
 
 const LEVEL_STYLES = {
     初级: {
-        border: "#2e7d32",
-        bg: "#f4fbf6",
-        chipBg: "#e4f3e8",
-        chipColor: "#1b5e20",
+        border: "#b7ddc8",
+        bg: "#e9f5ef",
+        chipBg: "#d5ecdf",
+        chipColor: teacherMobileTokens.colors.successInk,
     },
     中级: {
-        border: "#1565c0",
-        bg: "#f5f9ff",
-        chipBg: "#e2efff",
-        chipColor: "#0d47a1",
+        border: "#b8d9e8",
+        bg: teacherMobileTokens.colors.primarySoft,
+        chipBg: "#c8e4f0",
+        chipColor: teacherMobileTokens.colors.primary,
     },
     高级: {
-        border: "#8e6a00",
-        bg: "#fffaf0",
-        chipBg: "#fff1c2",
-        chipColor: "#6f4b00",
+        border: "#ead39d",
+        bg: teacherMobileTokens.colors.warningSoft,
+        chipBg: "#f5e6bd",
+        chipColor: teacherMobileTokens.colors.warningInk,
     },
     default: {
-        border: "#6d6d6d",
-        bg: "#fafafa",
-        chipBg: "#eeeeee",
-        chipColor: "#424242",
+        border: teacherMobileTokens.colors.line,
+        bg: teacherMobileTokens.colors.surfaceSoft,
+        chipBg: teacherMobileTokens.colors.surfaceSoft,
+        chipColor: teacherMobileTokens.colors.muted,
     },
 };
 
@@ -159,10 +160,10 @@ const ScheduleClassCard = ({ danceClass, slot, isToday, actionLabel, onClassClic
                 p: 1.1,
                 border: `1px solid ${isToday ? "#c77700" : levelStyle.border}`,
                 borderLeft: `5px solid ${teacherColor}`,
-                borderRadius: 1,
+                borderRadius: `${teacherMobileTokens.radius.control}px`,
                 bgcolor: isToday ? "#fffdf8" : levelStyle.bg,
                 cursor: clickable ? "pointer" : "default",
-                minHeight: 142,
+                minHeight: 124,
                 WebkitTapHighlightColor: "transparent",
                 "&:focus-visible": {
                     outline: `2px solid ${teacherColor}`,
@@ -251,7 +252,7 @@ const PeriodColumn = ({ period, slots, isToday, actionLabel, onClassClick, rende
     <Box
         sx={{
             border: "1px dashed #cdd8d0",
-            borderRadius: 1,
+            borderRadius: `${teacherMobileTokens.radius.control}px`,
             bgcolor: "rgba(255,255,255,0.78)",
             p: 0.75,
             minHeight: { xs: 132, md: 250 },
@@ -315,17 +316,19 @@ const DanceWeeklyScheduleBoard = ({
     ), [danceClasses]);
     const { groups, unscheduled } = React.useMemo(() => buildScheduleGroups(classes), [classes]);
     const scheduledSlotCount = WEEKDAYS.reduce((total, day) => total + getDaySlotCount(groups[day]), 0);
+    const visibleDays = WEEKDAYS.filter((day) => getDaySlotCount(groups[day]) > 0);
 
     return (
-        <Paper sx={{ p: { xs: 1.5, sm: 2 }, borderLeft: "4px solid #1b5e20" }}>
+        <Paper sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: `${teacherMobileTokens.radius.card}px`, bgcolor: teacherMobileTokens.colors.surface, border: `1px solid ${teacherMobileTokens.colors.line}`, boxShadow: teacherMobileTokens.shadow }}>
             <Stack spacing={2}>
                 <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1.5, flexWrap: "wrap", alignItems: "flex-start" }}>
                     <Box>
-                        <Typography variant="h5" sx={{ fontSize: { xs: "1.2rem", sm: "1.5rem" }, fontWeight: 700 }}>
+                        <Box component="span" sx={teacherMobileContextCapsuleSx}>本周课程</Box>
+                        <Typography variant="h5" sx={{ mt: 1, fontSize: { xs: "1.2rem", sm: "1.5rem" }, fontWeight: 900, color: teacherMobileTokens.colors.ink }}>
                             {title}
                         </Typography>
                         {subtitle ? (
-                            <Typography variant="body2" color="text.secondary">
+                            <Typography variant="body2" sx={{ color: teacherMobileTokens.colors.muted }}>
                                 {subtitle}
                             </Typography>
                         ) : null}
@@ -351,7 +354,9 @@ const DanceWeeklyScheduleBoard = ({
                             gap: 1,
                         }}
                     >
-                        {WEEKDAYS.map((day) => {
+                        {visibleDays.length === 0 ? (
+                            <Typography variant="body2" sx={{ color: teacherMobileTokens.colors.muted }}>本周暂无已设置课程。</Typography>
+                        ) : visibleDays.map((day) => {
                             const isToday = day === currentDay;
                             const dayGroups = groups[day];
                             return (
@@ -360,8 +365,9 @@ const DanceWeeklyScheduleBoard = ({
                                     variant="outlined"
                                     sx={{
                                         p: 1,
-                                        bgcolor: isToday ? "#fff8ed" : "#f8fbf7",
-                                        borderColor: isToday ? "#edc889" : undefined,
+                                        bgcolor: isToday ? teacherMobileTokens.colors.primarySoft : teacherMobileTokens.colors.surfaceSoft,
+                                        borderColor: isToday ? teacherMobileTokens.colors.primary : teacherMobileTokens.colors.line,
+                                        borderRadius: `${teacherMobileTokens.radius.card}px`,
                                         minHeight: { md: 380 },
                                     }}
                                 >
@@ -376,7 +382,7 @@ const DanceWeeklyScheduleBoard = ({
                                         </Box>
                                         {periodLayout ? (
                                             <Stack spacing={1}>
-                                                {PERIODS.map((period) => (
+                                                {PERIODS.filter((period) => dayGroups[period.key].length > 0).map((period) => (
                                                     <PeriodColumn
                                                         key={`${day}-${period.key}`}
                                                         period={period}

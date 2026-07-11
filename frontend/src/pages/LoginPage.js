@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { Button, Grid, Box, Typography, Paper, Checkbox, FormControlLabel, TextField, CssBaseline, IconButton, InputAdornment, CircularProgress, Backdrop } from '@mui/material';
+import { Alert, Button, Grid, Box, Typography, Paper, Checkbox, FormControlLabel, TextField, CssBaseline, IconButton, InputAdornment, CircularProgress, Backdrop, Stack } from '@mui/material';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 import { Visibility, VisibilityOff } from '@mui/icons-material';
 import bgpic from "../assets/designlogin.jpg"
@@ -10,6 +10,7 @@ import styled from 'styled-components';
 import { loginUser } from '../redux/userRelated/userHandle';
 import Popup from '../components/Popup';
 import { isPublicAuthEntryDisabled } from '../config/publicAuthEntry';
+import { teacherMobileContextCapsuleSx, teacherMobilePrimaryButtonSx, teacherMobileSecondaryButtonSx, teacherMobileTokens, TeacherStateNotice } from './teacher/TeacherMobileShell';
 
 const defaultTheme = createTheme();
 
@@ -17,6 +18,7 @@ const LoginPage = ({ role }) => {
 
     const dispatch = useDispatch()
     const navigate = useNavigate()
+    const location = useLocation()
 
     const { status, currentUser, response, error, currentRole } = useSelector(state => state.user);;
 
@@ -25,6 +27,7 @@ const LoginPage = ({ role }) => {
     const [loader, setLoader] = useState(false)
     const [showPopup, setShowPopup] = useState(false);
     const [message, setMessage] = useState("");
+    const sessionExpired = location.state?.reason === 'session-expired';
 
     const [emailError, setEmailError] = useState(false);
     const [passwordError, setPasswordError] = useState(false);
@@ -106,7 +109,8 @@ const LoginPage = ({ role }) => {
             else if (currentRole === 'Student') {
                 navigate('/Student/dashboard');
             } else if (currentRole === 'Teacher') {
-                navigate('/Teacher/dashboard');
+                const returnPath = location.state?.from;
+                navigate(returnPath && returnPath.startsWith('/Teacher/') ? returnPath : '/Teacher/dashboard', { replace: true });
             }
         }
         else if (status === 'failed') {
@@ -115,12 +119,35 @@ const LoginPage = ({ role }) => {
             setLoader(false)
         }
         else if (status === 'error') {
-            setMessage("Network Error")
+            setMessage("网络连接失败，请检查网络后重试。")
             setShowPopup(true)
             setLoader(false)
             setGuestLoader(false)
         }
-    }, [status, currentRole, navigate, error, response, currentUser]);
+    }, [status, currentRole, navigate, error, response, currentUser, location.state]);
+
+    if (role === "Teacher") {
+        return (
+            <Box sx={{ minHeight: '100dvh', bgcolor: teacherMobileTokens.colors.canvas, display: 'flex', alignItems: 'center', justifyContent: 'center', px: { xs: 1.5, sm: 3 }, py: 3 }}>
+                <CssBaseline />
+                <Paper elevation={0} sx={{ width: '100%', maxWidth: 430, p: { xs: 2.5, sm: 4 }, borderRadius: `${teacherMobileTokens.radius.card}px`, bgcolor: teacherMobileTokens.colors.surface, border: `1px solid ${teacherMobileTokens.colors.line}`, boxShadow: teacherMobileTokens.shadow }}>
+                    <Box component="span" sx={teacherMobileContextCapsuleSx}>老师端登录</Box>
+                    <Typography variant="h4" sx={{ mt: 1.5, fontWeight: 900, color: teacherMobileTokens.colors.ink }}>欢迎回来</Typography>
+                    <Typography variant="body2" sx={{ mt: 0.75, color: teacherMobileTokens.colors.muted, lineHeight: 1.7 }}>登录后查看课表、班级和学生课后反馈。</Typography>
+                    {sessionExpired ? <TeacherStateNotice severity="warning" title="登录状态已失效">请重新登录后继续。</TeacherStateNotice> : null}
+                    {showPopup ? <TeacherStateNotice severity="warning" title="登录未完成">{message || "请检查账号和密码后重试。"}</TeacherStateNotice> : null}
+                    <Box component="form" noValidate onSubmit={handleSubmit} sx={{ mt: 2 }}>
+                        <Stack spacing={1.5}>
+                            <TextField required fullWidth id="email" label="账号 / 邮箱" name="email" autoComplete="username" autoFocus error={emailError} helperText={emailError ? '请输入账号或邮箱' : ''} onChange={handleInputChange} sx={{ '& .MuiOutlinedInput-root': { minHeight: 48, borderRadius: `${teacherMobileTokens.radius.control}px` } }} />
+                            <TextField required fullWidth name="password" label="密码" type={toggle ? 'text' : 'password'} id="password" autoComplete="current-password" error={passwordError} helperText={passwordError ? '请输入密码' : ''} onChange={handleInputChange} sx={{ '& .MuiOutlinedInput-root': { minHeight: 48, borderRadius: `${teacherMobileTokens.radius.control}px` } }} InputProps={{ endAdornment: <InputAdornment position="end"><IconButton aria-label={toggle ? '隐藏密码' : '显示密码'} onClick={() => setToggle(!toggle)}>{toggle ? <Visibility /> : <VisibilityOff />}</IconButton></InputAdornment> }} />
+                            <Button type="submit" fullWidth variant="contained" sx={{ ...teacherMobilePrimaryButtonSx, minHeight: 48, mt: 0.5 }}>{loader ? <CircularProgress size={22} color="inherit" /> : '登录'}</Button>
+                            <Button type="button" fullWidth variant="outlined" onClick={() => navigate('/Teacher/complain')} sx={teacherMobileSecondaryButtonSx}>遇到问题？联系管理员</Button>
+                        </Stack>
+                    </Box>
+                </Paper>
+            </Box>
+        );
+    }
 
     return (
         <ThemeProvider theme={defaultTheme}>
@@ -142,6 +169,11 @@ const LoginPage = ({ role }) => {
                         <Typography variant="h7">
                             Welcome back! Please enter your details
                         </Typography>
+                        {sessionExpired ? (
+                            <Alert severity="warning" sx={{ mt: 2, borderRadius: 3 }}>
+                                登录状态已失效，请重新登录。
+                            </Alert>
+                        ) : null}
                         <Box component="form" noValidate onSubmit={handleSubmit} sx={{ mt: 2 }}>
                             {role === "Student" ? (
                                 <>

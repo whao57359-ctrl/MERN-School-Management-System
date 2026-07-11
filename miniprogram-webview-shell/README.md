@@ -23,13 +23,13 @@ It does not:
 
 ## H5 URL
 
-The current development spike URL is:
+The current HTTPS preflight URL is:
 
 ```text
-http://192.168.31.86:8080/Teacherlogin
+https://dance-2026.vip.cpolar.cn/Teacherlogin
 ```
 
-This HTTP LAN address is only for a WeChat Developer Tools spike. Passing after disabling domain checks in Developer Tools does not mean the Mini Program is usable in production or trial release.
+The cpolar address is suitable for current web-view preflight. Its tunnel stability and WeChat business-domain acceptance still need real-device verification before production or trial release.
 
 For production or trial release, the H5 URL must be replaced with a stable HTTPS address, and the Mini Program must pass business domain configuration, domain verification file requirements, and login-state verification.
 

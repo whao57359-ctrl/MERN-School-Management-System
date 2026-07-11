@@ -203,6 +203,26 @@ const progressListByClass = async (req, res) => {
     }
 };
 
+const progressListByTeacher = async (req, res) => {
+    try {
+        const teacherId = req.user?._id || req.user?.id;
+        if (!teacherId) return res.status(401).send({ message: '未提供用户身份' });
+        const page = Math.max(Number.parseInt(req.query.page || '1', 10) || 1, 1);
+        const limit = Math.min(Math.max(Number.parseInt(req.query.limit || '100', 10) || 100, 1), 200);
+        const classes = await DanceClass.find({ teacher: teacherId }).select('_id danceClassName').lean();
+        const classIds = classes.map((item) => item._id);
+        const classNames = new Map(classes.map((item) => [String(item._id), item.danceClassName]));
+        const query = { danceClass: { $in: classIds } };
+        const [records, total] = await Promise.all([
+            StudentProgress.find(query).populate('student', 'name').populate('danceClass', 'danceClassName').sort({ date: -1, updatedAt: -1, createdAt: -1 }).skip((page - 1) * limit).limit(limit),
+            StudentProgress.countDocuments(query),
+        ]);
+        return res.send({ page, limit, total, records: records.map((record) => ({ ...normalizeProgressRecord(record), classId: String(record.danceClass?._id || record.danceClass || ''), className: record.danceClass?.danceClassName || classNames.get(String(record.danceClass)) || '' })) });
+    } catch (err) {
+        return res.status(500).json({ message: '成长记录暂时无法同步' });
+    }
+};
+
 const deleteStudentProgress = async (req, res) => {
     try {
         const { id } = req.params;
@@ -343,6 +363,7 @@ module.exports = {
     progressListByStudent,
     progressReport,
     progressListByClass,
+    progressListByTeacher,
     deleteStudentProgress,
     updateInternalAdviceCard,
 };

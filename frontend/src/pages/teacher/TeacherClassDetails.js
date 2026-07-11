@@ -1,13 +1,13 @@
+/* eslint-disable no-unused-vars -- legacy classroom actions remain preserved while the student feedback UI moves to its own page. */
 import { useEffect } from "react";
 import * as React from 'react';
 import axios from 'axios';
 import { useDispatch, useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom'
 import { createTeacherDanceClassStudent, getDanceClassStudents, getTeacherDanceClasses } from "../../redux/danceClassRelated/danceClassHandle";
-import { Alert, Paper, Box, Typography, ButtonGroup, Button, Popper, Grow, ClickAwayListener, MenuList, MenuItem, CircularProgress, Stack, useMediaQuery, TextField, Chip, Divider } from '@mui/material';
+import { Paper, Box, Typography, ButtonGroup, Button, Popper, Grow, ClickAwayListener, MenuList, MenuItem, Stack, TextField, Chip, Divider, Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { BlackButton, BlueButton} from "../../components/buttonStyles";
-import TableTemplate from "../../components/TableTemplate";
 import { ContentCopy, KeyboardArrowDown, KeyboardArrowUp, RestartAlt } from "@mui/icons-material";
 import API from "../../config/api";
 import {
@@ -18,6 +18,14 @@ import {
   LATIN_DANCES,
   PHYSICAL_CATEGORIES,
 } from "./TrainingRecord";
+import {
+  getTeacherFriendlyError,
+  teacherMobileContextCapsuleSx,
+  teacherMobilePrimaryButtonSx,
+  teacherMobileSecondaryButtonSx,
+  teacherMobileTokens,
+  TeacherStateNotice,
+} from "./TeacherMobileShell";
 
 const STUDENT_PROJECTS = ['拉丁舞', '芭蕾', '街舞', '中国舞', '爵士舞', '其他'];
 const GENDER_OPTIONS = ['男', '女'];
@@ -136,7 +144,10 @@ const getOneMinuteDoneStorageKey = (classId, lessonDate) => (
 
 const getSharedCourseContentByIds = (ids = []) => (
     (Array.isArray(ids) ? ids : [])
-        .map((id) => COURSE_CONTENT_PRESETS.find((item) => String(item.id) === String(id)))
+        .map((entry) => {
+            if (entry && typeof entry === 'object') return entry.id && entry.name ? entry : null;
+            return COURSE_CONTENT_PRESETS.find((item) => String(item.id) === String(entry));
+        })
         .filter(Boolean)
 );
 
@@ -279,8 +290,7 @@ const TeacherClassDetails = () => {
     const location = useLocation();
     const dispatch = useDispatch();
     const theme = useTheme();
-    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-    const { danceClassesList, danceClassStudents, loading, error } = useSelector((state) => state.danceClass);
+    const { danceClassesList, danceClassStudents, error } = useSelector((state) => state.danceClass);
     const [studentDraft, setStudentDraft] = React.useState({
         name: "",
         gender: "",
@@ -293,10 +303,17 @@ const TeacherClassDetails = () => {
     const [studentFormMessage, setStudentFormMessage] = React.useState("");
     const [studentFormError, setStudentFormError] = React.useState("");
     const [isSubmittingStudent, setIsSubmittingStudent] = React.useState(false);
+    const [editingStudent, setEditingStudent] = React.useState(null);
+    const [editingStudentDraft, setEditingStudentDraft] = React.useState({ name: '', gender: '', age: '', grade: '', guardianName: '', project: '', status: 'active' });
+    const [editingStudentError, setEditingStudentError] = React.useState('');
+    const [isSavingStudent, setIsSavingStudent] = React.useState(false);
     const [classReportDraft, setClassReportDraft] = React.useState(EMPTY_CLASS_REPORT_DRAFT);
     const [classReportNotice, setClassReportNotice] = React.useState("");
     const [classReportSaved, setClassReportSaved] = React.useState(false);
     const [classReportStatusLoading, setClassReportStatusLoading] = React.useState(false);
+    const [customActionOpen, setCustomActionOpen] = React.useState(false);
+    const [customActionName, setCustomActionName] = React.useState('');
+    const [classAiLoading, setClassAiLoading] = React.useState(false);
     const [classProgressRecords, setClassProgressRecords] = React.useState([]);
     const [classProgressLoading, setClassProgressLoading] = React.useState(false);
     const [classProgressError, setClassProgressError] = React.useState("");
@@ -349,6 +366,10 @@ const TeacherClassDetails = () => {
         return value;
     };
     const teacherID = getId(currentUser);
+    const teacherAuthConfig = React.useMemo(
+        () => (currentUser?.token ? { headers: { Authorization: `Bearer ${currentUser.token}` } } : {}),
+        [currentUser?.token]
+    );
     const teacherKey = teacherID || currentUser?.email || currentUser?.username || currentUser?.name || "";
     const localTeacherClassId = getId(currentUser?.teachSclass);
     const primaryAssignedClass = Array.isArray(danceClassesList) && danceClassesList.length > 0 ? danceClassesList[0] : null;
@@ -391,6 +412,14 @@ const TeacherClassDetails = () => {
     }, [dispatch, classID, isAssignedClass])
 
     useEffect(() => {
+        if (location.hash !== '#students') return undefined;
+        const timer = window.setTimeout(() => {
+            studentListRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 120);
+        return () => window.clearTimeout(timer);
+    }, [location.hash, classID]);
+
+    useEffect(() => {
         if (!teacherID || !classID || !isAssignedClass) {
             setClassReportSaved(false);
             return undefined;
@@ -400,6 +429,7 @@ const TeacherClassDetails = () => {
         setClassReportStatusLoading(true);
 
         axios.get(`${API}/Teacher/ClassSessionReports/${teacherID}`, {
+            ...teacherAuthConfig,
             params: {
                 teacherId: teacherID,
                 reportDate: classReportDate,
@@ -430,7 +460,7 @@ const TeacherClassDetails = () => {
         return () => {
             isMounted = false;
         };
-    }, [teacherID, classID, isAssignedClass, classReportDate]);
+    }, [teacherID, classID, isAssignedClass, classReportDate, teacherAuthConfig]);
 
     React.useEffect(() => {
         if (!classID || !isAssignedClass) {
@@ -443,7 +473,7 @@ const TeacherClassDetails = () => {
         setClassProgressLoading(true);
         setClassProgressError("");
 
-        axios.get(`${API}/Teacher/DanceClass/${classID}/StudentProgress`)
+        axios.get(`${API}/Teacher/DanceClass/${classID}/StudentProgress`, teacherAuthConfig)
             .then((result) => {
                 if (!isMounted) return;
                 const records = Array.isArray(result.data?.records) ? result.data.records : [];
@@ -452,7 +482,7 @@ const TeacherClassDetails = () => {
             .catch((err) => {
                 if (!isMounted) return;
                 setClassProgressRecords([]);
-                setClassProgressError(err?.response?.data?.message || "课程课后反馈状态同步失败");
+                setClassProgressError(getTeacherFriendlyError(err, "课程课后反馈状态同步失败"));
             })
             .finally(() => {
                 if (isMounted) {
@@ -463,7 +493,7 @@ const TeacherClassDetails = () => {
         return () => {
             isMounted = false;
         };
-    }, [classID, isAssignedClass]);
+    }, [classID, isAssignedClass, teacherAuthConfig]);
 
     if (error) {
         console.log(error)
@@ -486,11 +516,11 @@ const TeacherClassDetails = () => {
         return records.some((record) => getRecordDateTimeKey(record, lessonContext.lessonDate, lessonContext.startTime));
     }, [classProgressMap, lessonContext.lessonDate, lessonContext.startTime]);
 
-    const studentColumns = [
-        { id: 'name', label: 'Name', minWidth: 170 },
-        { id: 'rollNum', label: 'Roll Number', minWidth: 100 },
+    /* const studentColumns = [
+        { id: 'name', label: '学生姓名', minWidth: 170 },
+        { id: 'rollNum', label: '学号', minWidth: 100 },
         ...(ENABLE_ONE_MINUTE_TRAINING_RECORD_FLOW ? [{ id: 'oneMinuteStatus', label: '测试版状态', minWidth: 100 }] : []),
-    ]
+    ] */
 
     const studentRows = (Array.isArray(danceClassStudents) ? danceClassStudents : []).map((student) => {
         return {
@@ -509,6 +539,28 @@ const TeacherClassDetails = () => {
             hasEvaluatedForCurrentLesson: hasCurrentLessonRecord(student._id),
         };
     })
+
+    const openEditStudent = (student) => {
+        setEditingStudent(student);
+        setEditingStudentError('');
+        setEditingStudentDraft({ name: student?.name || '', gender: student?.gender || '', age: student?.age || '', grade: student?.grade || '', guardianName: student?.guardianName || '', project: student?.project || '', status: student?.status === 'paused' ? 'paused' : 'active' });
+    };
+
+    const saveEditedStudent = async (event) => {
+        event.preventDefault();
+        if (!editingStudent?._id || !editingStudentDraft.name.trim()) { setEditingStudentError('请填写学生姓名'); return; }
+        setIsSavingStudent(true);
+        setEditingStudentError('');
+        try {
+            await axios.patch(`${API}/Teacher/DanceClasses/students/${encodeURIComponent(editingStudent._id)}`, editingStudentDraft, currentUser?.token ? { headers: { Authorization: `Bearer ${currentUser.token}` } } : {});
+            setEditingStudent(null);
+            if (classID) dispatch(getDanceClassStudents(classID));
+        } catch (err) {
+            setEditingStudentError(getTeacherFriendlyError(err, '学生资料保存失败，请稍后重试。'));
+        } finally {
+            setIsSavingStudent(false);
+        }
+    };
     const classStudentCount = studentRows.length;
     const classReportText = React.useMemo(() => buildClassWeChatReportText({
         className: lessonContext.className || className,
@@ -547,13 +599,13 @@ const TeacherClassDetails = () => {
     }), [oneMinuteKeywords, oneMinuteParentCopy, oneMinuteSelectedStudent?.name]);
 
     const classProgressStatusNotice = classProgressError ? (
-        <Alert severity="warning" sx={{ mt: 1 }}>
+        <TeacherStateNotice severity="warning" title="反馈状态暂时无法同步">
             {classProgressError}
-        </Alert>
+        </TeacherStateNotice>
     ) : classProgressLoading ? (
-        <Alert severity="info" sx={{ mt: 1 }}>
+        <TeacherStateNotice severity="info" title="正在同步反馈状态">
             正在同步学生课后反馈状态...
-        </Alert>
+        </TeacherStateNotice>
     ) : null;
 
     const sharedCourseStorageKey = React.useMemo(() => (
@@ -595,7 +647,7 @@ const TeacherClassDetails = () => {
     React.useEffect(() => {
         if (!classID) return;
         try {
-            const payload = selectedSharedCourseItems.map((item) => item.id);
+            const payload = selectedSharedCourseItems.map((item) => item.custom ? { id: item.id, name: item.name, custom: true } : item.id);
             sessionStorage.setItem(sharedCourseStorageKey, JSON.stringify(payload));
         } catch (err) {
             // ignore
@@ -644,6 +696,44 @@ const TeacherClassDetails = () => {
             }
             return [...current, item];
         });
+    };
+
+    const addCustomAction = () => {
+        const name = customActionName.trim();
+        if (!name) return;
+        const item = { id: `custom-${Date.now()}`, name, custom: true };
+        setSelectedSharedCourseItems((current) => [...current, item]);
+        setCustomActionName('');
+        setCustomActionOpen(false);
+    };
+
+    const generateClassAiDraft = async () => {
+        if (!classReportDraft.teacherNote.trim() && selectedSharedCourseItems.length === 0) {
+            setClassReportNotice('请先选择动作或填写老师总结，再生成班级文案。');
+            return;
+        }
+        setClassAiLoading(true);
+        setClassReportNotice('AI正在整理班级文案…');
+        try {
+            const result = await axios.post(`${API}/Teacher/ParentFeedbackDraft`, {
+                teacherId: currentUser?._id,
+                studentName: '班级同学',
+                className: lessonContext.className || className,
+                courseTime: lessonContextSchedule || scheduleText,
+                trainingContent: selectedSharedCourseItems.map((item) => item.name || getCourseItemLabel(item)).join('、'),
+                observedChange: classReportDraft.teacherNote,
+                nextGoal: '',
+                parentSupport: '',
+                generationAngle: 'class_group_summary',
+            }, { headers: currentUser?.token ? { Authorization: `Bearer ${currentUser.token}` } : {} });
+            const draft = typeof result.data?.draftText === 'string' ? result.data.draftText.trim() : '';
+            if (draft) setClassReportDraft((current) => ({ ...current, teacherNote: draft }));
+            setClassReportNotice(draft ? 'AI已整理班级群文案，请确认后复制。' : 'AI未返回文案，请继续手动编辑。');
+        } catch (error) {
+            setClassReportNotice(getTeacherFriendlyError(error, 'AI整理失败，请保留老师输入并手动编辑。'));
+        } finally {
+            setClassAiLoading(false);
+        }
     };
 
     const openTrainingRecord = (row, mode = "edit") => {
@@ -746,7 +836,7 @@ const TeacherClassDetails = () => {
                 scheduleText: lessonContextSchedule || scheduleText,
                 draft: classReportDraft,
                 generatedText: classReportText,
-            });
+            }, teacherAuthConfig);
             setClassReportSaved(true);
             setClassReportNotice("班级微信群文案已复制，并标记为今日已处理。");
         } catch (err) {
@@ -966,7 +1056,7 @@ const TeacherClassDetails = () => {
             });
             setStudentFormMessage("学生已添加到当前舞蹈班级。");
         } catch (err) {
-            setStudentFormError(err.message || "添加学生失败，请稍后重试。");
+            setStudentFormError(getTeacherFriendlyError(err, "添加学生失败，请稍后重试。"));
         } finally {
             setIsSubmittingStudent(false);
         }
@@ -990,7 +1080,7 @@ const TeacherClassDetails = () => {
         navigate(`/Teacher/class/student/marks/${row.id}/${subjectID}`)
     };
 
-    const StudentsButtonHaver = ({ row }) => {
+    /* const StudentsButtonHaver = ({ row }) => {
         const options = ['Take Attendance', 'Provide Marks'];
 
         const [open, setOpen] = React.useState(false);
@@ -1059,17 +1149,20 @@ const TeacherClassDetails = () => {
                     variant="contained"
                     onClick={() => openStudentProfile(row)}
                 >
-                    View
+                    查看资料
+                </BlueButton>
+                <BlueButton variant="outlined" onClick={() => openEditStudent((danceClassStudents || []).find((student) => String(student._id) === String(row.id)))}>
+                    编辑资料
                 </BlueButton>
                 {subjectID ? (
                     <React.Fragment>
-                        <ButtonGroup variant="contained" ref={anchorRef} aria-label="split button" fullWidth>
+                        <ButtonGroup variant="contained" ref={anchorRef} aria-label="课堂内容选择" fullWidth>
                             <Button onClick={handleClick} disabled={!subjectID}>{options[selectedIndex]}</Button>
                             <BlackButton
                                 size="small"
                                 aria-controls={open ? 'split-button-menu' : undefined}
                                 aria-expanded={open ? 'true' : undefined}
-                                aria-label="select merge strategy"
+                                aria-label="选择课堂内容策略"
                                 aria-haspopup="menu"
                                 onClick={handleToggle}
                             >
@@ -1117,10 +1210,10 @@ const TeacherClassDetails = () => {
                 ) : null}
             </Stack>
         );
-    };
+    }; */
 
-    const MobileStudentCard = ({ row }) => (
-        <Paper variant="outlined" sx={{ p: 1.5, borderColor: '#d8e8d8' }}>
+    /* const MobileStudentCard = ({ row }) => (
+        <Paper variant="outlined" sx={{ p: 1.5, borderRadius: `${teacherMobileTokens.radius.card}px`, borderColor: teacherMobileTokens.colors.line, bgcolor: teacherMobileTokens.colors.surface }}>
             <Stack spacing={1.25}>
                 <Box>
                     <Typography variant="subtitle1" sx={{ fontWeight: 700, wordBreak: 'break-word' }}>
@@ -1139,6 +1232,9 @@ const TeacherClassDetails = () => {
                     </Typography>
                 </Box>
                 <Stack spacing={1}>
+                    <BlueButton fullWidth size="large" variant="outlined" onClick={() => openEditStudent((danceClassStudents || []).find((student) => String(student._id) === String(row.id)))} sx={{ ...teacherMobileSecondaryButtonSx, minHeight: 44 }}>
+                        编辑资料
+                    </BlueButton>
                     {row.hasEvaluatedForCurrentLesson ? (
                         <>
                             <Chip label="已评价" color="success" size="small" />
@@ -1147,7 +1243,7 @@ const TeacherClassDetails = () => {
                                 size="large"
                                 variant="outlined"
                                 onClick={() => openTrainingRecord(row, "view")}
-                                sx={{ minHeight: 44 }}
+                                sx={{ ...teacherMobileSecondaryButtonSx, minHeight: 44 }}
                             >
                                 查看评价
                             </BlueButton>
@@ -1156,7 +1252,7 @@ const TeacherClassDetails = () => {
                                 size="large"
                                 variant="contained"
                                 onClick={() => openTrainingRecord(row, "edit")}
-                                sx={{ minHeight: 44 }}
+                                sx={{ ...teacherMobilePrimaryButtonSx, minHeight: 44 }}
                             >
                                 修改评价
                             </BlueButton>
@@ -1167,7 +1263,7 @@ const TeacherClassDetails = () => {
                             size="large"
                             variant="contained"
                             onClick={() => openTrainingRecord(row, "edit")}
-                            sx={{ minHeight: 44 }}
+                            sx={{ ...teacherMobilePrimaryButtonSx, minHeight: 44 }}
                         >
                             课后评价
                         </BlueButton>
@@ -1175,20 +1271,20 @@ const TeacherClassDetails = () => {
                 </Stack>
             </Stack>
         </Paper>
-    );
+    ); */
 
-    const oneMinuteFlowPanel = ENABLE_ONE_MINUTE_TRAINING_RECORD_FLOW ? (
-        <Paper sx={{ p: { xs: 1.5, sm: 2 }, borderLeft: "4px solid #7b1fa2", bgcolor: "#fcf8ff" }}>
+    /* const oneMinuteFlowPanel = ENABLE_ONE_MINUTE_TRAINING_RECORD_FLOW ? (
+        <Paper sx={{ p: { xs: 1.5, sm: 2 }, border: 'none', borderRadius: `${teacherMobileTokens.radius.card}px`, bgcolor: '#f4eafa', boxShadow: 'none' }}>
             <Stack spacing={1.5}>
                 <Box>
                     <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
                         <Typography variant="h5" sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' }, fontWeight: 800 }}>
                             一分钟评价测试版
                         </Typography>
-                        <Chip size="small" color="secondary" label="staging feature flag" />
+                        <Chip size="small" sx={{ bgcolor: teacherMobileTokens.colors.primarySoft, color: teacherMobileTokens.colors.primary, fontWeight: 800 }} label="快捷流程" />
                     </Stack>
                     <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                        仅用于测试 A / B / C / C1 / C2 前端流程；旧课后评价入口和保存逻辑不变。
+                                可按课堂内容、学生反馈和家长文案分步处理；旧课后评价入口和保存逻辑不变。
                     </Typography>
                 </Box>
 
@@ -1207,9 +1303,12 @@ const TeacherClassDetails = () => {
                 </Stack>
 
                 {oneMinuteCopyNotice ? (
-                    <Alert severity={oneMinuteCopyNotice.includes("失败") ? "warning" : "info"}>
+                    <TeacherStateNotice
+                        severity={oneMinuteCopyNotice.includes("失败") ? "warning" : "info"}
+                        title={oneMinuteCopyNotice.includes("失败") ? "复制未完成" : "快捷流程提示"}
+                    >
                         {oneMinuteCopyNotice}
-                    </Alert>
+                    </TeacherStateNotice>
                 ) : null}
 
                 {oneMinuteStep === "A" ? (
@@ -1525,13 +1624,13 @@ const TeacherClassDetails = () => {
                 ) : null}
             </Stack>
         </Paper>
-    ) : null;
+    ) : null; */
 
-    const addStudentForm = (
+    /* const addStudentForm = (
         <Paper
             component="form"
             onSubmit={handleCreateStudent}
-            sx={{ p: { xs: 1.5, sm: 2 }, borderLeft: "4px solid #1565c0" }}
+                            sx={{ p: { xs: 1.5, sm: 2 }, border: 'none', borderRadius: `${teacherMobileTokens.radius.card}px`, bgcolor: '#eaf4f1', boxShadow: 'none' }}
         >
             <Stack spacing={1.5}>
                 <Box>
@@ -1626,12 +1725,12 @@ const TeacherClassDetails = () => {
                         size="small"
                         disabled={!isAssignedClass || isSubmittingStudent}
                     >
-                        <MenuItem value="active">active</MenuItem>
-                        <MenuItem value="paused">paused</MenuItem>
+                        <MenuItem value="active">正常学习</MenuItem>
+                        <MenuItem value="paused">暂时停课</MenuItem>
                     </TextField>
                 </Stack>
-                {studentFormError ? <Alert severity="warning">{studentFormError}</Alert> : null}
-                {studentFormMessage ? <Alert severity="success">{studentFormMessage}</Alert> : null}
+                {studentFormError ? <TeacherStateNotice severity="warning" title="学生信息未保存">{studentFormError}</TeacherStateNotice> : null}
+                {studentFormMessage ? <TeacherStateNotice severity="success" title="学生信息已更新">{studentFormMessage}</TeacherStateNotice> : null}
                 <Box>
                     <BlueButton
                         type="submit"
@@ -1644,30 +1743,30 @@ const TeacherClassDetails = () => {
                 </Box>
             </Stack>
         </Paper>
-    );
+    ); */
 
     return (
-        <Box sx={{ width: '100%', maxWidth: '100%', p: { xs: 1, sm: 3 } }}>
+        <Box sx={{ width: '100%', maxWidth: '100%', p: { xs: 1, sm: 3 }, pb: { xs: 11, sm: 3 } }}>
             <Stack spacing={2}>
-                <Typography variant="h4" align="center" gutterBottom sx={{ fontSize: { xs: '1.5rem', sm: '2.125rem' } }}>
-                    班级详情
-                </Typography>
-                {!classID && (
-                    <Alert severity="warning">
-                        当前老师账号没有分配班级，请先补齐老师班级信息。
-                    </Alert>
-                )}
-                {classID && !isAssignedClass && !hasTrustedLessonContext && (
-                    <Alert severity="warning">
-                        当前班级未分配给此教师，请从老师首页进入已分配班级。
-                    </Alert>
-                )}
-                {error && (
-                    <Alert severity="warning">
-                        班级学生暂时加载失败：{String(error)}。当前课程信息已保留，可返回首页后重试。
-                    </Alert>
-                )}
-                <Paper sx={{ p: { xs: 1.5, sm: 2 }, borderLeft: "4px solid #2e7d32" }}>
+                <Box sx={{ mb: 0.5 }}>
+                    <Box component="span" sx={teacherMobileContextCapsuleSx}>班级详情</Box>
+                </Box>
+                {!classID ? (
+                    <TeacherStateNotice severity="warning" title="当前账号还没有负责班级">
+                        请先联系管理员补齐班级分配，再返回课表开始工作。
+                    </TeacherStateNotice>
+                ) : null}
+                {classID && !isAssignedClass && !hasTrustedLessonContext ? (
+                    <TeacherStateNotice severity="warning" title="当前班级未分配给此老师">
+                        请从老师首页进入已分配的班级。
+                    </TeacherStateNotice>
+                ) : null}
+                {error ? (
+                    <TeacherStateNotice severity="warning" title="班级学生暂时加载失败">
+                        {getTeacherFriendlyError(error, "请返回后重试。")}
+                    </TeacherStateNotice>
+                ) : null}
+                <Paper sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: `${teacherMobileTokens.radius.card}px`, bgcolor: teacherMobileTokens.colors.surface, boxShadow: teacherMobileTokens.shadow }}>
                     <Typography variant="h5" gutterBottom sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' } }}>
                         {lessonContext.className || className}
                     </Typography>
@@ -1684,15 +1783,14 @@ const TeacherClassDetails = () => {
                     ) : null}
                 </Paper>
                 {hasLessonContext && (
-                    <Alert severity="info">
+                    <TeacherStateNotice severity="info" title="当前课程">
                         当前课程：{lessonContext.className || className}
                         {lessonContextSchedule ? ` / ${lessonContextSchedule}` : ""}
                         {schoolName ? ` / ${schoolName}` : ""}
-                        {lessonContext.lessonSnapshotId ? ` / 快照：${lessonContext.lessonSnapshotId}` : ""}
-                    </Alert>
+                    </TeacherStateNotice>
                 )}
                 {classProgressStatusNotice}
-                <Paper sx={{ p: { xs: 1.5, sm: 2 }, borderLeft: "4px solid #1976d2", bgcolor: "#f8fbff" }}>
+                <Paper sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: `${teacherMobileTokens.radius.card}px`, bgcolor: teacherMobileTokens.colors.primarySoft, boxShadow: 'none' }}>
                     <Stack spacing={1.5}>
                         <Box>
                             <Typography variant="h5" sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' }, fontWeight: 800 }}>
@@ -1708,23 +1806,23 @@ const TeacherClassDetails = () => {
                                 variant="contained"
                                 onClick={() => scrollToSection(classReportRef)}
                                 disabled={!isAssignedClass}
-                                sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
+                                sx={{ ...teacherMobilePrimaryButtonSx, width: { xs: "100%", sm: "auto" } }}
                             >
                                 写班级群文案
                             </Button>
                             <Button
                                 type="button"
                                 variant="outlined"
-                                onClick={() => scrollToSection(studentListRef)}
+                                onClick={() => navigate(`/Teacher/training-record?classId=${encodeURIComponent(classID || '')}&className=${encodeURIComponent(lessonContext.className || className || '')}`)}
                                 disabled={!isAssignedClass}
-                                sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
+                                sx={{ ...teacherMobileSecondaryButtonSx, width: { xs: "100%", sm: "auto" } }}
                             >
-                                选学生做课后点评
+                                进入学生课后点评
                             </Button>
                         </Stack>
                     </Stack>
                 </Paper>
-                <Paper ref={classReportRef} sx={{ p: { xs: 1.5, sm: 2 }, borderLeft: "4px solid #8a6b35", bgcolor: "#fffdf8" }}>
+                <Paper ref={classReportRef} sx={{ p: { xs: 1.5, sm: 2 }, border: 'none', borderRadius: `${teacherMobileTokens.radius.card}px`, bgcolor: '#f8f0df', boxShadow: 'none' }}>
                     <Stack spacing={1.5}>
                         <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1.5, flexWrap: "wrap", alignItems: "flex-start" }}>
                             <Box>
@@ -1746,21 +1844,11 @@ const TeacherClassDetails = () => {
                             <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ width: { xs: "100%", sm: "auto" } }}>
                                 <Button
                                     type="button"
-                                    variant="outlined"
-                                    startIcon={<RestartAlt />}
-                                    onClick={resetClassReportDraft}
-                                    disabled={!isAssignedClass}
-                                    sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
-                                >
-                                    清空重写
-                                </Button>
-                                <Button
-                                    type="button"
                                     variant="contained"
                                     startIcon={<ContentCopy />}
                                     onClick={copyClassReport}
                                     disabled={!classID || !isAssignedClass || (ENABLE_ONE_MINUTE_TRAINING_RECORD_FLOW && !classReportText)}
-                                    sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
+                                    sx={{ ...teacherMobilePrimaryButtonSx, minHeight: 44, width: { xs: "100%", sm: "auto" } }}
                                 >
                                     复制到微信群
                                 </Button>
@@ -1776,6 +1864,7 @@ const TeacherClassDetails = () => {
                                         type="button"
                                         variant={sharedCourseBranch === "latin" ? "contained" : "outlined"}
                                         size="small"
+                                        sx={sharedCourseBranch === "latin" ? teacherMobilePrimaryButtonSx : teacherMobileSecondaryButtonSx}
                                         onClick={() => handleSharedCourseBranchChange("latin")}
                                     >
                                         拉丁
@@ -1784,6 +1873,7 @@ const TeacherClassDetails = () => {
                                         type="button"
                                         variant={sharedCourseBranch === "foundation" ? "contained" : "outlined"}
                                         size="small"
+                                        sx={sharedCourseBranch === "foundation" ? teacherMobilePrimaryButtonSx : teacherMobileSecondaryButtonSx}
                                         onClick={() => handleSharedCourseBranchChange("foundation")}
                                     >
                                         舞蹈基础
@@ -1792,6 +1882,7 @@ const TeacherClassDetails = () => {
                                         type="button"
                                         variant={sharedCourseBranch === "physical" ? "contained" : "outlined"}
                                         size="small"
+                                        sx={sharedCourseBranch === "physical" ? teacherMobilePrimaryButtonSx : teacherMobileSecondaryButtonSx}
                                         onClick={() => handleSharedCourseBranchChange("physical")}
                                     >
                                         素质训练
@@ -1805,6 +1896,7 @@ const TeacherClassDetails = () => {
                                             key={dance}
                                             variant={sharedCourseDance === dance ? "contained" : "outlined"}
                                             size="small"
+                                            sx={sharedCourseDance === dance ? teacherMobilePrimaryButtonSx : teacherMobileSecondaryButtonSx}
                                             onClick={() => handleSharedCourseDanceChange(dance)}
                                         >
                                             {dance}
@@ -1819,6 +1911,7 @@ const TeacherClassDetails = () => {
                                         key={category}
                                         variant={sharedCourseCategory === category ? "contained" : "outlined"}
                                         size="small"
+                                        sx={sharedCourseCategory === category ? teacherMobilePrimaryButtonSx : teacherMobileSecondaryButtonSx}
                                         onClick={() => handleSharedCourseCategoryChange(category)}
                                     >
                                         {category}
@@ -1827,7 +1920,10 @@ const TeacherClassDetails = () => {
                             </Stack>
                         </Box>
                         <Box sx={{ p: 1.25, borderRadius: 1, bgcolor: '#fff7ed', border: '1px solid #efd2ad' }}>
-                            <Typography variant="subtitle2" sx={{ mb: 1, color: '#8a520c' }}>动作项</Typography>
+                            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
+                                <Typography variant="subtitle2" sx={{ color: '#8a520c' }}>动作项</Typography>
+                                <Typography variant="caption" sx={{ color: teacherMobileTokens.colors.muted }}>已选 {selectedSharedCourseItems.length} 项</Typography>
+                            </Stack>
                             <Stack direction="row" flexWrap="wrap" gap={1}>
                                 {visibleSharedCourseItems.map((item) => {
                                     const selected = selectedSharedCourseItems.some((selectedItem) => selectedItem.id === item.id);
@@ -1837,88 +1933,64 @@ const TeacherClassDetails = () => {
                                             key={item.id}
                                             variant={selected ? "contained" : "outlined"}
                                             size="small"
+                                            sx={selected ? teacherMobilePrimaryButtonSx : teacherMobileSecondaryButtonSx}
                                             onClick={() => toggleSharedCourseItem(item)}
                                         >
                                             {item.name}
                                         </Button>
                                     );
                                 })}
+                                <Button type="button" variant="outlined" size="small" onClick={() => setCustomActionOpen(true)} sx={teacherMobileSecondaryButtonSx}>自定义动作</Button>
                             </Stack>
                         </Box>
-                        <Box sx={{ mt: 0.75 }}>
-                            <Typography variant="subtitle2" sx={{ mb: 0.5 }}>已选公共课堂内容</Typography>
+                        <Box sx={{ mt: 0.75, p: 1.25, borderRadius: `${teacherMobileTokens.radius.control}px`, bgcolor: '#eef6f4' }}>
+                            <Typography variant="subtitle2" sx={{ mb: 0.75 }}>本节课已选路径与动作</Typography>
+                            <Stack direction="row" flexWrap="wrap" spacing={0.75} useFlexGap sx={{ mb: 0.75 }}>
+                                <Chip size="small" label={sharedCourseBranch === 'latin' ? '拉丁' : sharedCourseBranch === 'foundation' ? '舞蹈基础' : '素质训练'} />
+                                {sharedCourseBranch === 'latin' ? <Chip size="small" label={sharedCourseDance} /> : null}
+                                <Chip size="small" label={sharedCourseCategory} />
+                                <Typography variant="caption" sx={{ alignSelf: 'center', color: teacherMobileTokens.colors.muted }}>已选动作 {selectedSharedCourseItems.length} 项</Typography>
+                            </Stack>
                             {selectedSharedCourseItems.length > 0 ? (
                                 <Stack direction="row" flexWrap="wrap" spacing={1}>
                                     {selectedSharedCourseItems.map((item) => (
                                         <Chip
                                             key={item.id}
-                                            label={item.name || getCourseItemLabel(item)}
+                                            label={item.custom ? `自定义：${item.name}` : (item.name || getCourseItemLabel(item))}
                                             onDelete={() => toggleSharedCourseItem(item)}
                                             size="small"
+                                            sx={item.custom ? { bgcolor: '#f7e8d5' } : undefined}
                                         />
                                     ))}
                                 </Stack>
                             ) : (
                                 <Typography variant="body2" color="text.secondary">暂未选择本节课公共内容，点击按钮继续添加。</Typography>
                             )}
+                            {selectedSharedCourseItems.length > 0 ? <Button type="button" size="small" onClick={() => setSelectedSharedCourseItems([])} sx={{ ...teacherMobileSecondaryButtonSx, mt: 1 }}>删除已选</Button> : null}
                         </Box>
                         {classReportNotice ? (
-                            <Alert severity={classReportNotice.includes("失败") ? "warning" : "success"}>
+                            <TeacherStateNotice
+                                severity={classReportNotice.includes("失败") ? "warning" : "success"}
+                                title={classReportNotice.includes("失败") ? "课堂内容未保存" : "课堂内容已更新"}
+                            >
                                 {classReportNotice}
-                            </Alert>
+                            </TeacherStateNotice>
                         ) : null}
-                        <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-                            <TextField
-                                name="trainingContent"
-                                label="本节课/本阶段练习内容"
-                                value={classReportDraft.trainingContent}
-                                onChange={handleClassReportDraftChange}
-                                placeholder="例如：今天主要练习恰恰基本步、节奏口令和手位配合。"
-                                fullWidth
-                                multiline
-                                minRows={2}
-                                size="small"
-                                disabled={!isAssignedClass}
-                            />
-                            <TextField
-                                name="progressPoint"
-                                label="班级整体进步点"
-                                value={classReportDraft.progressPoint}
-                                onChange={handleClassReportDraftChange}
-                                placeholder="例如：整体节奏进入更快，孩子们能跟着老师完成整组动作。"
-                                fullWidth
-                                multiline
-                                minRows={2}
-                                size="small"
-                                disabled={!isAssignedClass}
-                            />
-                        </Stack>
-                        <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-                            <TextField
-                                name="nextFocus"
-                                label="常见问题 / 下节课重点"
-                                value={classReportDraft.nextFocus}
-                                onChange={handleClassReportDraftChange}
-                                placeholder="例如：下节课继续把脚下重心和动作收尾练清楚。"
-                                fullWidth
-                                multiline
-                                minRows={2}
-                                size="small"
-                                disabled={!isAssignedClass}
-                            />
-                            <TextField
-                                name="teacherNote"
-                                label="老师补充一句"
-                                value={classReportDraft.teacherNote}
-                                onChange={handleClassReportDraftChange}
-                                placeholder="例如：这周家里不用练太久，能跟孩子聊聊今天学了什么就很好。"
-                                fullWidth
-                                multiline
-                                minRows={2}
-                                size="small"
-                                disabled={!isAssignedClass}
-                            />
-                        </Stack>
+                        <TextField
+                            name="teacherNote"
+                            label="老师补充总结（AI整理入口）"
+                            value={classReportDraft.teacherNote}
+                            onChange={handleClassReportDraftChange}
+                            placeholder="写下这节课动作以外的课堂观察、整体进步或下节课提醒，后续由 AI 提炼关键词并整理成班级群文案。"
+                            fullWidth
+                            multiline
+                            minRows={5}
+                            size="small"
+                            disabled={!isAssignedClass}
+                        />
+                        <Button type="button" variant="contained" onClick={generateClassAiDraft} disabled={!isAssignedClass || classAiLoading} sx={{ ...teacherMobilePrimaryButtonSx, alignSelf: { xs: 'stretch', sm: 'flex-start' } }}>
+                            {classAiLoading ? 'AI整理中…' : 'AI整理班级文案'}
+                        </Button>
                         <Box sx={{ p: 1.5, bgcolor: "white", border: "1px solid #eadbbd", borderRadius: 1, whiteSpace: "pre-wrap" }}>
                             <Typography variant="body2" sx={{ lineHeight: 1.8 }}>
                                 {classReportText || (ENABLE_ONE_MINUTE_TRAINING_RECORD_FLOW ? "暂无可预览内容" : "")}
@@ -1926,45 +1998,32 @@ const TeacherClassDetails = () => {
                         </Box>
                     </Stack>
                 </Paper>
-                {oneMinuteFlowPanel}
-                <Paper ref={studentListRef} sx={{ width: '100%', overflowX: { xs: 'visible', sm: 'auto' }, p: { xs: 1.5, sm: 2 } }}>
-                    <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ xs: "flex-start", sm: "center" }} justifyContent="space-between" sx={{ mb: 1.5 }}>
-                        <Typography variant="h5" gutterBottom sx={{ fontSize: { xs: '1.15rem', sm: '1.5rem' }, mb: 0 }}>
-                            学生课后点评
-                        </Typography>
-                        {ENABLE_ONE_MINUTE_TRAINING_RECORD_FLOW ? (
-                            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                                <Chip size="small" color="warning" label={`今日待处理 ${oneMinutePendingCount}`} />
-                                <Chip size="small" color="success" label={`已完成 ${oneMinuteDoneCount}`} />
-                                <Chip size="small" variant="outlined" label={`共 ${classStudentCount || 0} 位同学`} />
+                <TeacherStateNotice severity="info" title="学生课后点评已移至下一页">
+                    先保存本节公共课堂内容和班级群文案，再进入学生课后点评，避免在同一页重复操作。
+                </TeacherStateNotice>
+                <Dialog open={customActionOpen} onClose={() => setCustomActionOpen(false)} fullWidth maxWidth="xs">
+                    <DialogTitle>添加自定义动作</DialogTitle>
+                    <DialogContent>
+                        <TextField autoFocus fullWidth label="动作名称" value={customActionName} onChange={(event) => setCustomActionName(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addCustomAction(); } }} sx={{ mt: 1 }} placeholder="例如：右转身衔接" />
+                    </DialogContent>
+                    <DialogActions sx={{ p: 2, gap: 1 }}><Button type="button" onClick={() => setCustomActionOpen(false)} sx={teacherMobileSecondaryButtonSx}>取消</Button><Button type="button" variant="contained" onClick={addCustomAction} disabled={!customActionName.trim()} sx={teacherMobilePrimaryButtonSx}>加入本节课</Button></DialogActions>
+                </Dialog>
+                <Dialog open={Boolean(editingStudent)} onClose={() => !isSavingStudent && setEditingStudent(null)} fullWidth maxWidth="xs">
+                    <Box component="form" onSubmit={saveEditedStudent}>
+                        <DialogTitle>编辑学生资料</DialogTitle>
+                        <DialogContent>
+                            <Stack spacing={1.5} sx={{ pt: 1 }}>
+                                <TextField required fullWidth label="学生姓名" value={editingStudentDraft.name} onChange={(event) => setEditingStudentDraft((value) => ({ ...value, name: event.target.value }))} />
+                                <TextField fullWidth label="性别" value={editingStudentDraft.gender} onChange={(event) => setEditingStudentDraft((value) => ({ ...value, gender: event.target.value }))} />
+                                <Stack direction="row" spacing={1}><TextField fullWidth label="年龄" value={editingStudentDraft.age} onChange={(event) => setEditingStudentDraft((value) => ({ ...value, age: event.target.value }))} /><TextField fullWidth label="年级" value={editingStudentDraft.grade} onChange={(event) => setEditingStudentDraft((value) => ({ ...value, grade: event.target.value }))} /></Stack>
+                                <TextField fullWidth label="家长姓名" value={editingStudentDraft.guardianName} onChange={(event) => setEditingStudentDraft((value) => ({ ...value, guardianName: event.target.value }))} />
+                                <TextField select fullWidth label="状态" value={editingStudentDraft.status} onChange={(event) => setEditingStudentDraft((value) => ({ ...value, status: event.target.value }))}><MenuItem value="active">正常</MenuItem><MenuItem value="paused">暂停</MenuItem></TextField>
+                                {editingStudentError ? <Typography variant="body2" sx={{ color: teacherMobileTokens.colors.errorInk }}>{editingStudentError}</Typography> : null}
                             </Stack>
-                        ) : null}
-                    </Stack>
-
-                    {loading ? (
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 3 }}>
-                            <CircularProgress size={22} />
-                            <Typography variant="body2">正在加载班级学生...</Typography>
-                        </Box>
-                    ) : isAssignedClass && Array.isArray(danceClassStudents) && danceClassStudents.length > 0 ? (
-                        isMobile ? (
-                            <Stack spacing={1.25}>
-                                {studentRows.map((row) => (
-                                    <MobileStudentCard key={row.id} row={row} />
-                                ))}
-                            </Stack>
-                        ) : (
-                            <Box sx={{ minWidth: { sm: 'auto' } }}>
-                                <TableTemplate buttonHaver={StudentsButtonHaver} columns={studentColumns} rows={studentRows} />
-                            </Box>
-                        )
-                    ) : (
-                        <Box sx={{ display: 'flex', justifyContent: { xs: 'flex-start', sm: 'flex-end' }, marginTop: '16px' }}>
-                            {error ? "学生列表暂未加载成功，请检查网络后刷新。" : isAssignedClass ? "暂无学生" : "暂无可查看的分配班级学生"}
-                        </Box>
-                    )}
-                </Paper>
-                {addStudentForm}
+                        </DialogContent>
+                        <DialogActions sx={{ p: 2, gap: 1 }}><Button type="button" onClick={() => setEditingStudent(null)} disabled={isSavingStudent} sx={teacherMobileSecondaryButtonSx}>取消</Button><Button type="submit" variant="contained" disabled={isSavingStudent} sx={teacherMobilePrimaryButtonSx}>{isSavingStudent ? '保存中…' : '保存资料'}</Button></DialogActions>
+                    </Box>
+                </Dialog>
             </Stack>
         </Box>
     );

@@ -22,6 +22,11 @@ const teacherSchema = new mongoose.Schema({
         type: String,
         default: "",
     },
+    parentCopyTone: {
+        type: String,
+        enum: ['warm', 'concise', 'encouraging'],
+        default: 'encouraging',
+    },
     school: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'admin',

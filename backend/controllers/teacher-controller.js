@@ -307,6 +307,30 @@ const teacherAttendance = async (req, res) => {
     }
 };
 
+const getTeacherProfile = async (req, res) => {
+    const teacherId = req.user?._id || req.user?.id;
+    const teacher = await Teacher.findOne({ _id: teacherId, role: 'Teacher' }).populate('school', 'schoolName');
+    if (!teacher) return res.status(404).send({ message: '未找到老师资料' });
+    const safe = teacher.toObject();
+    delete safe.password;
+    return res.send(safe);
+};
+
+const updateTeacherPreferences = async (req, res) => {
+    const teacherId = req.user?._id || req.user?.id;
+    const allowed = ['warm', 'concise', 'encouraging'];
+    if (!allowed.includes(req.body.parentCopyTone)) return res.status(400).send({ message: '文案风格选项无效' });
+    const teacher = await Teacher.findOneAndUpdate(
+        { _id: teacherId, role: 'Teacher' },
+        { $set: { parentCopyTone: req.body.parentCopyTone } },
+        { new: true, runValidators: true }
+    ).populate('school', 'schoolName');
+    if (!teacher) return res.status(404).send({ message: '未找到老师资料' });
+    const safe = teacher.toObject();
+    delete safe.password;
+    return res.send(safe);
+};
+
 module.exports = {
     teacherRegister,
     teacherLogIn,
@@ -319,5 +343,7 @@ module.exports = {
     deleteTeacher,
     deleteTeachers,
     deleteTeachersByClass,
-    teacherAttendance
+    teacherAttendance,
+    getTeacherProfile,
+    updateTeacherPreferences,
 };

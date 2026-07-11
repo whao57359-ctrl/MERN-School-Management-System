@@ -89,14 +89,20 @@ const sendValidationError = (res, payload) => {
     return false;
 };
 
+const getTeacherIdentity = (req) => (
+    req.user?.role === "Teacher"
+        ? normalizeText(req.user?.id || req.user?._id)
+        : ""
+);
+
 const getTeacherPrivateLessonReports = async (req, res) => {
     try {
-        const teacherId = normalizeText(req.params.teacherId || req.query.teacherId);
+        const teacherId = getTeacherIdentity(req) || normalizeText(req.params.teacherId || req.query.teacherId);
         if (!mongoose.Types.ObjectId.isValid(teacherId)) {
             return res.status(400).send({ message: "教师ID格式非法" });
         }
 
-        const reports = await PrivateLessonReport.find({ teacher: teacherId })
+        const reports = await PrivateLessonReport.find({ teacher: teacherId, ...(req.user?.school ? { school: req.user.school } : {}) })
             .populate("schedule", "lessonDate startTime endTime status")
             .populate("teacher", "name email")
             .populate("school", "schoolName")
@@ -124,8 +130,10 @@ const getAdminPrivateLessonReports = async (req, res) => {
 
 const createPrivateLessonReport = async (req, res) => {
     try {
-        const payload = await buildReportPayload(req.body, req.params.teacherId);
+        const jwtTeacherId = getTeacherIdentity(req);
+        const payload = await buildReportPayload({ ...req.body, teacherId: jwtTeacherId || req.body.teacherId }, jwtTeacherId || req.params.teacherId);
         if (sendValidationError(res, payload)) return;
+        if (jwtTeacherId && String(payload.teacher) !== String(jwtTeacherId)) return res.status(403).send({ message: "只能提交自己的私教成长报告" });
 
         const report = await PrivateLessonReport.create(payload);
         await updateLinkedScheduleStatus(report);
@@ -142,7 +150,10 @@ const createPrivateLessonReport = async (req, res) => {
 
 const updatePrivateLessonReport = async (req, res) => {
     try {
-        const payload = await buildReportPayload(req.body, req.params.teacherId);
+        const jwtTeacherId = getTeacherIdentity(req);
+        const existing = jwtTeacherId ? await PrivateLessonReport.findOne({ _id: req.params.id, teacher: jwtTeacherId, ...(req.user?.school ? { school: req.user.school } : {}) }) : null;
+        if (jwtTeacherId && !existing) return res.status(404).send({ message: "未找到本人私教成长报告" });
+        const payload = await buildReportPayload({ ...req.body, teacherId: jwtTeacherId || req.body.teacherId }, jwtTeacherId || req.params.teacherId);
         if (sendValidationError(res, payload)) return;
 
         const report = await PrivateLessonReport.findByIdAndUpdate(
@@ -168,7 +179,10 @@ const updatePrivateLessonReport = async (req, res) => {
 
 const deletePrivateLessonReport = async (req, res) => {
     try {
-        const report = await PrivateLessonReport.findByIdAndDelete(req.params.id);
+        const jwtTeacherId = getTeacherIdentity(req);
+        const report = jwtTeacherId
+            ? await PrivateLessonReport.findOneAndDelete({ _id: req.params.id, teacher: jwtTeacherId, ...(req.user?.school ? { school: req.user.school } : {}) })
+            : await PrivateLessonReport.findByIdAndDelete(req.params.id);
         if (!report) {
             return res.status(404).send({ message: "未找到私教课成长报告" });
         }

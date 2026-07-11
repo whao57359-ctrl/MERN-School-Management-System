@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReactDOM from "react-dom";
-import { Alert, Box, Button, Chip, CircularProgress, Divider, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
+import { Box, Button, Chip, CircularProgress, Divider, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
 import axios from "axios";
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
@@ -10,6 +10,15 @@ import { getDanceClassStudents } from '../../redux/danceClassRelated/danceClassH
 import API from "../../config/api";
 import styled from "styled-components";
 import { toPng } from "html-to-image";
+import {
+    getTeacherFriendlyError,
+    teacherMobileActionBarSx,
+    teacherMobileContextCapsuleSx,
+    teacherMobilePrimaryButtonSx,
+    teacherMobileSecondaryButtonSx,
+    teacherMobileTokens,
+    TeacherStateNotice,
+} from "./TeacherMobileShell";
 
 export const SKILL_LABELS = { physical: '体能', flexibility: '软开', coordination: '协调', technique: '动作', performance: '表现力' };
 const EMPTY_SCORES = { physical: null, flexibility: null, coordination: null, technique: null, performance: null };
@@ -48,6 +57,9 @@ const DEFAULT_CUSTOM_QA_OPTIONS = Object.fromEntries(CUSTOM_QA_SECTION_KEYS.map(
 const DEFAULT_CUSTOM_QA_INPUT_STATE = Object.fromEntries(CUSTOM_QA_SECTION_KEYS.map((key) => [key, false]));
 const DEFAULT_CUSTOM_QA_DRAFTS = Object.fromEntries(CUSTOM_QA_SECTION_KEYS.map((key) => [key, ""]));
 const CUSTOM_QA_OPTION_PLACEHOLDER = "请输入老师自定义评价";
+const getParentDraftStorageKey = (classId, studentId, lessonDate) => (
+    `teacherParentDraft:${classId || 'unknown'}:${studentId || 'unknown'}:${lessonDate || 'unknown'}`
+);
 
 const buildDefaultCustomQaOptions = () => ({ ...DEFAULT_CUSTOM_QA_OPTIONS });
 
@@ -291,7 +303,7 @@ const copyTextToClipboard = async (text) => {
 
 const touchButtonSx = {
     minWidth: 0,
-    minHeight: { xs: 42, sm: 32 },
+    minHeight: { xs: 44, sm: 32 },
     px: { xs: 1.25, sm: 1.5 },
     py: { xs: 0.75, sm: 0.5 },
     lineHeight: 1.25,
@@ -1334,19 +1346,19 @@ const getTrainingRecordWizardSteps = (enableInternalAdviceCard) => (
         : TRAINING_RECORD_WIZARD_STEPS.filter((step) => step !== "老师补充")
 );
 
-const WizardProgress = ({ currentStep, steps = TRAINING_RECORD_WIZARD_STEPS }) => (
-    <Paper variant="outlined" sx={{ p: 1.25, bgcolor: "#f8fbff", borderColor: "#cfe0fa" }}>
+const WizardProgress = ({ currentStep, steps = TRAINING_RECORD_WIZARD_STEPS, progressRef }) => (
+    <Paper ref={progressRef} sx={{ p: 1.25, borderRadius: `${teacherMobileTokens.radius.card}px`, bgcolor: teacherMobileTokens.colors.surfaceSoft, border: 'none', boxShadow: 'none' }}>
         <Stack spacing={1}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 800, color: "#24518f" }}>
-                Step {currentStep + 1} / {steps.length}：{steps[currentStep]}
+            <Typography variant="subtitle1" sx={{ fontWeight: 800, color: teacherMobileTokens.colors.ink }}>
+                第 {currentStep + 1} 步 / 共 {steps.length} 步：{steps[currentStep]}
             </Typography>
             <Stack direction="row" flexWrap="wrap" gap={0.75} sx={wrapRowSx}>
                 {steps.map((label, index) => (
                     <Chip
                         key={label}
                         size="small"
-                        color={index === currentStep ? "primary" : "default"}
-                        variant={index === currentStep ? "filled" : "outlined"}
+                        sx={index === currentStep ? { bgcolor: teacherMobileTokens.colors.primary, color: '#fff', fontWeight: 800 } : { bgcolor: teacherMobileTokens.colors.surface, color: teacherMobileTokens.colors.muted }}
+                        variant="filled"
                         label={`${index + 1}. ${label}`}
                     />
                 ))}
@@ -1355,7 +1367,8 @@ const WizardProgress = ({ currentStep, steps = TRAINING_RECORD_WIZARD_STEPS }) =
     </Paper>
 );
 
-const WizardSummaryCard = ({ title, tone = "default", children }) => {
+const WizardSummaryCard = ({ title, tone = "default", children, collapsible = false, defaultExpanded = true }) => {
+    const [expanded, setExpanded] = useState(defaultExpanded);
     const toneStyles = {
         lesson: { bgcolor: "#f8fbff", borderColor: "#cfe0fa", color: "#24518f" },
         performance: { bgcolor: "#fbfdfb", borderColor: "#d7e8dd", color: "#256346" },
@@ -1368,20 +1381,30 @@ const WizardSummaryCard = ({ title, tone = "default", children }) => {
     return (
         <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: style.bgcolor, borderColor: style.borderColor }}>
             <Stack spacing={1.1}>
-                <Typography variant="subtitle2" sx={{ fontWeight: 800, color: style.color }}>
-                    {title}
-                </Typography>
-                {children}
+                {collapsible ? (
+                    <Button
+                        type="button"
+                        variant="text"
+                        onClick={() => setExpanded((value) => !value)}
+                        sx={{ minHeight: 36, p: 0, justifyContent: 'space-between', color: style.color, fontWeight: 800, borderRadius: `${teacherMobileTokens.radius.pill}px`, textTransform: 'none' }}
+                    >
+                        <span>{title}</span>
+                        <span aria-hidden="true">{expanded ? '收起' : '展开'}</span>
+                    </Button>
+                ) : (
+                    <Typography variant="subtitle2" sx={{ fontWeight: 800, color: style.color }}>{title}</Typography>
+                )}
+                {(!collapsible || expanded) && children}
             </Stack>
         </Paper>
     );
 };
 
 const NOTICE_STYLES = {
-    success: { background: "#1f7a4d", border: "#155f3a" },
-    error: { background: "#b3261e", border: "#8f1d17" },
-    warning: { background: "#9a5b00", border: "#7a4700" },
-    info: { background: "#24518f", border: "#183b69" },
+    success: { background: teacherMobileTokens.colors.successSoft, border: "#b7ddc8", color: teacherMobileTokens.colors.successInk },
+    error: { background: teacherMobileTokens.colors.errorSoft, border: "#e9b8ae", color: teacherMobileTokens.colors.errorInk },
+    warning: { background: teacherMobileTokens.colors.warningSoft, border: "#ead39d", color: teacherMobileTokens.colors.warningInk },
+    info: { background: teacherMobileTokens.colors.primarySoft, border: "#b8d9e8", color: teacherMobileTokens.colors.primary },
 };
 
 const GlobalMobileNotice = ({ notice, onClose }) => {
@@ -1407,11 +1430,11 @@ const GlobalMobileNotice = ({ notice, onClose }) => {
                     width: "100%",
                     maxWidth: 520,
                     p: 1.25,
-                    borderRadius: 1,
-                    color: "white",
+                    borderRadius: `${teacherMobileTokens.radius.card}px`,
+                    color: style.color,
                     bgcolor: style.background,
                     border: `1px solid ${style.border}`,
-                    boxShadow: "0 12px 32px rgba(0,0,0,0.32)",
+                    boxShadow: teacherMobileTokens.shadow,
                     pointerEvents: "auto",
                     display: "flex",
                     gap: 1,
@@ -1426,7 +1449,7 @@ const GlobalMobileNotice = ({ notice, onClose }) => {
                     type="button"
                     size="small"
                     onClick={onClose}
-                    sx={{ minWidth: 0, color: "white", borderColor: "rgba(255,255,255,0.7)", p: 0.25 }}
+                    sx={{ minWidth: 0, color: style.color, borderColor: style.border, borderRadius: `${teacherMobileTokens.radius.pill}px`, p: 0.5, textTransform: "none", fontWeight: 800 }}
                 >
                     关闭
                 </Button>
@@ -2027,11 +2050,11 @@ const GrowthReportPreview = ({
                         </Typography>
                     </Box>
                     <Stack direction="row" gap={1} flexWrap="wrap" sx={wrapRowSx}>
-                        <Chip label="内部测试 V1.0-C" size="small" sx={{ ...chipWrapSx, bgcolor: '#edf7f1', color: '#2f5f4d' }} />
-                        <Button type="button" variant="contained" size="small" onClick={onGenerateAiDraft} disabled={!selectedStudent || aiDraftLoading} sx={touchButtonSx}>
+                        <Chip label="家长文案" size="small" sx={{ ...chipWrapSx, bgcolor: teacherMobileTokens.colors.warningSoft, color: teacherMobileTokens.colors.warningInk, fontWeight: 800 }} />
+                        <Button type="button" variant="contained" size="small" onClick={onGenerateAiDraft} disabled={!selectedStudent || aiDraftLoading} sx={{ ...touchButtonSx, ...teacherMobilePrimaryButtonSx }}>
                             {aiDraftLoading ? <CircularProgress size={18} color="inherit" /> : (parentDraftSource === "ai" ? "重新生成" : "AI生成家长文案")}
                         </Button>
-                        <Button type="button" variant="outlined" size="small" onClick={onCopyReport} disabled={!selectedStudent || (isOneMinuteSparseMode && !parentMessage)} sx={touchButtonSx}>
+                        <Button type="button" variant="outlined" size="small" onClick={onCopyReport} disabled={!selectedStudent || (isOneMinuteSparseMode && !parentMessage)} sx={{ ...touchButtonSx, ...teacherMobileSecondaryButtonSx }}>
                             复制微信文字
                         </Button>
                     </Stack>
@@ -2095,9 +2118,9 @@ const GrowthReportPreview = ({
                             {parentDraftSource === "ai" ? "AI已生成草稿，请老师确认和修改后再复制给家长。" : "当前为基础文案，可手动修改；AI不可用时也不影响提交。"}
                         </Typography>
                         {parentDraftWarnings.length > 0 ? (
-                            <Alert severity="info" sx={{ alignItems: "flex-start" }}>
+                            <TeacherStateNotice severity="info" title="文案生成提示">
                                 {parentDraftWarnings.join("；")}
-                            </Alert>
+                            </TeacherStateNotice>
                         ) : null}
                     </Stack>
                 </ReportSection>
@@ -2205,6 +2228,8 @@ const TrainingRecord = () => {
     const [deletingProgressId, setDeletingProgressId] = useState("");
     const [isReviewRecordReady, setIsReviewRecordReady] = useState(false);
     const [currentStep, setCurrentStep] = useState(0);
+    const [summaryDetailsExpanded, setSummaryDetailsExpanded] = useState(false);
+    const wizardProgressRef = useRef(null);
     const [isSavingRecord, setIsSavingRecord] = useState(false);
     const [savedProgressRecordId, setSavedProgressRecordId] = useState("");
     const savingRecordRef = useRef(false);
@@ -2216,6 +2241,17 @@ const TrainingRecord = () => {
     );
     const internalAdviceStepIndex = isInternalAdviceCardEnabled ? 2 : -1;
     const summaryStepIndex = trainingRecordWizardSteps.length - 1;
+
+    useEffect(() => {
+        const progressNode = wizardProgressRef.current;
+        if (!progressNode || typeof window === 'undefined') return;
+        const frame = window.requestAnimationFrame(() => {
+            const top = progressNode.getBoundingClientRect().top + window.scrollY - 12;
+            window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+            progressNode.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'smooth' });
+        });
+        return () => window.cancelAnimationFrame(frame);
+    }, [currentStep]);
 
     const getNextParentDraftAngle = useCallback(() => {
         const index = Math.abs(parentDraftAngleCursorRef.current) % PARENT_DRAFT_ANGLES.length;
@@ -2290,6 +2326,16 @@ const TrainingRecord = () => {
         (isCurrentLessonFromContext && hasCurrentLessonRecord)
             || (isCurrentLessonFromContext && hydratedRecord)
     );
+    const handleSafeBack = useCallback(() => {
+        if (parentDraftSource === "edited" && parentMessageDraft && !hasSubmittedCurrentLessonRecord) {
+            if (!window.confirm("当前家长文案尚未提交，确定离开吗？草稿会保留。")) return;
+        }
+        if (typeof window !== 'undefined' && window.history.length > 1) {
+            navigate(-1);
+            return;
+        }
+        navigate('/Teacher/class');
+    }, [navigate, parentDraftSource, parentMessageDraft, hasSubmittedCurrentLessonRecord]);
     const isReviewMode = isReadOnlyMode && Boolean(entryContext.reviewRecordId);
     const smallChangeSummary = buildSmallChangeSummary(studentName, recentRecords, behaviorRows);
     const teacherName = currentUser?.name || currentUser?.teacherName || "";
@@ -2409,12 +2455,18 @@ const TrainingRecord = () => {
         .filter(Boolean)
         .join("\n");
 
+    const scrollRecordTop = () => {
+        if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
     const goToPreviousStep = () => {
         setCurrentStep((prev) => Math.max(0, prev - 1));
+        scrollRecordTop();
     };
 
     const goToNextStep = () => {
         setCurrentStep((prev) => Math.min(summaryStepIndex, prev + 1));
+        scrollRecordTop();
     };
 
     const showNotice = useCallback((message, severity = "info") => {
@@ -2526,10 +2578,51 @@ const TrainingRecord = () => {
     useEffect(() => {
         if (!isParentDraftAutoSync) return;
         if (isOneMinuteTrainingRecordFlow) return;
+        const storageKey = getParentDraftStorageKey(classID, studentId, entryContext.lessonDate);
+        try {
+            const savedDraft = localStorage.getItem(storageKey);
+            if (savedDraft && savedDraft !== weChatReportText) {
+                setParentMessageDraft(savedDraft);
+                setParentDraftSource("edited");
+                setParentDraftWarnings(["已恢复上次未提交的家长文案，可继续编辑。"]);
+                setIsParentDraftAutoSync(false);
+                return;
+            }
+        } catch (error) {
+            // 草稿恢复失败不影响正常反馈流程
+        }
         setParentMessageDraft(weChatReportText);
         setParentDraftSource("fallback");
         setParentDraftWarnings([]);
-    }, [parentDraftInputKey, weChatReportText, isParentDraftAutoSync, isOneMinuteTrainingRecordFlow]);
+    }, [parentDraftInputKey, weChatReportText, isParentDraftAutoSync, isOneMinuteTrainingRecordFlow, classID, studentId, entryContext.lessonDate]);
+
+    useEffect(() => {
+        if (isOneMinuteTrainingRecordFlow || parentDraftSource !== "edited" || !parentMessageDraft) return;
+        try {
+            localStorage.setItem(getParentDraftStorageKey(classID, studentId, entryContext.lessonDate), parentMessageDraft);
+        } catch (error) {
+            // 本地存储不可用时保留当前页面内草稿
+        }
+    }, [classID, studentId, entryContext.lessonDate, parentMessageDraft, parentDraftSource, isOneMinuteTrainingRecordFlow]);
+
+    useEffect(() => {
+        if (!hasSubmittedCurrentLessonRecord) return;
+        try {
+            localStorage.removeItem(getParentDraftStorageKey(classID, studentId, entryContext.lessonDate));
+        } catch (error) {
+            // 清理失败不影响已提交记录
+        }
+    }, [classID, studentId, entryContext.lessonDate, hasSubmittedCurrentLessonRecord]);
+
+    useEffect(() => {
+        if (parentDraftSource !== "edited" || !parentMessageDraft || hasSubmittedCurrentLessonRecord) return undefined;
+        const warnBeforeLeave = (event) => {
+            event.preventDefault();
+            event.returnValue = "";
+        };
+        window.addEventListener("beforeunload", warnBeforeLeave);
+        return () => window.removeEventListener("beforeunload", warnBeforeLeave);
+    }, [parentDraftSource, parentMessageDraft, hasSubmittedCurrentLessonRecord]);
 
     useEffect(() => {
         if (!isInternalAdviceCardEnabled) {
@@ -2996,6 +3089,9 @@ const TrainingRecord = () => {
                 nextGoal: reportGrowthFeedback.nextGoal,
                 parentSupport: reportGrowthFeedback.parentSupport,
                 generationAngle: getNextParentDraftAngle(),
+                parentCopyTone: window.localStorage.getItem('teacherParentCopyTone') || currentUser?.parentCopyTone || 'encouraging',
+            }, {
+                headers: currentUser?.token ? { Authorization: `Bearer ${currentUser.token}` } : {},
             });
             const draftText = safeReportText(result.data?.draftText, isOneMinuteTrainingRecordFlow ? "" : weChatReportText);
             setParentMessageDraft(draftText);
@@ -3143,7 +3239,7 @@ const TrainingRecord = () => {
             }
             showNotice("教师建议卡已确认保存。", "success");
         } catch (err) {
-            showNotice(err?.response?.data?.message || err.message || "教师建议卡保存失败，请重试", "error");
+            showNotice(getTeacherFriendlyError(err, "教师建议卡保存失败，请重试"), "error");
         } finally {
             setInternalAdviceSaving(false);
         }
@@ -3241,13 +3337,14 @@ const TrainingRecord = () => {
                     adminID: schoolId || currentUser?._id || currentUser?.id,
                     classId: shouldRequireClassContext && targetClassId ? targetClassId : undefined,
                 },
+                headers: currentUser?.token ? { Authorization: `Bearer ${currentUser.token}` } : {},
             });
             showNotice("已删除课后反馈记录", "success");
             if (studentId) {
                 dispatch(getProgressByStudent(studentId));
             }
         } catch (err) {
-            showNotice(err?.response?.data?.message || err.message || "删除失败，请重试", "error");
+            showNotice(getTeacherFriendlyError(err, "删除失败，请重试"), "error");
         } finally {
             setDeletingProgressId("");
         }
@@ -3273,7 +3370,7 @@ const TrainingRecord = () => {
         else if (response && response.message) {
             savingRecordRef.current = false;
             setIsSavingRecord(false);
-            showNotice(response.message, "warning");
+            showNotice(getTeacherFriendlyError(response.message, "提交未完成，请检查内容后重试"), "warning");
             dispatch(clearSubmitState());
         }
         else if (error && error !== '暂无训练记录') {
@@ -3287,19 +3384,20 @@ const TrainingRecord = () => {
     return (
         <StyledContainer>
             <StyledBox>
-                <Typography variant="h5" sx={{ mb: 3 }}>录入训练记录</Typography>
-                <Alert severity="success" variant="filled" sx={{ mb: 1.5, fontWeight: 800 }}>
-                    课后评价分步模式 · P1-C-B-100B
-                </Alert>
+                <Box sx={{ mb: 1.5 }}>
+                    <Box component="span" sx={teacherMobileContextCapsuleSx}>反馈</Box>
+                    <Typography variant="h5" sx={{ mt: 1.25, mb: 0.5, fontWeight: 800 }}>本节课</Typography>
+                    <Typography variant="body2" sx={{ color: teacherMobileTokens.colors.muted }}>按课堂观察完成反馈，保存后可生成家长文案。</Typography>
+                </Box>
                 {hasSubmittedCurrentLessonRecord ? (
-                    <Alert severity="warning" sx={{ mb: 1.5 }}>
+                    <TeacherStateNotice severity="warning" title="本节课已提交">
                         已提交，请勿重复提交。如需调整，可点击“修改评价”后重新保存。
-                    </Alert>
+                    </TeacherStateNotice>
                 ) : null}
                 {isReviewMode ? (
-                    <Alert severity="info" sx={{ mb: 1.5 }}>
+                    <TeacherStateNotice severity="info" title="回看模式">
                         回看模式：该记录仅用于查看与保存成长图片；如需重新编辑，请点击“修改评价”。
-                    </Alert>
+                    </TeacherStateNotice>
                 ) : null}
                 {isReadOnlyMode ? (
                     <Stack direction="row" spacing={1} sx={{ mb: 1.5 }}>
@@ -3310,7 +3408,7 @@ const TrainingRecord = () => {
                 ) : null}
                 <form onSubmit={submitHandler}>
                     <Stack spacing={{ xs: 2.25, sm: 3 }} sx={{ width: "100%", overflowX: "hidden" }}>
-                        <WizardProgress currentStep={currentStep} steps={trainingRecordWizardSteps} />
+                        <WizardProgress currentStep={currentStep} steps={trainingRecordWizardSteps} progressRef={wizardProgressRef} />
                         {currentStep === 0 && (
                             <>
                         <Paper
@@ -3422,9 +3520,9 @@ const TrainingRecord = () => {
                             <>
                         <Typography variant="subtitle1">五维评分 (0-100)</Typography>
                         {isAttendanceExcused ? (
-                            <Alert severity="info">
+                            <TeacherStateNotice severity="info" title="本次不评价五维能力">
                                 {attendance === "leave" ? "本次请假未参与课堂训练，不评价五维能力。" : "本次缺课未参与课堂训练，不评价五维能力。"}
-                            </Alert>
+                            </TeacherStateNotice>
                         ) : (
                             Object.entries(SKILL_LABELS).map(([key, label]) => (
                                 <ScoreButtonControl
@@ -3527,11 +3625,11 @@ const TrainingRecord = () => {
                                     </Typography>
                                 </Box>
                                 {isAttendanceExcused ? (
-                                    <Alert severity="info" variant="outlined">
+                                    <TeacherStateNotice severity="info" title="课堂内容不会带入家长报告">
                                         {attendance === "leave"
                                             ? "请假记录只生成请假说明，不生成课堂内容完成情况。"
                                             : "缺课记录只生成缺课说明，不生成课堂内容完成情况。"}
-                                    </Alert>
+                                    </TeacherStateNotice>
                                 ) : (
                                     <>
                                 <Box sx={{ p: 1.25, borderRadius: 1, bgcolor: '#f1f6ff', border: '1px solid #cfe0fa' }}>
@@ -3629,9 +3727,9 @@ const TrainingRecord = () => {
                                 <Box>
                                     <Typography variant="subtitle2" sx={{ mb: 1 }}>已选课堂内容</Typography>
                                     {courseContinuationMessage && (
-                                        <Alert severity="info" variant="outlined" sx={{ mb: 1 }}>
+                                        <TeacherStateNotice severity="info" title="课堂内容提示">
                                             {courseContinuationMessage}
-                                        </Alert>
+                                        </TeacherStateNotice>
                                     )}
                                     {selectedCourseItems.length > 0 ? (
                                         <Stack direction="row" flexWrap="wrap" gap={1} sx={wrapRowSx}>
@@ -3787,14 +3885,14 @@ const TrainingRecord = () => {
                         )}
                         {currentStep === summaryStepIndex && (
                             <>
-                        <WizardSummaryCard title="本节课记录" tone="lesson">
+                        <WizardSummaryCard title="本节课记录" tone="lesson" collapsible defaultExpanded={false}>
                             <OutputRow label="学生">{displayStudentName}</OutputRow>
                             <OutputRow label="班级">{displayClassName || "班级待确认"}</OutputRow>
                             <OutputRow label="上课时间">{reportMeta.scheduleText || formatCourseTimeDisplay(reportMeta.courseTime) || "未带入"}</OutputRow>
                             <OutputRow label="出勤">{attendance || "未标记"}</OutputRow>
                             <OutputRow label="已选课堂内容">{selectedCourseSummary}</OutputRow>
                         </WizardSummaryCard>
-                        <WizardSummaryCard title="学生表现" tone="performance">
+                        <WizardSummaryCard title="学生表现" tone="performance" collapsible defaultExpanded={false}>
                             <OutputRow label="五维评分">{scoreSummary}</OutputRow>
                             <OutputRow label="完成情况">{safeReportText(reportGrowthFeedback.completion, isAttendanceExcused ? "本次未参与课堂训练" : "暂未选择完成情况")}</OutputRow>
                             <OutputRow label="表现好的地方">{safeReportText(reportGrowthFeedback.observedChange, isAttendanceExcused ? "本次未参与课堂训练" : "暂未选择表现记录")}</OutputRow>
@@ -3809,17 +3907,27 @@ const TrainingRecord = () => {
                             </OutputRow>
                             <OutputRow label="确认状态">
                                 {internalAdviceNeedsReconfirmation
-                                    ? "老师观察已修改，请返回 Step 3 重新确认教师建议卡"
+                                    ? "老师观察已修改，请返回第 3 步重新确认教师建议卡"
                                     : isInternalAdviceConfirmed
                                         ? "教师建议卡已确认"
-                                        : "规则草稿，非AI生成，可返回 Step 3 确认"}
+                                        : "规则草稿，非 AI 生成，可返回第 3 步确认"}
                             </OutputRow>
                         </WizardSummaryCard>
                         )}
-                        <WizardSummaryCard title="发给家长的内容" tone="parent">
+                        <WizardSummaryCard title="发给家长的内容" tone="parent" collapsible defaultExpanded={false}>
                             <OutputRow label="家长微信文案">{safeReportText(finalParentMessage, "暂未生成家长文案。")}</OutputRow>
                             <OutputRow label="成长报告 / 成长图片">下方保留现有家长可读版报告、微信复制和成长图片入口。</OutputRow>
                         </WizardSummaryCard>
+                        <Button
+                            type="button"
+                            variant="outlined"
+                            onClick={() => setSummaryDetailsExpanded((expanded) => !expanded)}
+                            sx={{ ...touchButtonSx, alignSelf: 'stretch', borderRadius: `${teacherMobileTokens.radius.pill}px`, justifyContent: 'space-between', px: 2, color: teacherMobileTokens.colors.ink, borderColor: teacherMobileTokens.colors.border }}
+                        >
+                            <span>详细结果与成长报告</span>
+                            <span aria-hidden="true">{summaryDetailsExpanded ? '收起' : '展开查看'}</span>
+                        </Button>
+                        {summaryDetailsExpanded && <>
                         <GrowthReportPreview
                             studentName={studentName}
                             selectedStudent={selectedStudent}
@@ -3921,21 +4029,22 @@ const TrainingRecord = () => {
                                     >
                                     {savingImage ? <CircularProgress size={20} color="inherit" /> : "显示成长图片"}
                                 </Button>
-                                <Alert severity="info" sx={{ alignItems: "flex-start" }}>
+                                <TeacherStateNotice severity="info" title="成长图片保存提示">
                                     点击后会打开一张完整成长图片。老师在手机上长按图片保存到相册；如果当前手机或浏览器不支持长按保存，请使用系统截图作为备用保存方式。
-                                </Alert>
+                                </TeacherStateNotice>
                             </Stack>
                         )}
+                        </>}
                             </>
                         )}
-                        <Paper variant="outlined" sx={{ p: 1.25, bgcolor: "#ffffff", borderColor: "#e1e7f0" }}>
+                        <Paper sx={{ ...teacherMobileActionBarSx, border: 'none', borderRadius: `${teacherMobileTokens.radius.card}px`, bgcolor: teacherMobileTokens.colors.surface, boxShadow: teacherMobileTokens.shadow }}>
                             <Stack direction={{ xs: "column", sm: "row" }} spacing={1} justifyContent="space-between">
                                 <Button
                                     type="button"
                                     variant="outlined"
                                     onClick={goToPreviousStep}
                                     disabled={isFirstWizardStep}
-                                    sx={touchButtonSx}
+                                    sx={{ ...touchButtonSx, ...teacherMobileSecondaryButtonSx }}
                                 >
                                     上一步
                                 </Button>
@@ -3944,7 +4053,7 @@ const TrainingRecord = () => {
                                     variant="contained"
                                     onClick={goToNextStep}
                                     disabled={isLastWizardStep}
-                                    sx={touchButtonSx}
+                                    sx={{ ...touchButtonSx, ...teacherMobilePrimaryButtonSx }}
                                 >
                                     下一步
                                 </Button>
@@ -3953,13 +4062,13 @@ const TrainingRecord = () => {
                                     variant="contained"
                                     color="success"
                                     disabled={loading || isSavingRecord || isReadOnlyMode || !isLastWizardStep || hasPersistedCurrentLessonRecord}
-                                    sx={touchButtonSx}
+                                    sx={{ ...touchButtonSx, ...teacherMobilePrimaryButtonSx, bgcolor: teacherMobileTokens.colors.successInk, '&:hover': { bgcolor: '#2d5a43' } }}
                                 >
                                     {loading || isSavingRecord ? "保存中..." : (hasPersistedCurrentLessonRecord ? "已保存" : "保存记录")}
                                 </Button>
                             </Stack>
                         </Paper>
-                        <Button type="button" variant="outlined" onClick={() => navigate(-1)} sx={touchButtonSx}>返回</Button>
+                        <Button type="button" variant="outlined" onClick={handleSafeBack} sx={{ ...touchButtonSx, ...teacherMobileSecondaryButtonSx, alignSelf: { xs: 'stretch', sm: 'flex-start' } }}>返回</Button>
                     </Stack>
                 </form>
             </StyledBox>
@@ -3994,15 +4103,29 @@ const StyledBox = styled(Box)`
   min-width: 0;
   padding: 30px 2rem;
   background: white;
-  box-shadow: 0 0 10px rgba(0,0,0,0.2);
-  border: 1px solid #ccc;
-  border-radius: 4px;
+  box-shadow: 0 10px 28px rgba(45, 52, 64, 0.07);
+  border: 1px solid #e3e6ec;
+  border-radius: 28px;
   overflow-x: hidden;
+
+  & .MuiPaper-root {
+    border-radius: 26px;
+  }
+
+  & .MuiOutlinedInput-root {
+    border-radius: 18px;
+    background: #ffffff;
+  }
+
+  & .MuiSelect-select {
+    min-height: 1.4em;
+  }
 
   @media (max-width: 600px) {
     padding: 18px 0.75rem;
     box-shadow: none;
     border-left: 0;
     border-right: 0;
+    border-radius: 26px;
   }
 `;

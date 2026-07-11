@@ -14,6 +14,7 @@ const {
     getDanceStudents,
     createDanceStudent,
     updateDanceStudent,
+    teacherUpdateDanceStudent,
     deleteDanceStudent,
     getStudentDetail,
     deleteStudents,
@@ -27,21 +28,21 @@ const {
     removeStudentAttendanceBySubject,
     removeStudentAttendance } = require('../controllers/student_controller.js');
 const { subjectCreate, classSubjects, deleteSubjectsByClass, getSubjectDetail, deleteSubject, freeSubjectList, allSubjects, deleteSubjects } = require('../controllers/subject-controller.js');
-const { teacherRegister, teacherLogIn, getTeachers, teacherList, createTeacher, getTeacherDetail, updateTeacherBasicInfo, deleteTeachers, deleteTeachersByClass, deleteTeacher, updateTeacherSubject, teacherAttendance } = require('../controllers/teacher-controller.js');
+const { teacherRegister, teacherLogIn, getTeachers, teacherList, createTeacher, getTeacherDetail, updateTeacherBasicInfo, deleteTeachers, deleteTeachersByClass, deleteTeacher, updateTeacherSubject, teacherAttendance, getTeacherProfile, updateTeacherPreferences } = require('../controllers/teacher-controller.js');
 const { getTeacherLessonSnapshots } = require('../controllers/lessonSnapshotController.js');
 const { getTeacherClassSessionReports, upsertTeacherClassSessionReport } = require('../controllers/classSessionReport-controller.js');
 const { generateTeacherParentFeedbackDraft } = require('../controllers/parentFeedbackDraft-controller.js');
 const { getTeacherPrivateLessonReports, getAdminPrivateLessonReports, createPrivateLessonReport, updatePrivateLessonReport, deletePrivateLessonReport } = require('../controllers/privateLessonReport-controller.js');
-const { getAdminPrivateLessonSchedules, getTeacherPrivateLessonSchedules, createPrivateLessonSchedule, updatePrivateLessonSchedule, deletePrivateLessonSchedule } = require('../controllers/privateLessonSchedule-controller.js');
+const { getAdminPrivateLessonSchedules, getTeacherPrivateLessonSchedules, createPrivateLessonSchedule, updatePrivateLessonSchedule, deletePrivateLessonSchedule, createTeacherPrivateLessonSchedule, updateTeacherPrivateLessonSchedule, deleteTeacherPrivateLessonSchedule } = require('../controllers/privateLessonSchedule-controller.js');
 
-const { danceClassCreate, danceClassList, danceClassListAll, getDanceClassDetail, getDanceClassStudents, updateDanceClassBasicInfo, createDanceClassStudent, createTeacherDanceClassStudent, updateDanceClassSchedule, teacherDanceClassList, deleteDanceClass } = require('../controllers/danceClass-controller.js');
+const { danceClassCreate, teacherDanceClassCreate, danceClassList, danceClassListAll, getDanceClassDetail, getDanceClassStudents, updateDanceClassBasicInfo, createDanceClassStudent, createTeacherDanceClassStudent, updateDanceClassSchedule, teacherUpdateDanceClassSchedule, teacherDanceClassList, teacherDeleteDanceClass, deleteDanceClass } = require('../controllers/danceClass-controller.js');
 const { skillCategoryCreate, skillCategoryList, getSkillCategoryDetail, deleteSkillCategory } = require('../controllers/skillCategory-controller.js');
 const { danceActionCreate, danceActionList, danceActionsByCategory, deleteDanceAction } = require('../controllers/danceAction-controller.js');
 const { parentRegister, parentLogIn, getParents, bindChild, unbindChild } = require('../controllers/parent-controller.js');
 const { getMiniappParentMe, getMiniappParentStudents, getMiniappParentStudentDetail, getMiniappParentStudentProgress, getMiniappParentStudentReport } = require('../controllers/miniappParentController.js');
 const { getMiniappDanceClasses, getMiniappDanceClassDetail, getMiniappSkillCategories, getMiniappDanceActions } = require('../controllers/miniappDanceController.js');
-const { progressCreate, progressListByStudent, progressReport, progressListByClass, deleteStudentProgress, updateInternalAdviceCard } = require('../controllers/studentProgress-controller.js');
-const { parentAuth, requireRole } = require('../middleware/auth.js');
+const { progressCreate, progressListByStudent, progressReport, progressListByClass, progressListByTeacher, deleteStudentProgress, updateInternalAdviceCard } = require('../controllers/studentProgress-controller.js');
+const { parentAuth, requireRole, authenticateToken } = require('../middleware/auth.js');
 const { requireParent, requireParentOwnedStudent } = require('../middleware/miniappParentAuth.js');
 
 const isStaging = process.env.NODE_ENV === 'staging';
@@ -140,19 +141,25 @@ router.put('/RemoveStudentAtten/:id', removeStudentAttendance)
 
 router.post('/TeacherReg', rejectPublicRegister, teacherRegister);
 router.post('/TeacherLogin', rejectGuestLogin('Teacher'), teacherLogIn)
+router.get('/Teacher/Profile', authenticateToken, requireRole("Teacher"), getTeacherProfile);
+router.patch('/Teacher/Profile/Preferences', authenticateToken, requireRole("Teacher"), updateTeacherPreferences);
 
 router.get("/TeacherList", teacherList)
 router.post("/Teacher", createTeacher)
 router.get("/Teachers/:id", getTeachers)
-router.get("/Teacher/LessonSnapshots", getTeacherLessonSnapshots)
+router.get("/Teacher/LessonSnapshots", authenticateToken, requireRole("Teacher"), getTeacherLessonSnapshots)
 router.post("/Teacher/ParentFeedbackDraft", requireRole("Teacher", "Admin"), generateTeacherParentFeedbackDraft)
-router.get("/Teacher/ClassSessionReports/:teacherId", requireRole("Teacher"), getTeacherClassSessionReports)
-router.put("/Teacher/ClassSessionReport", requireRole("Teacher"), upsertTeacherClassSessionReport)
-router.get("/Teacher/PrivateLessonReports/:teacherId", requireRole("Teacher"), getTeacherPrivateLessonReports)
-router.get("/Teacher/PrivateLessonSchedules/:teacherId", requireRole("Teacher"), getTeacherPrivateLessonSchedules)
-router.post("/Teacher/PrivateLessonReport", requireRole("Teacher"), createPrivateLessonReport)
-router.put("/Teacher/PrivateLessonReport/:id", requireRole("Teacher"), updatePrivateLessonReport)
-router.delete("/Teacher/PrivateLessonReport/:id", requireRole("Teacher"), deletePrivateLessonReport)
+router.get("/Teacher/ClassSessionReports/:teacherId", authenticateToken, requireRole("Teacher"), getTeacherClassSessionReports)
+router.put("/Teacher/ClassSessionReport", authenticateToken, requireRole("Teacher"), upsertTeacherClassSessionReport)
+router.get("/Teacher/PrivateLessonReports/:teacherId", authenticateToken, requireRole("Teacher"), getTeacherPrivateLessonReports)
+router.get("/Teacher/PrivateLessonSchedules/:teacherId", authenticateToken, requireRole("Teacher"), getTeacherPrivateLessonSchedules)
+router.get('/Teacher/StudentProgress', authenticateToken, requireRole("Teacher"), progressListByTeacher);
+router.post("/Teacher/PrivateLessonSchedule", authenticateToken, requireRole("Teacher"), createTeacherPrivateLessonSchedule)
+router.put("/Teacher/PrivateLessonSchedule/:id", authenticateToken, requireRole("Teacher"), updateTeacherPrivateLessonSchedule)
+router.delete("/Teacher/PrivateLessonSchedule/:id", authenticateToken, requireRole("Teacher"), deleteTeacherPrivateLessonSchedule)
+router.post("/Teacher/PrivateLessonReport", authenticateToken, requireRole("Teacher"), createPrivateLessonReport)
+router.put("/Teacher/PrivateLessonReport/:id", authenticateToken, requireRole("Teacher"), updatePrivateLessonReport)
+router.delete("/Teacher/PrivateLessonReport/:id", authenticateToken, requireRole("Teacher"), deletePrivateLessonReport)
 router.get("/Teacher/:id", getTeacherDetail)
 
 router.delete("/Teachers/:id", deleteTeachers)
@@ -213,9 +220,13 @@ router.delete("/SubjectsClass/:id", deleteSubjectsByClass)
 router.post('/DanceClassCreate', requireRole("Admin"), danceClassCreate);
 router.get('/DanceClassListAll', danceClassListAll);
 router.get('/DanceClassList/:id', danceClassList);
-router.get('/Teacher/DanceClasses/:teacherId', teacherDanceClassList);
-router.post('/Teacher/DanceClass/Students/:id', requireRole("Teacher"), createTeacherDanceClassStudent);
-router.get('/DanceClass/Students/:id', getDanceClassStudents);
+router.get('/Teacher/DanceClasses/:teacherId', authenticateToken, requireRole("Teacher"), teacherDanceClassList);
+router.post('/Teacher/DanceClasses', authenticateToken, requireRole("Teacher"), teacherDanceClassCreate);
+router.put('/Teacher/DanceClasses/:id/schedule', authenticateToken, requireRole("Teacher"), teacherUpdateDanceClassSchedule);
+router.delete('/Teacher/DanceClasses/:id', authenticateToken, requireRole("Teacher"), teacherDeleteDanceClass);
+router.post('/Teacher/DanceClass/Students/:id', authenticateToken, requireRole("Teacher"), createTeacherDanceClassStudent);
+router.patch('/Teacher/DanceClasses/students/:id', authenticateToken, requireRole("Teacher"), teacherUpdateDanceStudent);
+router.get('/DanceClass/Students/:id', authenticateToken, requireRole("Teacher", "Admin"), getDanceClassStudents);
 router.post('/DanceClass/Students/:id', requireRole("Admin"), createDanceClassStudent);
 router.get('/DanceClass/:id', getDanceClassDetail);
 router.put('/DanceClass/:id/basic', requireRole("Admin"), updateDanceClassBasicInfo);

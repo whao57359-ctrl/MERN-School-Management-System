@@ -13,7 +13,7 @@ const normalizeReportDate = (value) => {
 
 const getTeacherClassSessionReports = async (req, res) => {
     try {
-        const teacherId = normalizeText(req.params.teacherId || req.query.teacherId);
+        const teacherId = normalizeText(req.user?.id || req.user?._id);
         const reportDate = normalizeReportDate(req.query.reportDate);
 
         if (!mongoose.Types.ObjectId.isValid(teacherId)) {
@@ -39,7 +39,7 @@ const getTeacherClassSessionReports = async (req, res) => {
 
 const upsertTeacherClassSessionReport = async (req, res) => {
     try {
-        const teacherId = normalizeText(req.body.teacherId || req.body.teacher);
+        const teacherId = normalizeText(req.user?.id || req.user?._id);
         const classId = normalizeText(req.body.classId || req.body.danceClass);
         const reportDate = normalizeReportDate(req.body.reportDate);
 

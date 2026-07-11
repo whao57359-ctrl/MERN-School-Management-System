@@ -98,17 +98,84 @@ const getAdminPrivateLessonSchedules = async (req, res) => {
 
 const getTeacherPrivateLessonSchedules = async (req, res) => {
     try {
-        const teacherId = normalizeText(req.params.teacherId || req.query.teacherId);
+        const jwtTeacherId = req.user?.role === "Teacher"
+            ? normalizeText(req.user?.id || req.user?._id)
+            : "";
+        const teacherId = jwtTeacherId || normalizeText(req.params.teacherId || req.query.teacherId);
         if (!mongoose.Types.ObjectId.isValid(teacherId)) {
             return res.status(400).send({ message: "教师ID格式非法" });
         }
 
         const schedules = await populateSchedule(
-            PrivateLessonSchedule.find({ teacher: teacherId }).sort({ lessonDate: 1, startTime: 1, updatedAt: -1 })
+            PrivateLessonSchedule.find({ teacher: teacherId, ...(req.user?.school ? { school: req.user.school } : {}) }).sort({ lessonDate: 1, startTime: 1, updatedAt: -1 })
         );
         return res.send({ success: true, data: schedules });
     } catch (err) {
         return res.status(500).json(err);
+    }
+};
+
+const getTeacherIdentity = (req) => (
+    req.user?.role === "Teacher"
+        ? normalizeText(req.user?.id || req.user?._id)
+        : ""
+);
+
+const validateTeacherStudent = async (teacherId, schoolId, studentId) => {
+    if (!mongoose.Types.ObjectId.isValid(studentId)) return false;
+    const student = await Student.findOne({ _id: studentId, school: schoolId }).select('_id danceClass');
+    if (!student?.danceClass) return false;
+    const danceClass = await DanceClass.findOne({ _id: student.danceClass, teacher: teacherId, school: schoolId }).select('_id');
+    return Boolean(danceClass);
+};
+
+const createTeacherPrivateLessonSchedule = async (req, res) => {
+    try {
+        const teacherId = getTeacherIdentity(req);
+        const schoolId = normalizeText(req.user?.school);
+        if (!mongoose.Types.ObjectId.isValid(teacherId) || !mongoose.Types.ObjectId.isValid(schoolId)) {
+            return res.status(403).send({ message: "老师身份或校区信息不可用" });
+        }
+        const payload = await buildSchedulePayload({ ...req.body, teacher: teacherId, teacherId, school: schoolId });
+        if (validateSchedulePayload(res, payload)) return;
+        if (!payload.student || !(await validateTeacherStudent(teacherId, schoolId, payload.student))) {
+            return res.status(403).send({ message: "请选择当前老师负责班级中的学员" });
+        }
+        const schedule = await PrivateLessonSchedule.create(payload);
+        const populated = await populateSchedule(PrivateLessonSchedule.findById(schedule._id));
+        return res.status(201).send({ success: true, data: populated });
+    } catch (err) {
+        return res.status(500).json({ message: "私教排课创建失败" });
+    }
+};
+
+const updateTeacherPrivateLessonSchedule = async (req, res) => {
+    try {
+        const teacherId = getTeacherIdentity(req);
+        const schoolId = normalizeText(req.user?.school);
+        const existing = await PrivateLessonSchedule.findOne({ _id: req.params.id, teacher: teacherId, school: schoolId });
+        if (!existing) return res.status(404).send({ message: "未找到本人私教排课" });
+        const payload = await buildSchedulePayload({ ...req.body, teacher: teacherId, teacherId, school: schoolId });
+        if (validateSchedulePayload(res, payload)) return;
+        if (!payload.student || !(await validateTeacherStudent(teacherId, schoolId, payload.student))) {
+            return res.status(403).send({ message: "请选择当前老师负责班级中的学员" });
+        }
+        const schedule = await populateSchedule(PrivateLessonSchedule.findByIdAndUpdate(req.params.id, payload, { new: true, runValidators: true }));
+        return res.send({ success: true, data: schedule });
+    } catch (err) {
+        return res.status(500).json({ message: "私教排课更新失败" });
+    }
+};
+
+const deleteTeacherPrivateLessonSchedule = async (req, res) => {
+    try {
+        const teacherId = getTeacherIdentity(req);
+        const schoolId = normalizeText(req.user?.school);
+        const schedule = await PrivateLessonSchedule.findOneAndDelete({ _id: req.params.id, teacher: teacherId, school: schoolId });
+        if (!schedule) return res.status(404).send({ message: "未找到本人私教排课" });
+        return res.send({ success: true, message: "私教课排课已删除" });
+    } catch (err) {
+        return res.status(500).json({ message: "私教排课删除失败" });
     }
 };
 
@@ -166,6 +233,9 @@ const deletePrivateLessonSchedule = async (req, res) => {
 module.exports = {
     getAdminPrivateLessonSchedules,
     getTeacherPrivateLessonSchedules,
+    createTeacherPrivateLessonSchedule,
+    updateTeacherPrivateLessonSchedule,
+    deleteTeacherPrivateLessonSchedule,
     createPrivateLessonSchedule,
     updatePrivateLessonSchedule,
     updatePrivateLessonScheduleStatus,

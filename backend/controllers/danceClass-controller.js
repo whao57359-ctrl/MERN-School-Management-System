@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const DanceClass = require('../models/danceClassSchema.js');
 const Student = require('../models/studentSchema.js');
+const StudentProgress = require('../models/studentProgressSchema.js');
 const Admin = require('../models/adminSchema.js');
 const Teacher = require('../models/teacherSchema.js');
 
@@ -121,6 +122,57 @@ const danceClassCreate = async (req, res) => {
     }
 };
 
+const teacherDanceClassCreate = async (req, res) => {
+    try {
+        const teacherId = getId(req.user);
+        const schoolId = normalizeIdentityText(req.user?.school);
+        const danceClassName = normalizeIdentityText(req.body.danceClassName);
+        const danceStyle = normalizeIdentityText(req.body.danceStyle);
+        const level = normalizeIdentityText(req.body.level);
+        const hasWeeklyScheduleSlots = Array.isArray(req.body.weeklyScheduleSlots);
+        const weeklyScheduleSlots = normalizeWeeklyScheduleSlots(req.body.weeklyScheduleSlots);
+        const scheduleDays = normalizeScheduleDays(req.body.scheduleDays);
+        const startTime = typeof req.body.startTime === 'string' ? req.body.startTime : '';
+        const endTime = typeof req.body.endTime === 'string' ? req.body.endTime : '';
+
+        if (!mongoose.Types.ObjectId.isValid(teacherId) || !mongoose.Types.ObjectId.isValid(schoolId)) {
+            return res.status(401).send({ message: '教师身份或所属校区无效' });
+        }
+        if (!danceClassName || !danceStyle || !level) {
+            return res.status(400).send({ message: '请填写班级名称、舞种和级别' });
+        }
+        if (hasWeeklyScheduleSlots && weeklyScheduleSlots.length === 0) {
+            return res.status(400).send({ message: '固定课表不能为空' });
+        }
+        if (!hasWeeklyScheduleSlots && ((scheduleDays.length > 0) !== Boolean(startTime && endTime))) {
+            return res.status(400).send({ message: '请同时填写固定上课星期、开始时间和结束时间' });
+        }
+
+        const teacher = await Teacher.findOne({ _id: teacherId, school: schoolId, role: 'Teacher' }).select('_id school');
+        if (!teacher) return res.status(403).send({ message: '当前老师不属于该校区' });
+        const existingClass = await DanceClass.findOne({ danceClassName, school: schoolId });
+        if (existingClass) return res.status(400).send({ message: '该班级名已存在' });
+
+        const result = await DanceClass.create({
+            danceClassName,
+            danceStyle,
+            level,
+            scheduleDays,
+            weeklyScheduleSlots: hasWeeklyScheduleSlots ? weeklyScheduleSlots : [],
+            startTime,
+            endTime,
+            school: schoolId,
+            teacher: teacherId,
+        });
+        const populated = await DanceClass.findById(result._id)
+            .populate('school', 'schoolName')
+            .populate('teacher', 'name email school displayColor');
+        return res.status(201).send(populated);
+    } catch (err) {
+        return res.status(500).json({ message: '创建班级失败' });
+    }
+};
+
 const danceClassList = async (req, res) => {
     try {
         let classes = await DanceClass.find({ school: req.params.id })
@@ -169,6 +221,10 @@ const getDanceClassDetail = async (req, res) => {
 
 const getDanceClassStudents = async (req, res) => {
     try {
+        if (req.user?.role === 'Teacher') {
+            const ownedClass = await DanceClass.findOne({ _id: req.params.id, teacher: getId(req.user) }).select('_id');
+            if (!ownedClass) return res.status(403).send({ message: '当前老师无权查看该班级学员' });
+        }
         let students = await Student.find({ danceClass: req.params.id })
             .populate({
                 path: "danceClass",
@@ -408,12 +464,43 @@ const updateDanceClassSchedule = async (req, res) => {
     }
 };
 
+const teacherUpdateDanceClassSchedule = async (req, res) => {
+    try {
+        const teacherId = getId(req.user);
+        if (!mongoose.Types.ObjectId.isValid(teacherId) || !mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).send({ message: '班级或教师标识格式非法' });
+        }
+        const danceClass = await DanceClass.findOne({ _id: req.params.id, teacher: teacherId });
+        if (!danceClass) return res.status(403).send({ message: '当前老师无权修改该班级课表' });
+
+        const hasWeeklyScheduleSlots = Array.isArray(req.body.weeklyScheduleSlots);
+        const weeklyScheduleSlots = normalizeWeeklyScheduleSlots(req.body.weeklyScheduleSlots);
+        const scheduleDays = normalizeScheduleDays(req.body.scheduleDays);
+        const startTime = typeof req.body.startTime === 'string' ? req.body.startTime : '';
+        const endTime = typeof req.body.endTime === 'string' ? req.body.endTime : '';
+        if (hasWeeklyScheduleSlots && weeklyScheduleSlots.length === 0) {
+            return res.status(400).send({ message: '请填写至少一条固定课表' });
+        }
+        if (!hasWeeklyScheduleSlots && (scheduleDays.length === 0 || !startTime || !endTime)) {
+            return res.status(400).send({ message: '请填写固定上课星期、开始时间和结束时间' });
+        }
+
+        const update = hasWeeklyScheduleSlots
+            ? { weeklyScheduleSlots, scheduleDays: weeklyScheduleSlots.map((slot) => slot.dayOfWeek), startTime: weeklyScheduleSlots[0].startTime, endTime: weeklyScheduleSlots[0].endTime }
+            : { scheduleDays, startTime, endTime };
+        const updated = await DanceClass.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true })
+            .populate('school', 'schoolName')
+            .populate('teacher', 'name email school displayColor');
+        return res.send(updated);
+    } catch (err) {
+        return res.status(500).json({ message: '更新课表失败' });
+    }
+};
+
 const teacherDanceClassList = async (req, res) => {
     try {
         const teacherIds = await resolveTeacherIdentityIds({
-            id: req.params.teacherId,
-            email: req.query.teacherEmail,
-            name: req.query.teacherName,
+            id: req.user?.id || req.user?._id,
         });
         if (teacherIds.length === 0) {
             return res.status(400).send({ message: '缺少教师ID' });
@@ -434,6 +521,33 @@ const teacherDanceClassList = async (req, res) => {
     }
 };
 
+const teacherDeleteDanceClass = async (req, res) => {
+    try {
+        const teacherId = getId(req.user);
+        if (!mongoose.Types.ObjectId.isValid(teacherId) || !mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).send({ message: '班级或教师标识格式非法' });
+        }
+
+        const danceClass = await DanceClass.findOne({ _id: req.params.id, teacher: teacherId });
+        if (!danceClass) return res.status(403).send({ message: '当前老师无权删除该班级' });
+
+        const [studentCount, progressCount] = await Promise.all([
+            Student.countDocuments({ danceClass: danceClass._id }),
+            StudentProgress.countDocuments({ danceClass: danceClass._id }),
+        ]);
+        if (studentCount > 0 || progressCount > 0) {
+            return res.status(409).send({
+                message: `该班级仍有关联数据（${studentCount} 名学生、${progressCount} 条成长记录），请先完成学生和成长记录处理后再删除。`,
+            });
+        }
+
+        await DanceClass.deleteOne({ _id: danceClass._id });
+        return res.send({ message: '班级已删除', id: danceClass._id });
+    } catch (err) {
+        return res.status(500).json({ message: '删除班级失败' });
+    }
+};
+
 const deleteDanceClass = async (req, res) => {
     try {
         const deleted = await DanceClass.findByIdAndDelete(req.params.id);
@@ -445,6 +559,7 @@ const deleteDanceClass = async (req, res) => {
 
 module.exports = {
     danceClassCreate,
+    teacherDanceClassCreate,
     danceClassList,
     danceClassListAll,
     getDanceClassDetail,
@@ -453,6 +568,8 @@ module.exports = {
     createDanceClassStudent,
     createTeacherDanceClassStudent,
     updateDanceClassSchedule,
+    teacherUpdateDanceClassSchedule,
     teacherDanceClassList,
+    teacherDeleteDanceClass,
     deleteDanceClass,
 };

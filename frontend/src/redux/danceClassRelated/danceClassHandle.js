@@ -64,6 +64,7 @@ export const getTeacherDanceClasses = (teacher) => async (dispatch) => {
                 teacherEmail: teacherIdentity.teacherEmail,
                 teacherName: teacherIdentity.teacherName,
             },
+            ...(teacher?.token ? { headers: { Authorization: `Bearer ${teacher.token}` } } : {}),
         });
         if (result.data.message) {
             dispatch(getDanceClassesSuccess([]));

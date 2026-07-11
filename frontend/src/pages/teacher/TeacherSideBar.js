@@ -9,7 +9,9 @@ import AnnouncementOutlinedIcon from '@mui/icons-material/AnnouncementOutlined';
 import ClassOutlinedIcon from '@mui/icons-material/ClassOutlined';
 import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined';
 import AutoStoriesOutlinedIcon from '@mui/icons-material/AutoStoriesOutlined';
+import AutoGraphOutlinedIcon from '@mui/icons-material/AutoGraphOutlined';
 import { useSelector } from 'react-redux';
+import { getTeacherMobileNavValue } from './TeacherMobileShell';
 
 const TeacherSideBar = () => {
     const { currentUser } = useSelector((state) => state.user);
@@ -21,36 +23,53 @@ const TeacherSideBar = () => {
     const classLabel = className || "已分配班级";
 
     const location = useLocation();
+    const isActive = (path) => location.pathname === path || location.pathname.startsWith(`${path}/`);
+    const mobileNavValue = getTeacherMobileNavValue(location.pathname);
     return (
         <>
             <React.Fragment>
-                <ListItemButton component={Link} to="/">
+                <ListSubheader component="div" inset>
+                    老师端
+                </ListSubheader>
+                <ListItemButton component={Link} to="/Teacher/dashboard">
                     <ListItemIcon>
                         <HomeIcon color={location.pathname === "/" || location.pathname === "/Teacher/dashboard" ? 'primary' : 'inherit'} />
                     </ListItemIcon>
-                    <ListItemText primary="今日课程" />
+                    <ListItemText primary="课表" />
                 </ListItemButton>
-                <ListItemButton component={Link} to="/Teacher/class">
+                <ListItemButton component={Link} to="/Teacher/classes">
                     <ListItemIcon>
-                        <ClassOutlinedIcon color={location.pathname.startsWith("/Teacher/class") ? 'primary' : 'inherit'} />
+                        <ClassOutlinedIcon color={mobileNavValue === "/Teacher/classes" || mobileNavValue === "/Teacher/class" ? 'primary' : 'inherit'} />
                     </ListItemIcon>
-                    <ListItemText primary={`班级 ${classLabel}`} />
+                    <ListItemText primary="班级" secondary={classLabel} />
                 </ListItemButton>
+                <ListItemButton component={Link} to="/Teacher/growth">
+                    <ListItemIcon>
+                        <AutoGraphOutlinedIcon color={mobileNavValue === "/Teacher/growth" ? 'primary' : 'inherit'} />
+                    </ListItemIcon>
+                    <ListItemText primary="成长" />
+                </ListItemButton>
+            </React.Fragment>
+            <Divider sx={{ my: 1 }} />
+            <React.Fragment>
+                <ListSubheader component="div" inset>
+                    课堂工具
+                </ListSubheader>
                 <ListItemButton component={Link} to="/Teacher/training-record">
                     <ListItemIcon>
-                        <AssignmentOutlinedIcon color={location.pathname.startsWith("/Teacher/training-record") ? 'primary' : 'inherit'} />
+                        <AssignmentOutlinedIcon color={isActive("/Teacher/training-record") ? 'primary' : 'inherit'} />
                     </ListItemIcon>
-                    <ListItemText primary="课后成长报告" />
+                    <ListItemText primary="写本节反馈" />
                 </ListItemButton>
                 <ListItemButton component={Link} to="/Teacher/private-lesson-reports">
                     <ListItemIcon>
-                        <AutoStoriesOutlinedIcon color={location.pathname.startsWith("/Teacher/private-lesson-reports") ? 'primary' : 'inherit'} />
+                        <AutoStoriesOutlinedIcon color={isActive("/Teacher/private-lesson-reports") ? 'primary' : 'inherit'} />
                     </ListItemIcon>
                     <ListItemText primary="私教课成长报告" />
                 </ListItemButton>
                 <ListItemButton component={Link} to="/Teacher/complain">
                     <ListItemIcon>
-                        <AnnouncementOutlinedIcon color={location.pathname.startsWith("/Teacher/complain") ? 'primary' : 'inherit'} />
+                        <AnnouncementOutlinedIcon color={isActive("/Teacher/complain") ? 'primary' : 'inherit'} />
                     </ListItemIcon>
                     <ListItemText primary="问题反馈" />
                 </ListItemButton>
@@ -62,13 +81,13 @@ const TeacherSideBar = () => {
                 </ListSubheader>
                 <ListItemButton component={Link} to="/Teacher/profile">
                     <ListItemIcon>
-                        <AccountCircleOutlinedIcon color={location.pathname.startsWith("/Teacher/profile") ? 'primary' : 'inherit'} />
+                        <AccountCircleOutlinedIcon color={isActive("/Teacher/profile") ? 'primary' : 'inherit'} />
                     </ListItemIcon>
-                    <ListItemText primary="个人资料" />
+                    <ListItemText primary="我的" />
                 </ListItemButton>
                 <ListItemButton component={Link} to="/logout">
                     <ListItemIcon>
-                        <ExitToAppIcon color={location.pathname.startsWith("/logout") ? 'primary' : 'inherit'} />
+                        <ExitToAppIcon color={isActive("/logout") ? 'primary' : 'inherit'} />
                     </ListItemIcon>
                     <ListItemText primary="退出登录" />
                 </ListItemButton>

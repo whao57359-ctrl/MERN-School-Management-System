@@ -20,6 +20,7 @@ const danceClassSlice = createSlice({
         getDanceClassesSuccess: (state, action) => {
             state.danceClassesList = action.payload;
             state.loading = false;
+            state.error = null;
         },
         getDanceClassStudentsSuccess: (state, action) => {
             state.danceClassStudents = action.payload;

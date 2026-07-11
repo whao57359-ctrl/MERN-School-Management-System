@@ -209,6 +209,40 @@ const updateDanceStudent = async (req, res) => {
     }
 };
 
+const teacherUpdateDanceStudent = async (req, res) => {
+    try {
+        const teacherId = getId(req.user);
+        if (!teacherId || !req.params.id) return res.status(400).send({ message: '缺少教师或学生标识' });
+        const student = await Student.findById(req.params.id).select('danceClass');
+        if (!student?.danceClass) return res.status(404).send({ message: '未找到该舞蹈学员' });
+        const danceClass = await DanceClass.findOne({ _id: student.danceClass, teacher: teacherId });
+        if (!danceClass) return res.status(403).send({ message: '当前老师无权修改该学生' });
+
+        const allowed = getSafeDanceStudentFields(req.body);
+        const fields = {
+            name: allowed.name,
+            gender: allowed.gender,
+            age: allowed.age,
+            grade: allowed.grade,
+            guardianName: allowed.guardianName,
+            project: allowed.project,
+            status: allowed.status,
+        };
+        if (!fields.name) return res.status(400).send({ message: '请填写学生姓名' });
+        const updated = await populateDanceStudent(Student.findOneAndUpdate(
+            { _id: req.params.id, danceClass: danceClass._id },
+            { $set: fields },
+            { new: true, runValidators: true }
+        ));
+        if (!updated) return res.status(404).send({ message: '未找到该舞蹈学员' });
+        const safeStudent = updated.toObject();
+        delete safeStudent.password;
+        return res.send(safeStudent);
+    } catch (err) {
+        return res.status(500).json({ message: '更新学生资料失败' });
+    }
+};
+
 const deleteDanceStudent = async (req, res) => {
     try {
         const query = {
@@ -437,6 +471,7 @@ module.exports = {
     getDanceStudents,
     createDanceStudent,
     updateDanceStudent,
+    teacherUpdateDanceStudent,
     deleteDanceStudent,
     getStudentDetail,
     deleteStudents,

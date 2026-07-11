@@ -1,4 +1,4 @@
-const TEACHER_H5_URL = "http://192.168.31.86:8080/Teacherlogin";
+const TEACHER_H5_URL = "https://dance-2026.vip.cpolar.cn/Teacherlogin";
 
 Page({
   data: {

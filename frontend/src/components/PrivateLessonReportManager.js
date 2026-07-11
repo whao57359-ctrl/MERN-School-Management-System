@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import {
-    Alert,
     Box,
     Button,
     Chip,
@@ -16,6 +15,15 @@ import {
 } from "@mui/material";
 import API from "../config/api";
 import { useSelector } from "react-redux";
+import { useLocation } from "react-router-dom";
+import {
+    teacherMobileContextCapsuleSx,
+    teacherMobilePrimaryButtonSx,
+    teacherMobileSecondaryButtonSx,
+    teacherMobileTokens,
+    getTeacherFriendlyError,
+    TeacherStateNotice,
+} from "../pages/teacher/TeacherMobileShell";
 
 const EMPTY_REPORT_FORM = {
     scheduleId: "",
@@ -179,8 +187,13 @@ const copyTextToClipboard = async (text) => {
 
 const PrivateLessonReportManager = ({ mode = "teacher" }) => {
     const isAdmin = mode === "admin";
+    const location = useLocation();
     const { currentUser } = useSelector((state) => state.user);
     const userId = getId(currentUser);
+    const authConfig = useMemo(
+        () => (currentUser?.token ? { headers: { Authorization: `Bearer ${currentUser.token}` } } : {}),
+        [currentUser?.token]
+    );
     const defaultTeacherName = currentUser?.name || currentUser?.teacherName || "";
     const [activePanel, setActivePanel] = useState(isAdmin ? "schedule" : "teacher");
     const [scheduleForm, setScheduleForm] = useState({ ...EMPTY_SCHEDULE_FORM, lessonDate: getTodayDateString() });
@@ -209,7 +222,7 @@ const PrivateLessonReportManager = ({ mode = "teacher" }) => {
         if (!userId) return;
         const result = isAdmin
             ? await axios.get(`${API}/Admin/PrivateLessonSchedules`, { params: { adminID: userId } })
-            : await axios.get(`${API}/Teacher/PrivateLessonSchedules/${userId}`, { params: { teacherId: userId } });
+            : await axios.get(`${API}/Teacher/PrivateLessonSchedules/${userId}`, { ...authConfig, params: { teacherId: userId } });
         const payload = result.data || {};
         setSchedules(Array.isArray(payload.data) ? payload.data : []);
     };
@@ -218,13 +231,25 @@ const PrivateLessonReportManager = ({ mode = "teacher" }) => {
         if (!userId) return;
         const result = isAdmin
             ? await axios.get(`${API}/Admin/PrivateLessonReports`, { params: { adminID: userId } })
-            : await axios.get(`${API}/Teacher/PrivateLessonReports/${userId}`, { params: { teacherId: userId } });
+            : await axios.get(`${API}/Teacher/PrivateLessonReports/${userId}`, { ...authConfig, params: { teacherId: userId } });
         const payload = result.data || {};
         setReports(Array.isArray(payload.data) ? payload.data : []);
     };
 
     const loadOptions = async () => {
-        if (!isAdmin || !userId) return;
+        if (!userId) return;
+        if (!isAdmin) {
+            const classResult = await axios.get(`${API}/Teacher/DanceClasses/${userId}`, authConfig);
+            const teacherClasses = Array.isArray(classResult.data) ? classResult.data : [];
+            const classStudents = await Promise.all(teacherClasses.map(async (danceClass) => {
+                const classId = getId(danceClass);
+                const result = await axios.get(`${API}/DanceClass/Students/${classId}`, authConfig);
+                return (Array.isArray(result.data) ? result.data : []).map((student) => ({ ...student, danceClass }));
+            }));
+            setDanceClasses(teacherClasses);
+            setStudents(classStudents.flat());
+            return;
+        }
         const [teacherResult, studentResult, classResult] = await Promise.all([
             axios.get(`${API}/TeacherList`),
             axios.get(`${API}/DanceStudents`, { params: { adminID: userId } }),
@@ -258,6 +283,15 @@ const PrivateLessonReportManager = ({ mode = "teacher" }) => {
         loadAll();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isAdmin, userId]);
+
+    useEffect(() => {
+        const scheduleId = new URLSearchParams(location.search).get("scheduleId");
+        if (!scheduleId || !schedules.length) return;
+        const schedule = schedules.find((item) => getId(item) === scheduleId);
+        if (schedule) scheduleToReportForm(schedule);
+        // Deep-link from the teacher home should open the matching private lesson report.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [location.search, schedules]);
 
     const updateScheduleField = (event) => {
         const { name, value } = event.target;
@@ -414,17 +448,18 @@ const PrivateLessonReportManager = ({ mode = "teacher" }) => {
         setError("");
         setNotice("");
         try {
-            const payload = { ...scheduleForm, adminID: userId };
+            const payload = { ...scheduleForm, teacherId: isAdmin ? scheduleForm.teacher : userId };
+            const scheduleBase = isAdmin ? `${API}/Admin/PrivateLessonSchedule` : `${API}/Teacher/PrivateLessonSchedule`;
             if (editingScheduleId) {
-                await axios.put(`${API}/Admin/PrivateLessonSchedule/${editingScheduleId}`, payload);
+                await axios.put(`${scheduleBase}/${editingScheduleId}`, payload, isAdmin ? undefined : authConfig);
             } else {
-                await axios.post(`${API}/Admin/PrivateLessonSchedule`, payload);
+                await axios.post(scheduleBase, payload, isAdmin ? undefined : authConfig);
             }
             setNotice(editingScheduleId ? "私教课排课已更新。" : "私教课排课已创建。");
             resetScheduleForm();
             await loadAll();
         } catch (err) {
-            setError(err?.response?.data?.message || "排课保存失败，请检查填写内容。");
+            setError(getTeacherFriendlyError(err, "排课保存失败，请检查填写内容。"));
         } finally {
             setSaving(false);
         }
@@ -457,18 +492,18 @@ const PrivateLessonReportManager = ({ mode = "teacher" }) => {
                 if (isAdmin) {
                     await axios.put(`${API}/Admin/PrivateLessonReport/${editingReportId}`, payload);
                 } else {
-                    await axios.put(`${API}/Teacher/PrivateLessonReport/${editingReportId}`, payload);
+                    await axios.put(`${API}/Teacher/PrivateLessonReport/${editingReportId}`, payload, authConfig);
                 }
             } else if (isAdmin) {
                 await axios.post(`${API}/Admin/PrivateLessonReport`, payload);
             } else {
-                await axios.post(`${API}/Teacher/PrivateLessonReport`, payload);
+                await axios.post(`${API}/Teacher/PrivateLessonReport`, payload, authConfig);
             }
             setNotice(isAdmin ? "私教课成长报告已保存。" : "私教课成长报告已提交验收。");
             resetReportForm();
             await loadAll();
         } catch (err) {
-            setError(err?.response?.data?.message || "报告保存失败，请检查填写内容或网络。");
+            setError(getTeacherFriendlyError(err, "报告保存失败，请检查填写内容或网络。"));
         } finally {
             setSaving(false);
         }
@@ -496,11 +531,13 @@ const PrivateLessonReportManager = ({ mode = "teacher" }) => {
 
     const deleteSchedule = async (scheduleId) => {
         if (!scheduleId) return;
+        if (!window.confirm("确定删除这条私教排课吗？")) return;
         setSaving(true);
         setError("");
         setNotice("");
         try {
-            await axios.delete(`${API}/Admin/PrivateLessonSchedule/${scheduleId}`, { params: { adminID: userId } });
+            const scheduleBase = isAdmin ? `${API}/Admin/PrivateLessonSchedule` : `${API}/Teacher/PrivateLessonSchedule`;
+            await axios.delete(`${scheduleBase}/${scheduleId}`, isAdmin ? { params: { adminID: userId } } : authConfig);
             setNotice("私教课排课已删除。");
             await loadAll();
         } catch (err) {
@@ -512,6 +549,7 @@ const PrivateLessonReportManager = ({ mode = "teacher" }) => {
 
     const deleteReport = async (reportId) => {
         if (!reportId) return;
+        if (!window.confirm("确定删除这份成长报告吗？")) return;
         setSaving(true);
         setError("");
         setNotice("");
@@ -519,7 +557,7 @@ const PrivateLessonReportManager = ({ mode = "teacher" }) => {
             if (isAdmin) {
                 await axios.delete(`${API}/Admin/PrivateLessonReport/${reportId}`, { params: { adminID: userId } });
             } else {
-                await axios.delete(`${API}/Teacher/PrivateLessonReport/${reportId}`, { params: { teacherId: userId } });
+                await axios.delete(`${API}/Teacher/PrivateLessonReport/${reportId}`, { ...authConfig, params: { teacherId: userId } });
             }
             setNotice("私教课成长报告已删除。");
             await loadAll();
@@ -538,7 +576,7 @@ const PrivateLessonReportManager = ({ mode = "teacher" }) => {
     const renderScheduleCard = (schedule) => {
         const status = statusChip(SCHEDULE_STATUS, schedule.status);
         return (
-            <Paper key={getId(schedule)} variant="outlined" sx={{ p: 1.5 }}>
+            <Paper key={getId(schedule)} sx={{ p: 1.5, bgcolor: '#fff7ed', borderRadius: `${teacherMobileTokens.radius.card}px`, boxShadow: 'none', border: '1px solid #f1d7b7' }}>
                 <Stack spacing={1}>
                     <Stack direction={{ xs: "column", sm: "row" }} spacing={1} justifyContent="space-between">
                         <Box>
@@ -556,12 +594,8 @@ const PrivateLessonReportManager = ({ mode = "teacher" }) => {
                         <Button type="button" variant="contained" size="small" onClick={() => scheduleToReportForm(schedule)}>
                             填写报告
                         </Button>
-                        {isAdmin ? (
-                            <>
-                                <Button type="button" variant="outlined" size="small" onClick={() => editSchedule(schedule)}>编辑排课</Button>
-                                <Button type="button" variant="text" color="error" size="small" onClick={() => deleteSchedule(getId(schedule))}>删除排课</Button>
-                            </>
-                        ) : null}
+                        <Button type="button" variant="outlined" size="small" onClick={() => editSchedule(schedule)}>编辑排课</Button>
+                        <Button type="button" variant="text" color="error" size="small" onClick={() => deleteSchedule(getId(schedule))}>删除排课</Button>
                     </Stack>
                 </Stack>
             </Paper>
@@ -571,7 +605,7 @@ const PrivateLessonReportManager = ({ mode = "teacher" }) => {
     const renderReportCard = (report) => {
         const status = statusChip(REPORT_STATUS, report.status);
         return (
-            <Paper key={getId(report)} variant="outlined" sx={{ p: 1.5 }}>
+            <Paper key={getId(report)} sx={{ p: 1.5, bgcolor: '#f8f1ff', borderRadius: `${teacherMobileTokens.radius.card}px`, boxShadow: 'none', border: '1px solid #dcc8ef' }}>
                 <Stack spacing={1}>
                     <Stack direction={{ xs: "column", sm: "row" }} spacing={1} justifyContent="space-between">
                         <Box>
@@ -603,36 +637,37 @@ const PrivateLessonReportManager = ({ mode = "teacher" }) => {
     };
 
     return (
-        <Container maxWidth="lg" sx={{ mt: { xs: 2, sm: 4 }, mb: 4, px: { xs: 1, sm: 3 } }}>
-            <Stack spacing={2}>
+        <Container maxWidth="lg" sx={{ mt: { xs: 1.5, sm: 4 }, mb: 4, px: { xs: 1.5, sm: 3 }, pb: { xs: 9, sm: 2 } }}>
+            <Stack spacing={{ xs: 1.5, sm: 2 }}>
                 <Box>
-                    <Typography variant="h4" sx={{ fontSize: { xs: "1.55rem", sm: "2.125rem" }, fontWeight: 800 }}>
+                    <Box component="span" sx={teacherMobileContextCapsuleSx}>{isAdmin ? "私教报告验收" : "私教反馈"}</Box>
+                    <Typography variant="h4" sx={{ mt: 1.25, fontSize: { xs: "1.45rem", sm: "2.125rem" }, lineHeight: 1.2, fontWeight: 900 }}>
                         私教课排课与成长报告
                     </Typography>
-                    <Typography color="text.secondary">
-                        私教课先排课，再由老师提交专业成长报告，最后由 Admin 验收。
+                    <Typography variant="body2" sx={{ mt: 0.75, color: teacherMobileTokens.colors.muted, lineHeight: 1.6 }}>
+                        私教课先排课，再由老师提交专业成长报告，最后由管理员验收。
                     </Typography>
                 </Box>
 
-                {notice ? <Alert severity="success">{notice}</Alert> : null}
-                {error ? <Alert severity="warning">{error}</Alert> : null}
-                {loading ? <Alert severity="info">正在加载私教课数据...</Alert> : null}
+                {notice ? <TeacherStateNotice severity="success" title="操作已完成">{notice}</TeacherStateNotice> : null}
+                {error ? <TeacherStateNotice severity="warning" title="私教课数据暂时不可用">{error}</TeacherStateNotice> : null}
+                {loading ? <TeacherStateNotice severity="info" title="正在加载私教课数据">请稍候，正在同步排课和成长报告。</TeacherStateNotice> : null}
 
                 {isAdmin ? (
                     <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-                        <Button variant={activePanel === "schedule" ? "contained" : "outlined"} onClick={() => setActivePanel("schedule")}>
+                        <Button variant={activePanel === "schedule" ? "contained" : "outlined"} sx={activePanel === "schedule" ? teacherMobilePrimaryButtonSx : teacherMobileSecondaryButtonSx} onClick={() => setActivePanel("schedule")}>
                             排课
                         </Button>
-                        <Button variant={activePanel === "review" ? "contained" : "outlined"} onClick={() => setActivePanel("review")}>
+                        <Button variant={activePanel === "review" ? "contained" : "outlined"} sx={activePanel === "review" ? teacherMobilePrimaryButtonSx : teacherMobileSecondaryButtonSx} onClick={() => setActivePanel("review")}>
                             验收
                         </Button>
                     </Stack>
                 ) : null}
 
                 {isAdmin && activePanel === "schedule" ? (
-                    <Grid container spacing={2}>
+                    <Grid container spacing={2} sx={{ width: '100%', m: 0, '& > .MuiGrid-item': { px: 0 } }}>
                         <Grid item xs={12} md={5}>
-                            <Paper component="form" onSubmit={saveSchedule} sx={{ p: { xs: 1.5, sm: 2 }, borderLeft: "4px solid #1565c0" }}>
+                            <Paper component="form" onSubmit={saveSchedule} sx={{ p: { xs: 1.5, sm: 2 }, borderLeft: `4px solid ${teacherMobileTokens.colors.primary}` }}>
                                 <Stack spacing={1.5}>
                                     <Typography variant="h6" sx={{ fontWeight: 800 }}>{editingScheduleId ? "编辑私教排课" : "新增私教排课"}</Typography>
                                     <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
@@ -679,21 +714,43 @@ const PrivateLessonReportManager = ({ mode = "teacher" }) => {
                     </Grid>
                 ) : null}
 
+                {!isAdmin ? (
+                    <Paper component="form" onSubmit={saveSchedule} sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: '#fffaf2', borderRadius: `${teacherMobileTokens.radius.card}px`, boxShadow: 'none', border: '1px solid #efd1a5' }}>
+                        <Stack spacing={1.25}>
+                            <Typography variant="h6" sx={{ fontWeight: 800 }}>新增私教排课</Typography>
+                            <TextField name="student" label="选择学员" select value={scheduleForm.student} onChange={chooseScheduleStudent} required fullWidth size="small">
+                                <MenuItem value="">请选择负责班级中的学员</MenuItem>
+                                {students.map((student) => <MenuItem key={getId(student)} value={getId(student)}>{getStudentName(student)}{getClassName(student.danceClass) ? ` · ${getClassName(student.danceClass)}` : ''}</MenuItem>)}
+                            </TextField>
+                            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25}>
+                                <TextField name="lessonDate" label="上课日期" type="date" value={scheduleForm.lessonDate} onChange={updateScheduleField} required fullWidth size="small" InputLabelProps={{ shrink: true }} />
+                                <TextField name="startTime" label="开始时间" type="time" value={scheduleForm.startTime} onChange={updateScheduleField} required fullWidth size="small" InputLabelProps={{ shrink: true }} />
+                                <TextField name="endTime" label="结束时间" type="time" value={scheduleForm.endTime} onChange={updateScheduleField} required fullWidth size="small" InputLabelProps={{ shrink: true }} />
+                            </Stack>
+                            <TextField name="note" label="排课备注" value={scheduleForm.note} onChange={updateScheduleField} fullWidth size="small" />
+                            <Stack direction="row" spacing={1}>
+                                <Button type="submit" variant="contained" disabled={saving} sx={teacherMobilePrimaryButtonSx}>{editingScheduleId ? '更新排课' : '保存排课'}</Button>
+                                <Button type="button" variant="outlined" onClick={resetScheduleForm} sx={teacherMobileSecondaryButtonSx}>清空</Button>
+                            </Stack>
+                        </Stack>
+                    </Paper>
+                ) : null}
+
                 {(!isAdmin || activePanel === "review") ? (
-                    <Grid container spacing={2}>
+                    <Grid container spacing={2} sx={{ width: '100%', m: 0, '& > .MuiGrid-item': { px: 0 } }}>
                         {!isAdmin ? (
-                            <Grid item xs={12} md={4}>
-                                <Paper sx={{ p: { xs: 1.5, sm: 2 }, borderLeft: "4px solid #1565c0" }}>
+                            <Grid item xs={12}>
+                                <Paper sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: '#fff7ed', borderRadius: `${teacherMobileTokens.radius.card}px`, boxShadow: 'none', border: '1px solid #f1d7b7' }}>
                                     <Stack spacing={1.25}>
-                                        <Typography variant="h6" sx={{ fontWeight: 800 }}>我的私教排课</Typography>
-                                        {schedules.length === 0 ? <Typography color="text.secondary">暂无私教排课。</Typography> : schedules.map(renderScheduleCard)}
+                                        <Typography variant="h6" sx={{ fontWeight: 900 }}>已排私教课</Typography>
+                                        {schedules.length === 0 ? <Typography color="text.secondary">还没有私教排课。</Typography> : schedules.map(renderScheduleCard)}
                                     </Stack>
                                 </Paper>
                             </Grid>
                         ) : null}
 
-                        <Grid item xs={12} md={isAdmin ? 6 : 4}>
-                            <Paper component="form" onSubmit={saveReport} sx={{ p: { xs: 1.5, sm: 2 }, borderLeft: "4px solid #7b4f9d" }}>
+                        <Grid item xs={12} md={isAdmin ? 6 : 7}>
+                            <Paper component="form" onSubmit={saveReport} sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: '#f8f1ff', borderRadius: `${teacherMobileTokens.radius.card}px`, boxShadow: 'none', border: '1px solid #dcc8ef' }}>
                                 <Stack spacing={1.5}>
                                     <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
                                         <Typography variant="h6" sx={{ fontWeight: 800 }}>{editingReportId ? "编辑报告" : "成长报告"}</Typography>
@@ -731,28 +788,28 @@ const PrivateLessonReportManager = ({ mode = "teacher" }) => {
                                         </Stack>
                                     </Paper>
                                     <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-                                        <Button type="submit" variant="contained" disabled={saving} sx={{ minHeight: 44 }}>{saving ? "保存中..." : (isAdmin ? "保存报告" : "提交验收")}</Button>
-                                        <Button type="button" variant="outlined" onClick={resetReportForm} sx={{ minHeight: 44 }}>清空</Button>
+                                        <Button type="submit" variant="contained" disabled={saving} sx={teacherMobilePrimaryButtonSx}>{saving ? "保存中..." : (isAdmin ? "保存报告" : "提交验收")}</Button>
+                                        <Button type="button" variant="outlined" onClick={resetReportForm} sx={teacherMobileSecondaryButtonSx}>清空</Button>
                                     </Stack>
                                 </Stack>
                             </Paper>
                         </Grid>
 
-                        <Grid item xs={12} md={isAdmin ? 6 : 4}>
-                            <Paper sx={{ p: { xs: 1.5, sm: 2 }, height: "100%", borderLeft: "4px solid #455a64" }}>
+                        <Grid item xs={12} md={isAdmin ? 6 : 5}>
+                            <Paper sx={{ p: { xs: 1.5, sm: 2 }, height: "100%", bgcolor: '#f4f7ff', borderRadius: `${teacherMobileTokens.radius.card}px`, boxShadow: 'none', border: '1px solid #c8d9f2' }}>
                                 <Stack spacing={1.5}>
-                                    <Stack direction={{ xs: "column", sm: "row" }} spacing={1} justifyContent="space-between">
-                                        <Typography variant="h6" sx={{ fontWeight: 800 }}>专业报告预览</Typography>
-                                        <Button type="button" variant="outlined" onClick={copyPreview}>复制专业报告</Button>
+                                    <Stack direction={{ xs: "column", sm: "row" }} spacing={1} justifyContent="space-between" alignItems={{ xs: 'stretch', sm: 'center' }}>
+                                        <Typography variant="h6" sx={{ fontWeight: 900 }}>专业报告预览</Typography>
+                                        <Button type="button" variant="outlined" onClick={copyPreview} sx={teacherMobileSecondaryButtonSx}>复制专业报告</Button>
                                     </Stack>
-                                    <Box sx={{ p: 1.5, bgcolor: "#fff", border: "1px solid #dde3ea", borderRadius: 1, whiteSpace: "pre-wrap" }}>
+                                    <Box sx={{ p: 1.5, bgcolor: teacherMobileTokens.colors.surface, border: 'none', borderRadius: `${teacherMobileTokens.radius.control}px`, whiteSpace: "pre-wrap" }}>
                                         <Typography variant="body2" sx={{ lineHeight: 1.8 }}>{previewText}</Typography>
                                     </Box>
                                 </Stack>
                             </Paper>
                         </Grid>
 
-                        <Grid item xs={12}>
+                        {isAdmin ? <Grid item xs={12}>
                             <Paper sx={{ p: { xs: 1.5, sm: 2 } }}>
                                 <Stack spacing={1.25}>
                                     <Typography variant="h6" sx={{ fontWeight: 800 }}>{isAdmin ? "验收列表" : "已提交报告"}</Typography>
@@ -761,7 +818,7 @@ const PrivateLessonReportManager = ({ mode = "teacher" }) => {
                                         : (isAdmin ? reviewReports : reports).map(renderReportCard)}
                                 </Stack>
                             </Paper>
-                        </Grid>
+                        </Grid> : null}
                     </Grid>
                 ) : null}
             </Stack>
