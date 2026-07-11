@@ -2,6 +2,15 @@
 
 This file provides Codex with project-level operating instructions.
 
+## 每次任务开头强制流程回显
+
+在任何实现、修改或验收任务开始前，必须先读取并向用户回显：
+
+- 已加载的项目流程文件名（至少包括本文件；若任务适用，还包括相关 `SKILL.md`、设计交接和验收文档）。
+- 本轮将遵循的步骤：读取流程与事实源 → 明确单一目标和文件范围 → 评估风险/权限/依赖 → 获得实现确认（如需改代码）→ 小步实现 → 最小相关验证 → 汇报变更、证据和下一步。
+
+如果任一必需流程文件无法读取，必须立即停止，不得进入实现，并明确说明缺失文件和阻塞原因。
+
 ## User Context
 
 The user is a non-programmer building a multi-agent workflow for a dance education / school management system.
