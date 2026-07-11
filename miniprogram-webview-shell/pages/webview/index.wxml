@@ -25,15 +25,15 @@
     <view class="title">{{teacher.name}}，你好</view>
     <view class="description">这是新原生入口，不会影响原有老师端使用。</view>
     <view class="today-panel">
-      <view class="today-title">今日课表</view>
-      <view wx:if="{{loadingSchedule}}" class="muted">正在读取今日课程…</view>
+      <view class="today-title">今日计划课程</view>
+      <view wx:if="{{loadingSchedule}}" class="muted">正在读取今日计划课程…</view>
       <view wx:elif="{{scheduleError}}" class="notice warning">
         <view>{{scheduleError}}</view>
-        <button class="retry-button" bindtap="retryTodaySchedule">重试</button>
+        <button class="retry-button" bindtap="retryPlannedTodayLessons">重试</button>
       </view>
-      <view wx:elif="{{todayLessons.length === 0}}" class="muted">今日暂无课程。</view>
+      <view wx:elif="{{todayLessons.length === 0}}" class="muted">今日暂无计划课程。</view>
       <view wx:else class="lesson-list">
-        <view wx:for="{{todayLessons}}" wx:key="scheduleId" class="lesson-row">
+        <view wx:for="{{todayLessons}}" wx:key="scheduleKey" class="lesson-row">
           <view class="lesson-time">{{item.startTime}}-{{item.endTime}}</view>
           <view class="lesson-name">{{item.className}}</view>
         </view>
