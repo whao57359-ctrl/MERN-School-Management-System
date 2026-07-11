@@ -15,7 +15,10 @@ Page({
     showPassword: false,
     submitting: false,
     error: "",
-    teacher: null
+    teacher: null,
+    todayLessons: [],
+    loadingSchedule: false,
+    scheduleError: ""
   },
 
   onLoad() {
@@ -23,6 +26,7 @@ Page({
     const session = wx.getStorageSync(SESSION_KEY);
     if (session?.token && session?.teacher) {
       this.setData({ teacher: session.teacher });
+      this.loadTodaySchedule(session.token);
     }
   },
 
@@ -67,14 +71,51 @@ Page({
           submitting: false,
           password: "",
           showPassword: false,
-          teacher
+          teacher,
+          todayLessons: [],
+          scheduleError: ""
         });
+        this.loadTodaySchedule(data.token);
       },
       fail: () => this.setData({
         submitting: false,
         error: "网络请求失败，请检查当前小程序的 request 合法域名配置。"
       })
     });
+  },
+
+  loadTodaySchedule(token) {
+    if (!token) return;
+
+    this.setData({ loadingSchedule: true, scheduleError: "" });
+    wx.request({
+      url: `${API_BASE_URL}/Teacher/LessonSnapshots`,
+      method: "GET",
+      timeout: 8000,
+      header: { Authorization: `Bearer ${token}` },
+      success: ({ data }) => {
+        if (data?.success) {
+          const todayLessons = Array.isArray(data?.data?.today) ? data.data.today : [];
+          this.setData({ todayLessons, loadingSchedule: false });
+          return;
+        }
+        this.setData({
+          loadingSchedule: false,
+          todayLessons: [],
+          scheduleError: "今日课表暂时无法读取，请稍后重试。"
+        });
+      },
+      fail: () => this.setData({
+        loadingSchedule: false,
+        todayLessons: [],
+        scheduleError: "今日课表暂时无法读取，请稍后重试。"
+      })
+    });
+  },
+
+  retryTodaySchedule() {
+    const session = wx.getStorageSync(SESSION_KEY);
+    this.loadTodaySchedule(session?.token);
   },
 
   handleLogout() {
@@ -84,6 +125,9 @@ Page({
       password: "",
       showPassword: false,
       teacher: null,
+      todayLessons: [],
+      loadingSchedule: false,
+      scheduleError: "",
       error: ""
     });
   }

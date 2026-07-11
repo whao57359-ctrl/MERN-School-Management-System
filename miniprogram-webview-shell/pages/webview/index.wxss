@@ -107,6 +107,11 @@ input {
   color: #b54708;
 }
 
+.warning {
+  background: #fff7e7;
+  color: #9a6700;
+}
+
 .primary-button,
 .secondary-button {
   margin-top: 36rpx;
@@ -122,6 +127,55 @@ input {
 
 .primary-button[disabled] {
   background: #9fcad8;
+}
+
+.today-panel {
+  margin-top: 40rpx;
+  padding: 28rpx;
+  border-radius: 20rpx;
+  background: #f4fbfd;
+}
+
+.today-title {
+  color: #1d2939;
+  font-size: 32rpx;
+  font-weight: 800;
+}
+
+.lesson-list {
+  margin-top: 18rpx;
+}
+
+.lesson-row {
+  padding: 22rpx 0;
+  border-top: 1rpx solid #d9edf3;
+}
+
+.lesson-time {
+  color: #237f9e;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.lesson-name {
+  margin-top: 8rpx;
+  color: #344054;
+  font-size: 28rpx;
+}
+
+.retry-button {
+  display: inline-block;
+  margin: 16rpx 0 0;
+  padding: 0 16rpx;
+  border: 0;
+  background: transparent;
+  color: #9a6700;
+  font-size: 26rpx;
+  line-height: 1.5;
+}
+
+.retry-button::after {
+  border: 0;
 }
 
 .secondary-button {
