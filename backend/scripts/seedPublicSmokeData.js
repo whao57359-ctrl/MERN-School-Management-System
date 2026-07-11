@@ -151,6 +151,7 @@ const replaceById = (collection, doc) => (
 );
 
 const seed = async () => {
+  throw new Error('Legacy public-smoke seed is retired because it creates non-canonical test accounts. Use npm run test-accounts:dry-run, then npm run test-accounts:apply.');
   const { mongoUrl, dbName } = getMongoInfo();
   if (isApply) requireApplyEnv();
 

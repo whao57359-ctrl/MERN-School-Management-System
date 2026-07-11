@@ -9,7 +9,9 @@
     "start:staging": "DOTENV_CONFIG_PATH=.env.staging.local nodemon index.js",
     "build": "npm i",
     "test": "echo \"Error: no test specified\" && exit 1",
-    "seed": "node scripts/seed.js",
+    "seed": "node scripts/reconcileTestAccounts.js --apply",
+    "test-accounts:dry-run": "node scripts/reconcileTestAccounts.js",
+    "test-accounts:apply": "node scripts/reconcileTestAccounts.js --apply",
     "smoke:classroom-mainline": "node scripts/smokeClassroomMainlineGuard.js"
   },
   "author": "",

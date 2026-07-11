@@ -100,6 +100,7 @@ const upsertTestTeacher = async ({ name, email, password }, context) => {
 };
 
 const main = async () => {
+  throw new Error('Legacy teacher seed is retired because it creates non-canonical test accounts. Use npm run test-accounts:dry-run, then npm run test-accounts:apply.');
   if (!process.env.MONGO_URL) {
     throw new Error('MONGO_URL is not set.');
   }

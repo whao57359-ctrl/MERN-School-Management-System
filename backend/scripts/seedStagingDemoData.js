@@ -203,6 +203,7 @@ const upsertProgress = ({ student, danceClass, teacher, danceAction, schoolId })
 );
 
 const main = async () => {
+    throw new Error('Legacy staging demo seed is retired because it creates non-canonical test accounts. Use npm run test-accounts:dry-run, then npm run test-accounts:apply.');
     assertSeedAllowed();
     console.log(`Target MongoDB: ${process.env.MONGO_URL}`);
 

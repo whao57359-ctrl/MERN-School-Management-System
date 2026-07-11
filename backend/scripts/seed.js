@@ -35,6 +35,7 @@ const Parent = mongoose.model('parent');
 const StudentProgress = mongoose.model('studentProgress');
 
 async function seed() {
+  throw new Error('Legacy full-reset seed is retired because it creates non-canonical test accounts. Use npm run test-accounts:dry-run, then npm run test-accounts:apply.');
   await mongoose.connect(process.env.MONGO_URL);
   console.log('Connected to MongoDB');
 

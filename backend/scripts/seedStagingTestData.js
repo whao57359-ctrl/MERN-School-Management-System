@@ -187,6 +187,7 @@ const upsertProgress = async ({ student, danceClass, teacher, action, teacherCom
 );
 
 const main = async () => {
+  throw new Error('Legacy staging test seed is retired because it creates non-canonical test accounts. Use npm run test-accounts:dry-run, then npm run test-accounts:apply.');
   assertStagingSeedAllowed();
 
   await mongoose.connect(process.env.MONGO_URL);
