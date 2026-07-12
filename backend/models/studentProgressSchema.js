@@ -33,6 +33,35 @@ const studentProgressSchema = new mongoose.Schema({
         type: Date,
         default: Date.now,
     },
+    classLessonRecordId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'classSessionReport',
+        default: null,
+    },
+    inheritedLessonContent: {
+        source: {
+            type: String,
+            enum: ['classLessonRecord', 'legacy'],
+            default: 'legacy',
+        },
+        classLessonRecordId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'classSessionReport',
+            default: null,
+        },
+        lessonDate: { type: String, default: '' },
+        danceTypes: [{ type: String, maxlength: 80 }],
+        actions: [{
+            actionId: { type: mongoose.Schema.Types.ObjectId, ref: 'danceAction', default: null },
+            name: { type: String, required: true, maxlength: 120 },
+            danceType: { type: String, default: '', maxlength: 80 },
+            category: { type: String, default: '', maxlength: 80 },
+        }],
+        trainingFocus: { type: String, default: '', maxlength: 500 },
+        musicSpeed: { type: String, default: '', maxlength: 120 },
+        fitnessItems: [{ type: String, maxlength: 120 }],
+        classObservationText: { type: String, default: '', maxlength: 1000 },
+    },
     attendance: {
         status: {
             type: String,
@@ -46,6 +75,15 @@ const studentProgressSchema = new mongoose.Schema({
         coordination: { type: Number, min: 0, max: 100, default: 0 },
         technique: { type: Number, min: 0, max: 100, default: 0 },
         performance: { type: Number, min: 0, max: 100, default: 0 },
+    },
+    ratingSuggestions: {
+        physical: { type: Number, min: 0, max: 100, default: null },
+        flexibility: { type: Number, min: 0, max: 100, default: null },
+        coordination: { type: Number, min: 0, max: 100, default: null },
+        technique: { type: Number, min: 0, max: 100, default: null },
+        performance: { type: Number, min: 0, max: 100, default: null },
+        rationale: { type: String, default: '', maxlength: 500 },
+        source: { type: String, enum: ['rule_based'], default: 'rule_based' },
     },
     actions: [{
         danceAction: {
@@ -99,6 +137,16 @@ const studentProgressSchema = new mongoose.Schema({
         nextGoal: { type: String, default: "" },
         parentSupport: { type: String, default: "" },
         parentMessage: { type: String, default: "" },
+    },
+    parentWechatCopy: {
+        type: String,
+        default: '',
+        maxlength: 2000,
+    },
+    saveStatus: {
+        type: String,
+        enum: ['draft', 'confirmed', 'saved'],
+        default: 'saved',
     },
     school: {
         type: mongoose.Schema.Types.ObjectId,

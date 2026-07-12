@@ -95,6 +95,31 @@ const getTeacherIdentity = (req) => (
         : ""
 );
 
+const getOwnedTeacherSchedule = async (req, scheduleId) => {
+    const teacherId = getTeacherIdentity(req);
+    if (!teacherId) return null;
+    if (!mongoose.Types.ObjectId.isValid(scheduleId)) return undefined;
+    return PrivateLessonSchedule.findOne({
+        _id: scheduleId,
+        teacher: teacherId,
+        ...(req.user?.school ? { school: req.user.school } : {}),
+    });
+};
+
+const applyTrustedSchedule = (payload, schedule, teacherId) => ({
+    ...payload,
+    schedule: schedule._id,
+    student: schedule.student,
+    studentName: schedule.studentName,
+    teacher: teacherId,
+    teacherName: schedule.teacherName || payload.teacherName,
+    danceClass: schedule.danceClass,
+    className: schedule.className,
+    school: schedule.school,
+    lessonDate: schedule.lessonDate,
+    lessonTime: `${schedule.startTime}-${schedule.endTime}`,
+});
+
 const getTeacherPrivateLessonReports = async (req, res) => {
     try {
         const teacherId = getTeacherIdentity(req) || normalizeText(req.params.teacherId || req.query.teacherId);
@@ -131,7 +156,12 @@ const getAdminPrivateLessonReports = async (req, res) => {
 const createPrivateLessonReport = async (req, res) => {
     try {
         const jwtTeacherId = getTeacherIdentity(req);
-        const payload = await buildReportPayload({ ...req.body, teacherId: jwtTeacherId || req.body.teacherId }, jwtTeacherId || req.params.teacherId);
+        const scheduleId = normalizeText(req.body.schedule || req.body.scheduleId);
+        const ownedSchedule = jwtTeacherId ? await getOwnedTeacherSchedule(req, scheduleId) : null;
+        if (jwtTeacherId && ownedSchedule === undefined) return res.status(400).send({ message: "请选择有效的本人私教排课" });
+        if (jwtTeacherId && !ownedSchedule) return res.status(403).send({ message: "只能为本人私教排课提交成长报告" });
+        let payload = await buildReportPayload({ ...req.body, teacherId: jwtTeacherId || req.body.teacherId }, jwtTeacherId || req.params.teacherId);
+        if (jwtTeacherId) payload = applyTrustedSchedule(payload, ownedSchedule, jwtTeacherId);
         if (sendValidationError(res, payload)) return;
         if (jwtTeacherId && String(payload.teacher) !== String(jwtTeacherId)) return res.status(403).send({ message: "只能提交自己的私教成长报告" });
 
@@ -153,7 +183,12 @@ const updatePrivateLessonReport = async (req, res) => {
         const jwtTeacherId = getTeacherIdentity(req);
         const existing = jwtTeacherId ? await PrivateLessonReport.findOne({ _id: req.params.id, teacher: jwtTeacherId, ...(req.user?.school ? { school: req.user.school } : {}) }) : null;
         if (jwtTeacherId && !existing) return res.status(404).send({ message: "未找到本人私教成长报告" });
-        const payload = await buildReportPayload({ ...req.body, teacherId: jwtTeacherId || req.body.teacherId }, jwtTeacherId || req.params.teacherId);
+        const scheduleId = normalizeText(req.body.schedule || req.body.scheduleId || existing?.schedule);
+        const ownedSchedule = jwtTeacherId ? await getOwnedTeacherSchedule(req, scheduleId) : null;
+        if (jwtTeacherId && ownedSchedule === undefined) return res.status(400).send({ message: "请选择有效的本人私教排课" });
+        if (jwtTeacherId && !ownedSchedule) return res.status(403).send({ message: "只能为本人私教排课更新成长报告" });
+        let payload = await buildReportPayload({ ...req.body, scheduleId, teacherId: jwtTeacherId || req.body.teacherId }, jwtTeacherId || req.params.teacherId);
+        if (jwtTeacherId) payload = applyTrustedSchedule(payload, ownedSchedule, jwtTeacherId);
         if (sendValidationError(res, payload)) return;
 
         const report = await PrivateLessonReport.findByIdAndUpdate(

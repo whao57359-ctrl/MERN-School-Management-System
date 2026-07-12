@@ -1,0 +1,155 @@
+<view class="page-shell">
+  <view class="page-header">
+    <view>
+      <view class="eyebrow">老师端 · 原生小程序</view>
+      <view class="title">我的班级</view>
+      <view class="subtitle">这里只展示当前老师已经关联的班级。</view>
+    </view>
+    <view class="header-actions">
+      <button wx:if="{{!showCreateForm}}" class="add-class-button" bindtap="openCreateForm">添加班级</button>
+      <button class="home-button" bindtap="goTeacherHome">课表</button>
+    </view>
+  </view>
+
+  <view wx:if="{{createSuccess}}" class="create-notice success">{{createSuccess}}</view>
+  <view wx:if="{{scheduleSuccess}}" class="create-notice success">{{scheduleSuccess}}</view>
+  <view wx:if="{{deleteSuccess}}" class="create-notice success">{{deleteSuccess}}</view>
+
+  <view wx:if="{{showDeleteConfirm}}" class="delete-overlay" catchtap="closeDeleteConfirm">
+    <form class="delete-dialog" catchtap="noop" bindsubmit="submitDeleteClass">
+      <view class="delete-kicker">删除空班级</view>
+      <view class="delete-title">确认删除“{{deleteClassName}}”？</view>
+      <view class="delete-copy">只有没有学生和成长记录的空班级可以删除。系统不会级联删除任何关联数据。</view>
+      <label class="field delete-name-field">
+        <text class="field-label">请输入完整班级名称以确认</text>
+        <input class="field-control" value="{{deleteConfirmName}}" disabled="{{deleteSaving}}" placeholder="{{deleteClassName}}" bindinput="updateDeleteConfirmName" />
+      </label>
+      <view wx:if="{{deleteError}}" class="create-notice error">{{deleteError}}</view>
+      <view class="delete-actions">
+        <button class="delete-cancel-button" disabled="{{deleteSaving}}" bindtap="closeDeleteConfirm">取消</button>
+        <button class="delete-confirm-button" form-type="submit" loading="{{deleteSaving}}" disabled="{{deleteSaving}}">
+          {{deleteSaving ? '正在删除…' : '确认删除班级'}}
+        </button>
+      </view>
+    </form>
+  </view>
+
+  <form wx:if="{{showCreateForm}}" class="create-form" bindsubmit="submitCreateClass">
+    <view class="form-title-row">
+      <view>
+        <view class="form-title">添加班级</view>
+        <view class="form-subtitle">先建立班级，固定排课将在下一步单独设置。</view>
+      </view>
+      <button class="form-close" disabled="{{createSaving}}" bindtap="closeCreateForm">取消</button>
+    </view>
+
+    <label class="field full-field">
+      <text class="field-label">班级名称 *</text>
+      <input class="field-control" value="{{createForm.danceClassName}}" maxlength="40" placeholder="请输入班级名称" bindinput="updateCreateName" />
+    </label>
+
+    <view class="field-grid">
+      <label class="field">
+        <text class="field-label">舞种 *</text>
+        <picker data-field="danceStyle" range="{{danceStyleOptions}}" value="{{danceStyleIndex}}" bindchange="updateCreatePicker">
+          <view class="field-control picker-control">{{createForm.danceStyle}}<text>⌄</text></view>
+        </picker>
+      </label>
+      <label class="field">
+        <text class="field-label">级别 *</text>
+        <picker data-field="level" range="{{levelOptions}}" value="{{levelIndex}}" bindchange="updateCreatePicker">
+          <view class="field-control picker-control">{{createForm.level}}<text>⌄</text></view>
+        </picker>
+      </label>
+    </view>
+
+    <view wx:if="{{createError}}" class="create-notice error">{{createError}}</view>
+    <button class="submit-class-button" form-type="submit" loading="{{createSaving}}" disabled="{{createSaving}}">
+      {{createSaving ? '正在创建…' : '确认创建'}}
+    </button>
+  </form>
+
+  <form wx:if="{{showScheduleForm}}" class="schedule-form" bindsubmit="submitSchedule">
+    <view class="form-title-row">
+      <view>
+        <view class="form-title">固定排课</view>
+        <view class="form-subtitle">{{scheduleClassName}} · 可设置多个每周固定时段</view>
+      </view>
+      <button class="form-close" disabled="{{scheduleSaving}}" bindtap="closeScheduleForm">取消</button>
+    </view>
+
+    <view class="slot-list">
+      <view wx:for="{{scheduleSlots}}" wx:key="index" class="slot-card">
+        <view class="slot-heading">
+          <text>时段 {{index + 1}}</text>
+          <button class="remove-slot-button" data-index="{{index}}" disabled="{{scheduleSaving}}" bindtap="removeScheduleSlot">移除</button>
+        </view>
+        <view class="schedule-field-grid">
+          <label class="field schedule-day-field">
+            <text class="field-label">星期 *</text>
+            <picker data-index="{{index}}" range="{{weekdayOptions}}" value="{{item.dayIndex}}" disabled="{{scheduleSaving}}" bindchange="updateScheduleDay">
+              <view class="field-control picker-control">{{item.dayOfWeek || '请选择'}}<text>⌄</text></view>
+            </picker>
+          </label>
+          <label class="field">
+            <text class="field-label">开始 *</text>
+            <picker mode="time" data-index="{{index}}" data-field="startTime" value="{{item.startTime}}" disabled="{{scheduleSaving}}" bindchange="updateScheduleTime">
+              <view class="field-control time-control">{{item.startTime || '选择时间'}}</view>
+            </picker>
+          </label>
+          <label class="field">
+            <text class="field-label">结束 *</text>
+            <picker mode="time" data-index="{{index}}" data-field="endTime" value="{{item.endTime}}" disabled="{{scheduleSaving}}" bindchange="updateScheduleTime">
+              <view class="field-control time-control">{{item.endTime || '选择时间'}}</view>
+            </picker>
+          </label>
+        </view>
+      </view>
+    </view>
+
+    <button class="add-slot-button" disabled="{{scheduleSaving}}" bindtap="addScheduleSlot">＋ 添加时段</button>
+    <view wx:if="{{scheduleError}}" class="create-notice error">{{scheduleError}}</view>
+    <button class="submit-class-button" form-type="submit" loading="{{scheduleSaving}}" disabled="{{scheduleSaving}}">
+      {{scheduleSaving ? '正在保存…' : '保存固定排课'}}
+    </button>
+  </form>
+
+  <view wx:if="{{loading}}" class="state-card muted">正在读取老师班级…</view>
+
+  <view wx:elif="{{error}}" class="state-card notice">
+    <view>{{error}}</view>
+    <button class="retry-button" bindtap="retryLoad">重新加载</button>
+    <button wx:if="{{errorCode === 'SESSION_EXPIRED'}}" class="secondary-button" bindtap="goTeacherHome">返回老师首页</button>
+  </view>
+
+  <view wx:elif="{{classCards.length === 0}}" class="state-card empty-state">
+    <view class="empty-title">暂无已关联班级</view>
+    <view class="muted">班级分配完成后，会显示在这里。</view>
+  </view>
+
+  <view wx:else class="class-list">
+    <view
+      wx:for="{{classCards}}"
+      wx:key="id"
+      class="class-card"
+      data-class-id="{{item.id}}"
+      bindtap="openClass"
+    >
+      <view class="card-topline">
+        <text class="class-name">{{item.name}}</text>
+        <text class="detail-label">查看详情</text>
+      </view>
+      <view class="meta-row">
+        <text>{{item.danceStyle}}</text>
+        <text>{{item.level}}</text>
+      </view>
+      <view class="schedule-text">{{item.scheduleText}}</view>
+      <view class="card-actions">
+        <button class="delete-button" data-class-id="{{item.id}}" catchtap="openDeleteConfirm">删除班级</button>
+        <button class="schedule-button" data-class-id="{{item.id}}" catchtap="openScheduleForm">
+          {{item.scheduleText === '暂未设置固定排课' ? '设置排课' : '编辑排课'}}
+        </button>
+      </view>
+    </view>
+  </view>
+</view>

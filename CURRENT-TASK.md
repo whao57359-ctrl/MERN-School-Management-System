@@ -1,71 +1,43 @@
 # 当前唯一任务
 
 ## 任务身份
-
-- 任务编号：`P1-MP-03D`
-- 任务名称：原生今日计划课程
+- 任务编号：`P1-MP-MASTER-10B`
+- 任务名称：原生关联记录终联调、全链 Network 审计与最终归档
 - 当前状态：`ACCEPTED`
-- 前置已验收基线：`c5366b0`（P1-MP-03B 原生今日课表最小展示）
-- 工作分支：`codex/phase-2-parent-safe-api`
+- 用户持续授权：完成全部收口后统一验收
 
 ## 唯一目标
+使用 staging 虚构学生完成一次带 `classLessonRecordId` 的学生反馈 POST、家长文案来源提示与成长中心回读，并形成全原生请求面审计和最终真机验收清单。
 
-在不依赖 Feishu LessonSnapshot 的前提下，原生老师首页从既有老师授权班级接口计算并展示“今日计划课程”。
+## 本轮允许修改
+- `CURRENT-TASK.md`
+- `miniprogram-webview-shell/pages/training-record/index.js`（仅 staging 临时预填，POST 后恢复）
+- `PHASE2_P1_MP_MASTER_H5_NATIVE_CLOSEOUT.md`
 
-本任务只展示固定排课推导出的计划课程，不宣称实际开课、请假或取消状态，不进入班级详情、学生或课后评价功能。
-
-## 当前事实
-
-- P1-MP-03A 原生老师登录闭环已提交 `50390e1`。
-- P1-MP-03B 原生今日课表的失败兜底已提交 `c5366b0`，并有本地标签 `v0.2-p1-mp-03b-accepted`。
-- `GET /Teacher/LessonSnapshots` 依赖 Feishu 多表同步，曾在原生端 timeout，不作为本任务数据来源。
-- `GET /Teacher/DanceClasses/:teacherId` 受老师 JWT 保护，直接读取 Mongo `DanceClass`，返回 `weeklyScheduleSlots`、`scheduleDays`、开始/结束时间与班级名称。
-- 此数据只能表达固定排课计划，不能表达请假、取消或实际开课状态。
-- 原生页现已改为只请求 `Teacher/DanceClasses/:teacherId`；按当天星期筛选固定排课并以开始时间排序。
-- 界面已明确标示“今日计划课程”，保留中文空态、失败提示和重试，不再请求 LessonSnapshots。
-- `node --check`、固定排课映射检查和 `git diff --check` 已通过。
-- 2026-07-11 Codex 在当前微信开发者工具会话中观察到已登录原生页显示“今日计划课程 / 10:00-11:00 / 测试1”，证明既有登录会话下班级接口返回与固定排课映射成功；这不是用户手机验收。
-- 2026-07-11 用户截图再次确认：原生页显示“今日计划课程 / 10:00-11:00 / 测试1”，Console 仅见基础库与 SharedArrayBuffer 弃用警告，未见本任务请求错误。
-- 2026-07-11 用户明确确认：P1-MP-03D 验收通过。
-- 测试账号密码、令牌、Cookie、密钥和真实环境配置不得写入代码、任务文档、日志或自动化命令。
-
-## 允许修改
-
-- `miniprogram-webview-shell/pages/webview/index.js`
-- `miniprogram-webview-shell/pages/webview/index.wxml`
-- `miniprogram-webview-shell/pages/webview/index.wxss`
-- `CURRENT-TASK.md`（只更新事实、证据、状态和下一动作）
-
-## 禁止修改
-
-- `frontend/`
-- `backend/`
-- 数据库及正式数据
-- 老师旧版 H5
-- API、Schema、Model、依赖和构建配置
-- 测试账号密码及任何密钥
-- 班级详情、学生、课后评价和家长文案功能
-
-## 完成标准
-
-- [x] 已登录原生页只请求老师授权班级接口，不再请求 `LessonSnapshots`。
-- [x] 按本地当天星期从 `weeklyScheduleSlots` 或旧版 `scheduleDays` 计算计划课程，并按开始时间排序。
-- [x] 界面明确标示“今日计划课程”，并展示班级名称与时间。
-- [x] 空态与读取失败有中文提示和重试，且不影响登录状态。
-- [x] 不改 H5、后端、接口、数据库或密钥。
-- [x] 通过最小代码检查与用户原生页面人工验收。
-
-## 证据边界
-
-- 固定排课只代表计划课程，不能被描述为真实出勤或实际开课。
-- 代码检查不能证明 staging 数据实际返回；只有用户原生页面真实测试可证明。
-- 用户明确验收前不得标记为 `ACCEPTED`。
+## 验收项
+- [x] staging 仅对虚构学生 `Test071` 新增一次可识别的 10B 关联记录。
+- [x] POST 包含本人当天班级记录 id，后端固化继承快照，页面阻止重复提交。
+- [x] 家长文案明确显示 AI 或 fallback 来源并允许老师确认。
+- [x] 成长中心回读新记录、继承内容、个性观察和五维评分。
+- [x] 全原生请求面无 Admin 全量接口、无鉴权老师端接口或可伪造老师／校区身份字段。
+- [x] 相关语法、权限测试、微信开发者工具编译及最终归档通过。
 
 ## 下一动作
+本任务与 H5／原生逐项对照收口已由用户完成最终真机整包验收；如需提交、打 accepted tag 或冻结，必须另行明确授权并使用 project-checkpoint 流程。
 
-P1-MP-03D 已验收完成。等待用户单独决定是否提交并冻结该验收状态。
+## 前置证据
+- 06I 已保存 `测试1 / 2026-07-12` 班级共性记录，可供 `classLessonRecordId` 关联。
+- 06J 后端契约已验证本人关联、越权拒绝与继承快照。
+- 09C staging 统计回读为负责班级 1、班级学生 1、本周课程 3。
+- 当前不提交、不打 tag、不 push、不上传体验版或上线。
 
-## 停止条件
-
-- 当前任务保持 `ACCEPTED`；不得恢复 `LessonSnapshots` 请求、修 Feishu timeout、改后端或新增原生页面。
-- 不得提交、打标签、推送或上线，除非用户另行明确授权。
+## 当前证据
+- staging 已对 `测试1 / Test071 / 2026-07-12` 执行唯一 `POST /ProgressCreate`；页面显示“学生个人反馈已保存，并继承当天班级内容。”，保存按钮变为禁用“已保存”。
+- 关联记录使用当天 06I 班级记录；成长中心回读“继承的班级内容”为 `latin、06I class record test、06I shared class record acceptance`。
+- 个性字段回读：`10B linked observation`、`10B linked blocker`、`10B linked next focus`。
+- 五维回读：体能 81、软开 82、协调 83、动作 84、表现力 85；最近五次趋势保留各维度独立数值。
+- 家长文案页面显示“AI 家长文案草稿已生成，请老师确认和修改。”；生成内容已随记录回读。
+- staging 临时预填值已恢复为空，重新普通编译为 0 errors，“问题”总计 0。
+- 全原生请求面静态扫描无 `/Admin/` 调用；写入 payload 无老师或校区身份字段。
+- `testClassLessonRecordOwnership.js`、`testPrivateLessonReportOwnership.js`、`testProgressCreateOwnership.js`、`testStudentLessonRecordContract.js` 全部通过。
+- 2026-07-12 用户明确回复：`P1-MP-MASTER H5／原生逐项对照收口验收通过`。

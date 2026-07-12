@@ -1,8 +1,67 @@
 const StudentProgress = require('../models/studentProgressSchema.js');
 const DanceClass = require('../models/danceClassSchema.js');
+const Student = require('../models/studentSchema.js');
 const mongoose = require('mongoose');
 
 const normalizeText = (value) => (typeof value === 'string' ? value.trim() : '');
+const SCORE_FIELDS = ['physical', 'flexibility', 'coordination', 'technique', 'performance'];
+
+const normalizeTextList = (value, limit = 20) => (
+    Array.isArray(value)
+        ? [...new Set(value.map(normalizeText).filter(Boolean))].slice(0, limit)
+        : []
+);
+
+const normalizeSnapshotActions = (value) => (
+    Array.isArray(value)
+        ? value.map((action = {}) => ({
+            actionId: action.actionId || null,
+            name: normalizeText(action.name),
+            danceType: normalizeText(action.danceType),
+            category: normalizeText(action.category),
+        })).filter((action) => action.name).slice(0, 30)
+        : []
+);
+
+const buildInheritedLessonContent = (classRecord) => ({
+    source: 'classLessonRecord',
+    classLessonRecordId: classRecord._id,
+    lessonDate: normalizeText(classRecord.reportDate),
+    danceTypes: normalizeTextList(classRecord.danceTypes),
+    actions: normalizeSnapshotActions(classRecord.actions),
+    trainingFocus: normalizeText(classRecord.trainingFocus),
+    musicSpeed: normalizeText(classRecord.musicSpeed),
+    fitnessItems: normalizeTextList(classRecord.fitnessItems),
+    classObservationText: normalizeText(classRecord.classObservationText),
+});
+
+const normalizeRatingSuggestions = (value = {}) => ({
+    ...Object.fromEntries(SCORE_FIELDS.map((field) => {
+        const rawScore = value?.[field];
+        if (rawScore === null || rawScore === undefined || rawScore === '') return [field, null];
+        const score = Number(rawScore);
+        return [field, Number.isFinite(score) && score >= 0 && score <= 100 ? Math.round(score) : null];
+    })),
+    rationale: normalizeText(value?.rationale),
+    source: 'rule_based',
+});
+
+const buildLegacyInheritedLessonContent = (record) => ({
+    source: 'legacy',
+    classLessonRecordId: null,
+    lessonDate: '',
+    danceTypes: [],
+    actions: (Array.isArray(record?.actions) ? record.actions : []).map((item) => ({
+        actionId: item?.danceAction?._id || item?.danceAction || null,
+        name: normalizeText(item?.danceAction?.actionName || item?.note),
+        danceType: '',
+        category: '',
+    })).filter((item) => item.name),
+    trainingFocus: normalizeText(record?.growthFeedback?.trainingContent),
+    musicSpeed: '',
+    fitnessItems: [],
+    classObservationText: '',
+});
 
 const normalizeInternalAdviceCard = (rawCard = {}, { confirmed = false } = {}) => {
     const status = confirmed ? 'confirmed' : (rawCard.status === 'confirmed' ? 'confirmed' : 'draft');
@@ -32,32 +91,105 @@ const progressCreate = async (req, res) => {
             teacherObservationText = "",
             internalAdviceCard,
         } = req.body;
+        let trustedTeacher = teacher;
+        let trustedSchool = req.body.adminID;
+        let trustedClassLessonRecordId = null;
+        let inheritedLessonContent = buildLegacyInheritedLessonContent(req.body);
+
+        if (req.user?.role === 'Teacher') {
+            const authHeader = req.headers?.authorization || '';
+            if (!authHeader.startsWith('Bearer ')) {
+                return res.status(401).send({ message: '老师端创建课后记录需要有效身份令牌' });
+            }
+
+            const teacherId = String(req.user?.id || req.user?._id || '');
+            if (!teacherId) {
+                return res.status(401).send({ message: '无法确认老师身份' });
+            }
+            if (!student || !danceClass) {
+                return res.status(400).send({ message: '缺少学生或班级标识' });
+            }
+            if (!mongoose.Types.ObjectId.isValid(student) || !mongoose.Types.ObjectId.isValid(danceClass)) {
+                return res.status(400).send({ message: '学生或班级标识格式非法' });
+            }
+
+            const classDoc = await DanceClass.findById(danceClass).select('_id teacher school');
+            if (!classDoc) {
+                return res.status(404).send({ message: '未找到目标班级' });
+            }
+            if (!classDoc.teacher || String(classDoc.teacher) !== teacherId) {
+                return res.status(403).send({ message: '只能为本人班级创建课后记录' });
+            }
+
+            const studentDoc = await Student.findById(student).select('_id danceClass school');
+            if (!studentDoc) {
+                return res.status(404).send({ message: '未找到目标学生' });
+            }
+            if (!studentDoc.danceClass || String(studentDoc.danceClass) !== String(classDoc._id)) {
+                return res.status(403).send({ message: '该学生不属于目标班级' });
+            }
+
+            trustedTeacher = teacherId;
+            trustedSchool = classDoc.school;
+        }
+
+        const requestedClassLessonRecordId = normalizeText(req.body.classLessonRecordId);
+        if (requestedClassLessonRecordId) {
+            if (!mongoose.Types.ObjectId.isValid(requestedClassLessonRecordId)) {
+                return res.status(400).send({ message: '班级课后记录标识格式非法' });
+            }
+            const ClassSessionReport = require('../models/classSessionReportSchema.js');
+            const classRecord = await ClassSessionReport.findById(requestedClassLessonRecordId)
+                .select('_id danceClass teacher school reportDate danceTypes actions trainingFocus musicSpeed fitnessItems classObservationText')
+                .lean();
+            if (!classRecord) {
+                return res.status(404).send({ message: '未找到关联的班级课后记录' });
+            }
+            if (String(classRecord.danceClass || '') !== String(danceClass || '')) {
+                return res.status(403).send({ message: '班级课后记录不属于目标班级' });
+            }
+            if (req.user?.role === 'Teacher' && String(classRecord.teacher || '') !== String(trustedTeacher || '')) {
+                return res.status(403).send({ message: '只能关联本人创建的班级课后记录' });
+            }
+            if (!trustedSchool || String(classRecord.school || '') !== String(trustedSchool)) {
+                return res.status(403).send({ message: '班级课后记录与目标校区不一致' });
+            }
+            trustedClassLessonRecordId = classRecord._id;
+            inheritedLessonContent = buildInheritedLessonContent(classRecord);
+        }
+
         const courseTime = req.body.courseTime || req.body.date || new Date();
         const rawGrowthFeedback = req.body.growthFeedback || {};
+        const parentWechatCopy = normalizeText(req.body.parentWechatCopy || rawGrowthFeedback.parentMessage);
         const growthFeedback = {
             trainingContent: rawGrowthFeedback.trainingContent || "",
             completion: rawGrowthFeedback.completion || "",
             observedChange: rawGrowthFeedback.observedChange || "",
             nextGoal: rawGrowthFeedback.nextGoal || "",
             parentSupport: rawGrowthFeedback.parentSupport || "",
-            parentMessage: rawGrowthFeedback.parentMessage || "",
+            parentMessage: parentWechatCopy,
         };
         const progress = new StudentProgress({
             student,
             danceClass,
-            teacher,
+            teacher: trustedTeacher,
             date: courseTime,
             studentName: req.body.studentName || "",
             className: req.body.className || "",
             courseTime,
+            classLessonRecordId: trustedClassLessonRecordId,
+            inheritedLessonContent,
             attendance,
             scores,
+            ratingSuggestions: normalizeRatingSuggestions(req.body.ratingSuggestions),
             actions: actions || [],
             teacherComment: teacherComment || '',
             teacherObservationText: String(teacherObservationText || ''),
             internalAdviceCard: normalizeInternalAdviceCard(internalAdviceCard),
             growthFeedback,
-            school: req.body.adminID,
+            parentWechatCopy,
+            saveStatus: ['draft', 'confirmed', 'saved'].includes(req.body.saveStatus) ? req.body.saveStatus : 'saved',
+            school: trustedSchool,
         });
         const result = await progress.save();
         res.send(result);
@@ -79,7 +211,22 @@ const progressListByStudent = async (req, res) => {
     }
 };
 
-const normalizeProgressRecord = (record) => ({
+const normalizeProgressRecord = (record) => {
+    const parentWechatCopy = normalizeText(record?.parentWechatCopy || record?.growthFeedback?.parentMessage);
+    const inheritedLessonContent = record?.classLessonRecordId
+        ? {
+            source: 'classLessonRecord',
+            classLessonRecordId: record.classLessonRecordId,
+            lessonDate: normalizeText(record?.inheritedLessonContent?.lessonDate),
+            danceTypes: normalizeTextList(record?.inheritedLessonContent?.danceTypes),
+            actions: normalizeSnapshotActions(record?.inheritedLessonContent?.actions),
+            trainingFocus: normalizeText(record?.inheritedLessonContent?.trainingFocus),
+            musicSpeed: normalizeText(record?.inheritedLessonContent?.musicSpeed),
+            fitnessItems: normalizeTextList(record?.inheritedLessonContent?.fitnessItems),
+            classObservationText: normalizeText(record?.inheritedLessonContent?.classObservationText),
+        }
+        : buildLegacyInheritedLessonContent(record);
+    return ({
     id: record?._id ? record._id.toString() : '',
     student: {
         id: record?.student?._id ? record.student._id.toString() : '',
@@ -93,6 +240,8 @@ const normalizeProgressRecord = (record) => ({
     courseTime: record?.courseTime || null,
     createdAt: record?.createdAt || null,
     updatedAt: record?.updatedAt || null,
+    classLessonRecordId: record?.classLessonRecordId || null,
+    inheritedLessonContent,
     attendanceStatus: record?.attendance?.status || '',
     teacherComment: record?.teacherComment || '',
     teacherObservationText: normalizeText(record?.teacherObservationText || ''),
@@ -105,15 +254,19 @@ const normalizeProgressRecord = (record) => ({
         technique: record?.scores?.technique ?? 0,
         performance: record?.scores?.performance ?? 0,
     },
+    ratingSuggestions: normalizeRatingSuggestions(record?.ratingSuggestions),
+    parentWechatCopy,
+    saveStatus: ['draft', 'confirmed', 'saved'].includes(record?.saveStatus) ? record.saveStatus : 'saved',
     growthFeedback: {
         trainingContent: normalizeText(record?.growthFeedback?.trainingContent),
         completion: normalizeText(record?.growthFeedback?.completion),
         observedChange: normalizeText(record?.growthFeedback?.observedChange),
         nextGoal: normalizeText(record?.growthFeedback?.nextGoal),
         parentSupport: normalizeText(record?.growthFeedback?.parentSupport),
-        parentMessage: normalizeText(record?.growthFeedback?.parentMessage),
+        parentMessage: parentWechatCopy,
     },
-});
+    });
+};
 
 const updateInternalAdviceCard = async (req, res) => {
     try {
@@ -366,4 +519,5 @@ module.exports = {
     progressListByTeacher,
     deleteStudentProgress,
     updateInternalAdviceCard,
+    normalizeProgressRecord,
 };

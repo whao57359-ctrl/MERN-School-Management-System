@@ -6,9 +6,60 @@ const normalizeText = (value) => (
     typeof value === "string" ? value.trim() : ""
 );
 
+const normalizeLimitedText = (value, maxLength) => normalizeText(value).slice(0, maxLength);
+
+const normalizeTextList = (value, limit = 20, itemMaxLength = 120) => {
+    if (!Array.isArray(value)) return [];
+    return [...new Set(value.map((item) => normalizeLimitedText(item, itemMaxLength)).filter(Boolean))].slice(0, limit);
+};
+
+const normalizeActions = (value) => {
+    if (!Array.isArray(value)) return [];
+    const seen = new Set();
+    return value.reduce((items, rawAction) => {
+        if (!rawAction || typeof rawAction !== "object") return items;
+        const name = normalizeLimitedText(rawAction.name, 120);
+        if (!name) return items;
+        const rawActionId = normalizeText(rawAction.actionId || rawAction.id);
+        const actionId = mongoose.Types.ObjectId.isValid(rawActionId) ? rawActionId : null;
+        const identity = actionId || name.toLowerCase();
+        if (seen.has(identity) || items.length >= 30) return items;
+        seen.add(identity);
+        items.push({
+            actionId,
+            name,
+            danceType: normalizeLimitedText(rawAction.danceType, 80),
+            category: normalizeLimitedText(rawAction.category, 80),
+        });
+        return items;
+    }, []);
+};
+
 const normalizeReportDate = (value) => {
     const text = normalizeText(value);
     return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : "";
+};
+
+const normalizeClassLessonRecord = (report) => {
+    const source = typeof report?.toObject === "function" ? report.toObject() : (report || {});
+    const draft = source.draft || {};
+    const classGroupCopy = normalizeText(source.classGroupCopy) || normalizeText(source.generatedText);
+    return {
+        ...source,
+        lessonKey: normalizeText(source.lessonKey),
+        danceTypes: normalizeTextList(source.danceTypes),
+        actions: normalizeActions(source.actions),
+        trainingFocus: normalizeText(source.trainingFocus)
+            || normalizeText(draft.nextFocus)
+            || normalizeText(draft.trainingContent),
+        musicSpeed: normalizeText(source.musicSpeed),
+        fitnessItems: normalizeTextList(source.fitnessItems),
+        classObservationText: normalizeText(source.classObservationText)
+            || normalizeText(draft.progressPoint)
+            || normalizeText(draft.teacherNote),
+        classGroupCopy,
+        generatedText: normalizeText(source.generatedText) || classGroupCopy,
+    };
 };
 
 const getTeacherClassSessionReports = async (req, res) => {
@@ -31,7 +82,7 @@ const getTeacherClassSessionReports = async (req, res) => {
             .populate("school", "schoolName")
             .sort({ updatedAt: -1 });
 
-        return res.send({ success: true, data: reports });
+        return res.send({ success: true, data: reports.map(normalizeClassLessonRecord) });
     } catch (err) {
         return res.status(500).json(err);
     }
@@ -61,21 +112,23 @@ const upsertTeacherClassSessionReport = async (req, res) => {
             return res.status(403).send({ message: "当前老师无权处理该班级文案" });
         }
 
-        const draft = req.body.draft && typeof req.body.draft === "object" ? req.body.draft : {};
+        const classGroupCopy = normalizeLimitedText(req.body.classGroupCopy || req.body.generatedText, 2000);
         const update = {
             danceClass: classId,
             teacher: teacherId,
             school: danceClass.school,
             reportDate,
+            lessonKey: normalizeLimitedText(req.body.lessonKey, 120),
             className: normalizeText(req.body.className) || danceClass.danceClassName,
             scheduleText: normalizeText(req.body.scheduleText),
-            draft: {
-                trainingContent: normalizeText(draft.trainingContent),
-                progressPoint: normalizeText(draft.progressPoint),
-                nextFocus: normalizeText(draft.nextFocus),
-                teacherNote: normalizeText(draft.teacherNote),
-            },
-            generatedText: normalizeText(req.body.generatedText),
+            danceTypes: normalizeTextList(req.body.danceTypes, 20, 80),
+            actions: normalizeActions(req.body.actions),
+            trainingFocus: normalizeLimitedText(req.body.trainingFocus, 500),
+            musicSpeed: normalizeLimitedText(req.body.musicSpeed, 120),
+            fitnessItems: normalizeTextList(req.body.fitnessItems, 20, 120),
+            classObservationText: normalizeLimitedText(req.body.classObservationText, 1000),
+            classGroupCopy,
+            generatedText: classGroupCopy,
             status: "completed",
             completedAt: new Date(),
         };
@@ -88,7 +141,7 @@ const upsertTeacherClassSessionReport = async (req, res) => {
             .populate("danceClass", "danceClassName danceStyle level school teacher")
             .populate("school", "schoolName");
 
-        return res.send({ success: true, data: report });
+        return res.send({ success: true, data: normalizeClassLessonRecord(report) });
     } catch (err) {
         if (err?.code === 11000) {
             return res.status(409).send({ message: "该课程文案已被保存，请刷新后重试" });
@@ -100,4 +153,5 @@ const upsertTeacherClassSessionReport = async (req, res) => {
 module.exports = {
     getTeacherClassSessionReports,
     upsertTeacherClassSessionReport,
+    normalizeClassLessonRecord,
 };

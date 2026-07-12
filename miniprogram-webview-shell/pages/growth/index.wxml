@@ -1,0 +1,105 @@
+<view class="page-shell">
+  <view class="page-header">
+    <view>
+      <view class="eyebrow">老师端 · 原生小程序</view>
+      <view class="title">学生成长</view>
+      <view class="subtitle">查看已保存的学生最新课后记录。</view>
+    </view>
+    <button class="home-button" bindtap="goTeacherHome">课表</button>
+  </view>
+
+  <input
+    class="search-input"
+    value="{{search}}"
+    bindinput="onSearchInput"
+    placeholder="搜索学员或班级"
+    maxlength="40"
+  />
+
+  <view wx:if="{{loading}}" class="state-card muted">正在同步成长记录…</view>
+
+  <view wx:elif="{{error}}" class="state-card notice">
+    <view class="state-title">成长记录加载失败</view>
+    <view>{{error}}</view>
+    <button class="retry-button" bindtap="retryLoad">重试</button>
+    <button wx:if="{{errorCode === 'SESSION_EXPIRED'}}" class="secondary-button" bindtap="goTeacherHome">返回老师首页</button>
+  </view>
+
+  <view wx:elif="{{recordCards.length === 0}}" class="state-card empty-state">
+    <view class="empty-icon">成长</view>
+    <view class="state-title">还没有成长记录</view>
+    <view class="muted">从班级进入学生反馈并保存后，记录会出现在这里。</view>
+    <button class="retry-button" bindtap="goClasses">前往班级</button>
+  </view>
+
+  <view wx:elif="{{visibleCards.length === 0}}" class="state-card empty-state">
+    <view class="state-title">没有匹配的成长记录</view>
+    <view class="muted">请尝试搜索其他学员或班级名称。</view>
+  </view>
+
+  <view wx:else class="record-list">
+    <view
+      wx:for="{{visibleCards}}"
+      wx:key="id"
+      class="record-card"
+      bindtap="toggleRecordDetail"
+      data-record-id="{{item.id}}"
+      hover-class="record-card-active"
+    >
+      <view class="record-header">
+        <view class="avatar">{{item.initial}}</view>
+        <view class="student-block">
+          <view class="student-name">{{item.studentName}}</view>
+          <view class="class-name">{{item.className}}</view>
+        </view>
+        <view class="date-text">{{item.dateText}}</view>
+      </view>
+      <view class="summary">{{item.summary}}</view>
+      <view class="detail-toggle">{{expandedRecordId === item.id ? '收起记录' : '查看完整记录'}}</view>
+      <view wx:if="{{expandedRecordId === item.id}}" class="record-detail">
+        <view class="detail-row">
+          <text class="detail-label">出勤状态</text>
+          <text class="detail-value">{{item.attendanceText}}</text>
+        </view>
+        <view class="detail-label score-title">五维评分</view>
+        <view class="score-grid">
+          <view wx:for="{{item.scoreRows}}" wx:for-item="score" wx:key="field" class="score-item">
+            <text>{{score.label}}</text>
+            <text class="score-value">{{score.value}}</text>
+          </view>
+        </view>
+        <view class="observation-block">
+          <view class="detail-label">老师课后观察</view>
+          <view class="observation-text">{{item.observation}}</view>
+        </view>
+        <view wx:if="{{item.inheritedSummary}}" class="detail-block">
+          <view class="detail-label">继承的班级内容</view>
+          <view class="observation-text">{{item.inheritedSummary}}</view>
+        </view>
+        <view wx:if="{{item.currentBlocker}}" class="detail-block">
+          <view class="detail-label">当前卡点</view>
+          <view class="observation-text">{{item.currentBlocker}}</view>
+        </view>
+        <view wx:if="{{item.nextLessonFocus}}" class="next-hint">下节课：{{item.nextLessonFocus}}</view>
+        <view wx:if="{{item.parentWechatCopy}}" class="detail-block parent-copy-detail">
+          <view class="detail-label">个人家长微信文案</view>
+          <view class="observation-text">{{item.parentWechatCopy}}</view>
+        </view>
+        <view wx:if="{{item.trendRows.length}}" class="detail-block">
+          <view class="detail-label">最近五次五维趋势</view>
+          <view wx:for="{{item.trendRows}}" wx:for-item="trend" wx:key="id" class="trend-row">
+            <text class="trend-date">{{trend.dateText}}</text>
+            <view class="trend-scores">
+              <text wx:for="{{trend.scores}}" wx:for-item="score" wx:key="field" class="trend-score">{{score.label}} {{score.value}}</text>
+            </view>
+          </view>
+        </view>
+        <button class="image-button" data-record-id="{{item.id}}" catchtap="generateGrowthImage">生成成长图片</button>
+      </view>
+    </view>
+  </view>
+</view>
+<canvas canvas-id="growthCanvas" class="growth-canvas"></canvas>
+<view wx:if="{{growthImagePath}}" class="image-mask">
+  <view class="image-panel"><view class="state-title">{{growthImageStudent}} · 成长图片</view><image src="{{growthImagePath}}" mode="widthFix" class="growth-image"/><view wx:if="{{imageNotice}}" class="copy-status">{{imageNotice}}</view><button class="image-button" bindtap="saveGrowthImage">保存到相册</button><button class="secondary-button" bindtap="closeGrowthImage">关闭</button></view>
+</view>

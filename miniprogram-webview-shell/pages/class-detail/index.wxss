@@ -1,0 +1,501 @@
+page {
+  min-height: 100%;
+  background: #f6f8fb;
+  color: #1f2937;
+}
+
+.page-shell {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 64rpx 32rpx;
+}
+
+.detail-card,
+.state-card {
+  padding: 48rpx 40rpx;
+  border: 1rpx solid #e5eaf1;
+  border-radius: 32rpx;
+  background: #ffffff;
+  box-shadow: 0 18rpx 48rpx rgba(31, 52, 78, 0.08);
+}
+
+.detail-card {
+  box-shadow: none;
+}
+
+.eyebrow {
+  display: inline-block;
+  padding: 12rpx 20rpx;
+  border-radius: 999rpx;
+  background: #edf7fb;
+  color: #237f9e;
+  font-size: 24rpx;
+  font-weight: 700;
+}
+
+.title {
+  margin-top: 28rpx;
+  color: #1d2939;
+  font-size: 48rpx;
+  font-weight: 800;
+}
+
+.meta-row {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 20rpx;
+  color: #667085;
+  font-size: 27rpx;
+}
+
+.schedule-panel {
+  margin-top: 40rpx;
+  padding: 28rpx;
+  border-radius: 20rpx;
+  background: #f4fbfd;
+}
+
+.panel-title {
+  color: #1d2939;
+  font-size: 32rpx;
+  font-weight: 800;
+}
+
+.schedule-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 22rpx 0;
+  border-top: 1rpx solid #d9edf3;
+  font-size: 29rpx;
+}
+
+.schedule-day {
+  color: #344054;
+  font-weight: 700;
+}
+
+.schedule-time {
+  color: #237f9e;
+}
+
+.hint,
+.muted {
+  margin-top: 18rpx;
+  color: #667085;
+  font-size: 27rpx;
+  line-height: 1.65;
+}
+
+.student-section {
+  margin-top: 28rpx;
+  padding: 32rpx 28rpx;
+  border: 1rpx solid #e5eaf1;
+  border-radius: 28rpx;
+  background: #ffffff;
+  box-shadow: 0 14rpx 38rpx rgba(31, 52, 78, 0.06);
+}
+
+.class-record-section {
+  margin-top: 28rpx;
+  padding: 32rpx 28rpx;
+  border: 1rpx solid #d9e8ee;
+  border-radius: 28rpx;
+  background: #ffffff;
+  box-shadow: 0 14rpx 38rpx rgba(31, 52, 78, 0.06);
+}
+
+.record-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20rpx;
+}
+
+.record-date,
+.record-scope-note {
+  margin-top: 8rpx;
+  color: #667085;
+  font-size: 22rpx;
+  line-height: 1.5;
+}
+
+.record-status {
+  flex: none;
+  padding: 8rpx 16rpx;
+  border-radius: 999rpx;
+  background: #edf7fb;
+  color: #237f9e;
+  font-size: 21rpx;
+  font-weight: 800;
+}
+
+.record-state {
+  padding: 24rpx 0;
+}
+
+.record-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20rpx 16rpx;
+  margin-top: 24rpx;
+}
+
+.record-field {
+  min-width: 0;
+}
+
+.block-field {
+  display: block;
+  margin-top: 22rpx;
+}
+
+.record-textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 150rpx;
+  padding: 20rpx;
+  border: 1rpx solid #d8e3e8;
+  border-radius: 16rpx;
+  background: #ffffff;
+  color: #27313d;
+  font-size: 25rpx;
+  line-height: 1.6;
+}
+
+.copy-textarea {
+  min-height: 190rpx;
+  background: #f8fbfc;
+}
+
+.copy-status {
+  margin-top: 14rpx;
+  color: #237f9e;
+  font-size: 23rpx;
+}
+
+.record-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16rpx;
+  margin-top: 24rpx;
+}
+
+.copy-button,
+.save-record-button,
+.inline-retry {
+  margin: 0;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  font-weight: 800;
+}
+
+.copy-button {
+  border: 1rpx solid #cfe3eb;
+  background: #ffffff;
+  color: #237f9e;
+}
+
+.save-record-button {
+  border: 0;
+  background: #2992b5;
+  color: #ffffff;
+}
+
+.inline-retry {
+  width: auto;
+  margin-top: 12rpx;
+  padding: 0 20rpx;
+  border: 1rpx solid #e3b7ad;
+  background: #ffffff;
+  color: #a13e2a;
+  line-height: 2.2;
+}
+
+.copy-button::after,
+.save-record-button::after,
+.inline-retry::after {
+  border: 0;
+}
+
+.student-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24rpx;
+}
+
+.student-count {
+  margin-top: 6rpx;
+  color: #667085;
+  font-size: 24rpx;
+}
+
+.add-student-button,
+.submit-student-button {
+  margin: 0;
+  border: 0;
+  border-radius: 999rpx;
+  background: #2992b5;
+  color: #ffffff;
+  font-size: 25rpx;
+  font-weight: 800;
+}
+
+.add-student-button {
+  min-width: 150rpx;
+  padding: 4rpx 22rpx;
+}
+
+.add-student-button::after,
+.form-close::after,
+.edit-student-button::after,
+.submit-student-button::after {
+  border: 0;
+}
+
+.student-form {
+  margin-top: 24rpx;
+  padding: 28rpx 24rpx;
+  border: 1rpx solid #cfe3eb;
+  border-radius: 24rpx;
+  background: #f4fbfd;
+}
+
+.form-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20rpx;
+}
+
+.form-title {
+  color: #27313d;
+  font-size: 30rpx;
+  font-weight: 900;
+}
+
+.form-subtitle {
+  margin-top: 6rpx;
+  color: #667085;
+  font-size: 22rpx;
+  line-height: 1.5;
+}
+
+.form-close {
+  min-width: auto;
+  margin: 0;
+  padding: 0 8rpx;
+  border: 0;
+  background: transparent;
+  color: #667085;
+  font-size: 24rpx;
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20rpx 16rpx;
+  margin-top: 20rpx;
+}
+
+.field {
+  min-width: 0;
+}
+
+.full-field {
+  display: block;
+  margin-top: 24rpx;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 10rpx;
+  color: #475467;
+  font-size: 23rpx;
+  font-weight: 700;
+}
+
+.field-control {
+  box-sizing: border-box;
+  width: 100%;
+  height: 76rpx;
+  padding: 0 20rpx;
+  border: 1rpx solid #d8e3e8;
+  border-radius: 16rpx;
+  background: #ffffff;
+  color: #27313d;
+  font-size: 25rpx;
+  line-height: 76rpx;
+}
+
+.picker-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.save-notice {
+  margin-top: 20rpx;
+  padding: 18rpx 20rpx;
+  border-radius: 16rpx;
+  font-size: 24rpx;
+  line-height: 1.5;
+}
+
+.save-notice.success {
+  background: #e7f4ec;
+  color: #356b50;
+}
+
+.save-notice.error {
+  background: #fff0ed;
+  color: #a13e2a;
+}
+
+.submit-student-button {
+  width: 100%;
+  margin-top: 24rpx;
+  padding: 6rpx 24rpx;
+}
+
+.submit-student-button[disabled] {
+  background: #9cc7d6;
+  color: #ffffff;
+}
+
+.student-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+  margin-top: 22rpx;
+}
+
+.student-card {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 20rpx 18rpx;
+  border: 1rpx solid #edf0f4;
+  border-radius: 22rpx;
+  background: #ffffff;
+}
+
+.student-avatar {
+  display: flex;
+  width: 70rpx;
+  height: 70rpx;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 28rpx;
+  font-weight: 900;
+}
+
+.student-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.student-name {
+  overflow: hidden;
+  color: #27313d;
+  font-size: 29rpx;
+  font-weight: 900;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.student-detail {
+  overflow: hidden;
+  margin-top: 6rpx;
+  color: #667085;
+  font-size: 23rpx;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.student-status {
+  flex: none;
+  padding: 8rpx 14rpx;
+  border-radius: 999rpx;
+  background: #e6f3ec;
+  color: #356b50;
+  font-size: 21rpx;
+  font-weight: 800;
+}
+
+.student-status.paused {
+  background: #f8f0dc;
+  color: #765018;
+}
+
+.student-actions {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6rpx;
+}
+
+.training-record-button,
+.edit-student-button {
+  min-width: auto;
+  margin: 0;
+  padding: 5rpx 12rpx;
+  border-radius: 999rpx;
+  font-size: 21rpx;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.training-record-button {
+  border: 1rpx solid #2992b5;
+  background: #2992b5;
+  color: #ffffff;
+}
+
+.edit-student-button {
+  border: 1rpx solid #cfe3eb;
+  background: #ffffff;
+  color: #237f9e;
+}
+
+.training-record-button::after,
+.edit-student-button::after {
+  border: 0;
+}
+
+.student-state {
+  margin-top: 20rpx;
+  padding: 24rpx;
+  border-radius: 18rpx;
+  background: #f7f8fa;
+}
+
+.notice {
+  background: #fff3f0;
+  color: #b54708;
+  font-size: 27rpx;
+  line-height: 1.55;
+}
+
+.retry-button,
+.back-button {
+  margin-top: 30rpx;
+  border-radius: 18rpx;
+  font-size: 29rpx;
+  font-weight: 700;
+}
+
+.retry-button {
+  background: #2992b5;
+  color: #ffffff;
+}
+
+.back-button {
+  border: 2rpx solid #d8dee8;
+  background: #ffffff;
+  color: #475467;
+}

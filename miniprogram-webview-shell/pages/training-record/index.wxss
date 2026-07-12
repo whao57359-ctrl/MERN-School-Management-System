@@ -1,0 +1,291 @@
+page {
+  min-height: 100%;
+  background: #f6f8fb;
+  color: #1f2937;
+}
+
+.page-shell {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 48rpx 32rpx 80rpx;
+}
+
+.summary-card,
+.form-card,
+.inherited-card,
+.state-card {
+  padding: 34rpx 30rpx;
+  border: 1rpx solid #e4e9ef;
+  border-radius: 28rpx;
+  background: #ffffff;
+  box-shadow: 0 14rpx 36rpx rgba(31, 52, 78, 0.06);
+}
+
+.inherited-card {
+  margin-top: 24rpx;
+  background: #f1f8fa;
+}
+
+.inherited-date,
+.draft-note,
+.draft-status {
+  margin-top: 10rpx;
+  color: #667085;
+  font-size: 23rpx;
+  line-height: 1.5;
+}
+
+.inherited-summary {
+  margin-top: 14rpx;
+  color: #344054;
+  font-size: 26rpx;
+  line-height: 1.6;
+}
+
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin-top: 14rpx;
+}
+
+.content-chip {
+  padding: 8rpx 14rpx;
+  border-radius: 999rpx;
+  background: #dceff2;
+  color: #237f9e;
+  font-size: 22rpx;
+}
+
+.eyebrow {
+  color: #237f9e;
+  font-size: 24rpx;
+  font-weight: 800;
+}
+
+.student-name {
+  margin-top: 16rpx;
+  color: #1d2939;
+  font-size: 42rpx;
+  font-weight: 900;
+}
+
+.class-name,
+.scope-note,
+.state-copy,
+.muted,
+.submit-note {
+  color: #667085;
+  font-size: 25rpx;
+  line-height: 1.6;
+}
+
+.class-name {
+  margin-top: 8rpx;
+}
+
+.scope-note {
+  margin-top: 20rpx;
+  padding-top: 18rpx;
+  border-top: 1rpx solid #edf0f4;
+}
+
+.form-card {
+  margin-top: 24rpx;
+}
+
+.section-block {
+  display: block;
+  margin-top: 34rpx;
+}
+
+.section-title,
+.state-title {
+  color: #27313d;
+  font-size: 29rpx;
+  font-weight: 900;
+}
+
+.picker-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16rpx;
+  padding: 22rpx 24rpx;
+  border: 1rpx solid #d8e3e8;
+  border-radius: 18rpx;
+  background: #fafdfe;
+  font-size: 27rpx;
+}
+
+.picker-arrow {
+  color: #237f9e;
+}
+
+.score-list {
+  margin-top: 14rpx;
+}
+
+.score-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid #edf0f4;
+}
+
+.score-label {
+  color: #344054;
+  font-size: 27rpx;
+  font-weight: 700;
+}
+
+.score-input {
+  width: 180rpx;
+  height: 68rpx;
+  box-sizing: border-box;
+  padding: 0 18rpx;
+  border: 1rpx solid #d8e3e8;
+  border-radius: 16rpx;
+  background: #ffffff;
+  text-align: right;
+  font-size: 26rpx;
+}
+
+.excused-note {
+  margin-top: 16rpx;
+  padding: 20rpx;
+  border-radius: 16rpx;
+  background: #f7f4ec;
+  color: #7a6840;
+  font-size: 25rpx;
+  line-height: 1.6;
+}
+
+.observation-input {
+  width: 100%;
+  min-height: 220rpx;
+  box-sizing: border-box;
+  margin-top: 16rpx;
+  padding: 22rpx;
+  border: 1rpx solid #d8e3e8;
+  border-radius: 18rpx;
+  background: #ffffff;
+  font-size: 26rpx;
+  line-height: 1.6;
+}
+
+.advice-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16rpx;
+}
+
+.short-textarea,
+.parent-copy-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 150rpx;
+  margin-top: 14rpx;
+  padding: 18rpx;
+  border: 1rpx solid #d8e3e8;
+  border-radius: 16rpx;
+  background: #ffffff;
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
+.parent-copy-card {
+  padding: 24rpx;
+  border-radius: 20rpx;
+  background: #f8fbfc;
+}
+
+.parent-copy-input {
+  min-height: 220rpx;
+}
+
+.draft-button,
+.copy-button {
+  margin-top: 18rpx;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  font-weight: 800;
+}
+
+.draft-button {
+  background: #2992b5;
+  color: #ffffff;
+}
+
+.copy-button {
+  border: 1rpx solid #cfe3eb;
+  background: #ffffff;
+  color: #237f9e;
+}
+
+.counter {
+  margin-top: 8rpx;
+  color: #98a2b3;
+  text-align: right;
+  font-size: 22rpx;
+}
+
+.notice {
+  margin-top: 24rpx;
+  padding: 20rpx;
+  border-radius: 16rpx;
+  font-size: 25rpx;
+  line-height: 1.5;
+}
+
+.notice.error,
+.error-card {
+  background: #fff4f1;
+  color: #9f3a28;
+}
+
+.notice.success {
+  background: #eaf6ef;
+  color: #356b50;
+}
+
+.submit-button,
+.secondary-button {
+  margin-top: 28rpx;
+  border: 0;
+  border-radius: 999rpx;
+  background: #2992b5;
+  color: #ffffff;
+  font-size: 27rpx;
+  font-weight: 900;
+}
+
+.submit-button[disabled] {
+  background: #9cc7d6;
+  color: #ffffff;
+}
+
+.submit-button::after,
+.secondary-button::after,
+.text-button::after {
+  border: 0;
+}
+
+.submit-note {
+  margin-top: 12rpx;
+  text-align: center;
+  font-size: 22rpx;
+}
+
+.state-copy {
+  margin-top: 14rpx;
+}
+
+.text-button {
+  margin-top: 12rpx;
+  border: 0;
+  background: transparent;
+  color: #667085;
+  font-size: 25rpx;
+}

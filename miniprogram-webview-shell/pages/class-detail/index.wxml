@@ -1,0 +1,182 @@
+<view class="page-shell">
+  <view wx:if="{{loading}}" class="state-card muted">正在读取班级信息…</view>
+
+  <view wx:elif="{{error}}" class="state-card notice error">
+    <view>{{error}}</view>
+    <button class="retry-button" bindtap="retryLoad">重试</button>
+    <button class="back-button" bindtap="goBack">返回老师首页</button>
+  </view>
+
+  <view wx:else>
+    <view class="detail-card" style="background-color: {{classCardBackground}}; border-color: {{classCardBorder}};">
+    <view class="eyebrow">老师端 · 原生小程序</view>
+    <view class="title">{{danceClass.danceClassName}}</view>
+    <view class="meta-row">
+      <text>{{danceClass.danceStyle || '未设置舞种'}}</text>
+      <text>{{danceClass.level || '未设置级别'}}</text>
+    </view>
+
+    <view class="schedule-panel">
+      <view class="panel-title">固定排课</view>
+      <view wx:if="{{scheduleItems.length === 0}}" class="muted">暂未设置固定排课。</view>
+      <view wx:else>
+        <view wx:for="{{scheduleItems}}" wx:key="key" class="schedule-row">
+          <text class="schedule-day">{{item.dayOfWeek}}</text>
+          <text class="schedule-time">{{item.time}}</text>
+        </view>
+      </view>
+    </view>
+
+    </view>
+
+    <view class="class-record-section">
+      <view class="record-heading">
+        <view>
+          <view class="panel-title">本节课班级记录</view>
+          <view class="record-date">{{classRecordDate}} · 班级共性只录一次</view>
+        </view>
+        <view class="record-status">{{classRecordLoaded ? '已保存' : '待填写'}}</view>
+      </view>
+
+      <view wx:if="{{classRecordLoading}}" class="record-state muted">正在读取当天班级记录…</view>
+      <view wx:else>
+        <view wx:if="{{classRecordError}}" class="save-notice error">
+          <view>{{classRecordError}}</view>
+          <button class="inline-retry" bindtap="retryClassRecord">重新读取</button>
+        </view>
+        <view wx:if="{{classRecordSuccess}}" class="save-notice success">{{classRecordSuccess}}</view>
+
+        <view class="record-grid">
+          <label class="record-field">
+            <text class="field-label">舞种</text>
+            <input class="field-control" data-field="danceTypesText" value="{{classRecordForm.danceTypesText}}" maxlength="200" placeholder="例如：恰恰、伦巴" disabled="{{classRecordSaving}}" bindinput="updateClassRecordField" />
+          </label>
+          <label class="record-field">
+            <text class="field-label">动作 / 训练项目</text>
+            <input class="field-control" data-field="actionsText" value="{{classRecordForm.actionsText}}" maxlength="500" placeholder="例如：古巴断步、前进锁步" disabled="{{classRecordSaving}}" bindinput="updateClassRecordField" />
+          </label>
+          <label class="record-field">
+            <text class="field-label">训练重点</text>
+            <input class="field-control" data-field="trainingFocus" value="{{classRecordForm.trainingFocus}}" maxlength="500" placeholder="本节课主要训练目标" disabled="{{classRecordSaving}}" bindinput="updateClassRecordField" />
+          </label>
+          <label class="record-field">
+            <text class="field-label">音乐速度</text>
+            <input class="field-control" data-field="musicSpeed" value="{{classRecordForm.musicSpeed}}" maxlength="120" placeholder="例如：慢速、正常速度" disabled="{{classRecordSaving}}" bindinput="updateClassRecordField" />
+          </label>
+          <label class="record-field">
+            <text class="field-label">体能项目</text>
+            <input class="field-control" data-field="fitnessItemsText" value="{{classRecordForm.fitnessItemsText}}" maxlength="300" placeholder="例如：核心、平衡" disabled="{{classRecordSaving}}" bindinput="updateClassRecordField" />
+          </label>
+        </view>
+
+        <label class="record-field block-field">
+          <text class="field-label">班级整体观察</text>
+          <textarea class="record-textarea" data-field="classObservationText" value="{{classRecordForm.classObservationText}}" maxlength="1000" placeholder="只记录全班整体状态，不点名单个学生。" disabled="{{classRecordSaving}}" bindinput="updateClassRecordField" />
+        </label>
+
+        <label class="record-field block-field">
+          <text class="field-label">班级群文案</text>
+          <textarea class="record-textarea copy-textarea" data-field="classGroupCopy" value="{{classRecordForm.classGroupCopy}}" maxlength="2000" placeholder="面向全班家长说明今天练了什么和接下来的方向。" disabled="{{classRecordSaving}}" bindinput="updateClassRecordField" />
+        </label>
+
+        <view wx:if="{{copyStatus}}" class="copy-status">{{copyStatus}}</view>
+        <view class="record-actions">
+          <button class="copy-button" disabled="{{classRecordSaving || !classRecordForm.classGroupCopy}}" bindtap="copyClassGroupCopy">复制班级群文案</button>
+          <button class="save-record-button" loading="{{classRecordSaving}}" disabled="{{classRecordSaving}}" bindtap="submitClassRecord">
+            {{classRecordSaving ? '正在保存…' : classRecordLoaded ? '更新班级记录' : '保存班级记录'}}
+          </button>
+        </view>
+        <view class="record-scope-note">保存只作用于当前班级当天记录；不包含任何学生个人评价。</view>
+      </view>
+    </view>
+
+    <view class="student-section">
+      <view class="student-heading">
+        <view>
+          <view class="panel-title">学生</view>
+          <view class="student-count">{{studentsLoading ? '同步中' : studentCards.length + ' 位'}}</view>
+        </view>
+        <button wx:if="{{!showStudentForm}}" class="add-student-button" bindtap="openStudentForm">添加学生</button>
+      </view>
+
+      <view wx:if="{{studentSaveSuccess}}" class="save-notice success">{{studentSaveSuccess}}</view>
+
+      <form wx:if="{{showStudentForm}}" class="student-form" bindsubmit="submitStudent">
+        <view class="form-title-row">
+          <view>
+            <view class="form-title">{{studentFormMode === 'edit' ? '编辑学生' : '添加学生'}}</view>
+            <view class="form-subtitle">{{studentFormMode === 'edit' ? '只修改当前授权班级中的学生资料。' : '姓名为必填，其余信息可稍后补充。'}}</view>
+          </view>
+          <button class="form-close" type="button" disabled="{{studentSaving}}" bindtap="closeStudentForm">取消</button>
+        </view>
+
+        <label class="field full-field">
+          <text class="field-label">学生姓名 *</text>
+          <input class="field-control" data-field="name" value="{{studentForm.name}}" maxlength="30" placeholder="请输入学生姓名" bindinput="updateStudentField" />
+        </label>
+
+        <view class="field-grid">
+          <label class="field">
+            <text class="field-label">性别</text>
+            <picker data-field="gender" range="{{genderOptions}}" range-key="label" value="{{genderIndex}}" bindchange="updateStudentPicker">
+              <view class="field-control picker-control">{{genderOptions[genderIndex].label}}<text>⌄</text></view>
+            </picker>
+          </label>
+          <label class="field">
+            <text class="field-label">年龄</text>
+            <input class="field-control" data-field="age" value="{{studentForm.age}}" type="number" maxlength="3" placeholder="例如 8" bindinput="updateStudentField" />
+          </label>
+          <label class="field">
+            <text class="field-label">年级</text>
+            <input class="field-control" data-field="grade" value="{{studentForm.grade}}" maxlength="20" placeholder="例如 三年级" bindinput="updateStudentField" />
+          </label>
+          <label class="field">
+            <text class="field-label">家长姓名</text>
+            <input class="field-control" data-field="guardianName" value="{{studentForm.guardianName}}" maxlength="30" placeholder="选填" bindinput="updateStudentField" />
+          </label>
+          <label class="field">
+            <text class="field-label">项目</text>
+            <picker data-field="project" range="{{projectOptions}}" range-key="label" value="{{projectIndex}}" bindchange="updateStudentPicker">
+              <view class="field-control picker-control">{{projectOptions[projectIndex].label}}<text>⌄</text></view>
+            </picker>
+          </label>
+          <label class="field">
+            <text class="field-label">在读状态</text>
+            <picker data-field="status" range="{{statusOptions}}" range-key="label" value="{{statusIndex}}" bindchange="updateStudentPicker">
+              <view class="field-control picker-control">{{statusOptions[statusIndex].label}}<text>⌄</text></view>
+            </picker>
+          </label>
+        </view>
+
+        <view wx:if="{{studentSaveError}}" class="save-notice error">{{studentSaveError}}</view>
+        <button class="submit-student-button" form-type="submit" loading="{{studentSaving}}" disabled="{{studentSaving}}">
+          {{studentSaving ? '正在保存…' : studentFormMode === 'edit' ? '保存修改' : '确认添加'}}
+        </button>
+      </form>
+
+      <view wx:if="{{studentsLoading}}" class="student-state muted">正在读取学生名单…</view>
+      <view wx:elif="{{studentError}}" class="student-state notice error">
+        <view>{{studentError}}</view>
+        <button class="retry-button" bindtap="retryStudents">重试学生名单</button>
+      </view>
+      <view wx:elif="{{studentCards.length === 0}}" class="student-state muted">该班级暂无学员。</view>
+      <view wx:else class="student-list">
+        <view wx:for="{{studentCards}}" wx:key="id" class="student-card">
+          <view class="student-avatar" style="background-color: {{item.avatarColor}};">{{item.initial}}</view>
+          <view class="student-main">
+            <view class="student-name">{{item.name}}</view>
+            <view class="student-detail">{{item.detailText}}</view>
+          </view>
+          <view class="student-actions">
+            <view class="student-status {{item.isPaused ? 'paused' : ''}}">{{item.statusText}}</view>
+            <button class="training-record-button" data-student-id="{{item.id}}" bindtap="openTrainingRecord">课后评价</button>
+            <button class="edit-student-button" data-student-id="{{item.id}}" bindtap="openEditStudent">编辑</button>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="hint">这里只管理当前老师负责班级中的学生；点击“课后评价”进入基础记录页，学生详情与删除尚未开放。</view>
+    <button class="back-button" bindtap="goBack">返回老师首页</button>
+  </view>
+</view>

@@ -20,6 +20,11 @@ const classSessionReportSchema = new mongoose.Schema({
         type: String,
         required: true,
     },
+    lessonKey: {
+        type: String,
+        default: "",
+        maxlength: 120,
+    },
     className: {
         type: String,
         default: "",
@@ -33,6 +38,38 @@ const classSessionReportSchema = new mongoose.Schema({
         progressPoint: { type: String, default: "" },
         nextFocus: { type: String, default: "" },
         teacherNote: { type: String, default: "" },
+    },
+    danceTypes: [{ type: String, maxlength: 80 }],
+    actions: [{
+        actionId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "danceAction",
+            default: null,
+        },
+        name: { type: String, required: true, maxlength: 120 },
+        danceType: { type: String, default: "", maxlength: 80 },
+        category: { type: String, default: "", maxlength: 80 },
+    }],
+    trainingFocus: {
+        type: String,
+        default: "",
+        maxlength: 500,
+    },
+    musicSpeed: {
+        type: String,
+        default: "",
+        maxlength: 120,
+    },
+    fitnessItems: [{ type: String, maxlength: 120 }],
+    classObservationText: {
+        type: String,
+        default: "",
+        maxlength: 1000,
+    },
+    classGroupCopy: {
+        type: String,
+        default: "",
+        maxlength: 2000,
     },
     generatedText: {
         type: String,

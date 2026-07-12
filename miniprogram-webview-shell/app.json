@@ -1,12 +1,43 @@
 {
   "pages": [
-    "pages/webview/index"
+    "pages/webview/index",
+    "pages/classes/index",
+    "pages/growth/index",
+    "pages/profile/index",
+    "pages/class-detail/index",
+    "pages/training-record/index"
+    ,"pages/private-lessons/index",
+    "pages/feedback/index"
   ],
   "window": {
-    "navigationBarTitleText": "Teacher H5",
+    "navigationBarTitleText": "老师端",
     "navigationBarBackgroundColor": "#ffffff",
     "navigationBarTextStyle": "black",
     "backgroundColor": "#ffffff"
+  },
+  "tabBar": {
+    "color": "#667085",
+    "selectedColor": "#237f9e",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/webview/index",
+        "text": "课表"
+      },
+      {
+        "pagePath": "pages/classes/index",
+        "text": "班级"
+      },
+      {
+        "pagePath": "pages/growth/index",
+        "text": "成长"
+      },
+      {
+        "pagePath": "pages/profile/index",
+        "text": "我的"
+      }
+    ]
   },
   "style": "v2",
   "sitemapLocation": "sitemap.json"
