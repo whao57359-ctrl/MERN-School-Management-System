@@ -2,6 +2,53 @@
 
 ## 任务身份
 
+- 任务编号：`P0-TRANSITION-PUBLIC-API-ALLOWLIST-GATE-01`
+- 任务名称：原生开发过渡期默认拒绝 API 允许清单门禁
+- 当前状态：`WAITING_GPT_REVIEW`
+- 任务类型：backend transition security gate + synthetic/API/browser regression
+- 起始 HEAD：`cf299e0060cc4afdaaa928809e3f538f43927182`
+
+## 唯一目标与完成边界
+
+只建立一个仅在 `TRANSITION_PUBLIC_API_GATE=true` 时启用的、默认拒绝的过渡 API 门禁。它必须在业务控制器之前按方法与路径精确匹配，只放行登录、健康检查、已迁移的核心读取/写入与既有 `410` 退役接口；未纳入清单的请求统一返回 `503`。本轮不收口每条业务接口权限、不修改 `middleware/auth.js`、老师或 Admin 页面、原生、schema、依赖、公网或真实数据。
+
+## 实现结果
+
+- 新增机器可读的 127 条入口清单：`PUBLIC_AUTH` 3 条（`POST /AdminLogin`、`POST /TeacherLogin`、`GET /health`）、`SECURED_CORE` 14 条、`RETIRED_410` 21 条、`BLOCKED_TRANSITION` 89 条；未分类为 0。
+- 启动时从 Express 实际挂载路由核对清单：空清单、冲突归类、残留清单项、未分类实际路由都会拒绝启动；路径匹配按 segment 精确比较，不使用前缀匹配。
+- 门禁仅在环境变量精确等于 `true` 时开启；未设置保持本地开发兼容，任何其他显式值拒绝启动。开启时未知或 `BLOCKED_TRANSITION` 路由在进入控制器前返回 `503` 与固定安全提示；`RETIRED_410` 保持既有 `410`。
+- `.env.example` 仅增加受控开关说明，未写入本机或生产密钥。
+
+## 验证证据
+
+- `testTransitionPublicApiGate.js` 开关开启通过：127 条清单全量映射、12 条未鉴权读取、28 条参数身份回退入口及代表性写入/未知路径全部 `503`；登录、健康检查、受保护核心链和退役 `410` 行为正确，synthetic 数据前后指纹一致且控制器不可达。
+- 开关开启时重新通过老师核心权限矩阵、Admin 登录/读取矩阵、公开敏感读取收口矩阵及 10 条历史破坏接口矩阵；静态课堂主链守卫 `43/43 PASS`。
+- 开关关闭后，上述四套既有矩阵重新通过；未纳入清单的 `GET /Teacher/LessonSnapshots` 回到既有鉴权 `401`（而非门禁 `503`），退役接口仍为 `410`。
+- 本机浏览器：Admin 登录、老师/学生/班级读取、班级详情和退出成功；被门禁阻断的旧详情附属请求显示安全错误且不无限加载。老师可登录、进入本人班级和学生点评页并退出。
+- 浏览器老师完整保存—成长回读未完成：正常入口未传课程日期，点评页显示“本次课程日期未带入”；为避免写入错误日期，未保存。该日期主链缺陷不在本任务允许修改范围，不能以自动 API 矩阵替代人工主链验收。
+
+## 本轮文件范围
+
+- 后端业务：`backend/index.js`、`backend/security/transitionPublicApiPolicy.js`、`backend/middleware/transitionPublicApiGate.js`。
+- 配置说明：`backend/.env.example`。
+- 测试与元数据：`backend/scripts/testTransitionPublicApiGate.js`、本文件。
+- 未修改老师网页、Admin Web、原生、schema、数据库配置或历史主工作区；业务代码共 3 个文件，低于任务卡上限。
+
+## 已知剩余风险
+
+- 这是过渡期 allowlist，不是逐路由权限收口；`BLOCKED_TRANSITION` 功能必须按独立小批次迁移后才可加入清单。
+- 老师网页的课程日期主链仍阻断真实网页保存和成长回读；原生同类日期链亦待独立任务。
+- Admin 详情的附属旧请求现在安全失败但尚未迁移；正常 Admin 写入、单项删除关联保护、Token 服务端撤销、登录限速与依赖风险仍待授权任务。
+- 当前仍禁止公网恢复、cpolar、部署、生产/远程数据库和真实数据测试。
+
+## 下一动作
+
+等待 GPT Review；不得自动放宽 allowlist、迁移 Admin/老师页面、修复日期链、恢复公网或进入下一任务。
+
+# 历史任务档案：P0-PUBLIC-SENSITIVE-READ-CLOSURE-01（已完成，非当前任务）
+
+## 任务身份
+
 - 任务编号：`P0-PUBLIC-SENSITIVE-READ-CLOSURE-01`
 - 任务名称：剩余公开敏感读取入口收口
 - 当前状态：`WAITING_GPT_REVIEW`

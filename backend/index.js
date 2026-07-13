@@ -23,6 +23,12 @@ if (authzSandboxRequested) {
 // const bodyParser = require("body-parser")
 const app = express()
 const Routes = require("./routes/route.js")
+const {
+    assertTransitionPolicyCoversRoutes,
+} = require("./security/transitionPublicApiPolicy.js")
+const {
+    createTransitionPublicApiGate,
+} = require("./middleware/transitionPublicApiGate.js")
 
 const PORT = process.env.PORT || 5001
 const HOST = process.env.HOST
@@ -64,6 +70,20 @@ const corsOptions = {
 
 app.use(express.json({ limit: '10mb' }))
 app.use(cors(corsOptions))
+
+const getMountedRouteDefinitions = (router) => router.stack.flatMap((layer) => {
+    if (!layer.route) return []
+    return Object.keys(layer.route.methods).map((method) => ({
+        method: method.toUpperCase(),
+        path: layer.route.path,
+    }))
+})
+
+assertTransitionPolicyCoversRoutes([
+    ...getMountedRouteDefinitions(Routes),
+    { method: 'GET', path: '/health' },
+])
+app.use(createTransitionPublicApiGate())
 
 mongoose
     .connect(process.env.MONGO_URL, {
