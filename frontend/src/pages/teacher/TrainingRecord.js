@@ -200,7 +200,7 @@ const normalizeStoredFeedbackOptions = (rawList, builtinOptions = []) => {
 const getRecordStudentId = (record) => {
     const student = record?.student;
     if (!student) return "";
-    if (typeof student === "object") return String(student._id || "");
+    if (typeof student === "object") return String(student._id || student.id || "");
     return String(student);
 };
 
@@ -2305,7 +2305,7 @@ const TrainingRecord = () => {
     const reportMeta = {
         studentName,
         className: displayClassName,
-        courseTime: classroomInfo.courseTime,
+        courseTime: lessonCourseTime,
         scheduleText: lessonContextScheduleText || formatDanceClassSchedule(getDanceClassContext(currentUser, selectedStudent)),
     };
     const currentLessonRecord = useMemo(() => (
@@ -3276,6 +3276,7 @@ const TrainingRecord = () => {
         if (!studentId) { showNotice('请选择学员', "warning"); return; }
         if (!classID) { showNotice('无法确定舞蹈班级', "error"); return; }
         if (!currentUser?._id) { showNotice('教师身份异常', "error"); return; }
+        if (!entryContext.lessonDate || !lessonCourseTime) { showNotice('请从课表选择带日期和时间的本次课程后再保存。', "warning"); return; }
         if (!reportMeta.studentName || reportMeta.studentName === "该学员") { showNotice('请先选择有效学员', "warning"); return; }
         if (!reportMeta.className) { showNotice('无法确定班级，请刷新后重试', "error"); return; }
         if (!reportMeta.courseTime) { showNotice('无法确定上课时间，请刷新后重试', "error"); return; }

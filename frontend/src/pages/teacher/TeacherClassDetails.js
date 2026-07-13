@@ -736,6 +736,10 @@ const TeacherClassDetails = () => {
     };
 
     const openTrainingRecord = (row = {}, mode = "edit") => {
+        if (!lessonContext.lessonDate) {
+            setClassReportNotice("请从课表选择本次课程后再写点评；系统不会用今天日期代替。");
+            return;
+        }
         const inheritedClassContent = selectedSharedCourseItems.map((item) => item.id);
         const params = new URLSearchParams();
         if (row.id) params.set("studentId", row.id);
@@ -1820,6 +1824,11 @@ const TeacherClassDetails = () => {
                         </Stack>
                     </Stack>
                 </Paper>
+                {!lessonContext.lessonDate ? (
+                    <TeacherStateNotice severity="warning" title="请先选择本次课程">
+                        请从课表选择明确的上课日期后再写点评；系统不会用今天日期代替。
+                    </TeacherStateNotice>
+                ) : null}
                 <Paper ref={classReportRef} sx={{ p: { xs: 1.5, sm: 2 }, border: 'none', borderRadius: `${teacherMobileTokens.radius.card}px`, bgcolor: '#f8f0df', boxShadow: 'none' }}>
                     <Stack spacing={1.5}>
                         <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1.5, flexWrap: "wrap", alignItems: "flex-start" }}>

@@ -211,6 +211,11 @@ addIncludesCheck(
   "frontend/src/pages/teacher/TeacherClassDetails.js",
   'onClick={() => openTrainingRecord()}'
 );
+addIncludesCheck(
+  "teacher class details blocks feedback without an explicit lesson date",
+  "frontend/src/pages/teacher/TeacherClassDetails.js",
+  "系统不会用今天日期代替"
+);
 addRegexCheck(
   "teacher class student request requires current session bearer token",
   "frontend/src/redux/danceClassRelated/danceClassHandle.js",
@@ -235,6 +240,21 @@ addRegexCheck(
   "training record preserves selected student query support",
   "frontend/src/pages/teacher/TrainingRecord.js",
   /selectedStudentId|studentId/
+);
+addIncludesCheck(
+  "training record saves the selected lesson timestamp instead of the page-open time",
+  "frontend/src/pages/teacher/TrainingRecord.js",
+  "courseTime: lessonCourseTime"
+);
+addIncludesCheck(
+  "training record reads normalized student ids from the secured progress response",
+  "frontend/src/pages/teacher/TrainingRecord.js",
+  "student._id || student.id"
+);
+addIncludesCheck(
+  "growth record review restores its saved lesson context",
+  "frontend/src/pages/teacher/TeacherMobileShell.js",
+  "getLessonContextFromRecord"
 );
 
 addIncludesCheck(

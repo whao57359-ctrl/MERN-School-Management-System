@@ -2,6 +2,39 @@
 
 ## 任务身份
 
+- 任务编号：`P0-TEACHER-LESSON-DATE-CONTEXT-HOTFIX-01`
+- 任务名称：老师课程实例日期上下文最小热修
+- 当前状态：`WAITING_GPT_REVIEW`
+- 任务类型：teacher web compatibility + synthetic browser regression
+- 起始 HEAD：`e7bc7ac2703a77b4bb2e14f2c58e3f615c4104c4`
+
+## 唯一目标与完成边界
+
+只修复老师从明确课程实例进入班级、点评、保存和成长回读时的课程日期/时间上下文。不得以“今天”代替未传入的课程日期；没有明确课程日期的班级入口必须阻止进入点评保存。门禁保持开启；不修改门禁分类、后端 API、Admin、原生、schema、依赖、公网或真实数据。
+
+## 实现与验证结果
+
+- 断点一：无日期的班级直达入口可打开点评页。现在显示“请先选择本次课程”，且点击点评不会导航或以今天日期保存。
+- 断点二：点评保存仍使用页面打开时刻。现在保存只使用 URL 中的 `lessonDate + startTime`；缺少明确日期/时间时拒绝保存。
+- 断点三：严格 API 的成长记录返回 `student.id`，旧页面只识别 `_id`，导致回看找不到记录。现在同时识别两种受控字段。
+- 断点四：成长回看 URL 未携带已保存课程实例。现在从已保存 `courseTime/date` 恢复 `lessonDate/startTime`，并标记来源为 `growth_record`。
+- synthetic 浏览器（门禁开启）链：Teacher 登录 → 选择 2026-07-13 周一课程 → 本人班级 → 点评页确认 2026-07-13 / 10:00-11:00 → 使用已有的 `studentId` 点评路由选择本班 synthetic 学员 → 保存评价 → 成长记录回读 → 回看页恢复同一日期/时间 → 退出。当前自动浏览器未能展开 MUI 学员下拉项，未将该控件交互误报为通过。
+- synthetic 数据库核验：保存记录的 `date` 与 `courseTime` 均为 `2026-07-13T10:00`（本地时间）；未使用保存时刻。成长列表只展示每名学生最新课程，因此该历史实例通过其已保存记录 ID 回看；未扩大列表产品行为。
+
+## 本轮文件范围
+
+- 老师网页：`frontend/src/pages/teacher/TeacherClassDetails.js`、`frontend/src/pages/teacher/TrainingRecord.js`、`frontend/src/pages/teacher/TeacherMobileShell.js`。
+- 验证与元数据：`backend/scripts/smokeClassroomMainlineGuard.js`、本文件。
+- 未修改后端业务/API、门禁策略、Admin、原生、schema、配置或依赖。
+
+## 下一动作
+
+等待 GPT Review；不得自动进入 Token 撤销、登录限流、Admin 写入迁移、公网恢复、accepted/tag、push 或部署。
+
+# 历史任务档案：P0-TRANSITION-PUBLIC-API-ALLOWLIST-GATE-01（已完成，非当前任务）
+
+## 任务身份
+
 - 任务编号：`P0-TRANSITION-PUBLIC-API-ALLOWLIST-GATE-01`
 - 任务名称：原生开发过渡期默认拒绝 API 允许清单门禁
 - 当前状态：`WAITING_GPT_REVIEW`
