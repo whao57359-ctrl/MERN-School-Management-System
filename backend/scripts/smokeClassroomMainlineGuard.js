@@ -56,12 +56,12 @@ addIncludesCheck(
 addIncludesCheck(
   "backend dance class students route",
   "backend/routes/route.js",
-  "router.get('/DanceClass/Students/:id', getDanceClassStudents)"
+  "router.get('/DanceClass/Students/:id', authenticateToken, requireRole(\"Teacher\", \"Admin\"), getDanceClassStudents)"
 );
 addIncludesCheck(
   "backend teacher dance classes route",
   "backend/routes/route.js",
-  "router.get('/Teacher/DanceClasses/:teacherId', teacherDanceClassList)"
+  "router.get('/Teacher/DanceClasses/:teacherId', authenticateToken, requireRole(\"Teacher\"), teacherDanceClassList)"
 );
 addIncludesCheck(
   "backend safe campus delete route",
@@ -81,7 +81,7 @@ addIncludesCheck(
 addIncludesCheck(
   "backend lesson snapshot route",
   "backend/routes/route.js",
-  'router.get("/Teacher/LessonSnapshots", getTeacherLessonSnapshots)'
+  'router.get("/Teacher/LessonSnapshots", authenticateToken, requireRole("Teacher"), getTeacherLessonSnapshots)'
 );
 addIncludesCheck(
   "backend health check route",
@@ -164,22 +164,22 @@ addIncludesCheck(
 addIncludesCheck(
   "teacher homepage emphasizes next lesson",
   "frontend/src/pages/teacher/TeacherHomePage.js",
-  "下一节课"
+  "查看本节课"
 );
 addIncludesCheck(
   "teacher homepage keeps enter class action",
   "frontend/src/pages/teacher/TeacherHomePage.js",
-  "进入班级"
+  "openClassEntry(primaryTodayTaskEntry)"
 );
 addIncludesCheck(
   "teacher homepage keeps post-class feedback action",
   "frontend/src/pages/teacher/TeacherHomePage.js",
-  "课后评价"
+  "写本节反馈"
 );
 addIncludesCheck(
   "teacher homepage gives useful unassigned teacher guidance",
   "frontend/src/pages/teacher/TeacherHomePage.js",
-  "当前老师账号暂未关联舞蹈班级"
+  "当前账号还没有可用班级"
 );
 addIncludesCheck(
   "teacher weekly schedule board can highlight today",
@@ -197,9 +197,39 @@ addIncludesCheck(
   "getDanceClassStudents(classID)"
 );
 addIncludesCheck(
+  "teacher class details allows class-level training entry without undefined student query",
+  "frontend/src/pages/teacher/TeacherClassDetails.js",
+  'if (row.id) params.set("studentId", row.id);'
+);
+addIncludesCheck(
+  "teacher class details passes lesson date to training record",
+  "frontend/src/pages/teacher/TeacherClassDetails.js",
+  'if (lessonContext.lessonDate) params.set("lessonDate", lessonContext.lessonDate);'
+);
+addIncludesCheck(
+  "teacher class details top feedback action reuses full training context builder",
+  "frontend/src/pages/teacher/TeacherClassDetails.js",
+  'onClick={() => openTrainingRecord()}'
+);
+addIncludesCheck(
+  "teacher class student request uses current session token",
+  "frontend/src/redux/danceClassRelated/danceClassHandle.js",
+  "token ? { headers: { Authorization: `Bearer ${token}` } } : {}"
+);
+addRegexCheck(
+  "teacher class student success clears stale request error",
+  "frontend/src/redux/danceClassRelated/danceClassSlice.js",
+  /getDanceClassStudentsSuccess:[\s\S]*?state\.error = null;/
+);
+addIncludesCheck(
   "training record loads dance class students",
   "frontend/src/pages/teacher/TrainingRecord.js",
   "getDanceClassStudents(classID)"
+);
+addIncludesCheck(
+  "training record waits for requested student progress before review lookup",
+  "frontend/src/pages/teacher/TrainingRecord.js",
+  "progressRequestedStudentId !== String(studentId)"
 );
 addRegexCheck(
   "training record preserves selected student query support",
