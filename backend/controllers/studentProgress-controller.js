@@ -366,6 +366,20 @@ const progressListByTeacher = async (req, res) => {
         const classIds = classes.map((item) => item._id);
         const classNames = new Map(classes.map((item) => [String(item._id), item.danceClassName]));
         const query = { danceClass: { $in: classIds } };
+        const requestedStudentId = normalizeText(req.query.studentId);
+        if (requestedStudentId) {
+            if (!mongoose.Types.ObjectId.isValid(requestedStudentId)) {
+                return res.status(400).send({ message: '学员标识格式非法' });
+            }
+            const ownedStudent = await Student.findOne({
+                _id: requestedStudentId,
+                danceClass: { $in: classIds },
+            }).select('_id').lean();
+            if (!ownedStudent) {
+                return res.status(403).send({ message: '只能查看本人班级学员的成长记录' });
+            }
+            query.student = ownedStudent._id;
+        }
         const [records, total] = await Promise.all([
             StudentProgress.find(query).populate('student', 'name').populate('danceClass', 'danceClassName').sort({ date: -1, updatedAt: -1, createdAt: -1 }).skip((page - 1) * limit).limit(limit),
             StudentProgress.countDocuments(query),

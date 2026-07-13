@@ -431,7 +431,6 @@ const TeacherClassDetails = () => {
         axios.get(`${API}/Teacher/ClassSessionReports/${teacherID}`, {
             ...teacherAuthConfig,
             params: {
-                teacherId: teacherID,
                 reportDate: classReportDate,
             },
         }).then((result) => {
@@ -829,7 +828,6 @@ const TeacherClassDetails = () => {
             const copied = await copyTextToClipboard(classReportText);
             if (!copied) throw new Error("copy failed");
             await axios.put(`${API}/Teacher/ClassSessionReport`, {
-                teacherId: teacherID,
                 classId: classID,
                 reportDate: classReportDate,
                 className: lessonContext.className || className,

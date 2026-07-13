@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import {
     CssBaseline,
     Box,
@@ -37,6 +37,7 @@ import {
     teacherMobileTokens,
     useMobileKeyboardOpen,
 } from './TeacherMobileShell';
+import { authLogout } from '../../redux/userRelated/userSlice';
 
 const TeacherDashboard = () => {
     const [desktopOpen, setDesktopOpen] = useState(true);
@@ -45,6 +46,7 @@ const TeacherDashboard = () => {
     const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
     const location = useLocation();
     const navigate = useNavigate();
+    const dispatch = useDispatch();
     const { currentUser } = useSelector((state) => state.user);
     const mobileKeyboardOpen = useMobileKeyboardOpen(isMobile);
     const toggleDesktopDrawer = () => {
@@ -70,10 +72,17 @@ const TeacherDashboard = () => {
     }, [location.pathname]);
 
     useEffect(() => {
+        if (currentUser && !currentUser.token) {
+            dispatch(authLogout());
+        }
+    }, [currentUser, dispatch]);
+
+    useEffect(() => {
         const interceptorId = axios.interceptors.response.use(
             (response) => response,
             (error) => {
                 if (error?.response?.status === 401 && location.pathname.startsWith('/Teacher')) {
+                    dispatch(authLogout());
                     navigate('/Teacherlogin', {
                         replace: true,
                         state: { reason: 'session-expired', from: `${location.pathname}${location.search}` },
@@ -83,9 +92,9 @@ const TeacherDashboard = () => {
             }
         );
         return () => axios.interceptors.response.eject(interceptorId);
-    }, [location.pathname, location.search, navigate]);
+    }, [dispatch, location.pathname, location.search, navigate]);
 
-    if (!currentUser) {
+    if (!currentUser?.token) {
         return <Navigate to="/Teacherlogin" replace state={{ reason: 'session-expired', from: `${location.pathname}${location.search}` }} />;
     }
 

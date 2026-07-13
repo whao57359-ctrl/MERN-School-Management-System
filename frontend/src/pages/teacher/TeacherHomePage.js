@@ -48,7 +48,7 @@ const getTeacherIdentity = (teacher) => {
         id,
         email,
         name,
-        key: email || id || name,
+        key: id,
     };
 };
 
@@ -393,7 +393,6 @@ const TeacherHomePage = () => {
     const teacherID = teacherIdentity.id;
     const teacherKey = teacherIdentity.key;
     const teacherDisplayName = teacherIdentity.name || teacherIdentity.email || "当前老师";
-    const teacherEmail = teacherIdentity.email;
     const subjectID = getId(currentUser?.teachSubject);
     const todayReportDate = getTodayDateString();
     const teacherAuthConfig = useMemo(
@@ -421,13 +420,7 @@ const TeacherHomePage = () => {
         let isMounted = true;
         setTeacherClassFallbackLoading(true);
         setTeacherClassFallbackError("");
-        axios.get(`${API}/Teacher/DanceClasses/${encodeURIComponent(teacherKey)}`, {
-            ...teacherAuthConfig,
-            params: {
-                teacherEmail,
-                teacherName: teacherDisplayName,
-            },
-        }).then((result) => {
+        axios.get(`${API}/Teacher/DanceClasses/${encodeURIComponent(teacherKey)}`, teacherAuthConfig).then((result) => {
             if (!isMounted) return;
             setTeacherClassFallback(Array.isArray(result.data) ? result.data : []);
             setTeacherClassFallbackError("");
@@ -443,7 +436,7 @@ const TeacherHomePage = () => {
         return () => {
             isMounted = false;
         };
-    }, [teacherKey, teacherEmail, teacherDisplayName, teacherAuthConfig]);
+    }, [teacherKey, teacherAuthConfig]);
 
     useEffect(() => {
         let isMounted = true;
@@ -513,7 +506,6 @@ const TeacherHomePage = () => {
         axios.get(`${API}/Teacher/ClassSessionReports/${teacherID}`, {
             ...teacherAuthConfig,
             params: {
-                teacherId: teacherID,
                 reportDate: todayReportDate,
             },
         }).then((result) => {

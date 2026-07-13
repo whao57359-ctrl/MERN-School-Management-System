@@ -2,59 +2,68 @@
 
 ## 任务身份
 
-- 任务编号：`P0-BACKEND-AUTHZ-LOCAL-SANDBOX-01`
-- 任务名称：本机隔离后端权限测试沙箱
+- 任务编号：`P0-TEACHER-WEB-AUTHZ-COMPAT-SLICE-01`
+- 任务名称：老师旧网页核心主链严格 Token 兼容切片
 - 当前状态：`WAITING_GPT_REVIEW`
-- 任务类型：backend safety sandbox implementation
-- 起始 HEAD：`f785905b3967bf9f4142ebcbffbe1cf75be7ea01`
+- 任务类型：backend authz + teacher web compatibility implementation
+- 起始 HEAD：`419ef6148f661a1d67785be495901a4737c6d087`
 
 ## 唯一目标
 
-只建立本机回环、纯 synthetic 假数据的后端权限测试环境，验证错误配置拒绝、健康检查、seed/reset/再 seed、公网与 H5 proxy 隔离及进程停止。不修复业务权限，不迁移老师网页 Token，不修改原生小程序。
+只将老师旧网页“登录—课程—班级—学生—评价—保存—成长回读—退出”核心链迁移到严格 Bearer JWT，并在本机 synthetic 沙箱证明合法使用成立、跨老师/跨校/同校未授课访问被拒绝。本轮不处理 Admin Web、原生小程序、家长端、全部旧路由或公网恢复。
 
-## 固定安全边界
+## 本轮文件范围
 
-- 后端只允许 `127.0.0.1:5102`；不得使用 `5001`、`5002`、`8081` 或连接 cpolar。
-- 数据库名固定为 `dance-school-authz-sandbox`。为避开本机已运行且来源不明的 `27017`，使用全新临时数据目录和独立回环端口 `127.0.0.1:27027`，不读取或修改现有 MongoDB。
-- 本机私密文件固定为 `backend/.env.authz.local`，必须被 Git 忽略；密钥、Token 和测试密码不得提交或回报。
-- 只允许 `AUTHZ_SYNTHETIC_` 数据；reset 仅在精确环境、精确数据库、固定确认短语和 synthetic marker 同时满足时执行。
+- 后端：`backend/middleware/auth.js`、`backend/routes/route.js`、三个目标控制器、`backend/scripts/testTeacherWebAuthzCompat.js`。
+- 老师网页：`TeacherDashboard.js`、`TeacherHomePage.js`、两个老师主链 Redux handle。
+- 元数据：`CURRENT-TASK.md`。
+- 共修改 10 个业务代码文件；测试脚本和本文件不计入任务卡 12 个业务文件上限。
 
-## 本轮允许修改与提交（5 个跟踪文件）
+## 严格身份结果
 
-- `backend/index.js`：只增加沙箱启动前守卫和显式 HOST 绑定；正常环境继续保持原启动方式。
-- `backend/scripts/authzSandboxGuard.js`
-- `backend/scripts/authzSandboxData.js`
-- `backend/scripts/smokeAuthzSandbox.js`
-- `CURRENT-TASK.md`
-- 另生成但不跟踪：`backend/.env.authz.local`。
+- JWT 验证函数现在只返回结构化验证结果，不再返回 Express response；缺失、伪造和过期 Token 均只响应一次 `401`，角色不符为 `403`。
+- `authenticateToken` 成功后将 decoded identity 写入 `req.user`；目标路由的老师身份只来自 `req.user`。
+- 老师课程路径中的 `teacherId`、班级课后记录读取路径中的 `teacherId` 必须与 Token 老师一致，否则 `403`。
+- 新增严格 `POST /Teacher/StudentProgress`；客户端 body 中的 `teacher`、`teacherId`、`adminID` 不能覆盖 Token 老师和目标班级校区。
+- `GET /Teacher/StudentProgress?studentId=...` 先验证学生属于当前老师授课班级，只返回当前老师班级范围记录；老师网页不再依赖公开 `GET /Progress/Student/:studentId`。
+- `/Teacher/DanceClass/:classId/StudentProgress` 已补齐 `authenticateToken`；已有控制器继续校验目标班级归属。
+- 本轮未全局删除旧 `requireRole` 参数回退；未迁移旧路由仍是已知风险，不得部署或恢复公网。
 
-## 禁止修改
+## 老师网页兼容结果
 
-- 路由权限、`middleware/auth.js`、业务控制器、schema/model、React 网页、原生小程序、AI 逻辑、H5 proxy、cpolar 或公网配置。
-- 真实账号、真实业务数据、生产/staging 数据库、远程 MongoDB。
-- tag、push、stash、reset、restore、clean、rebase、merge、cherry-pick。
+- 登录继续使用 `POST /TeacherLogin`，成功后由现有 Redux/localStorage 保存 Token。
+- 课程、班级学生、老师新增学生兼容请求、创建成长记录和学生成长回读均要求 Token；缺失 Token 时 thunk 不发请求。
+- 老师课程请求只使用登录老师 `_id` 作为业务目标路径，不再使用邮箱、姓名或 query 参数冒充身份。
+- Teacher Dashboard 在 Token 缺失时清理登录态并退出受保护页面；任一老师页面请求收到 `401` 时同样清理登录态并进入失效处理。
+- 现有 Logout 实际点击后回到公开首页；随后直达 `/Teacher/growth` 仍回到公开首页，证明受保护页不可继续访问。服务端 Token 撤销本轮未实现。
 
-## 老师网页连续使用边界
+## 验证证据
 
-- 老师网页旧版本是原生开发期间的过渡正式入口；严格权限实施必须同步完成网页 Token 兼容迁移。
-- 网页“登录—课程—班级—学生—评价—保存—成长回读—退出”回归是权限修复部署前置条件。
-- 当前沙箱不代表老师网页已恢复可用；不得将 `5102` 写入正式网页或原生配置，不得让老师或真实业务数据进入沙箱。
+- `backend/index.js` 前置复核通过：沙箱只绑定 `127.0.0.1:5102`，guard 在数据库连接和监听前；非沙箱保持原监听语义且不会自动加载 `.env.authz.local`。
+- backend/frontend 各自在本 worktree 执行 `npm ci`；锁文件未变化，未使用历史工作区依赖或软链接。
+- 5 个后端目标文件和测试脚本 `node --check` 通过；`git diff --check` 通过。
+- frontend `npm run build`：`Compiled successfully`；只有 `caniuse-lite` 过期提示，未更新依赖。
+- 动态 API 矩阵通过：无 Token 课程/学生/写入 `401`；伪造和过期 Token `401`；Teacher A + Teacher B 路径、同校未授课班级、School B 班级/学生/成长记录读写均 `403`。
+- 三个拒绝写入场景数据库计数均为 `2->2`；合法 Teacher A 写入为 `2->3`，回读内容和 Token 老师身份一致。
+- 真实网页回归完成：Teacher A 登录、只显示本人 `CLASS_A1`、进入本人班级、读取 2 名学生、填写最小评价、保存出现“已保存”、成长页刷新回读 `STUDENT_A1 / CLASS_A1`、退出后受保护页不可访问。
+- 直接构造 School B 班级地址显示 0 名学生和“当前账号无权查看该内容”；直接构造 School B 学生地址不能加载合法选项并显示失败提示。后端对应请求由动态矩阵确认 `403`。
+- 首页 Feishu 课程快照因沙箱没有 Feishu 私密配置而明确降级到本地班级入口；不影响本轮核心链，未接入外部服务。
+- 动态验证结束后已 reset/reseed；最终 synthetic 数量恢复为学校/管理员 2、老师 3、班级 3、学生 4、家长 2、课后评价 2、成长记录 1、私教课表 1、私教记录 1、disposable 学生 1。
+- 本机 frontend、backend 和 MongoDB 进程已显式停止；3102、5102、27027 不应继续监听。
 
-## 实施与验证结果
+## 已知剩余阻断
 
-- 启动守卫在数据库连接和端口监听前验证运行模式、回环 HOST、5102 端口、精确数据库名、本机 MongoDB host/27027 端口、非示例 JWT secret，以及公共注册和访客登录禁用开关。
-- 9 个错误环境场景、reset 缺少确认短语和 reset 指向错误数据库均被非零退出拒绝；失败测试结束后 5102 未监听。
-- 沙箱仅监听 `127.0.0.1:5102`；`GET /health` 返回 `status=ok / environment=authz-sandbox`。
-- 首次 seed、固定确认短语 reset、再次 seed 均成功。最终 synthetic 数量：学校/管理员 2、老师 3、班级 3、学生 4、家长 2、课后评价 2、成长记录 1、私教课表 1、私教记录 1、disposable 学生 1。
-- 本机 `8081/api/health` 与既有公网 H5 `/api/health` 均返回 502；局域网地址直连 5102 返回连接失败；证明它们没有进入本机沙箱。
-- 后端沙箱和专用 MongoDB 已显式停止，5102 与 27027 均不再监听；原有 8081 H5 proxy 未修改。
-- `backend/.env.authz.local` 由本机随机值生成、权限为本机文件、受 `.gitignore` 保护且未被 Git 跟踪；未输出或提交 JWT secret、测试密码或 Token。
-- 新 worktree 没有单独安装依赖；验证只读复用历史主工作区现有 `backend/node_modules`，未修改依赖文件。
-- 本轮未修复业务权限、未迁移老师网页 Token、未恢复老师网页或公网后端、未修改原生工作区。
+- 服务端退出凭证撤销未实现；网页退出只清理客户端登录态，旧 Token 在服务端仍可能有效，公网恢复前必须收口。
+- Admin Web 尚未迁移；其他无认证、参数身份回退和危险删除路由尚未收口。
+- 老师建班/删班现有路由 `/Teacher/DanceClasses`、`DELETE /Teacher/DanceClasses/:id` 及 `TeacherClassesPage` 入口未纳入成功主链，列为后续退役候选。
+- 原生课程日期主链和完整人工验收未处理；网页 fallback 入口仍可能缺少课程日期，不在本权限切片中修复。
+- 当前仍禁止公网后端、cpolar 和正式老师网页环境恢复。
 
 ## 下一动作
 
-仅显式暂存本任务 5 个跟踪文件并创建 `feat: add isolated backend authz sandbox`；提交后停在 GPT Review，不自动进入严格 JWT 或权限修复任务。
+只允许显式暂存本任务文件并创建原子 commit `fix: secure teacher web core auth flow`；提交后继续停在 GPT Review，不自动进入 Admin、其他路由、退出凭证撤销、原生日期链或公网恢复任务。
+
+# 历史任务档案：P0-BACKEND-AUTHZ-LOCAL-SANDBOX-01（已完成，非当前任务）
 
 # 历史任务档案：P0-BACKEND-AUTHZ-BOOTSTRAP-01（已完成，非当前任务）
 

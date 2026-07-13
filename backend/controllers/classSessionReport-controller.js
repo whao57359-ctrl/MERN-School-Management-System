@@ -70,6 +70,9 @@ const getTeacherClassSessionReports = async (req, res) => {
         if (!mongoose.Types.ObjectId.isValid(teacherId)) {
             return res.status(400).send({ message: "教师ID格式非法" });
         }
+        if (normalizeText(req.params.teacherId) !== teacherId) {
+            return res.status(403).send({ message: "只能查看本人班级课后记录" });
+        }
         if (!reportDate) {
             return res.status(400).send({ message: "请提供有效日期" });
         }

@@ -2,23 +2,30 @@ const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
 const Parent = require('../models/parentSchema.js');
 
-const verifyJwtFromRequest = (req, res) => {
+const verifyJwtFromRequest = (req) => {
     const authHeader = req.headers.authorization || '';
     const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
 
     if (!token) {
-        return null;
+        return { status: 'missing' };
     }
 
     if (!process.env.JWT_SECRET) {
-        return res.status(500).send({ message: 'JWT secret is not configured' });
+        return { status: 'configuration_error' };
     }
 
     try {
-        return jwt.verify(token, process.env.JWT_SECRET);
+        return { status: 'valid', decoded: jwt.verify(token, process.env.JWT_SECRET) };
     } catch (err) {
-        return res.status(401).send({ message: '无效的身份令牌' });
+        return { status: 'invalid' };
     }
+};
+
+const sendJwtFailure = (res, verification) => {
+    if (verification.status === 'configuration_error') {
+        return res.status(500).send({ message: '身份认证服务暂不可用' });
+    }
+    return res.status(401).send({ message: '身份信息无效或已过期' });
 };
 
 // 家长权限硬隔离：验证当前 parent 是否绑定了目标 student
@@ -54,15 +61,23 @@ const parentAuth = async (req, res, next) => {
 const requireRole = (...roles) => {
     return async (req, res, next) => {
         try {
-            // Try JWT first
-            const decoded = verifyJwtFromRequest(req, res);
-            if (decoded === false) return; // token invalid, already responded
-            if (decoded) {
-                req.user = decoded;
-                if (roles.includes(decoded.role)) {
+            if (req.user) {
+                if (roles.includes(req.user.role)) {
                     return next();
                 }
-                // Token present but wrong role — no fallback to params
+                return res.status(403).send({ message: '无权访问该资源' });
+            }
+
+            // 未迁移接口暂时保留无 Token 参数回退；无效 Token 永不回退。
+            const verification = verifyJwtFromRequest(req);
+            if (verification.status !== 'missing') {
+                if (verification.status !== 'valid') {
+                    return sendJwtFailure(res, verification);
+                }
+                req.user = verification.decoded;
+                if (roles.includes(req.user.role)) {
+                    return next();
+                }
                 return res.status(403).send({ message: '无权访问该资源' });
             }
 
@@ -107,11 +122,12 @@ const requireRole = (...roles) => {
 };
 
 const authenticateToken = (req, res, next) => {
-    const decoded = verifyJwtFromRequest(req, res);
-    if (decoded === false) return;
-    if (!decoded) return res.status(401).send({ message: '未提供身份信息' });
-    req.user = decoded;
-    next();
+    const verification = verifyJwtFromRequest(req);
+    if (verification.status !== 'valid') {
+        return sendJwtFailure(res, verification);
+    }
+    req.user = verification.decoded;
+    return next();
 };
 
-module.exports = { parentAuth, requireRole, authenticateToken };
+module.exports = { parentAuth, requireRole, authenticateToken, verifyJwtFromRequest };

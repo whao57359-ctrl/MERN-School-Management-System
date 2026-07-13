@@ -154,6 +154,7 @@ router.put("/Teacher/ClassSessionReport", authenticateToken, requireRole("Teache
 router.get("/Teacher/PrivateLessonReports/:teacherId", authenticateToken, requireRole("Teacher"), getTeacherPrivateLessonReports)
 router.get("/Teacher/PrivateLessonSchedules/:teacherId", authenticateToken, requireRole("Teacher"), getTeacherPrivateLessonSchedules)
 router.get('/Teacher/StudentProgress', authenticateToken, requireRole("Teacher"), progressListByTeacher);
+router.post('/Teacher/StudentProgress', authenticateToken, requireRole("Teacher"), progressCreate);
 router.post("/Teacher/PrivateLessonSchedule", authenticateToken, requireRole("Teacher"), createTeacherPrivateLessonSchedule)
 router.put("/Teacher/PrivateLessonSchedule/:id", authenticateToken, requireRole("Teacher"), updateTeacherPrivateLessonSchedule)
 router.delete("/Teacher/PrivateLessonSchedule/:id", authenticateToken, requireRole("Teacher"), deleteTeacherPrivateLessonSchedule)
@@ -268,7 +269,7 @@ router.get('/miniapp/dance/actions', requireParent, getMiniappDanceActions);
 // StudentProgress
 router.post('/ProgressCreate', requireRole("Admin", "Teacher"), progressCreate);
 router.get('/Progress/Student/:studentId', progressListByStudent);
-router.get('/Teacher/DanceClass/:classId/StudentProgress', requireRole("Teacher"), progressListByClass);
+router.get('/Teacher/DanceClass/:classId/StudentProgress', authenticateToken, requireRole("Teacher"), progressListByClass);
 router.get('/Admin/DanceClass/:classId/StudentProgress', requireRole("Admin"), progressListByClass);
 router.patch('/Progress/:id/InternalAdviceCard', requireRole("Admin", "Teacher"), updateInternalAdviceCard);
 router.delete('/Progress/:id', requireRole("Admin", "Teacher"), deleteStudentProgress);

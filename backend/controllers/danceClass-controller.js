@@ -499,8 +499,15 @@ const teacherUpdateDanceClassSchedule = async (req, res) => {
 
 const teacherDanceClassList = async (req, res) => {
     try {
+        const authenticatedTeacherId = String(req.user?.id || req.user?._id || '');
+        if (!authenticatedTeacherId) {
+            return res.status(401).send({ message: '身份信息无效或已过期' });
+        }
+        if (String(req.params.teacherId || '') !== authenticatedTeacherId) {
+            return res.status(403).send({ message: '只能查看本人课程' });
+        }
         const teacherIds = await resolveTeacherIdentityIds({
-            id: req.user?.id || req.user?._id,
+            id: authenticatedTeacherId,
         });
         if (teacherIds.length === 0) {
             return res.status(400).send({ message: '缺少教师ID' });
