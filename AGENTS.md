@@ -22,7 +22,7 @@ This file provides Codex with project-level operating instructions.
 3. “禁止修改”优先于任何推断；需要越界时必须停止并等待用户重新确认任务卡。
 4. 没有任务卡、任务卡字段缺失或“下一动作”不明确时，不得自行设计产品路线或继续改代码。
 5. 编译、接口探测、代码检查、模拟器展示和人工业务验收是不同证据，不得相互替代。
-6. 任务状态只允许：`IMPLEMENTING`、`WAITING_MANUAL_TEST`、`FAILED`、`ACCEPTED`。
+6. 任务状态只允许：`IN_PROGRESS`、`IMPLEMENTING`、`WAITING_GPT_REVIEW`、`WAITING_MANUAL_TEST`、`FAILED`、`ACCEPTED`。`WAITING_GPT_REVIEW` 只表示文档或工程边界等待 GPT 审查，不表示用户验收。
 7. 只有用户明确表示验收通过，状态才可以改为 `ACCEPTED`。
 8. 一个任务未 `ACCEPTED` 前，不得进入后续任务。
 9. Codex 固定承担工程师和独立质检，不承担未经确认的产品路线决策。
@@ -98,13 +98,14 @@ If present, read these files before making project-level decisions:
 
 ## Current Baseline
 
-- Branch: `codex/phase-2-parent-safe-api`
-- Current HEAD: `ff8288a test: protect candidate guards and design gap map`
-- Historical freeze commit/tag: `a7daf4a` / `v0.2-p1-mp-master-accepted`
-- Current stage: `MP-RB` 重构前 candidate checkpoint 保护与元数据事实归一
-- Current product verdict: **没有已确认的当前可运行移动产品基线**。`v0.2-p1-mp-master-accepted` 只保留为历史冻结记录；冻结后 P0 事故和最新 H5 E2E `FAILED` 不得被旧 accepted 结论覆盖。
-- Candidate scope: A（H5 主链修复）已保护于 `614adbf`；B/E（静态守卫、历史差距文档与 validator）已保护于 `ff8288a`。这些仍仅为 candidate assets；C（H5 web-view 入口切换）与 D（原生视觉实验）暂不纳入正式基线。
-- Git boundary: checkpoint、commit、tag、重构分支必须分别获得明确授权；当前 mixed dirty working tree 不得整体命名为 accepted baseline。
+- 当前工作区：后端身份认证、权限与数据归属专项 worktree（翻译成人话：后续只在这里安全收口谁能查看和修改哪些数据）。
+- Branch：`codex/p0-backend-authz-boundary`；起始 baseline：`ad23a392aa6f16d6339d62b5bc4d4b799c735a00`。
+- 历史主工作区：`/Users/wanghao/Documents/舞蹈老师教务系统` 仍在 `codex/phase-2-parent-safe-api / ad23a392...`，保留 10 项未提交修改；严禁触碰、暂存、覆盖或将其带入本 worktree。
+- 原生工作区：`/Users/wanghao/Documents/舞蹈老师教务系统-native-rebuild`，branch 为 `codex/native-miniprogram-rebuild`，已知 HEAD 为 `dc2f496d841d1bf498f813ed4ff01ca6050fac0c`；本专项不得修改该工作区。
+- 原生微信小程序是老师移动端唯一正式路线。老师网页旧版本是原生小程序开发期间的过渡正式入口，必须保持可用；只允许安全、兼容、稳定性和阻断缺陷修复，不新增产品功能或视觉能力。Admin Web 继续作为正式管理入口。
+- 当前阶段只允许后端权限、安全测试环境和客户端鉴权兼容相关工作；禁止新增原生页面、H5 老师功能、UI、AI 功能和公网部署。
+- 所有任务必须遵守 `/Users/wanghao/Documents/knowledge/50-agent-memory/PROJECT_CONSTITUTION.md`；自动测试通过不等于用户验收，也不等于 accepted。
+- 历史 accepted tag `v0.2-p1-mp-master-accepted` 只保留为历史记录，不能作为当前可运行原生基线。
 
 Historical accepted milestone:
 

@@ -2,56 +2,65 @@
 
 ## 任务身份
 
-- 任务编号：`MP-RB-00D-M`
-- 任务名称：组 M candidate checkpoint 元数据归一与显式暂存
-- 当前状态：`WAITING_MANUAL_TEST`
-- 任务类型：docs-only candidate checkpoint staging
-- 前序任务：`MP-RB-00D-BE ACCEPTED / commit ff8288a`
+- 任务编号：`P0-BACKEND-AUTHZ-BOOTSTRAP-01`
+- 任务名称：后端权限安全 worktree 建立与元数据归一
+- 当前状态：`WAITING_GPT_REVIEW`
+- 执行开始状态：`IN_PROGRESS`
+- 任务类型：docs-only worktree bootstrap
+- 前序事实：历史主工作区从 `ad23a392aa6f16d6339d62b5bc4d4b799c735a00` 分离；原生后续提交未改变 `backend` 或 `frontend`。
 
 ## 唯一目标
 
-仅在组 M 三份元数据中归一 A/B/E candidate commits、最终候选范围、C/D 排除项与验证边界；只使用完整显式路径暂存这三份元数据，核对 staged set 与 C/D 排除边界，并停在 commit 前审查门。不修改或暂存 C/D，不 commit、tag、建分支或 push。
+本轮仅创建干净的后端权限安全 worktree，并归一该 worktree 的 `AGENTS.md` 与本任务卡。docs-only commit 完成后停在 GPT Review；不进入后端权限代码、测试数据库、后端启动或原生开发。
 
-## 本轮允许修改
+## 执行位置与保护边界
+
+- 当前安全 worktree：`/Users/wanghao/Documents/舞蹈老师教务系统-backend-authz`。
+- 当前 branch：`codex/p0-backend-authz-boundary`；起始 baseline：`ad23a392aa6f16d6339d62b5bc4d4b799c735a00`。
+- 历史主工作区：`/Users/wanghao/Documents/舞蹈老师教务系统` 的 10 项 dirty 必须持续只读保护，禁止 stash、reset、restore、clean、暂存或修改。
+- 原生 worktree：`/Users/wanghao/Documents/舞蹈老师教务系统-native-rebuild` 保持 `codex/native-miniprogram-rebuild / dc2f496d841d1bf498f813ed4ff01ca6050fac0c`，本任务禁止修改。
+
+## 本轮允许修改与提交
 
 - `AGENTS.md`
 - `CURRENT-TASK.md`
-- `PHASE2_P1_MP_MASTER_H5_NATIVE_CLOSEOUT.md`
-
-## 本轮唯一允许暂存
-
-- `AGENTS.md`
-- `CURRENT-TASK.md`
-- `PHASE2_P1_MP_MASTER_H5_NATIVE_CLOSEOUT.md`
+- 仅允许对以上两个完整文件名显式暂存，并创建 docs-only commit：`docs: bootstrap backend authz worktree`。
 
 ## 禁止修改与禁止动作
 
-- A/B/E 已提交资产与 C/D 九文件均不得修改或暂存
-- frontend、backend、小程序业务代码、数据、配置、依赖和运行环境不得新增修改
-- 禁止 broad staging、commit、tag、push、branch、worktree、stash、restore、reset、revert、amend
+- 不修改业务代码、配置、环境文件、依赖、API、schema、model、数据库或业务数据。
+- 不建立测试沙箱、不启动后端、不连接数据库、不恢复公网后端。
+- 不新增原生页面、H5 老师功能、UI、AI 功能或公网部署。
+- 不修改主工作区 dirty 现场或原生 worktree。
+- 禁止 tag、push、stash、reset、restore、clean、rebase、merge、cherry-pick，及任何非上述两文件的 staging。
 
-## 验证项
+## 已知产品与安全边界
 
-- [x] 开始时 index 为空，branch/HEAD 为 `codex/phase-2-parent-safe-api / ff8288a`。
-- [x] 三份元数据限定 diff check 与 Markdown whitespace 通过。
-- [x] A commit `614adbf`、B/E commit `ff8288a`、历史 freeze `a7daf4a` 与 tag 边界交叉核对一致。
-- [x] A/B/E/M candidate 范围、C/D 九文件排除清单与 H5 E2E `FAILED` 边界在三文件中一致。
-- [x] staged set 与组 M 三文件白名单完全一致，C/D 均未 staged。
-- [x] 停在 commit 前审查门，未执行 commit、tag、建分支或 push。
+- 原生微信小程序保持唯一正式移动路线；老师网页旧版本是原生开发期间的过渡正式入口，必须保持可用。只允许安全、兼容、稳定性和阻断缺陷修复，不新增产品功能或视觉能力；Admin Web 继续作为正式管理入口。
+- 原生人工验收当前被后端安全、后端运行链和课程日期链阻断。
+- 历史 accepted tag `v0.2-p1-mp-master-accepted` 不能作为可运行原生基线。
+- 后端权限计划已经通过 GPT Review，但实施必须按小批次独立授权。
 
-## 下一动作
+## 当前安全默认值
 
-等待用户/GPT 审查组 M staged set。建议下一条确认语：`确认 MP-RB-00D-M staged set 与元数据事实归一通过；允许仅提交当前已暂存的组 M 三文件，commit message 使用 docs: normalize pre-rebuild candidate checkpoint metadata；不修改或暂存 C/D，不 tag/建分支/push。`
+- Admin 只能管理所属学校或校区；当前不建设 SuperAdmin。
+- 老师不能创建或删除班级，也不能删除学生。
+- 已确认的课后评价不允许普通硬删除。
+- 家长不能查看教师内部建议。
+- 正式发布前退出必须能使旧凭证失效。
 
-## 本轮验证与显式暂存结果
+## 后续候选任务（尚未授权）
 
-- 开始时 Git index 为空；branch 为 `codex/phase-2-parent-safe-api`，HEAD 为 B/E candidate commit `ff8288acc289d898a8ad5f796537ef7933080334`。
-- `git diff --check -- AGENTS.md CURRENT-TASK.md PHASE2_P1_MP_MASTER_H5_NATIVE_CLOSEOUT.md`：`PASS`；本轮为 docs-only，未运行 build、接口、H5 E2E 或真机验收。
-- Git 事实交叉核对通过：A 为 `614adbfbb7801da116231c7b20d5498eb1d11fc8`，B/E 为 `ff8288acc289d898a8ad5f796537ef7933080334`，历史 freeze tag `v0.2-p1-mp-master-accepted` peel 后为 `a7daf4a7ebdbe004397baaadcea0acdb0a6a86c5`。
-- 三份元数据一致记录：A/B/E 仅为 candidate commits；M 处于 commit 前审查；C/D 九文件排除；最新 H5 E2E 仍为 `FAILED`；不存在已确认的当前可运行移动产品基线。
-- `CURRENT-TASK.md` 精确包含 1 个顶部 `当前状态` 字段，当前任务为 `MP-RB-00D-M / WAITING_MANUAL_TEST`；历史任务均使用归档状态字段，避免简单解析器误判。
-- 已仅用三个完整显式路径暂存组 M；staged set 与白名单完全一致，C/D 九文件均未 staged。
-- 未 commit、tag、建分支、push、amend、reset 或 stash；当前停在组 M commit 前人工审查门。
+- `P0-BACKEND-AUTHZ-LOCAL-SANDBOX-01`：建立隔离的本地权限测试环境。
+- 在该任务获得独立授权前，不得建立沙箱、启动后端、连接数据库或恢复当前公网后端。
+- 任何后端权限收口不得直接破坏现有老师网页主链。严格权限上线前，必须完成网页端 Token 迁移和“登录—课程—班级—学生—评价—保存—成长回读—退出”回归验证。旧网页最终下线只能由用户明确决定，不能随原生版本完成而自动停用。
+
+## 本轮完成证据与下一动作
+
+- 仅两份元数据文件进入本次 docs-only commit；不代表权限实现、安全测试环境、网页回归、原生人工验收或 accepted。
+- 下一动作：等待 GPT Review 当前安全 worktree 与元数据归一结果；不得自动进入 `P0-BACKEND-AUTHZ-LOCAL-SANDBOX-01`。
+
+# 历史任务档案：MP-RB-00D-M（主工作区旧任务卡，仅供历史对照，非本 worktree 当前任务）
 
 # 已验收任务档案：MP-RB-00D-BE
 
