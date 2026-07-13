@@ -736,10 +736,10 @@ const TeacherClassDetails = () => {
         }
     };
 
-    const openTrainingRecord = (row, mode = "edit") => {
+    const openTrainingRecord = (row = {}, mode = "edit") => {
         const inheritedClassContent = selectedSharedCourseItems.map((item) => item.id);
         const params = new URLSearchParams();
-        params.set("studentId", row.id);
+        if (row.id) params.set("studentId", row.id);
         if (classID) params.set("classId", classID);
         if (row.name) params.set("studentName", row.name);
         if (className) params.set("className", className);
@@ -1813,7 +1813,7 @@ const TeacherClassDetails = () => {
                             <Button
                                 type="button"
                                 variant="outlined"
-                                onClick={() => navigate(`/Teacher/training-record?classId=${encodeURIComponent(classID || '')}&className=${encodeURIComponent(lessonContext.className || className || '')}`)}
+                                onClick={() => openTrainingRecord()}
                                 disabled={!isAssignedClass}
                                 sx={{ ...teacherMobileSecondaryButtonSx, width: { xs: "100%", sm: "auto" } }}
                             >

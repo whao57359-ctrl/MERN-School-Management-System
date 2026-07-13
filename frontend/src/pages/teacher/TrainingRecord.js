@@ -2190,6 +2190,7 @@ const TrainingRecord = () => {
     );
 
     const [studentId, setStudentId] = useState("");
+    const [progressRequestedStudentId, setProgressRequestedStudentId] = useState("");
     const [classroomInfo, setClassroomInfo] = useState({
         studentName: "",
         className: "",
@@ -2678,10 +2679,18 @@ const TrainingRecord = () => {
     }, [entryContext.studentId, studentId]);
 
     useEffect(() => {
-        if (studentId) {
-            dispatch(getProgressByStudent(studentId));
+        if (!studentId) {
+            setProgressRequestedStudentId("");
+            return;
         }
+        const requestedStudentId = String(studentId);
+        setProgressRequestedStudentId(requestedStudentId);
+        dispatch(getProgressByStudent(requestedStudentId));
     }, [dispatch, studentId]);
+
+    useEffect(() => {
+        setIsReviewRecordReady(false);
+    }, [entryContext.reviewRecordId, entryContext.studentId]);
 
     useEffect(() => {
         setSelectedCourseItems([]);
@@ -2710,6 +2719,8 @@ const TrainingRecord = () => {
             return;
         }
         if (isReviewRecordReady) return;
+        if (!studentId || progressRequestedStudentId !== String(studentId)) return;
+        if (entryContext.studentId && String(studentId) !== String(entryContext.studentId)) return;
         if (loading) return;
 
         if (!reviewRecord) {
@@ -2734,8 +2745,11 @@ const TrainingRecord = () => {
         isReadOnlyMode,
         isReviewRecordReady,
         loading,
+        progressRequestedStudentId,
         reviewRecord,
         showNotice,
+        studentId,
+        entryContext.studentId,
         weChatReportText,
         isOneMinuteTrainingRecordFlow,
     ]);

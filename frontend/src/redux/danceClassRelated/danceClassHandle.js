@@ -79,10 +79,14 @@ export const getTeacherDanceClasses = (teacher) => async (dispatch) => {
     }
 };
 
-export const getDanceClassStudents = (id) => async (dispatch) => {
+export const getDanceClassStudents = (id) => async (dispatch, getState) => {
     dispatch(requestStart());
     try {
-        const result = await axios.get(`${API}/DanceClass/Students/${id}`);
+        const token = getState().user.currentUser?.token;
+        const result = await axios.get(
+            `${API}/DanceClass/Students/${id}`,
+            token ? { headers: { Authorization: `Bearer ${token}` } } : {}
+        );
         if (result.data.message) {
             dispatch(getDanceClassStudentsSuccess([]));
         } else {
