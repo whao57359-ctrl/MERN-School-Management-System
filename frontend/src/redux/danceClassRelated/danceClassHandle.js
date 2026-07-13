@@ -1,5 +1,6 @@
 import axios from 'axios';
 import API from '../../config/api';
+import { adminGet } from '../../config/adminApi';
 import {
     requestStart,
     getDanceClassesSuccess,
@@ -34,10 +35,11 @@ export const getAllDanceClasses = (id) => async (dispatch) => {
     }
 };
 
-export const getAllDanceClassesAcrossSchools = () => async (dispatch) => {
+export const getAllDanceClassesAcrossSchools = () => async (dispatch, getState) => {
     dispatch(requestStart());
     try {
-        const result = await axios.get(`${API}/DanceClassListAll`);
+        const token = getState().user.currentUser?.token;
+        const result = await adminGet('/DanceClassListAll', token);
         if (result.data.message) {
             dispatch(getDeleteSuccess());
         } else {

@@ -9,6 +9,8 @@ const DanceClass = require('../models/danceClassSchema.js');
 const Subject = require('../models/subjectSchema.js');
 const Notice = require('../models/noticeSchema.js');
 const Complain = require('../models/complainSchema.js');
+const BCRYPT_HASH_PATTERN = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
+const INVALID_ADMIN_CREDENTIALS_MESSAGE = '账号或密码错误';
 
 // const adminRegister = async (req, res) => {
 //     try {
@@ -84,37 +86,59 @@ const adminRegister = async (req, res) => {
 };
 
 const adminLogIn = async (req, res) => {
-    if (req.body.email && req.body.password) {
-        let admin = await Admin.findOne({ email: req.body.email });
-        if (admin) {
-            if (req.body.password === admin.password) {
-                const token = generateToken(admin, "Admin");
-                const adminObj = admin.toObject();
-                delete adminObj.password;
-                res.send({ ...adminObj, token });
-            } else {
-                res.send({ message: "Invalid password" });
-            }
-        } else {
-            res.send({ message: "User not found" });
+    try {
+        const email = typeof req.body.email === 'string' ? req.body.email.trim() : '';
+        const submittedPassword = typeof req.body.password === 'string' ? req.body.password : '';
+        if (!email || !submittedPassword) {
+            return res.status(401).send({ message: INVALID_ADMIN_CREDENTIALS_MESSAGE });
         }
-    } else {
-        res.send({ message: "Email and password are required" });
+
+        const admin = await Admin.findOne({ email });
+        if (!admin) {
+            return res.status(401).send({ message: INVALID_ADMIN_CREDENTIALS_MESSAGE });
+        }
+
+        const storedPassword = String(admin.password || '');
+        const usesBcrypt = BCRYPT_HASH_PATTERN.test(storedPassword);
+        const passwordMatches = usesBcrypt
+            ? await bcrypt.compare(submittedPassword, storedPassword)
+            : submittedPassword === storedPassword;
+
+        if (!passwordMatches) {
+            return res.status(401).send({ message: INVALID_ADMIN_CREDENTIALS_MESSAGE });
+        }
+
+        if (!usesBcrypt) {
+            admin.password = await bcrypt.hash(submittedPassword, 10);
+            await admin.save();
+        }
+
+        const token = generateToken({
+            _id: admin._id,
+            role: 'Admin',
+            school: admin._id,
+        }, 'Admin');
+        const adminObj = admin.toObject();
+        delete adminObj.password;
+        return res.send({ ...adminObj, role: 'Admin', token });
+    } catch (err) {
+        return res.status(500).send({ message: '登录服务暂不可用' });
     }
 };
 
 const getAdminDetail = async (req, res) => {
     try {
-        let admin = await Admin.findById(req.params.id);
+        const adminId = req.user?.id;
+        if (!adminId || String(req.params.id) !== String(adminId)) {
+            return res.status(403).send({ message: '无权访问该校区信息' });
+        }
+        const admin = await Admin.findById(adminId).select('name email role schoolName');
         if (admin) {
-            admin.password = undefined;
-            res.send(admin);
+            return res.send(admin);
         }
-        else {
-            res.send({ message: "No admin found" });
-        }
+        return res.status(404).send({ message: '未找到该校区信息' });
     } catch (err) {
-        res.status(500).json(err);
+        return res.status(500).json(err);
     }
 }
 

@@ -86,13 +86,13 @@ const rejectGuestLogin = (role) => (req, res, next) => {
 };
 
 // Admin
-router.post('/AdminReg', rejectPublicRegister, adminRegister);
+router.post('/AdminReg', quarantineLegacyDestructiveRoute);
 router.post('/AdminLogin', rejectGuestLogin('Admin'), adminLogIn);
 
-router.get("/AdminList", adminList)
-router.post("/AdminCampus", createAdminCampus)
-router.put("/AdminCampus/:id", updateAdminCampus)
-router.delete("/AdminCampus/:id", deleteAdminCampus)
+router.get("/AdminList", quarantineLegacyDestructiveRoute)
+router.post("/AdminCampus", quarantineLegacyDestructiveRoute)
+router.put("/AdminCampus/:id", quarantineLegacyDestructiveRoute)
+router.delete("/AdminCampus/:id", quarantineLegacyDestructiveRoute)
 router.get('/Admin/PrivateLessonSchedules', requireRole("Admin"), getAdminPrivateLessonSchedules);
 router.post('/Admin/PrivateLessonSchedule', requireRole("Admin"), createPrivateLessonSchedule);
 router.put('/Admin/PrivateLessonSchedule/:id', requireRole("Admin"), updatePrivateLessonSchedule);
@@ -101,7 +101,7 @@ router.get('/Admin/PrivateLessonReports', requireRole("Admin"), getAdminPrivateL
 router.post('/Admin/PrivateLessonReport', requireRole("Admin"), createPrivateLessonReport);
 router.put('/Admin/PrivateLessonReport/:id', requireRole("Admin"), updatePrivateLessonReport);
 router.delete('/Admin/PrivateLessonReport/:id', requireRole("Admin"), deletePrivateLessonReport);
-router.get("/Admin/:id", getAdminDetail)
+router.get("/Admin/:id", authenticateToken, requireRole("Admin"), getAdminDetail)
 // router.delete("/Admin/:id", deleteAdmin)
 
 // router.put("/Admin/:id", updateAdmin)
@@ -112,7 +112,7 @@ router.post('/StudentReg', rejectPublicRegister, studentRegister);
 router.post('/StudentLogin', rejectGuestLogin('Student'), studentLogIn)
 
 router.get("/Students/:id", getStudents)
-router.get("/DanceStudents", requireRole("Admin"), getDanceStudents)
+router.get("/DanceStudents", authenticateToken, requireRole("Admin"), getDanceStudents)
 router.post("/DanceStudent", requireRole("Admin"), createDanceStudent)
 router.put("/DanceStudent/:id", requireRole("Admin"), updateDanceStudent)
 router.delete("/DanceStudent/:id", requireRole("Admin"), deleteDanceStudent)
@@ -141,7 +141,7 @@ router.post('/TeacherLogin', rejectGuestLogin('Teacher'), teacherLogIn)
 router.get('/Teacher/Profile', authenticateToken, requireRole("Teacher"), getTeacherProfile);
 router.patch('/Teacher/Profile/Preferences', authenticateToken, requireRole("Teacher"), updateTeacherPreferences);
 
-router.get("/TeacherList", teacherList)
+router.get("/TeacherList", authenticateToken, requireRole("Admin"), teacherList)
 router.post("/Teacher", createTeacher)
 router.get("/Teachers/:id", getTeachers)
 router.get("/Teacher/LessonSnapshots", authenticateToken, requireRole("Teacher"), getTeacherLessonSnapshots)
@@ -216,7 +216,7 @@ router.delete("/SubjectsClass/:id", quarantineLegacyDestructiveRoute)
 
 // DanceClass
 router.post('/DanceClassCreate', requireRole("Admin"), danceClassCreate);
-router.get('/DanceClassListAll', danceClassListAll);
+router.get('/DanceClassListAll', authenticateToken, requireRole("Admin"), danceClassListAll);
 router.get('/DanceClassList/:id', danceClassList);
 router.get('/Teacher/DanceClasses/:teacherId', authenticateToken, requireRole("Teacher"), teacherDanceClassList);
 router.post('/Teacher/DanceClasses', authenticateToken, requireRole("Teacher"), teacherDanceClassCreate);

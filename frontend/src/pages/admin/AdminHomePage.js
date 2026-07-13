@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Box, Button, Chip, Container, Grid, Paper, Stack, Typography } from '@mui/material';
 import BusinessOutlinedIcon from '@mui/icons-material/BusinessOutlined';
 import ClassOutlinedIcon from '@mui/icons-material/ClassOutlined';
@@ -5,7 +6,9 @@ import SupervisorAccountOutlinedIcon from '@mui/icons-material/SupervisorAccount
 import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
 import AutoStoriesOutlinedIcon from '@mui/icons-material/AutoStoriesOutlined';
 import { useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import styled from 'styled-components';
+import { adminGet } from '../../config/adminApi';
 
 const adminEntries = [
     {
@@ -47,6 +50,23 @@ const adminEntries = [
 
 const AdminHomePage = () => {
     const navigate = useNavigate();
+    const { currentUser } = useSelector((state) => state.user);
+    const [adminSummary, setAdminSummary] = useState(currentUser);
+    const [summaryError, setSummaryError] = useState('');
+
+    useEffect(() => {
+        let active = true;
+        adminGet(`/Admin/${encodeURIComponent(currentUser?._id || '')}`, currentUser?.token)
+            .then((result) => {
+                if (active) setAdminSummary(result.data);
+            })
+            .catch((error) => {
+                if (active && error.response?.status !== 401) {
+                    setSummaryError(error.response?.data?.message || '当前校区信息暂时无法读取');
+                }
+            });
+        return () => { active = false; };
+    }, [currentUser?._id, currentUser?.token]);
 
     return (
         <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
@@ -54,7 +74,7 @@ const AdminHomePage = () => {
                 <Box>
                     <Typography variant="h4">Admin 校长端工作台</Typography>
                     <Typography color="text.secondary">
-                        当前只承载真实舞蹈教务课堂链路；未完成模块会明确标记为待开发。
+                        {summaryError || `当前校区：${adminSummary?.schoolName || '读取中'}；只承载真实舞蹈教务课堂链路。`}
                     </Typography>
                 </Box>
 

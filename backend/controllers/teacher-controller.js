@@ -83,8 +83,10 @@ const getTeachers = async (req, res) => {
 
 const teacherList = async (req, res) => {
     try {
-        const teachers = await Teacher.find({})
-            .select('-password')
+        const schoolId = req.user?.school;
+        if (!schoolId) return res.status(403).send({ message: '当前管理员缺少校区归属' });
+        const teachers = await Teacher.find({ school: schoolId })
+            .select('name email role displayColor school teachSubject teachSclass')
             .populate('school', 'schoolName name')
             .sort({ updatedAt: -1 });
         return res.send(teachers);

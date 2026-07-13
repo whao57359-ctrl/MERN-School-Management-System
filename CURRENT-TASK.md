@@ -2,6 +2,85 @@
 
 ## 任务身份
 
+- 任务编号：`P0-ADMIN-WEB-AUTHN-READ-SLICE-01`
+- 任务名称：Admin Web 登录、身份和核心只读权限切片
+- 当前状态：`WAITING_GPT_REVIEW`
+- 任务类型：backend authn/authz + Admin Web compatibility + synthetic/browser regression
+- 起始 HEAD：`f2738f6f9793c509e34795a55f9f6bd13b22bb0f`
+
+## 唯一目标与完成边界
+
+只完成旧 Admin Web 的 Admin 登录、本人/校区摘要、老师列表、学生列表和舞蹈班级列表严格 Bearer JWT 迁移；所有读取范围只来自 Token 中的学校身份。公开 Admin 注册、Admin 列表和校区创建/修改/删除入口统一退役为 `410 Gone`。本轮未迁移 Admin 正常创建、更新、删除操作，未修改老师网页业务页面、原生小程序、schema、依赖或公网配置。
+
+## 实际路由与依赖核验
+
+| 正式路由 | 实际客户端入口 | 迁移结果 |
+| --- | --- | --- |
+| `POST /AdminLogin` | `LoginPage -> loginUser` | 支持 bcrypt；历史明文仅在正确登录后原位迁移；失败统一 `401` 文案 |
+| `GET /Admin/:id` | `AdminHomePage` | 严格 Admin Token；路径必须为本人；只返回摘要字段 |
+| `GET /TeacherList` | `ShowTeachers` | 严格 Admin Token；只返回 Token 学校老师 |
+| `GET /DanceStudents` | `ShowStudents` | 严格 Admin Token；只返回 Token 学校舞蹈学员 |
+| `GET /DanceClassListAll` | `ShowStudents`、舞蹈班级 Redux | 严格 Admin Token；只返回 Token 学校舞蹈班级 |
+
+旧重复读取接口 `/Teachers/:id`、`/Students/:id`、`/DanceClassList/:id` 未作为新的正式 Admin 全量读取方式，保留为后续审计/退役候选。本轮共变更 10 条业务路由行为：以上 5 条正式登录/读取路由，以及 `POST /AdminReg`、`GET /AdminList`、`POST /AdminCampus`、`PUT /AdminCampus/:id`、`DELETE /AdminCampus/:id` 5 条 `410` 退役路由。
+
+## 实现结果
+
+- Admin JWT 固定包含 `id`、`role=Admin`、`school`；Admin 的 `school` 绑定其自身学校记录 ID。
+- Admin bcrypt 登录成功；历史明文密码只有完全匹配时才 bcrypt 原位迁移。错误密码、不存在账号和缺失字段统一返回 `401 / 账号或密码错误`，不打印密码、Token 或 hash。
+- Admin 本人摘要、老师、学生、班级四类读取均显式挂载 `authenticateToken + requireRole("Admin")`；无 Token、伪造 Token、过期 Token 为 `401`，Teacher Token 为 `403`。
+- 三个目标读取控制器不再执行全库 `{}` 查询，忽略客户端 `schoolId/adminID`，以 `req.user.school` 过滤并限制响应字段。
+- 新增统一 Admin API helper：目标请求统一加 `Authorization: Bearer`；缺 Token 或收到 `401` 时清理客户端登录态并返回 `/Adminlogin`。
+- Admin 首页读取本人/校区摘要；教师、学员和舞蹈班级列表迁移到正式受保护路由；未重做布局或视觉样式。
+- 公开 Admin 注册、Admin 列表和校区创建/修改/删除无论是否携带 Token 都直接进入统一隔离处理器，返回 `410`，不执行旧控制器。
+- 旧 43 条课堂主链静态守卫已归一为严格 Token 与校区删除退役事实，最终 `43/43 PASS`。
+
+## 动态安全与数据库证据
+
+- Admin A bcrypt 登录 `200`；Admin B 正确历史明文登录 `200` 后迁移为 bcrypt，再次登录仍为 `200`。
+- Admin B 错误密码 `401`，迁移状态保持 false；不存在账号、缺失字段与错误密码响应一致。
+- Admin Token claims 的 `id/role/school` 全部验证通过；响应不含密码和 Token 以外的敏感内部字段。
+- Admin 本人、老师、学生、班级四类读取：无 Token `401`、Teacher Token `403`、伪造 Token `401`、过期 Token `401`。
+- Admin A 使用 Admin B 路径 ID 为 `403`；携带真实 School B 的 `schoolId/adminID` 参数读取仍为 `200` 且只返回 School A：老师 2、学生 3、班级 2，School B 暴露为 false。
+- `AdminReg/AdminList/AdminCampus POST/PUT/DELETE` 5 条公开入口在无 Token 和合法 Admin Token 下共 10 次请求全部为 `410`。
+- 严格读取与 5 条退役路由验证前后 synthetic 数据全库摘要一致；密码测试只修改指定 synthetic Admin 密码字段且未输出具体值。
+- 10 条历史破坏接口回归：10 路由 × 3 身份共 30 次请求全部 `410`，数据库摘要一致，旧控制器未执行。
+
+## Admin Web 与老师网页回归
+
+- 真实浏览器仅访问 `127.0.0.1:3103`，API 仅访问 `127.0.0.1:5102`；synthetic Admin A 完成登录、Admin 首页校区摘要、School A 教师、学员、舞蹈班级列表和退出。
+- 浏览器页面只出现 School A：教师 A1/A2、学生 A1/A2/Disposable A、班级 A1/A2；未出现 Teacher/Student/Class B1。
+- 浏览器地址伪造真实 School B `schoolId/adminID` 后仍只显示 School A 教师；退出确认后回到公开首页，再直达 `/Admin/teachers` 自动进入 `/Adminlogin`。
+- `403` 拒绝由动态矩阵返回确定状态码且测试正常结束，无无限加载；列表页面均完成展示。
+- 老师网页核心自动回归通过：登录、本人课程、班级学生、评价保存、成长回读和课堂报告回读均成功；无 Token `401`，跨老师/跨校/同校未授课 `403`。
+- frontend `npm run build`：`Compiled successfully`；仅保留 `caniuse-lite` 过期提示，未升级依赖。
+- synthetic 沙箱最终 reset/reseed，恢复学校/管理员 2、老师 3、班级 3、学生 4、家长 2、课后评价 2、成长记录 1、私教课表 1、私教记录 1、disposable 学生 1。
+- 沙箱拒绝 smoke 全部通过；3102、3103、5102、27027 最终均未监听。
+
+## 本轮文件范围
+
+- 后端业务：4 个控制器、`backend/routes/route.js`。
+- Admin Web：统一 Admin API helper、登录 Redux、Admin 无 Token 路由、Admin 首页、教师/学生列表、舞蹈班级列表 Redux。
+- 验证与元数据：旧静态守卫、`backend/scripts/testAdminWebAuthnRead.js`、本文件。
+- 共 12 个业务代码文件；测试脚本、旧静态守卫和本文件不计入任务卡业务文件上限。
+
+## 已知剩余风险
+
+- Admin Web 正常创建、更新、删除操作尚未迁移到严格 Admin Token 与关联保护。
+- 校区管理和公开 Admin 注册页面仍有旧前端入口，后端已 `410`；按钮/页面清理待独立 Admin Web 任务。
+- 私教课 Admin 页面仍调用本轮已严格化的列表路由但尚未迁移统一 Admin helper，属于非核心兼容待办。
+- 其他公共敏感读取、`requireRole` 参数身份回退和正常单项删除仍待分批收口。
+- 网页退出只清理客户端 Token；服务端 Token 撤销仍未完成。
+- 当前仍禁止恢复公网后端、cpolar、部署或真实数据测试。
+
+## 下一动作
+
+等待 GPT Review；不自动进入 Admin CRUD 权限迁移、其他路由收口、Token 服务端撤销、原生日期主链或公网恢复。
+
+# 历史任务档案：P0-LEGACY-DESTRUCTIVE-ROUTE-QUARANTINE-01（已完成，非当前任务）
+
+## 任务身份
+
 - 任务编号：`P0-LEGACY-DESTRUCTIVE-ROUTE-QUARANTINE-01`
 - 任务名称：历史破坏性路由隔离退役
 - 当前状态：`WAITING_GPT_REVIEW`

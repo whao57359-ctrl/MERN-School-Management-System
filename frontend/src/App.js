@@ -33,6 +33,7 @@ const App = () => {
           {!isPublicAuthEntryDisabled &&
             <Route path="/Adminregister" element={<AdminRegisterPage />} />}
 
+          <Route path="/Admin/*" element={<Navigate to="/Adminlogin" replace />} />
           <Route path='*' element={<Navigate to="/" />} />
         </Routes>}
 

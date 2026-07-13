@@ -64,9 +64,9 @@ addIncludesCheck(
   "router.get('/Teacher/DanceClasses/:teacherId', authenticateToken, requireRole(\"Teacher\"), teacherDanceClassList)"
 );
 addIncludesCheck(
-  "backend safe campus delete route",
+  "backend retired campus delete route",
   "backend/routes/route.js",
-  'router.delete("/AdminCampus/:id", deleteAdminCampus)'
+  'router.delete("/AdminCampus/:id", quarantineLegacyDestructiveRoute)'
 );
 addIncludesCheck(
   "backend teacher delete blocks assigned dance classes",
@@ -211,10 +211,10 @@ addIncludesCheck(
   "frontend/src/pages/teacher/TeacherClassDetails.js",
   'onClick={() => openTrainingRecord()}'
 );
-addIncludesCheck(
-  "teacher class student request uses current session token",
+addRegexCheck(
+  "teacher class student request requires current session bearer token",
   "frontend/src/redux/danceClassRelated/danceClassHandle.js",
-  "token ? { headers: { Authorization: `Bearer ${token}` } } : {}"
+  /getDanceClassStudents[\s\S]*?if \(!token\)[\s\S]*?Authorization: `Bearer \$\{token\}`/
 );
 addRegexCheck(
   "teacher class student success clears stale request error",

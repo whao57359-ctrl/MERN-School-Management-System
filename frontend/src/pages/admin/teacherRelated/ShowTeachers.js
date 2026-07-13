@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import API from '../../../config/api';
 import {
@@ -13,6 +13,8 @@ import {
     Typography,
 } from '@mui/material';
 import styled from 'styled-components';
+import { useSelector } from 'react-redux';
+import { adminGet } from '../../../config/adminApi';
 
 const DEFAULT_TEACHER_COLOR = '#2e7d32';
 
@@ -45,6 +47,7 @@ const TeacherColorSwatch = ({ color }) => (
 );
 
 const ShowTeachers = () => {
+    const { currentUser } = useSelector((state) => state.user);
     const [teachers, setTeachers] = useState([]);
     const [schools, setSchools] = useState([]);
     const [teacherDraft, setTeacherDraft] = useState(emptyTeacherDraft);
@@ -54,11 +57,11 @@ const ShowTeachers = () => {
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
 
-    const loadTeachers = async () => {
+    const loadTeachers = useCallback(async () => {
         setLoading(true);
         setError('');
         try {
-            const result = await axios.get(`${API}/TeacherList`);
+            const result = await adminGet('/TeacherList', currentUser?.token);
             setTeachers(Array.isArray(result.data) ? result.data : []);
         } catch (err) {
             setTeachers([]);
@@ -66,26 +69,14 @@ const ShowTeachers = () => {
         } finally {
             setLoading(false);
         }
-    };
-
-    const loadSchools = async () => {
-        try {
-            const result = await axios.get(`${API}/AdminList`);
-            const schoolList = Array.isArray(result.data) ? result.data : [];
-            setSchools(schoolList);
-            if (schoolList.length > 0) {
-                setTeacherDraft((prev) => ({ ...prev, school: prev.school || schoolList[0]._id }));
-            }
-        } catch (err) {
-            setSchools([]);
-            setError('校区列表加载失败，暂时不能维护教师所属校区');
-        }
-    };
+    }, [currentUser?.token]);
 
     useEffect(() => {
+        if (!currentUser?._id) return;
+        setSchools([currentUser]);
+        setTeacherDraft((prev) => ({ ...prev, school: prev.school || currentUser._id }));
         loadTeachers();
-        loadSchools();
-    }, []);
+    }, [currentUser, loadTeachers]);
 
     const updateTeacherDraft = (field, value) => {
         setTeacherDraft((prev) => ({ ...prev, [field]: value }));

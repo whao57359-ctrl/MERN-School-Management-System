@@ -190,7 +190,10 @@ const danceClassList = async (req, res) => {
 
 const danceClassListAll = async (req, res) => {
     try {
-        const classes = await DanceClass.find({})
+        const schoolId = req.user?.school;
+        if (!schoolId) return res.status(403).send({ message: '当前管理员缺少校区归属' });
+        const classes = await DanceClass.find({ school: schoolId })
+            .select('danceClassName danceStyle level scheduleDays weeklyScheduleSlots startTime endTime school teacher')
             .populate("school", "schoolName")
             .populate("teacher", "name email school displayColor")
             .sort({ updatedAt: -1 });
