@@ -95,10 +95,11 @@ export const getDanceClassStudents = (id) => async (dispatch, getState) => {
     }
 };
 
-export const getDanceClassDetails = (id) => async (dispatch) => {
+export const getDanceClassDetails = (id) => async (dispatch, getState) => {
     dispatch(requestStart());
     try {
-        const result = await axios.get(`${API}/DanceClass/${id}`);
+        const token = getState().user.currentUser?.token;
+        const result = await adminGet(`/DanceClass/${encodeURIComponent(id)}`, token);
         dispatch(getDanceClassDetailsSuccess(result.data));
     } catch (error) {
         dispatch(requestFailed(error.message));

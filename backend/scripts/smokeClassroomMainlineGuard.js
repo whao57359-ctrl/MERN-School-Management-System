@@ -44,14 +44,14 @@ const addRegexCheck = (label, relativePath, pattern) => {
 };
 
 addIncludesCheck(
-  "backend dance class list route",
+  "backend retired legacy dance class list route",
   "backend/routes/route.js",
-  "router.get('/DanceClassList/:id', danceClassList)"
+  "router.get('/DanceClassList/:id', quarantineLegacyDestructiveRoute)"
 );
 addIncludesCheck(
-  "backend dance class detail route",
+  "backend protected dance class detail route",
   "backend/routes/route.js",
-  "router.get('/DanceClass/:id', getDanceClassDetail)"
+  "router.get('/DanceClass/:id', authenticateToken, requireRole(\"Admin\", \"Teacher\"), getDanceClassDetail)"
 );
 addIncludesCheck(
   "backend dance class students route",

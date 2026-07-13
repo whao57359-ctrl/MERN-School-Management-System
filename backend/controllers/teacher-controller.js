@@ -177,19 +177,25 @@ const updateTeacherBasicInfo = async (req, res) => {
 
 const getTeacherDetail = async (req, res) => {
     try {
-        let teacher = await Teacher.findById(req.params.id)
+        const role = req.user?.role;
+        const tokenSchool = req.user?.school;
+        if (!tokenSchool || !['Admin', 'Teacher'].includes(role)) {
+            return res.status(403).send({ message: '无权访问该教师信息' });
+        }
+        if (role === 'Teacher' && String(req.params.id) !== String(req.user.id)) {
+            return res.status(403).send({ message: '无权访问该教师信息' });
+        }
+        const teacher = await Teacher.findOne({ _id: req.params.id, school: tokenSchool })
+            .select('name email role displayColor school teachSubject teachSclass')
             .populate("teachSubject", "subName sessions")
             .populate("school", "schoolName")
             .populate("teachSclass", "sclassName")
         if (teacher) {
-            teacher.password = undefined;
-            res.send(teacher);
+            return res.send(sanitizeTeacher(teacher));
         }
-        else {
-            res.send({ message: "No teacher found" });
-        }
+        return res.status(403).send({ message: '无权访问该教师信息' });
     } catch (err) {
-        res.status(500).json(err);
+        return res.status(500).json(err);
     }
 }
 

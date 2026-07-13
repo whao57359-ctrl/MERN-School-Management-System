@@ -5,18 +5,16 @@ const router = require('express').Router();
 const { adminRegister, adminLogIn, getAdminDetail, adminList, createAdminCampus, updateAdminCampus, deleteAdminCampus} = require('../controllers/admin-controller.js');
 
 const { sclassCreate, sclassList, getSclassDetail, getSclassStudents } = require('../controllers/class-controller.js');
-const { complainCreate, complainList } = require('../controllers/complain-controller.js');
+const { complainCreate } = require('../controllers/complain-controller.js');
 const { noticeCreate, noticeList, deleteNotices, deleteNotice, updateNotice } = require('../controllers/notice-controller.js');
 const {
     studentRegister,
     studentLogIn,
-    getStudents,
     getDanceStudents,
     createDanceStudent,
     updateDanceStudent,
     teacherUpdateDanceStudent,
     deleteDanceStudent,
-    getStudentDetail,
     deleteStudent,
     updateStudent,
     studentAttendance,
@@ -24,20 +22,20 @@ const {
     removeStudentAttendanceBySubject,
     removeStudentAttendance } = require('../controllers/student_controller.js');
 const { subjectCreate, classSubjects, getSubjectDetail, deleteSubject, freeSubjectList, allSubjects } = require('../controllers/subject-controller.js');
-const { teacherRegister, teacherLogIn, getTeachers, teacherList, createTeacher, getTeacherDetail, updateTeacherBasicInfo, deleteTeacher, updateTeacherSubject, teacherAttendance, getTeacherProfile, updateTeacherPreferences } = require('../controllers/teacher-controller.js');
+const { teacherRegister, teacherLogIn, teacherList, createTeacher, getTeacherDetail, updateTeacherBasicInfo, deleteTeacher, updateTeacherSubject, teacherAttendance, getTeacherProfile, updateTeacherPreferences } = require('../controllers/teacher-controller.js');
 const { getTeacherLessonSnapshots } = require('../controllers/lessonSnapshotController.js');
 const { getTeacherClassSessionReports, upsertTeacherClassSessionReport } = require('../controllers/classSessionReport-controller.js');
 const { generateTeacherParentFeedbackDraft } = require('../controllers/parentFeedbackDraft-controller.js');
 const { getTeacherPrivateLessonReports, getAdminPrivateLessonReports, createPrivateLessonReport, updatePrivateLessonReport, deletePrivateLessonReport } = require('../controllers/privateLessonReport-controller.js');
 const { getAdminPrivateLessonSchedules, getTeacherPrivateLessonSchedules, createPrivateLessonSchedule, updatePrivateLessonSchedule, deletePrivateLessonSchedule, createTeacherPrivateLessonSchedule, updateTeacherPrivateLessonSchedule, deleteTeacherPrivateLessonSchedule } = require('../controllers/privateLessonSchedule-controller.js');
 
-const { danceClassCreate, teacherDanceClassCreate, danceClassList, danceClassListAll, getDanceClassDetail, getDanceClassStudents, updateDanceClassBasicInfo, createDanceClassStudent, createTeacherDanceClassStudent, updateDanceClassSchedule, teacherUpdateDanceClassSchedule, teacherDanceClassList, teacherDeleteDanceClass, deleteDanceClass } = require('../controllers/danceClass-controller.js');
+const { danceClassCreate, teacherDanceClassCreate, danceClassListAll, getDanceClassDetail, getDanceClassStudents, updateDanceClassBasicInfo, createDanceClassStudent, createTeacherDanceClassStudent, updateDanceClassSchedule, teacherUpdateDanceClassSchedule, teacherDanceClassList, teacherDeleteDanceClass, deleteDanceClass } = require('../controllers/danceClass-controller.js');
 const { skillCategoryCreate, skillCategoryList, getSkillCategoryDetail, deleteSkillCategory } = require('../controllers/skillCategory-controller.js');
 const { danceActionCreate, danceActionList, danceActionsByCategory, deleteDanceAction } = require('../controllers/danceAction-controller.js');
 const { parentRegister, parentLogIn, getParents, bindChild, unbindChild } = require('../controllers/parent-controller.js');
 const { getMiniappParentMe, getMiniappParentStudents, getMiniappParentStudentDetail, getMiniappParentStudentProgress, getMiniappParentStudentReport } = require('../controllers/miniappParentController.js');
 const { getMiniappDanceClasses, getMiniappDanceClassDetail, getMiniappSkillCategories, getMiniappDanceActions } = require('../controllers/miniappDanceController.js');
-const { progressCreate, progressListByStudent, progressReport, progressListByClass, progressListByTeacher, deleteStudentProgress, updateInternalAdviceCard } = require('../controllers/studentProgress-controller.js');
+const { progressCreate, progressReport, progressListByClass, progressListByTeacher, deleteStudentProgress, updateInternalAdviceCard } = require('../controllers/studentProgress-controller.js');
 const { parentAuth, requireRole, authenticateToken } = require('../middleware/auth.js');
 const { requireParent, requireParentOwnedStudent } = require('../middleware/miniappParentAuth.js');
 const { quarantineLegacyDestructiveRoute } = require('./legacyDestructiveRouteQuarantine.js');
@@ -111,12 +109,12 @@ router.get("/Admin/:id", authenticateToken, requireRole("Admin"), getAdminDetail
 router.post('/StudentReg', rejectPublicRegister, studentRegister);
 router.post('/StudentLogin', rejectGuestLogin('Student'), studentLogIn)
 
-router.get("/Students/:id", getStudents)
+router.get("/Students/:id", quarantineLegacyDestructiveRoute)
 router.get("/DanceStudents", authenticateToken, requireRole("Admin"), getDanceStudents)
 router.post("/DanceStudent", requireRole("Admin"), createDanceStudent)
 router.put("/DanceStudent/:id", requireRole("Admin"), updateDanceStudent)
 router.delete("/DanceStudent/:id", requireRole("Admin"), deleteDanceStudent)
-router.get("/Student/:id", getStudentDetail)
+router.get("/Student/:id", quarantineLegacyDestructiveRoute)
 
 router.delete("/Students/:id", quarantineLegacyDestructiveRoute)
 router.delete("/StudentsClass/:id", quarantineLegacyDestructiveRoute)
@@ -143,7 +141,7 @@ router.patch('/Teacher/Profile/Preferences', authenticateToken, requireRole("Tea
 
 router.get("/TeacherList", authenticateToken, requireRole("Admin"), teacherList)
 router.post("/Teacher", createTeacher)
-router.get("/Teachers/:id", getTeachers)
+router.get("/Teachers/:id", quarantineLegacyDestructiveRoute)
 router.get("/Teacher/LessonSnapshots", authenticateToken, requireRole("Teacher"), getTeacherLessonSnapshots)
 router.post("/Teacher/ParentFeedbackDraft", requireRole("Teacher", "Admin"), generateTeacherParentFeedbackDraft)
 router.get("/Teacher/ClassSessionReports/:teacherId", authenticateToken, requireRole("Teacher"), getTeacherClassSessionReports)
@@ -158,7 +156,7 @@ router.delete("/Teacher/PrivateLessonSchedule/:id", authenticateToken, requireRo
 router.post("/Teacher/PrivateLessonReport", authenticateToken, requireRole("Teacher"), createPrivateLessonReport)
 router.put("/Teacher/PrivateLessonReport/:id", authenticateToken, requireRole("Teacher"), updatePrivateLessonReport)
 router.delete("/Teacher/PrivateLessonReport/:id", authenticateToken, requireRole("Teacher"), deletePrivateLessonReport)
-router.get("/Teacher/:id", getTeacherDetail)
+router.get("/Teacher/:id", authenticateToken, requireRole("Admin", "Teacher"), getTeacherDetail)
 
 router.delete("/Teachers/:id", quarantineLegacyDestructiveRoute)
 router.delete("/TeachersClass/:id", quarantineLegacyDestructiveRoute)
@@ -184,7 +182,7 @@ router.put("/Notice/:id", updateNotice)
 
 router.post('/ComplainCreate', complainCreate);
 
-router.get('/ComplainList/:id', complainList);
+router.get('/ComplainList/:id', quarantineLegacyDestructiveRoute);
 
 // Sclass
 
@@ -217,7 +215,7 @@ router.delete("/SubjectsClass/:id", quarantineLegacyDestructiveRoute)
 // DanceClass
 router.post('/DanceClassCreate', requireRole("Admin"), danceClassCreate);
 router.get('/DanceClassListAll', authenticateToken, requireRole("Admin"), danceClassListAll);
-router.get('/DanceClassList/:id', danceClassList);
+router.get('/DanceClassList/:id', quarantineLegacyDestructiveRoute);
 router.get('/Teacher/DanceClasses/:teacherId', authenticateToken, requireRole("Teacher"), teacherDanceClassList);
 router.post('/Teacher/DanceClasses', authenticateToken, requireRole("Teacher"), teacherDanceClassCreate);
 router.put('/Teacher/DanceClasses/:id/schedule', authenticateToken, requireRole("Teacher"), teacherUpdateDanceClassSchedule);
@@ -226,7 +224,7 @@ router.post('/Teacher/DanceClass/Students/:id', authenticateToken, requireRole("
 router.patch('/Teacher/DanceClasses/students/:id', authenticateToken, requireRole("Teacher"), teacherUpdateDanceStudent);
 router.get('/DanceClass/Students/:id', authenticateToken, requireRole("Teacher", "Admin"), getDanceClassStudents);
 router.post('/DanceClass/Students/:id', requireRole("Admin"), createDanceClassStudent);
-router.get('/DanceClass/:id', getDanceClassDetail);
+router.get('/DanceClass/:id', authenticateToken, requireRole("Admin", "Teacher"), getDanceClassDetail);
 router.put('/DanceClass/:id/basic', requireRole("Admin"), updateDanceClassBasicInfo);
 router.put('/DanceClass/:id/schedule', requireRole("Admin"), updateDanceClassSchedule);
 router.delete('/DanceClass/:id', requireRole("Admin"), deleteDanceClass);
@@ -265,7 +263,7 @@ router.get('/miniapp/dance/actions', requireParent, getMiniappDanceActions);
 
 // StudentProgress
 router.post('/ProgressCreate', requireRole("Admin", "Teacher"), progressCreate);
-router.get('/Progress/Student/:studentId', progressListByStudent);
+router.get('/Progress/Student/:studentId', quarantineLegacyDestructiveRoute);
 router.get('/Teacher/DanceClass/:classId/StudentProgress', authenticateToken, requireRole("Teacher"), progressListByClass);
 router.get('/Admin/DanceClass/:classId/StudentProgress', requireRole("Admin"), progressListByClass);
 router.patch('/Progress/:id/InternalAdviceCard', requireRole("Admin", "Teacher"), updateInternalAdviceCard);

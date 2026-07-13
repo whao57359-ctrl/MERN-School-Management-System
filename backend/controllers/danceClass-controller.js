@@ -209,16 +209,23 @@ const danceClassListAll = async (req, res) => {
 
 const getDanceClassDetail = async (req, res) => {
     try {
-        let danceClass = await DanceClass.findById(req.params.id);
+        const role = req.user?.role;
+        const tokenSchool = req.user?.school;
+        if (!tokenSchool || !['Admin', 'Teacher'].includes(role)) {
+            return res.status(403).send({ message: '无权访问该舞蹈班级' });
+        }
+        const query = { _id: req.params.id, school: tokenSchool };
+        if (role === 'Teacher') query.teacher = req.user.id;
+        let danceClass = await DanceClass.findOne(query)
+            .select('danceClassName danceStyle level scheduleDays weeklyScheduleSlots startTime endTime school teacher');
         if (danceClass) {
             danceClass = await danceClass.populate("school", "schoolName");
             danceClass = await danceClass.populate("teacher", "name email school displayColor");
-            res.send(danceClass);
-        } else {
-            res.send({ message: '未找到该班级' });
+            return res.send(danceClass);
         }
+        return res.status(403).send({ message: '无权访问该舞蹈班级' });
     } catch (err) {
-        res.status(500).json(err);
+        return res.status(500).json(err);
     }
 };
 
