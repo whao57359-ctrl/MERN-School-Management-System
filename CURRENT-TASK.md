@@ -2,63 +2,61 @@
 
 ## 任务身份
 
-- 任务编号：`P0-BACKEND-AUTHZ-BOOTSTRAP-01`
-- 任务名称：后端权限安全 worktree 建立与元数据归一
+- 任务编号：`P0-BACKEND-AUTHZ-LOCAL-SANDBOX-01`
+- 任务名称：本机隔离后端权限测试沙箱
 - 当前状态：`WAITING_GPT_REVIEW`
-- 执行开始状态：`IN_PROGRESS`
-- 任务类型：docs-only worktree bootstrap
-- 前序事实：历史主工作区从 `ad23a392aa6f16d6339d62b5bc4d4b799c735a00` 分离；原生后续提交未改变 `backend` 或 `frontend`。
+- 任务类型：backend safety sandbox implementation
+- 起始 HEAD：`f785905b3967bf9f4142ebcbffbe1cf75be7ea01`
 
 ## 唯一目标
 
-本轮仅创建干净的后端权限安全 worktree，并归一该 worktree 的 `AGENTS.md` 与本任务卡。docs-only commit 完成后停在 GPT Review；不进入后端权限代码、测试数据库、后端启动或原生开发。
+只建立本机回环、纯 synthetic 假数据的后端权限测试环境，验证错误配置拒绝、健康检查、seed/reset/再 seed、公网与 H5 proxy 隔离及进程停止。不修复业务权限，不迁移老师网页 Token，不修改原生小程序。
 
-## 执行位置与保护边界
+## 固定安全边界
 
-- 当前安全 worktree：`/Users/wanghao/Documents/舞蹈老师教务系统-backend-authz`。
-- 当前 branch：`codex/p0-backend-authz-boundary`；起始 baseline：`ad23a392aa6f16d6339d62b5bc4d4b799c735a00`。
-- 历史主工作区：`/Users/wanghao/Documents/舞蹈老师教务系统` 的 10 项 dirty 必须持续只读保护，禁止 stash、reset、restore、clean、暂存或修改。
-- 原生 worktree：`/Users/wanghao/Documents/舞蹈老师教务系统-native-rebuild` 保持 `codex/native-miniprogram-rebuild / dc2f496d841d1bf498f813ed4ff01ca6050fac0c`，本任务禁止修改。
+- 后端只允许 `127.0.0.1:5102`；不得使用 `5001`、`5002`、`8081` 或连接 cpolar。
+- 数据库名固定为 `dance-school-authz-sandbox`。为避开本机已运行且来源不明的 `27017`，使用全新临时数据目录和独立回环端口 `127.0.0.1:27027`，不读取或修改现有 MongoDB。
+- 本机私密文件固定为 `backend/.env.authz.local`，必须被 Git 忽略；密钥、Token 和测试密码不得提交或回报。
+- 只允许 `AUTHZ_SYNTHETIC_` 数据；reset 仅在精确环境、精确数据库、固定确认短语和 synthetic marker 同时满足时执行。
 
-## 本轮允许修改与提交
+## 本轮允许修改与提交（5 个跟踪文件）
 
-- `AGENTS.md`
+- `backend/index.js`：只增加沙箱启动前守卫和显式 HOST 绑定；正常环境继续保持原启动方式。
+- `backend/scripts/authzSandboxGuard.js`
+- `backend/scripts/authzSandboxData.js`
+- `backend/scripts/smokeAuthzSandbox.js`
 - `CURRENT-TASK.md`
-- 仅允许对以上两个完整文件名显式暂存，并创建 docs-only commit：`docs: bootstrap backend authz worktree`。
+- 另生成但不跟踪：`backend/.env.authz.local`。
 
-## 禁止修改与禁止动作
+## 禁止修改
 
-- 不修改业务代码、配置、环境文件、依赖、API、schema、model、数据库或业务数据。
-- 不建立测试沙箱、不启动后端、不连接数据库、不恢复公网后端。
-- 不新增原生页面、H5 老师功能、UI、AI 功能或公网部署。
-- 不修改主工作区 dirty 现场或原生 worktree。
-- 禁止 tag、push、stash、reset、restore、clean、rebase、merge、cherry-pick，及任何非上述两文件的 staging。
+- 路由权限、`middleware/auth.js`、业务控制器、schema/model、React 网页、原生小程序、AI 逻辑、H5 proxy、cpolar 或公网配置。
+- 真实账号、真实业务数据、生产/staging 数据库、远程 MongoDB。
+- tag、push、stash、reset、restore、clean、rebase、merge、cherry-pick。
 
-## 已知产品与安全边界
+## 老师网页连续使用边界
 
-- 原生微信小程序保持唯一正式移动路线；老师网页旧版本是原生开发期间的过渡正式入口，必须保持可用。只允许安全、兼容、稳定性和阻断缺陷修复，不新增产品功能或视觉能力；Admin Web 继续作为正式管理入口。
-- 原生人工验收当前被后端安全、后端运行链和课程日期链阻断。
-- 历史 accepted tag `v0.2-p1-mp-master-accepted` 不能作为可运行原生基线。
-- 后端权限计划已经通过 GPT Review，但实施必须按小批次独立授权。
+- 老师网页旧版本是原生开发期间的过渡正式入口；严格权限实施必须同步完成网页 Token 兼容迁移。
+- 网页“登录—课程—班级—学生—评价—保存—成长回读—退出”回归是权限修复部署前置条件。
+- 当前沙箱不代表老师网页已恢复可用；不得将 `5102` 写入正式网页或原生配置，不得让老师或真实业务数据进入沙箱。
 
-## 当前安全默认值
+## 实施与验证结果
 
-- Admin 只能管理所属学校或校区；当前不建设 SuperAdmin。
-- 老师不能创建或删除班级，也不能删除学生。
-- 已确认的课后评价不允许普通硬删除。
-- 家长不能查看教师内部建议。
-- 正式发布前退出必须能使旧凭证失效。
+- 启动守卫在数据库连接和端口监听前验证运行模式、回环 HOST、5102 端口、精确数据库名、本机 MongoDB host/27027 端口、非示例 JWT secret，以及公共注册和访客登录禁用开关。
+- 9 个错误环境场景、reset 缺少确认短语和 reset 指向错误数据库均被非零退出拒绝；失败测试结束后 5102 未监听。
+- 沙箱仅监听 `127.0.0.1:5102`；`GET /health` 返回 `status=ok / environment=authz-sandbox`。
+- 首次 seed、固定确认短语 reset、再次 seed 均成功。最终 synthetic 数量：学校/管理员 2、老师 3、班级 3、学生 4、家长 2、课后评价 2、成长记录 1、私教课表 1、私教记录 1、disposable 学生 1。
+- 本机 `8081/api/health` 与既有公网 H5 `/api/health` 均返回 502；局域网地址直连 5102 返回连接失败；证明它们没有进入本机沙箱。
+- 后端沙箱和专用 MongoDB 已显式停止，5102 与 27027 均不再监听；原有 8081 H5 proxy 未修改。
+- `backend/.env.authz.local` 由本机随机值生成、权限为本机文件、受 `.gitignore` 保护且未被 Git 跟踪；未输出或提交 JWT secret、测试密码或 Token。
+- 新 worktree 没有单独安装依赖；验证只读复用历史主工作区现有 `backend/node_modules`，未修改依赖文件。
+- 本轮未修复业务权限、未迁移老师网页 Token、未恢复老师网页或公网后端、未修改原生工作区。
 
-## 后续候选任务（尚未授权）
+## 下一动作
 
-- `P0-BACKEND-AUTHZ-LOCAL-SANDBOX-01`：建立隔离的本地权限测试环境。
-- 在该任务获得独立授权前，不得建立沙箱、启动后端、连接数据库或恢复当前公网后端。
-- 任何后端权限收口不得直接破坏现有老师网页主链。严格权限上线前，必须完成网页端 Token 迁移和“登录—课程—班级—学生—评价—保存—成长回读—退出”回归验证。旧网页最终下线只能由用户明确决定，不能随原生版本完成而自动停用。
+仅显式暂存本任务 5 个跟踪文件并创建 `feat: add isolated backend authz sandbox`；提交后停在 GPT Review，不自动进入严格 JWT 或权限修复任务。
 
-## 本轮完成证据与下一动作
-
-- 仅两份元数据文件进入本次 docs-only commit；不代表权限实现、安全测试环境、网页回归、原生人工验收或 accepted。
-- 下一动作：等待 GPT Review 当前安全 worktree 与元数据归一结果；不得自动进入 `P0-BACKEND-AUTHZ-LOCAL-SANDBOX-01`。
+# 历史任务档案：P0-BACKEND-AUTHZ-BOOTSTRAP-01（已完成，非当前任务）
 
 # 历史任务档案：MP-RB-00D-M（主工作区旧任务卡，仅供历史对照，非本 worktree 当前任务）
 
