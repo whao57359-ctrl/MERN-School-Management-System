@@ -4,7 +4,7 @@ const router = require('express').Router();
 
 const { adminRegister, adminLogIn, getAdminDetail, adminList, createAdminCampus, updateAdminCampus, deleteAdminCampus} = require('../controllers/admin-controller.js');
 
-const { sclassCreate, sclassList, deleteSclass, deleteSclasses, getSclassDetail, getSclassStudents } = require('../controllers/class-controller.js');
+const { sclassCreate, sclassList, getSclassDetail, getSclassStudents } = require('../controllers/class-controller.js');
 const { complainCreate, complainList } = require('../controllers/complain-controller.js');
 const { noticeCreate, noticeList, deleteNotices, deleteNotice, updateNotice } = require('../controllers/notice-controller.js');
 const {
@@ -17,18 +17,14 @@ const {
     teacherUpdateDanceStudent,
     deleteDanceStudent,
     getStudentDetail,
-    deleteStudents,
     deleteStudent,
     updateStudent,
     studentAttendance,
-    deleteStudentsByClass,
     updateExamResult,
-    clearAllStudentsAttendanceBySubject,
-    clearAllStudentsAttendance,
     removeStudentAttendanceBySubject,
     removeStudentAttendance } = require('../controllers/student_controller.js');
-const { subjectCreate, classSubjects, deleteSubjectsByClass, getSubjectDetail, deleteSubject, freeSubjectList, allSubjects, deleteSubjects } = require('../controllers/subject-controller.js');
-const { teacherRegister, teacherLogIn, getTeachers, teacherList, createTeacher, getTeacherDetail, updateTeacherBasicInfo, deleteTeachers, deleteTeachersByClass, deleteTeacher, updateTeacherSubject, teacherAttendance, getTeacherProfile, updateTeacherPreferences } = require('../controllers/teacher-controller.js');
+const { subjectCreate, classSubjects, getSubjectDetail, deleteSubject, freeSubjectList, allSubjects } = require('../controllers/subject-controller.js');
+const { teacherRegister, teacherLogIn, getTeachers, teacherList, createTeacher, getTeacherDetail, updateTeacherBasicInfo, deleteTeacher, updateTeacherSubject, teacherAttendance, getTeacherProfile, updateTeacherPreferences } = require('../controllers/teacher-controller.js');
 const { getTeacherLessonSnapshots } = require('../controllers/lessonSnapshotController.js');
 const { getTeacherClassSessionReports, upsertTeacherClassSessionReport } = require('../controllers/classSessionReport-controller.js');
 const { generateTeacherParentFeedbackDraft } = require('../controllers/parentFeedbackDraft-controller.js');
@@ -44,6 +40,7 @@ const { getMiniappDanceClasses, getMiniappDanceClassDetail, getMiniappSkillCateg
 const { progressCreate, progressListByStudent, progressReport, progressListByClass, progressListByTeacher, deleteStudentProgress, updateInternalAdviceCard } = require('../controllers/studentProgress-controller.js');
 const { parentAuth, requireRole, authenticateToken } = require('../middleware/auth.js');
 const { requireParent, requireParentOwnedStudent } = require('../middleware/miniappParentAuth.js');
+const { quarantineLegacyDestructiveRoute } = require('./legacyDestructiveRouteQuarantine.js');
 
 const isStaging = process.env.NODE_ENV === 'staging';
 const isPublicRegisterDisabled = isStaging && process.env.STAGING_DISABLE_PUBLIC_REGISTER === 'true';
@@ -121,8 +118,8 @@ router.put("/DanceStudent/:id", requireRole("Admin"), updateDanceStudent)
 router.delete("/DanceStudent/:id", requireRole("Admin"), deleteDanceStudent)
 router.get("/Student/:id", getStudentDetail)
 
-router.delete("/Students/:id", deleteStudents)
-router.delete("/StudentsClass/:id", deleteStudentsByClass)
+router.delete("/Students/:id", quarantineLegacyDestructiveRoute)
+router.delete("/StudentsClass/:id", quarantineLegacyDestructiveRoute)
 router.delete("/Student/:id", deleteStudent)
 
 router.put("/Student/:id", updateStudent)
@@ -131,8 +128,8 @@ router.put('/UpdateExamResult/:id', updateExamResult)
 
 router.put('/StudentAttendance/:id', studentAttendance)
 
-router.put('/RemoveAllStudentsSubAtten/:id', clearAllStudentsAttendanceBySubject);
-router.put('/RemoveAllStudentsAtten/:id', clearAllStudentsAttendance);
+router.put('/RemoveAllStudentsSubAtten/:id', quarantineLegacyDestructiveRoute);
+router.put('/RemoveAllStudentsAtten/:id', quarantineLegacyDestructiveRoute);
 
 router.put('/RemoveStudentSubAtten/:id', removeStudentAttendanceBySubject);
 router.put('/RemoveStudentAtten/:id', removeStudentAttendance)
@@ -163,8 +160,8 @@ router.put("/Teacher/PrivateLessonReport/:id", authenticateToken, requireRole("T
 router.delete("/Teacher/PrivateLessonReport/:id", authenticateToken, requireRole("Teacher"), deletePrivateLessonReport)
 router.get("/Teacher/:id", getTeacherDetail)
 
-router.delete("/Teachers/:id", deleteTeachers)
-router.delete("/TeachersClass/:id", deleteTeachersByClass)
+router.delete("/Teachers/:id", quarantineLegacyDestructiveRoute)
+router.delete("/TeachersClass/:id", quarantineLegacyDestructiveRoute)
 router.delete("/Teacher/:id", deleteTeacher)
 
 router.put("/TeacherSubject", updateTeacherSubject)
@@ -198,8 +195,8 @@ router.get("/Sclass/:id", getSclassDetail)
 
 router.get("/Sclass/Students/:id", getSclassStudents)
 
-router.delete("/Sclasses/:id", deleteSclasses)
-router.delete("/Sclass/:id", deleteSclass)
+router.delete("/Sclasses/:id", quarantineLegacyDestructiveRoute)
+router.delete("/Sclass/:id", quarantineLegacyDestructiveRoute)
 
 // Subject
 
@@ -211,8 +208,8 @@ router.get('/FreeSubjectList/:id', freeSubjectList);
 router.get("/Subject/:id", getSubjectDetail)
 
 router.delete("/Subject/:id", deleteSubject)
-router.delete("/Subjects/:id", deleteSubjects)
-router.delete("/SubjectsClass/:id", deleteSubjectsByClass)
+router.delete("/Subjects/:id", quarantineLegacyDestructiveRoute)
+router.delete("/SubjectsClass/:id", quarantineLegacyDestructiveRoute)
 
 
 // ====== 以下为新 API（舞蹈培训系统） ======

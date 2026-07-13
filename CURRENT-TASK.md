@@ -2,6 +2,74 @@
 
 ## 任务身份
 
+- 任务编号：`P0-LEGACY-DESTRUCTIVE-ROUTE-QUARANTINE-01`
+- 任务名称：历史破坏性路由隔离退役
+- 当前状态：`WAITING_GPT_REVIEW`
+- 任务类型：backend legacy route quarantine + synthetic regression
+- 起始 HEAD：`bd81104ab5a3b654e23edacecc5273537aa0e237`
+
+## 唯一目标与边界
+
+只将 10 条不符合当前产品主链的历史批量删除、级联删除和全量考勤清理路由改为统一 `410 Gone`；请求不再进入旧控制器。本轮未迁移 Admin Web、未修改老师网页或原生小程序、未修改正常单项 Student/Teacher/DanceClass CRUD、`middleware/auth.js`、schema、依赖或公网配置。
+
+## 本轮文件范围
+
+- `backend/routes/route.js`
+- `backend/routes/legacyDestructiveRouteQuarantine.js`
+- `backend/scripts/testLegacyDestructiveRouteQuarantine.js`
+- `CURRENT-TASK.md`
+
+## 路由依赖核验
+
+| 路由 | 原控制器与数据影响 | 当前客户端调用 | 当前产品用途 | 退役方式 |
+| --- | --- | --- | --- | --- |
+| `DELETE /Students/:id` | `deleteStudents`；按学校 `Student.deleteMany` | 仅 `AdminProfile.js:38` 注释遗留 | 无；不提供全校学生批删 | `410` |
+| `DELETE /StudentsClass/:id` | `deleteStudentsByClass`；按旧班级批删学生 | `ClassDetails.js:172` 保留按钮，但 `deleteHandler` 已禁用 | 无；旧管理能力退役 | `410` |
+| `DELETE /Teachers/:id` | `deleteTeachers`；按学校批删老师并尝试改科目关联 | 未发现实际调用 | 无；不提供全校老师批删 | `410` |
+| `DELETE /TeachersClass/:id` | `deleteTeachersByClass`；按旧班级批删老师并尝试改科目关联 | 未发现实际调用 | 无 | `410` |
+| `DELETE /Sclasses/:id` | `deleteSclasses`；按学校删除旧班级并级联删除学生、科目、老师 | `ShowClasses.js:140` 保留按钮，但 `deleteHandler` 已禁用 | 无；旧管理能力退役 | `410` |
+| `DELETE /Sclass/:id` | `deleteSclass`；删除单个旧班级并跨集合级联删除学生、科目、老师 | `ShowClasses.js:67` 保留按钮，但 `deleteHandler` 已禁用 | 无；正常舞蹈班级使用受保护的 `DanceClass` 流程 | `410` |
+| `DELETE /Subjects/:id` | `deleteSubjects`；按学校批删科目并把全库学生成绩、考勤置空 | `ShowSubjects.js:81` 保留按钮，但 `deleteHandler` 已禁用 | 无 | `410` |
+| `DELETE /SubjectsClass/:id` | `deleteSubjectsByClass`；按旧班级批删科目并把全库学生成绩、考勤置空 | `ClassDetails.js:98` 保留按钮，但 `deleteHandler` 已禁用 | 无；旧管理能力退役 | `410` |
+| `PUT /RemoveAllStudentsSubAtten/:id` | `clearAllStudentsAttendanceBySubject`；清除所有学生指定科目考勤 | 未发现实际调用 | 无；不提供全量清理 | `410` |
+| `PUT /RemoveAllStudentsAtten/:id` | `clearAllStudentsAttendance`；清空学校全部学生考勤 | 未发现实际调用 | 无；不提供全校清理 | `410` |
+
+核验范围包括 React Admin Web、老师网页、Redux/API helpers、原生小程序、后端脚本/测试和路由内部调用。老师核心链使用 `/TeacherLogin`、`/Teacher/DanceClasses`、`/DanceClass/Students`、`/Teacher/StudentProgress` 和 `/Teacher/ClassSessionReport`，未命中上述 10 条路由。旧 Admin 删除按钮后续应在独立 Admin Web 整理任务中移除，不因其存在而保留危险后端能力。
+
+## 实现结果
+
+- 10 条实际挂载路由精确保持原 URL 和 HTTP method，但统一直接挂载 `quarantineLegacyDestructiveRoute`。
+- 路由模块已移除对应 10 个旧控制器函数的导入；历史控制器文件仍保留，未删除或重构。
+- 统一响应为 HTTP `410` 和 `{ "message": "该历史批量操作已停用，请使用受保护的单项管理流程。" }`。
+- 处理器不读取 Token、请求参数或数据库；无 Token、合法 Teacher Token、合法 Admin synthetic Token 均不会重新开放操作。
+
+## 验证证据
+
+- 三个修改/新增 JS 文件 `node --check` 通过；`git diff --check` 通过。
+- 目标路由 smoke：10 条路由 × 3 种身份共 30 次请求全部为 `410`，响应体一致；静态挂载检查确认原控制器不可达。
+- synthetic 数据零变化：测试前后学生 `4->4`、老师 `3->3`、舞蹈班 `3->3`、旧班级 `1->1`、科目 `1->1`、课后评价/成长记录集合 `2->2`、课堂报告 `0->0`；考勤/成绩、成长/课后记录和课堂报告 SHA-256 摘要逐项一致。
+- 老师网页核心自动回归通过：Teacher A/B 登录 `200`；无 Token `401`；跨老师、跨校、同校未授课 `403`；本人课程和班级学生 `200`；评价保存 `2->3` 且成长回读成功；课堂报告保存和回读成功。退出仍由既有前端 `/logout` 清除 localStorage，本轮未改前端；服务端 Token 撤销仍未实现。
+- frontend `npm run build`：`Compiled successfully`；只有 `caniuse-lite` 过期提示，未升级依赖。
+- 沙箱已 reset/reseed；最终恢复学校/管理员 2、老师 3、班级 3、学生 4、家长 2、课后评价 2、成长记录 1、私教课表 1、私教记录 1、disposable 学生 1。
+- 沙箱拒绝 smoke 全部通过；后端和 MongoDB 已停止，3102、5102、27027 均关闭。
+- 额外运行旧 `smokeClassroomMainlineGuard.js` 得到 `42/43`：唯一失败是守卫仍匹配旧的可选 Token 字符串，而当前已提交代码明确要求 Token。真实代码检查、动态核心回归和 frontend build 均通过；本轮不越界修改该非目标旧守卫。
+
+## 已知剩余风险
+
+- Admin Web 尚未迁移，旧批量删除按钮仍待独立任务移除。
+- 正常单项学生、老师、班级删除仍待 Admin 权限和关联保护。
+- 其他公共敏感读取与未迁移旧路由仍待收口。
+- 网页退出仅清理客户端登录态，Token 服务端撤销尚未完成。
+- 当前仍禁止恢复公网后端、cpolar 和正式公网使用环境。
+
+## 下一动作
+
+等待 GPT Review；不自动进入 Admin Web 权限迁移、其他路由权限收口、Token 撤销、原生日期链或公网恢复任务。
+
+# 历史任务档案：P0-TEACHER-WEB-AUTHZ-COMPAT-SLICE-01（已完成，非当前任务）
+
+## 任务身份
+
 - 任务编号：`P0-TEACHER-WEB-AUTHZ-COMPAT-SLICE-01`
 - 任务名称：老师旧网页核心主链严格 Token 兼容切片
 - 当前状态：`WAITING_GPT_REVIEW`
