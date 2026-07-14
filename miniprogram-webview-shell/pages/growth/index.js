@@ -1,7 +1,10 @@
 const {
   ERROR_CODES,
+  saveLessonContext,
   teacherRequest
 } = require("../../utils/teacher-request");
+
+const WEEKDAY_LABELS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 
 const getRecordTimeValue = (record) => {
   const raw = record?.date || record?.courseTime || record?.updatedAt || record?.createdAt;
@@ -9,14 +12,40 @@ const getRecordTimeValue = (record) => {
   return Number.isNaN(value) ? 0 : value;
 };
 
-const formatRecordDate = (record) => {
+const getRecordDate = (record) => {
   const value = getRecordTimeValue(record);
-  if (!value) return "时间待确认";
-  const date = new Date(value);
-  return `${date.getMonth() + 1}月${date.getDate()}日`;
+  return value ? new Date(value) : null;
 };
 
+const formatRecordDate = (record) => {
+  const date = getRecordDate(record);
+  return date ? `${date.getMonth() + 1}月${date.getDate()}日` : "时间待确认";
+};
+
+const toDateKey = (date) => date
+  ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+  : "";
+
+const toTimeKey = (date) => date
+  ? `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`
+  : "";
+
 const getStudentId = (record) => String(record?.student?.id || record?.student?._id || "");
+const getClassId = (record) => String(record?.classId || record?.danceClass?.id || record?.danceClass?._id || "");
+
+const findLessonEndTime = (danceClass, lessonDate, startTime) => {
+  if (!danceClass || !lessonDate || !startTime) return "";
+  const date = new Date(`${lessonDate}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return "";
+  const weekday = WEEKDAY_LABELS[date.getDay()];
+  const slots = Array.isArray(danceClass.weeklyScheduleSlots) ? danceClass.weeklyScheduleSlots : [];
+  const slot = slots.find((item) => item?.dayOfWeek === weekday && item?.startTime === startTime);
+  if (slot?.endTime) return slot.endTime;
+  if (Array.isArray(danceClass.scheduleDays)
+    && danceClass.scheduleDays.includes(weekday)
+    && danceClass.startTime === startTime) return danceClass.endTime || "";
+  return "";
+};
 
 const getSummary = (record) => (
   record?.growthFeedback?.observedChange ||
@@ -48,29 +77,40 @@ const SCORE_FIELDS = [
   ["performance", "表现力"]
 ];
 
-const buildLatestCards = (records) => {
+const buildRecordCards = (records, danceClasses) => {
   const histories = new Map();
   (Array.isArray(records) ? records : []).forEach((record) => {
     const key = getStudentId(record) || record?.student?.name || "";
     if (!key) return;
     histories.set(key, [...(histories.get(key) || []), record]);
   });
-  const seenStudents = new Set();
   return (Array.isArray(records) ? records : [])
     .slice()
     .sort((left, right) => getRecordTimeValue(right) - getRecordTimeValue(left))
-    .reduce((cards, record) => {
+    .map((record) => {
       const studentId = getStudentId(record);
       const studentName = record?.student?.name || "学生";
       const identity = studentId || studentName;
-      if (!identity || seenStudents.has(identity)) return cards;
-      seenStudents.add(identity);
-      cards.push({
+      const classId = getClassId(record);
+      const danceClass = (Array.isArray(danceClasses) ? danceClasses : []).find((item) => (
+        String(item?._id || item?.id || "") === classId
+      ));
+      const recordDate = getRecordDate(record);
+      const lessonDate = toDateKey(recordDate);
+      const startTime = toTimeKey(recordDate);
+      const endTime = findLessonEndTime(danceClass, lessonDate, startTime);
+      return {
         id: String(record?.id || record?._id || identity),
+        studentId,
+        classId,
         studentName,
         initial: studentName.slice(0, 1),
         className: record?.className || "未标注班级",
         dateText: formatRecordDate(record),
+        lessonDate,
+        startTime,
+        endTime,
+        lessonTimeText: endTime ? `${startTime}-${endTime}` : (startTime || "时间待确认"),
         summary: getSummary(record),
         nextLessonHint: getNextLessonHint(record),
         attendanceText: ATTENDANCE_LABELS[record?.attendanceStatus || record?.attendance?.status] || "未记录",
@@ -101,9 +141,8 @@ const buildLatestCards = (records) => {
               value: Number(history?.scores?.[field] || 0)
             }))
           }))
-      });
-      return cards;
-    }, []);
+      };
+    });
 };
 
 Page({
@@ -118,7 +157,8 @@ Page({
     growthImagePath: "",
     growthImageStudent: "",
     imageNotice: "",
-    generatingImage: false
+    generatingImage: false,
+    contextNotice: ""
   },
 
   onLoad() {
@@ -132,10 +172,12 @@ Page({
   async loadGrowthRecords() {
     this.setData({ loading: true, error: "", errorCode: "" });
     try {
-      const { data } = await teacherRequest({
-        path: "/Teacher/StudentProgress?page=1&limit=200"
-      });
-      const recordCards = buildLatestCards(data?.records);
+      const [recordResponse, classResponse] = await Promise.all([
+        teacherRequest({ path: "/Teacher/StudentProgress?page=1&limit=200" }),
+        teacherRequest({ path: ({ teacher }) => `/Teacher/DanceClasses/${encodeURIComponent(teacher.id)}` })
+      ]);
+      const danceClasses = Array.isArray(classResponse.data) ? classResponse.data : [];
+      const recordCards = buildRecordCards(recordResponse.data?.records, danceClasses);
       this.setData({ loading: false, recordCards }, () => this.applySearch());
     } catch (error) {
       const errorCode = error?.code || ERROR_CODES.SERVER_ERROR;
@@ -171,6 +213,26 @@ Page({
     this.setData({
       expandedRecordId: this.data.expandedRecordId === recordId ? "" : recordId
     });
+  },
+
+  reopenLesson(event) {
+    const recordId = String(event.currentTarget.dataset.recordId || "");
+    const card = this.data.recordCards.find((item) => item.id === recordId);
+    if (!card?.studentId || !card?.classId || !card?.lessonDate || !card?.startTime || !card?.endTime) {
+      this.setData({ contextNotice: "该历史记录缺少可验证的固定课表结束时间，不能恢复课程入口。" });
+      return;
+    }
+    const context = saveLessonContext({
+      classId: card.classId,
+      className: card.className,
+      lessonDate: card.lessonDate,
+      startTime: card.startTime,
+      endTime: card.endTime
+    });
+    const query = ["classId", "lessonDate", "startTime", "endTime"]
+      .map((key) => `${key}=${encodeURIComponent(context[key])}`)
+      .join("&");
+    wx.navigateTo({ url: `/pages/class-detail/index?${query}` });
   },
 
   generateGrowthImage(event) {

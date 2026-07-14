@@ -12,7 +12,11 @@ const ERROR_CODES = Object.freeze({
   SERVER_ERROR: "SERVER_ERROR"
 });
 
-const normalizeId = (value) => String(value?._id || value?.id || value || "").trim();
+const normalizeId = (value) => {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "object") return String(value._id || value.id || "").trim();
+  return String(value).trim();
+};
 
 const normalizeTeacher = (teacher = {}) => ({
   id: normalizeId(teacher),

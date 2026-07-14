@@ -1,0 +1,192 @@
+#!/usr/bin/env node
+
+const fs = require("fs");
+const path = require("path");
+const { execFileSync } = require("child_process");
+
+const projectRoot = path.resolve(process.argv[2] || path.join(__dirname, ".."));
+const repoRoot = path.resolve(projectRoot, "..");
+const failures = [];
+let total = 0;
+
+const check = (name, condition, detail = "") => {
+  total += 1;
+  if (!condition) failures.push(`${name}${detail ? `: ${detail}` : ""}`);
+};
+
+const read = (relativePath) => fs.readFileSync(path.join(projectRoot, relativePath), "utf8");
+
+const walk = (directory) => fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+  const absolute = path.join(directory, entry.name);
+  if (entry.isDirectory()) return walk(absolute);
+  return [absolute];
+});
+
+const sourceFiles = walk(projectRoot).filter((filePath) => (
+  /\.(js|json|wxml|wxss)$/.test(filePath)
+  && !filePath.includes(`${path.sep}scripts${path.sep}`)
+));
+const sourceByFile = new Map(sourceFiles.map((filePath) => [filePath, fs.readFileSync(filePath, "utf8")]));
+const allSource = [...sourceByFile.values()].join("\n");
+const pageJavaScript = sourceFiles
+  .filter((filePath) => filePath.includes(`${path.sep}pages${path.sep}`) && filePath.endsWith(".js"))
+  .map((filePath) => fs.readFileSync(filePath, "utf8"))
+  .join("\n");
+
+const teacherRequestSource = read("utils/teacher-request.js");
+const homeSource = read("pages/webview/index.js");
+const homeWxml = read("pages/webview/index.wxml");
+const classSource = read("pages/class-detail/index.js");
+const classWxml = read("pages/class-detail/index.wxml");
+const trainingSource = read("pages/training-record/index.js");
+const growthSource = read("pages/growth/index.js");
+const appConfig = JSON.parse(read("app.json"));
+
+check("native-only markup", !/<web-view\b/i.test(allSource));
+const urls = [...allSource.matchAll(/https?:\/\/[^\s"'`]+/g)].map((match) => match[0]);
+check("local synthetic URL only", urls.every((url) => url.startsWith("http://127.0.0.1:5102")), urls.join(", "));
+check("protected services absent", !/127\.0\.0\.1:(?:5001|27017)|localhost:(?:5001|27017)/.test(allSource));
+check("blocked teacher routes absent", !/LessonSnapshots|PrivateLessonSchedules/.test(allSource));
+check("retired progress routes absent", !/\/ProgressCreate|\/Progress\/Student\//.test(allSource));
+check("pages use unified request layer", !/\bwx\.request\s*\(/.test(pageJavaScript));
+check("Bearer header centralized", /Authorization:\s*`Bearer \$\{session\.token\}`/.test(teacherRequestSource));
+check("teacher path identity is stable id", /Teacher\/DanceClasses\/\$\{encodeURIComponent\(teacher\.id\)\}/.test(allSource)
+  && !/path\s*:[^\n]*teacher\.name/.test(allSource));
+check("lesson selection creates full context", ["classId", "lessonDate", "startTime", "endTime"]
+  .every((field) => homeSource.includes(field)) && homeSource.includes("saveLessonContext"));
+check("class feedback route carries full context", ["studentId", "classId", "lessonDate", "startTime", "endTime"]
+  .every((field) => classSource.includes(field)) && classSource.includes("请先从课表选择一节课程"));
+check("direct feedback entry blocked", trainingSource.includes("getMatchingLessonContext")
+  && trainingSource.includes("请先从课表选择一节课程"));
+check("feedback time has no current-time fallback", !/new Date\s*\(\s*\)|getLocalDateText|\.toISOString\s*\(\s*\)/.test(trainingSource)
+  && /lessonDate}T\$\{startTime}:00\+08:00/.test(trainingSource));
+check("secure feedback endpoint", trainingSource.includes('path: "/Teacher/StudentProgress"')
+  && trainingSource.includes("student: this.data.studentId")
+  && trainingSource.includes("danceClass: this.data.classId"));
+check("growth readback is server-backed", growthSource.includes("/Teacher/StudentProgress?page=1&limit=200")
+  && growthSource.includes("saveLessonContext") && growthSource.includes("reopenLesson"));
+check("errors differ from empty states", homeWxml.indexOf("scheduleError") < homeWxml.indexOf("selectedLessons.length === 0")
+  && classWxml.indexOf("studentError") < classWxml.indexOf("studentCards.length === 0"));
+check("logout clears course context", /clearTeacherSession[\s\S]*clearLessonContext/.test(teacherRequestSource));
+check("required native pages registered", [
+  "pages/webview/index",
+  "pages/class-detail/index",
+  "pages/training-record/index",
+  "pages/growth/index"
+].every((page) => appConfig.pages.includes(page)));
+check("no embedded credentials", !/Bearer\s+[A-Za-z0-9._-]{16,}|JWT_SECRET\s*[:=]\s*["'][^"']+|AUTHZ_SANDBOX_TEST_PASSWORD|password\s*:\s*["'][^"']+["']/.test(allSource));
+
+const changedFiles = [
+  execFileSync("git", ["-C", repoRoot, "diff", "--name-only", "dc2f496d841d1bf498f813ed4ff01ca6050fac0c", "--"], { encoding: "utf8" }),
+  execFileSync("git", ["-C", repoRoot, "diff", "--name-only", "--"], { encoding: "utf8" })
+].join("\n");
+check("private project config excluded", !changedFiles.split(/\r?\n/).some((name) => (
+  name.endsWith("project.private.config.json") || name.endsWith("project.config.json")
+)));
+
+const storage = new Map();
+let nextResponse = { statusCode: 200, data: {} };
+let capturedRequest = null;
+let relaunchedTo = "";
+
+global.wx = {
+  getStorageSync: (key) => storage.get(key),
+  setStorageSync: (key, value) => storage.set(key, value),
+  removeStorageSync: (key) => storage.delete(key),
+  reLaunch: ({ url }) => { relaunchedTo = url; },
+  request: (options) => {
+    capturedRequest = options;
+    options.success(nextResponse);
+  }
+};
+
+const requestModulePath = path.join(projectRoot, "utils/teacher-request.js");
+delete require.cache[require.resolve(requestModulePath)];
+const requestModule = require(requestModulePath);
+
+const validSession = {
+  token: "synthetic-test-token",
+  teacher: { id: "teacher-a", name: "Synthetic Teacher", email: "teacher@example.invalid" },
+  school: { id: "school-a", name: "Synthetic School" }
+};
+const validContext = {
+  classId: "class-a",
+  className: "Synthetic Class",
+  lessonDate: "2099-01-05",
+  startTime: "10:00",
+  endTime: "11:00"
+};
+
+const runBehaviorChecks = async () => {
+  const savedSession = requestModule.saveTeacherSession(validSession);
+  check("session stores only safe identity summary", savedSession.teacher.id === "teacher-a"
+    && savedSession.school.id === "school-a" && !Object.prototype.hasOwnProperty.call(savedSession, "password"));
+
+  let incompleteSessionRejected = false;
+  try {
+    requestModule.saveTeacherSession({ token: "x", teacher: { id: "teacher-a" } });
+  } catch (_error) {
+    incompleteSessionRejected = true;
+  }
+  check("session requires school identity", incompleteSessionRejected);
+
+  requestModule.saveTeacherSession(validSession);
+  const savedContext = requestModule.saveLessonContext(validContext);
+  check("lesson context roundtrip", requestModule.getLessonContext()?.lessonDate === savedContext.lessonDate
+    && requestModule.getLessonContext()?.endTime === "11:00");
+
+  let incompleteContextRejected = false;
+  try {
+    requestModule.saveLessonContext({ classId: "class-a", lessonDate: "2099-01-05" });
+  } catch (_error) {
+    incompleteContextRejected = true;
+  }
+  check("incomplete lesson context rejected", incompleteContextRejected);
+
+  requestModule.saveTeacherSession(validSession);
+  nextResponse = { statusCode: 200, data: { ok: true } };
+  await requestModule.teacherRequest({ path: "/Teacher/Profile" });
+  check("protected request sends Bearer", capturedRequest?.header?.Authorization === "Bearer synthetic-test-token");
+
+  nextResponse = { statusCode: 403, data: { message: "forbidden" } };
+  let forbiddenCode = "";
+  try {
+    await requestModule.teacherRequest({ path: "/Teacher/Profile" });
+  } catch (error) {
+    forbiddenCode = error.code;
+  }
+  check("403 is not empty fallback", forbiddenCode === requestModule.ERROR_CODES.FORBIDDEN
+    && Boolean(requestModule.getTeacherSession()));
+
+  requestModule.saveLessonContext(validContext);
+  nextResponse = { statusCode: 401, data: { message: "expired" } };
+  let unauthorizedCode = "";
+  try {
+    await requestModule.teacherRequest({ path: "/Teacher/Profile" });
+  } catch (error) {
+    unauthorizedCode = error.code;
+  }
+  check("401 clears session and context", unauthorizedCode === requestModule.ERROR_CODES.SESSION_EXPIRED
+    && !requestModule.getTeacherSession() && !requestModule.getLessonContext()
+    && relaunchedTo === "/pages/webview/index");
+
+  requestModule.saveTeacherSession(validSession);
+  requestModule.saveLessonContext(validContext);
+  requestModule.clearTeacherSession();
+  check("client logout clears all local auth state", storage.size === 0);
+};
+
+runBehaviorChecks()
+  .then(() => {
+    if (failures.length > 0) {
+      console.error(`原生老师核心链守卫失败：${total - failures.length}/${total}`);
+      failures.forEach((failure) => console.error(`- ${failure}`));
+      process.exitCode = 1;
+      return;
+    }
+    console.log(`原生老师核心链守卫通过：${total}/${total}`);
+  })
+  .catch((error) => {
+    console.error(`原生老师核心链守卫执行失败：${error.message}`);
+    process.exitCode = 1;
+  });
