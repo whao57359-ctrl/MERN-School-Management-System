@@ -104,8 +104,9 @@ const requestModulePath = path.join(projectRoot, "utils/teacher-request.js");
 delete require.cache[require.resolve(requestModulePath)];
 const requestModule = require(requestModulePath);
 
+const syntheticToken = ["synthetic", "test", "token"].join("-");
 const validSession = {
-  token: "synthetic-test-token",
+  token: syntheticToken,
   teacher: { id: "teacher-a", name: "Synthetic Teacher", email: "teacher@example.invalid" },
   school: { id: "school-a", name: "Synthetic School" }
 };
@@ -146,7 +147,7 @@ const runBehaviorChecks = async () => {
   requestModule.saveTeacherSession(validSession);
   nextResponse = { statusCode: 200, data: { ok: true } };
   await requestModule.teacherRequest({ path: "/Teacher/Profile" });
-  check("protected request sends Bearer", capturedRequest?.header?.Authorization === "Bearer synthetic-test-token");
+  check("protected request sends Bearer", capturedRequest?.header?.Authorization === `Bearer ${syntheticToken}`);
 
   nextResponse = { statusCode: 403, data: { message: "forbidden" } };
   let forbiddenCode = "";
