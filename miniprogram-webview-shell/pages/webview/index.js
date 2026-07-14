@@ -1,12 +1,16 @@
 const {
-  API_BASE_URL,
   ERROR_CODES,
+  normalizeTeacher,
+  normalizeSchool,
   getTeacherSession,
   saveTeacherSession,
   clearTeacherSession,
+  saveLessonContext,
+  publicRequest,
   teacherRequest
 } = require("../../utils/teacher-request");
 const WEEKDAY_LABELS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+const CLASS_COLOR_PRESETS = ["#9fc9e4", "#f6d9cf", "#cfeadf", "#f7efd9", "#e6deee", "#dceff2"];
 
 const readableError = (payload) => {
   const message = payload?.message;
@@ -19,7 +23,13 @@ const toDateKey = (date) => (
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
 );
 
-const buildPlannedLessons = (danceClasses, weekday) => {
+const getStableClassColor = (classId) => {
+  const source = String(classId || "default");
+  const sum = source.split("").reduce((total, character) => total + character.charCodeAt(0), 0);
+  return CLASS_COLOR_PRESETS[sum % CLASS_COLOR_PRESETS.length];
+};
+
+const buildPlannedLessons = (danceClasses, weekday, lessonDate = "") => {
   return (Array.isArray(danceClasses) ? danceClasses : []).flatMap((danceClass) => {
     const className = danceClass?.danceClassName || "未命名班级";
     const classId = danceClass?._id || danceClass?.id || "";
@@ -31,20 +41,30 @@ const buildPlannedLessons = (danceClasses, weekday) => {
     if (selectedSlots.length > 0) {
       return selectedSlots.map((slot, index) => ({
         scheduleKey: `${classId}-${weekday}-${index}`,
+        scheduleId: slot?._id || slot?.id || "",
         classId,
         className,
-        startTime: slot?.startTime || "待定",
-        endTime: slot?.endTime || "待定"
+        lessonDate,
+        startTime: slot?.startTime || "",
+        endTime: slot?.endTime || "",
+        classColor: getStableClassColor(classId),
+        classCardBackground: `${getStableClassColor(classId)}55`,
+        classCardBorder: getStableClassColor(classId)
       }));
     }
 
     if (Array.isArray(danceClass?.scheduleDays) && danceClass.scheduleDays.includes(weekday)) {
       return [{
         scheduleKey: `${classId}-${weekday}-legacy`,
+        scheduleId: "",
         classId,
         className,
-        startTime: danceClass?.startTime || "待定",
-        endTime: danceClass?.endTime || "待定"
+        lessonDate,
+        startTime: danceClass?.startTime || "",
+        endTime: danceClass?.endTime || "",
+        classColor: getStableClassColor(classId),
+        classCardBackground: `${getStableClassColor(classId)}55`,
+        classCardBorder: getStableClassColor(classId)
       }];
     }
 
@@ -73,7 +93,10 @@ const buildWeekCalendar = (danceClasses, selectedDate = new Date()) => {
       dateNumber: date.getDate(),
       isToday: dateKey === todayKey,
       isSelected: dateKey === selectedKey,
-      lessonCount: buildPlannedLessons(danceClasses, weekday).length
+      lessonMarkers: buildPlannedLessons(danceClasses, weekday, dateKey).map((lesson) => ({
+        key: lesson.scheduleKey,
+        classColor: lesson.classColor
+      }))
     };
   });
 };
@@ -87,7 +110,7 @@ const buildSelectedSchedule = (danceClasses, selectedDate = new Date()) => {
     selectedDateLabel: `${selectedDate.getMonth() + 1}月${selectedDate.getDate()}日`,
     selectedIsToday,
     calendarDays: buildWeekCalendar(danceClasses, selectedDate),
-    selectedLessons: buildPlannedLessons(danceClasses, WEEKDAY_LABELS[selectedDate.getDay()])
+    selectedLessons: buildPlannedLessons(danceClasses, WEEKDAY_LABELS[selectedDate.getDay()], selectedDateKey)
   };
 };
 
@@ -110,16 +133,12 @@ Page({
     scheduleError: ""
   },
 
-  onLoad() {
+  async onLoad() {
     wx.setNavigationBarTitle({ title: "老师端" });
     const session = getTeacherSession();
     if (session) {
       wx.showTabBar({ animation: false });
-      this.setData({
-        teacher: session.teacher,
-        teacherInitial: (session.teacher.name || "师").slice(0, 1)
-      });
-      this.loadPlannedLessons();
+      await this.restoreSession();
       return;
     }
     wx.hideTabBar({ animation: false });
@@ -145,45 +164,75 @@ Page({
     }
 
     this.setData({ submitting: true, error: "" });
-    wx.request({
-      url: `${API_BASE_URL}/TeacherLogin`,
+    publicRequest({
+      path: "/TeacherLogin",
       method: "POST",
-      header: { "content-type": "application/json" },
-      data: { email: account.trim(), password },
-      success: ({ data }) => {
+      data: { email: account.trim(), password }
+    }).then(async ({ data }) => {
         if (data?.role !== "Teacher" || !data?.token) {
           this.setData({ submitting: false, error: readableError(data) });
           return;
         }
-
-        const teacher = {
-          id: data._id || data.id || "",
-          name: data.name || data.email || "老师",
-          email: data.email || account.trim()
-        };
-        if (!teacher.id) {
+        const teacher = normalizeTeacher(data);
+        const school = normalizeSchool(data.school);
+        if (!teacher.id || !school.id) {
           this.setData({ submitting: false, error: "老师身份信息不完整，请稍后重试。" });
           return;
         }
-        saveTeacherSession({ token: data.token, teacher });
+        saveTeacherSession({ token: data.token, teacher, school });
+        const profileResponse = await teacherRequest({ path: "/Teacher/Profile" });
+        const profileTeacher = normalizeTeacher(profileResponse.data);
+        const profileSchool = normalizeSchool(profileResponse.data?.school);
+        const session = saveTeacherSession({ token: data.token, teacher: profileTeacher, school: profileSchool });
         wx.showTabBar({ animation: true });
         this.setData({
           submitting: false,
           password: "",
           showPassword: false,
-          teacher,
-          teacherInitial: teacher.name.slice(0, 1),
+          teacher: session.teacher,
+          teacherInitial: session.teacher.name.slice(0, 1),
           danceClasses: [],
           selectedLessons: [],
           scheduleError: ""
         });
         this.loadPlannedLessons();
-      },
-      fail: () => this.setData({
+    }).catch((error) => {
+      clearTeacherSession();
+      this.setData({
         submitting: false,
-        error: "网络请求失败，请检查当前小程序的 request 合法域名配置。"
-      })
+        error: error?.code === ERROR_CODES.NETWORK_ERROR
+          ? "连接 synthetic 后端失败，请稍后重试。"
+          : (error?.message || "老师身份验证失败，请稍后重试。")
+      });
     });
+  },
+
+  async restoreSession() {
+    try {
+      const { data } = await teacherRequest({ path: "/Teacher/Profile" });
+      const previous = getTeacherSession();
+      const session = saveTeacherSession({
+        token: previous.token,
+        teacher: normalizeTeacher(data),
+        school: normalizeSchool(data?.school)
+      });
+      wx.showTabBar({ animation: false });
+      this.setData({
+        teacher: session.teacher,
+        teacherInitial: session.teacher.name.slice(0, 1),
+        error: ""
+      });
+      await this.loadPlannedLessons();
+    } catch (error) {
+      clearTeacherSession();
+      wx.hideTabBar({ animation: false });
+      this.setData({
+        teacher: null,
+        error: error?.code === ERROR_CODES.NETWORK_ERROR
+          ? "连接 synthetic 后端失败，请稍后重新登录。"
+          : "登录状态已失效，请重新登录。"
+      });
+    }
   },
 
   async loadPlannedLessons() {
@@ -245,6 +294,21 @@ Page({
     const selectedDate = new Date(`${dateKey}T12:00:00`);
     if (Number.isNaN(selectedDate.getTime())) return;
     this.setData(buildSelectedSchedule(this.data.danceClasses, selectedDate));
+  },
+
+  openLesson(event) {
+    const scheduleKey = String(event.currentTarget.dataset.scheduleKey || "");
+    const lesson = this.data.selectedLessons.find((item) => item.scheduleKey === scheduleKey);
+    if (!lesson?.classId || !lesson?.lessonDate || !lesson?.startTime || !lesson?.endTime) {
+      this.setData({ scheduleError: "该课程日期或时间不完整，暂时不能进入点评流程。" });
+      return;
+    }
+    const lessonContext = saveLessonContext(lesson);
+    const query = ["classId", "lessonDate", "startTime", "endTime", "scheduleId"]
+      .filter((key) => lessonContext[key])
+      .map((key) => `${key}=${encodeURIComponent(lessonContext[key])}`)
+      .join("&");
+    wx.navigateTo({ url: `/pages/class-detail/index?${query}` });
   },
 
   handleLogout() {
