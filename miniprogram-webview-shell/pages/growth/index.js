@@ -151,9 +151,16 @@ const buildRecordCards = (records, danceClasses, classReports) => {
           value: record?.scores?.[field] ?? "未评分"
         })),
         observation: record?.teacherObservationText || record?.teacherComment || "未填写课后观察",
+        visibleChange: record?.growthFeedback?.observedChange || "",
         currentBlocker: record?.internalAdviceCard?.currentBlocker || "",
         nextLessonFocus: record?.internalAdviceCard?.nextLessonFocus || getNextLessonHint(record),
+        parentSupportSuggestion: record?.internalAdviceCard?.parentSupportSuggestion
+          || record?.growthFeedback?.parentSupport
+          || "",
         parentWechatCopy: record?.parentWechatCopy || record?.growthFeedback?.parentMessage || "",
+        inheritedSourceText: record?.inheritedLessonContent?.source === "classLessonRecord"
+          ? "来自本节课班级共性记录"
+          : "历史记录，班级来源待确认",
         inheritedSummary: [
           ...(record?.inheritedLessonContent?.danceTypes || []),
           ...(record?.inheritedLessonContent?.actions || []).map((action) => action?.name),

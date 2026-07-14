@@ -82,8 +82,12 @@
           <view class="detail-label">老师课后观察</view>
           <view class="observation-text">{{item.observation}}</view>
         </view>
+        <view wx:if="{{item.visibleChange}}" class="detail-block">
+          <view class="detail-label">本节课可见变化</view>
+          <view class="observation-text">{{item.visibleChange}}</view>
+        </view>
         <view wx:if="{{item.inheritedSummary}}" class="detail-block">
-          <view class="detail-label">继承的班级内容</view>
+          <view class="detail-label">继承的班级内容 · {{item.inheritedSourceText}}</view>
           <view class="observation-text">{{item.inheritedSummary}}</view>
         </view>
         <view wx:if="{{item.currentBlocker}}" class="detail-block">
@@ -91,6 +95,10 @@
           <view class="observation-text">{{item.currentBlocker}}</view>
         </view>
         <view wx:if="{{item.nextLessonFocus}}" class="next-hint">下节课：{{item.nextLessonFocus}}</view>
+        <view wx:if="{{item.parentSupportSuggestion}}" class="detail-block">
+          <view class="detail-label">家长配合建议</view>
+          <view class="observation-text">{{item.parentSupportSuggestion}}</view>
+        </view>
         <view wx:if="{{item.parentWechatCopy}}" class="detail-block parent-copy-detail">
           <view class="detail-label">个人家长微信文案</view>
           <view class="observation-text">{{item.parentWechatCopy}}</view>
