@@ -4,6 +4,11 @@ const {
   getMatchingLessonContext,
   teacherRequest
 } = require("../../utils/teacher-request");
+const {
+  buildBasicDraft,
+  buildDraftContextKey,
+  validateDraftFacts
+} = require("../../utils/parent-draft");
 
 const ATTENDANCE_OPTIONS = [
   { label: "出勤", value: "present" },
@@ -127,6 +132,7 @@ Page({
     parentDraftLoading: false,
     parentDraftSource: "",
     parentDraftNotice: "",
+    parentDraftGeneration: 0,
     saving: false,
     saved: false,
     saveError: "",
@@ -291,19 +297,31 @@ Page({
   },
 
   updateTextField(event) {
-    if (this.data.saving || this.data.saved) return;
+    if (this.data.saving) return;
     const field = String(event.currentTarget.dataset.field || "");
     if (!["visibleChange", "currentBlocker", "nextLessonFocus", "parentSupportSuggestion", "parentWechatCopy"].includes(field)) return;
+    if (this.data.saved && field !== "parentWechatCopy") return;
     this.setData({ [field]: String(event.detail.value || ""), saveError: "", parentDraftNotice: "" });
   },
 
   async generateParentDraft() {
-    if (this.data.parentDraftLoading || this.data.saving || this.data.saved) return;
-    const observation = this.data.teacherObservationText.trim();
-    if (!observation) {
-      this.setData({ parentDraftNotice: "请先填写学生个人观察。" });
+    if (this.data.parentDraftLoading || this.data.saving) return;
+    const draftFacts = {
+      studentName: this.data.student?.name || "孩子",
+      trainingContent: getClassRecordSummary(this.data.classLessonRecord),
+      observation: this.data.visibleChange.trim() || this.data.teacherObservationText.trim(),
+      nextGoal: this.data.nextLessonFocus.trim(),
+      parentSupport: this.data.parentSupportSuggestion.trim()
+    };
+    const validationMessage = validateDraftFacts(draftFacts);
+    if (validationMessage) {
+      this.setData({ parentDraftNotice: validationMessage });
       return;
     }
+    const requestId = (this.parentDraftRequestId || 0) + 1;
+    this.parentDraftRequestId = requestId;
+    const requestContextKey = buildDraftContextKey(this.data);
+    const generationIndex = Number(this.data.parentDraftGeneration || 0);
     this.setData({ parentDraftLoading: true, parentDraftNotice: "" });
     try {
       const { data } = await teacherRequest({
@@ -314,25 +332,63 @@ Page({
           className: this.data.danceClass?.danceClassName || "",
           courseTime: this.data.lessonDate,
           attendanceStatus: this.data.attendance,
-          trainingContent: getClassRecordSummary(this.data.classLessonRecord),
-          observedChange: this.data.visibleChange.trim() || observation,
-          nextGoal: this.data.nextLessonFocus.trim()
+          trainingContent: draftFacts.trainingContent,
+          observedChange: draftFacts.observation,
+          completion: this.data.currentBlocker.trim(),
+          nextGoal: draftFacts.nextGoal,
+          parentSupport: draftFacts.parentSupport,
+          generationAngle: generationIndex % 2 === 0
+            ? "先写课堂观察，再写下一步建议；避免复用上一版句式。"
+            : "先写学生变化，再补班级重点和家庭配合；避免复用上一版句式。"
         }
       });
-      const parentWechatCopy = String(data?.draftText || "").trim();
-      const parentDraftSource = data?.source === "ai" ? "ai" : "fallback";
+      if (requestId !== this.parentDraftRequestId) return;
+      if (requestContextKey !== buildDraftContextKey(this.data)) {
+        this.setData({
+          parentDraftLoading: false,
+          parentDraftNotice: "课程或学生上下文已变化，请在当前页面重新生成草稿。"
+        });
+        return;
+      }
+      const serverDraft = String(data?.draftText || "").trim();
+      const aiDraftIsNew = data?.source === "ai"
+        && serverDraft
+        && serverDraft !== this.data.parentWechatCopy.trim();
+      const parentDraftSource = aiDraftIsNew ? "ai" : "fallback";
+      const parentWechatCopy = aiDraftIsNew
+        ? serverDraft
+        : buildBasicDraft(draftFacts, generationIndex);
       this.setData({
         parentDraftLoading: false,
         parentWechatCopy,
         parentDraftSource,
+        parentDraftGeneration: generationIndex + 1,
         parentDraftNotice: parentDraftSource === "ai"
           ? "AI 家长文案草稿已生成，请老师确认和修改。"
-          : "AI 暂不可用，已使用基础文案，请老师确认和修改。"
+          : "AI 暂不可用或未返回新内容，已重新组织另一版基础文案；请老师确认和修改。"
       });
     } catch (error) {
+      if (requestId !== this.parentDraftRequestId) return;
+      if (requestContextKey !== buildDraftContextKey(this.data)) {
+        this.setData({
+          parentDraftLoading: false,
+          parentDraftNotice: "课程或学生上下文已变化，请在当前页面重新生成草稿。"
+        });
+        return;
+      }
+      if (error?.code === ERROR_CODES.NETWORK_ERROR) {
+        this.setData({
+          parentDraftLoading: false,
+          parentWechatCopy: buildBasicDraft(draftFacts, generationIndex),
+          parentDraftSource: "fallback",
+          parentDraftGeneration: generationIndex + 1,
+          parentDraftNotice: "网络异常，已重新组织基础文案；可继续编辑、复制或稍后重试 AI。"
+        });
+        return;
+      }
       this.setData({
         parentDraftLoading: false,
-        parentDraftNotice: getErrorMessage(error, "家长文案暂时无法生成，请手动填写。")
+        parentDraftNotice: getErrorMessage(error, "AI 上游暂不可用，请稍后重试；当前草稿已保留。")
       });
     }
   },

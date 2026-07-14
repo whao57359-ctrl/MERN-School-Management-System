@@ -2,6 +2,69 @@
 
 ## 任务身份
 
+- 任务编号：`P1-MP-NATIVE-TEACHING-MEMORY-HOTFIX-01-REGENERATE-DRAFT`
+- 人话任务名：只修复原生老师端“重新生成草稿”暂不可用
+- 当前状态：`READY_FOR_USER_MANUAL_TEST`
+- 目标状态：`READY_FOR_USER_MANUAL_TEST`
+- 起始版本：`b12577f46b6304d1d1aa15888d6f0bb905c76ab3`
+- Branch：`codex/native-miniprogram-rebuild`
+
+## 唯一目标
+
+只修复个人家长微信文案的重新生成：AI 可用时继续安全请求并防止并发、串学生和串课次；AI unavailable 或网络异常时，仍基于当前明确班级内容和学生观察生成至少两种可编辑、可复制且不编造事实的基础文案。保留用户已人工验收通过的班级记录、学生评价、成长回读、下节课提醒、课次保护和退出清理，不重新要求全量验收。
+
+## 允许修改
+
+- `CURRENT-TASK.md`
+- `miniprogram-webview-shell/pages/training-record/index.js`
+- `miniprogram-webview-shell/pages/training-record/index.wxml`
+- `miniprogram-webview-shell/utils/parent-draft.js`
+- `miniprogram-webview-shell/scripts/test-native-draft-regeneration.js`
+
+## 禁止修改与保护边界
+
+- 禁止修改历史主工作区、安全后端 worktree、React frontend、Backend/API/schema/model、依赖、build 配置、`project.config.json` 和 `project.private.config.json`。
+- 只允许 synthetic `5102 / 27027`；不得使用真实数据库、真实账号或真实 `5001` 写入。
+- 保护 `5001 / 8080 / 27017` 原进程；不得停止、重启或替换。
+- 禁止 tag、push、deploy、amend、rebase、reset、stash、`git add .` 和 `git add -A`。
+
+## 下一动作
+
+由用户只复测“重新生成草稿”：分别确认 AI unavailable 时两次基础文案结构不同、草稿可编辑和复制，以及快速连点不会并发污染。此前已人工验收通过的班级记录、学生评价、成长回读、下节课提醒、课次保护和退出清理不需要重新全量验收。不得自动进入 accepted、tag、push 或下一功能。
+
+## 根因与修复
+
+- 根因一：synthetic 环境未配置真实 AI key，后端对相同输入透明返回同一版 deterministic fallback；原页面每次直接采用该响应，因此“重新生成”内容不变。
+- 根因二：页面把正式评价的 `saved` 状态同时用于禁用草稿按钮和草稿文本编辑；加载已有评价后，草稿这一独立临时内容被错误锁死。
+- 修复：AI source 为 `ai` 且返回新内容时继续采用授权 AI 结果；AI unavailable、空响应或重复响应时，用同一明确班级内容和学生观察在两个事实约束结构间轮换，不伪装为 AI 成功。
+- 修复：正式评价已保存后仍允许重新生成、编辑和复制临时家长草稿，但不解锁五维、个人观察、成长字段或再次提交，不修改已保存正式数据。
+- 修复：补齐 `parentSupport / currentBlocker / generationAngle` 请求事实；保留请求锁，并增加 request id 与 `classId / studentId / lessonDate / startTime / endTime` 回包核对，防止快速连点、跨学生和跨课次污染。
+- 修复：缺少班级内容或学生观察时不发请求；401、403 保留现有草稿并显示各自错误；network 明确提示网络异常并生成可编辑基础文案；AI unavailable 明确标记基础文案。
+
+## 自动验证证据
+
+- 专项 hotfix：`PASS 26/26`，覆盖两种基础结构、saved 后重新生成与编辑、AI 两次新稿、network 降级、401/403 区分、快速连点单请求、学生上下文变更拒绝回包、正式评价字段不变和 WXML 可操作状态。
+- Synthetic API：无 Token `401`、非老师 `403`、老师登录 `200`、草稿接口 `200`；当前 synthetic 未配置 AI provider，实际返回 `source=fallback`，并确认同输入服务端 fallback 为 deterministic，客户端轮换修复针对该真实契约。
+- AI 可用路径采用专项 mock 验证两次 AI 新稿和 source 标记；未新增、读取或提交真实 AI secret。
+- 原生页面完整性：`PASS 7 pages`；原生老师核心链守卫：`PASS 48/48`；统计来自本次实际脚本输出。
+- 全部原生 JavaScript：语法 `PASS`；全部 11 个原生 JSON：解析 `PASS`；`git diff --check PASS`。
+- Secret literal、Bearer 集中化、H5/web-view/Admin 路由边界、`project.private.config.json` 未跟踪、DevTools 配置无漂移：全部 `PASS`。
+- Synthetic 已 guarded reset/reseed 回基线：学校 2、管理员 2、老师 3、班级 3、学生 4、家长 2、评价 2、成长记录 1、私教排课 1、私教报告 1、一次性学生 1。
+- `5102 / 27027 / 27028` 最终均无监听；受保护 `5001 / 8080 / 27017` 前后 PID 均为 `23460 / 23561 / 1519`，5001 和 8080 健康检查为 `200`。
+- 安全后端 worktree 保持 clean；历史主工作区未写入、整理、restore、stash、stage、commit 或清理。
+- 当前结论：`READY_FOR_USER_MANUAL_TEST`；不是 `USER_ACCEPTED`，未 tag、未 push、未部署。
+
+## 最小人工验收
+
+1. 按既有 synthetic 启动流程打开同一学生、同一明确课次的课后评价，保留班级内容和学生观察。
+2. AI unavailable 状态下生成基础文案，再点“重新生成草稿”，确认第二版结构不同且仍只使用页面已有事实。
+3. 手动编辑草稿并复制，确认可操作；正式评价已保存时，其他评价字段仍锁定且已保存数据不变。
+4. 快速连续点击重新生成，确认只有一个 loading，请求完成后按钮恢复可操作。
+
+# 前序任务档案：P1-MP-NATIVE-TEACHING-MEMORY-CLOSED-LOOP-AUTONOMOUS-01
+
+## 任务身份
+
 - 任务编号：`P1-MP-NATIVE-TEACHING-MEMORY-CLOSED-LOOP-AUTONOMOUS-01`
 - 人话任务名：原生老师端最小教学记忆闭环
 - 当前状态：`READY_FOR_USER_MANUAL_TEST`

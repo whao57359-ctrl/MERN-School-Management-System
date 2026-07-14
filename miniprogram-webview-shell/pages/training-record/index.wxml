@@ -102,10 +102,10 @@
       <view class="section-block parent-copy-card">
         <view class="section-title">个人家长微信文案</view>
         <view class="draft-note">结合班级内容和学生个人观察生成；草稿必须由老师确认。</view>
-        <button class="draft-button" loading="{{parentDraftLoading}}" disabled="{{parentDraftLoading || saving || saved}}" bindtap="generateParentDraft">
+        <button class="draft-button" loading="{{parentDraftLoading}}" disabled="{{parentDraftLoading || saving}}" bindtap="generateParentDraft">
           {{parentDraftLoading ? '正在生成…' : parentDraftSource ? '重新生成草稿' : '生成家长文案草稿'}}
         </button>
-        <textarea class="parent-copy-input" data-field="parentWechatCopy" value="{{parentWechatCopy}}" maxlength="2000" placeholder="可生成草稿，也可由老师手动填写。" disabled="{{saving || saved}}" bindinput="updateTextField" />
+        <textarea class="parent-copy-input" data-field="parentWechatCopy" value="{{parentWechatCopy}}" maxlength="2000" placeholder="可生成草稿，也可由老师手动填写。" disabled="{{saving}}" bindinput="updateTextField" />
         <view wx:if="{{parentDraftNotice}}" class="draft-status">{{parentDraftNotice}}</view>
         <button class="copy-button" disabled="{{!parentWechatCopy}}" bindtap="copyParentWechatCopy">复制家长文案</button>
       </view>
