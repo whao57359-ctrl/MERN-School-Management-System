@@ -18,6 +18,7 @@ const read = (relativePath) => fs.readFileSync(path.join(projectRoot, relativePa
 
 const walk = (directory) => fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
   const absolute = path.join(directory, entry.name);
+  if (entry.isDirectory() && ["graphify-out", "node_modules"].includes(entry.name)) return [];
   if (entry.isDirectory()) return walk(absolute);
   return [absolute];
 });
@@ -25,6 +26,7 @@ const walk = (directory) => fs.readdirSync(directory, { withFileTypes: true }).f
 const sourceFiles = walk(projectRoot).filter((filePath) => (
   /\.(js|json|wxml|wxss)$/.test(filePath)
   && !filePath.includes(`${path.sep}scripts${path.sep}`)
+  && !filePath.endsWith(`${path.sep}project.private.config.json`)
 ));
 const sourceByFile = new Map(sourceFiles.map((filePath) => [filePath, fs.readFileSync(filePath, "utf8")]));
 const allSource = [...sourceByFile.values()].join("\n");
@@ -43,7 +45,9 @@ const homeWxml = read("pages/webview/index.wxml");
 const classSource = read("pages/class-detail/index.js");
 const classWxml = read("pages/class-detail/index.wxml");
 const trainingSource = read("pages/training-record/index.js");
+const trainingWxml = read("pages/training-record/index.wxml");
 const growthSource = read("pages/growth/index.js");
+const growthWxml = read("pages/growth/index.wxml");
 const appConfig = JSON.parse(read("app.json"));
 
 check("native-only markup", !/<web-view\b/i.test(allSource));
@@ -79,12 +83,33 @@ check("selected end time persisted in class lesson record", classSource.includes
   && classSource.includes('path: "/Teacher/ClassSessionReport"'));
 check("same-day lesson conflict cannot overwrite class record", classSource.includes("classRecordContextConflict: hasLessonConflict")
   && /submitClassRecord[\s\S]*this\.data\.classRecordContextConflict[\s\S]*不能覆盖/.test(classSource));
+check("class student evaluation status is server-backed", classSource.includes("loadLessonProgressStatus")
+  && classSource.includes("/Teacher/StudentProgress?page=1&limit=200")
+  && classSource.includes("classLessonRecordId")
+  && classWxml.includes("evaluationStatusText"));
 check("feedback binds backend lesson context", trainingSource.includes("ensureClassLessonContextRecord")
   && trainingSource.includes("classLessonRecordId")
   && trainingSource.includes("contextRecord?.lessonKey !== lessonKey")
   && trainingSource.includes("contextRecord?.scheduleText !== scheduleText"));
+check("student feedback separates teaching memory fields", [
+  "visibleChange", "currentBlocker", "nextLessonFocus", "parentSupportSuggestion"
+].every((field) => trainingSource.includes(field) && trainingWxml.includes(field)));
+check("class content source is explicit", trainingWxml.includes("来源：本节课班级共性记录")
+  && growthWxml.includes("继承的班级内容 · {{item.inheritedSourceText}}"));
+check("teaching memory fields require server readback", trainingSource.includes("matching.growthFeedback?.observedChange")
+  && trainingSource.includes("matching.internalAdviceCard?.currentBlocker")
+  && trainingSource.includes("matching.internalAdviceCard?.nextLessonFocus")
+  && trainingSource.includes("matching.internalAdviceCard?.parentSupportSuggestion"));
+check("next lesson memory uses earlier linked records", trainingSource.includes("getPreviousTeachingMemory")
+  && trainingSource.includes("getEntityId(record?.classLessonRecordId)")
+  && trainingSource.includes("Date.parse(record.courseTime) < currentTime")
+  && trainingWxml.includes("本节课建议重点"));
 check("growth readback is server-backed", growthSource.includes("/Teacher/StudentProgress?page=1&limit=200")
   && growthSource.includes("saveLessonContext") && growthSource.includes("reopenLesson"));
+check("growth readback shows distinct memory fields", growthSource.includes("visibleChange")
+  && growthSource.includes("parentSupportSuggestion")
+  && growthWxml.includes("本节课可见变化")
+  && growthWxml.includes("家长配合建议"));
 check("growth restores end time from linked backend record", growthSource.includes("getPersistedLessonContext")
   && growthSource.includes("record?.classLessonRecordId")
   && growthSource.includes("/Teacher/ClassSessionReports/")
@@ -101,6 +126,7 @@ check("required native pages registered", [
   "pages/growth/index"
 ].every((page) => appConfig.pages.includes(page)));
 check("no embedded credentials", !/Bearer\s+[A-Za-z0-9._-]{16,}|JWT_SECRET\s*[:=]\s*["'][^"']+|AUTHZ_SANDBOX_TEST_PASSWORD|password\s*:\s*["'][^"']+["']/.test(allSource));
+check("no guaranteed teaching claims", !/下节课一定学会|彻底解决|保证完成/.test(runtimeSource));
 
 const changedFiles = [
   execFileSync("git", ["-C", repoRoot, "diff", "--name-only", "dc2f496d841d1bf498f813ed4ff01ca6050fac0c", "--"], { encoding: "utf8" }),

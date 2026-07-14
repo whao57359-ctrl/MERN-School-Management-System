@@ -161,6 +161,10 @@ const main = async () => {
   ));
   const beforeRecords = Array.isArray(before.data?.records) ? before.data.records : [];
   const marker = `AUTHZ_SYNTHETIC_NATIVE_CORE_${Date.now()}`;
+  const visibleChange = `${marker}_VISIBLE_CHANGE`;
+  const currentBlocker = `${marker}_CURRENT_BLOCKER`;
+  const nextLessonFocus = `${marker}_NEXT_LESSON_FOCUS`;
+  const parentSupportSuggestion = `${marker}_PARENT_SUPPORT`;
   const courseTime = `${selectedContext.lessonDate}T${selectedContext.startTime}:00+08:00`;
   const lessonKey = buildLessonKey(classAId);
   const scheduleText = `${selectedContext.lessonDate} ${selectedContext.startTime}-${selectedContext.endTime}`;
@@ -175,6 +179,9 @@ const main = async () => {
         className: classA.danceClassName,
         lessonKey,
         scheduleText,
+        danceTypes: ["拉丁舞"],
+        actions: [{ name: "Synthetic Action" }],
+        trainingFocus: `${marker}_CLASS_FOCUS`,
         classObservationText: marker
       }
     }
@@ -200,7 +207,17 @@ const main = async () => {
         attendance: { status: "present" },
         scores: { physical: 71, flexibility: 72, coordination: 73, technique: 74, performance: 75 },
         teacherObservationText: marker,
-        growthFeedback: { observedChange: marker },
+        internalAdviceCard: {
+          lessonObservation: visibleChange,
+          currentBlocker,
+          nextLessonFocus,
+          parentSupportSuggestion
+        },
+        growthFeedback: {
+          observedChange: visibleChange,
+          nextGoal: nextLessonFocus,
+          parentSupport: parentSupportSuggestion
+        },
         saveStatus: "saved"
       }
     }
@@ -227,7 +244,14 @@ const main = async () => {
     || matching.classId !== classAId
     || matching.teacher?.id !== teacherAId
     || entityId(matching.classLessonRecordId) !== classLessonRecordId
-    || Date.parse(matching.courseTime) !== Date.parse(courseTime)) {
+    || Date.parse(matching.courseTime) !== Date.parse(courseTime)
+    || matching.inheritedLessonContent?.source !== "classLessonRecord"
+    || matching.inheritedLessonContent?.trainingFocus !== `${marker}_CLASS_FOCUS`
+    || matching.inheritedLessonContent?.classObservationText !== marker
+    || matching.growthFeedback?.observedChange !== visibleChange
+    || matching.internalAdviceCard?.currentBlocker !== currentBlocker
+    || matching.internalAdviceCard?.nextLessonFocus !== nextLessonFocus
+    || matching.internalAdviceCard?.parentSupportSuggestion !== parentSupportSuggestion) {
     throw new Error("growth readback did not preserve the selected student, class, teacher, and lesson time");
   }
   const classContextReadBack = await expectStatus("lesson context readback after save", 200, () => request(

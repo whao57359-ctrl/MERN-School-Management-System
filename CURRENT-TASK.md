@@ -49,6 +49,8 @@
 - `miniprogram-webview-shell/pages/growth/index.wxml`
 - `miniprogram-webview-shell/pages/profile/index.js`
 - `miniprogram-webview-shell/scripts/validate-native-pages.js`
+- `miniprogram-webview-shell/scripts/validate-native-core-chain.js`
+- `miniprogram-webview-shell/scripts/test-native-core-api.js`
 - 现有 validator 无法覆盖时，本任务确有必要的同目录轻量测试脚本。
 
 ## 禁止修改与禁止动作
