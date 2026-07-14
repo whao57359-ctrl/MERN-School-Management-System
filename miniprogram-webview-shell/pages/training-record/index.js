@@ -170,6 +170,18 @@ Page({
         if (error?.code === ERROR_CODES.SESSION_EXPIRED || error?.code === ERROR_CODES.FORBIDDEN) throw error;
       }
 
+      const progressResponse = await teacherRequest({
+        path: `/Teacher/StudentProgress?studentId=${encodeURIComponent(studentId)}&page=1&limit=50`
+      });
+      const courseTime = buildCourseTime(this.data);
+      const existingRecord = (Array.isArray(progressResponse.data?.records) ? progressResponse.data.records : []).find((record) => (
+        String(record.student?.id || "") === studentId
+        && String(record.classId || "") === classId
+        && Date.parse(record.courseTime || "") === Date.parse(courseTime)
+      ));
+      const attendance = existingRecord?.attendanceStatus || "present";
+      const attendanceIndex = Math.max(ATTENDANCE_OPTIONS.findIndex((item) => item.value === attendance), 0);
+
       this.setData({
         danceClass,
         student,
@@ -178,7 +190,20 @@ Page({
           ? `${(classLessonRecord.danceTypes || []).join("、") || "未填写舞种"} · ${classLessonRecord.trainingFocus || "未填写训练重点"}`
           : "本节课未填写班级共性记录，可直接保存学生个人评价。",
         loading: false,
-        loadError: ""
+        loadError: "",
+        ...(existingRecord ? {
+          attendance,
+          attendanceIndex,
+          scores: { ...EMPTY_SCORES, ...(existingRecord.scores || {}) },
+          teacherObservationText: existingRecord.teacherObservationText || existingRecord.teacherComment || "",
+          currentBlocker: existingRecord.internalAdviceCard?.currentBlocker || "",
+          nextLessonFocus: existingRecord.internalAdviceCard?.nextLessonFocus || existingRecord.growthFeedback?.nextGoal || "",
+          parentWechatCopy: existingRecord.parentWechatCopy || existingRecord.growthFeedback?.parentMessage || "",
+          saved: true,
+          savedRecordId: String(existingRecord.id || ""),
+          readBackVerified: true,
+          saveSuccess: "已加载这节课已有的学生评价。"
+        } : {})
       });
     } catch (error) {
       this.setData({

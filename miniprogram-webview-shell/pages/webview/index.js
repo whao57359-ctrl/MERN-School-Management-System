@@ -105,9 +105,14 @@ const buildSelectedSchedule = (danceClasses, selectedDate = new Date()) => {
   const todayKey = toDateKey(new Date());
   const selectedDateKey = toDateKey(selectedDate);
   const selectedIsToday = selectedDateKey === todayKey;
+  const firstDay = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1);
+  const firstWeekday = firstDay.getDay() || 7;
+  const weekOfMonth = Math.ceil((selectedDate.getDate() + firstWeekday - 1) / 7);
   return {
     selectedDateKey,
     selectedDateLabel: `${selectedDate.getMonth() + 1}月${selectedDate.getDate()}日`,
+    monthLabel: `${selectedDate.getFullYear()}年${selectedDate.getMonth() + 1}月`,
+    weekLabel: `第${weekOfMonth}周`,
     selectedIsToday,
     calendarDays: buildWeekCalendar(danceClasses, selectedDate),
     selectedLessons: buildPlannedLessons(danceClasses, WEEKDAY_LABELS[selectedDate.getDay()], selectedDateKey)
@@ -127,6 +132,8 @@ Page({
     calendarDays: buildWeekCalendar([]),
     selectedDateKey: toDateKey(new Date()),
     selectedDateLabel: `${new Date().getMonth() + 1}月${new Date().getDate()}日`,
+    monthLabel: `${new Date().getFullYear()}年${new Date().getMonth() + 1}月`,
+    weekLabel: "本月",
     selectedIsToday: true,
     selectedLessons: [],
     loadingSchedule: false,
@@ -324,6 +331,8 @@ Page({
       calendarDays: buildWeekCalendar([]),
       selectedDateKey: toDateKey(new Date()),
       selectedDateLabel: `${new Date().getMonth() + 1}月${new Date().getDate()}日`,
+      monthLabel: `${new Date().getFullYear()}年${new Date().getMonth() + 1}月`,
+      weekLabel: "本月",
       selectedIsToday: true,
       selectedLessons: [],
       loadingSchedule: false,

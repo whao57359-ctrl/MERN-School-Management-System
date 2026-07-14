@@ -78,6 +78,7 @@
 - 当前 `project.config.json` 位于历史命名目录 `miniprogram-webview-shell/`，未声明 `miniprogramRoot`；该目录内注册 8 个原生页面，无需恢复历史事故 tag。
 - 第一批已把统一请求层切到 `127.0.0.1:5102`，补齐学校身份摘要、401/403/410/503/网络错误语义、退出清理课程上下文；首页登录改走统一客户端并在进入首页前读取 `/Teacher/Profile`。
 - 首页课程卡已从固定课表生成 `classId / lessonDate / startTime / endTime`，仅在老师明确点击课程卡时保存课程上下文并进入班级。
+- 首页已显示选中日期所属年月和本月第几周；点评页会按 student/class/courseTime 回读并展示同一课程已有评价，避免重复创建。
 
 ## 已核对安全 API 契约
 

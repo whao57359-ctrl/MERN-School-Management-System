@@ -62,7 +62,9 @@ check("feedback time has no current-time fallback", !/new Date\s*\(\s*\)|getLoca
   && /lessonDate}T\$\{startTime}:00\+08:00/.test(trainingSource));
 check("secure feedback endpoint", trainingSource.includes('path: "/Teacher/StudentProgress"')
   && trainingSource.includes("student: this.data.studentId")
-  && trainingSource.includes("danceClass: this.data.classId"));
+  && trainingSource.includes("danceClass: this.data.classId")
+  && trainingSource.includes("existingRecord")
+  && trainingSource.includes("已加载这节课已有的学生评价"));
 check("growth readback is server-backed", growthSource.includes("/Teacher/StudentProgress?page=1&limit=200")
   && growthSource.includes("saveLessonContext") && growthSource.includes("reopenLesson"));
 check("errors differ from empty states", homeWxml.indexOf("scheduleError") < homeWxml.indexOf("selectedLessons.length === 0")

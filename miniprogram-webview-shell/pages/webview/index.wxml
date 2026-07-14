@@ -22,7 +22,10 @@
 
   <view wx:else class="schedule-card">
     <view class="schedule-header">
-      <view class="page-label">课表</view>
+      <view>
+        <view class="page-label">课表</view>
+        <view class="schedule-section-meta">{{monthLabel}} · {{weekLabel}}</view>
+      </view>
       <view class="teacher-avatar">{{teacherInitial}}</view>
     </view>
     <view class="week-calendar">
