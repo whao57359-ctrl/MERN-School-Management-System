@@ -4,8 +4,8 @@
 
 - 任务编号：`P1-MP-NATIVE-PRECLASS-TEACHING-MEMORY-RETURN-AUTONOMOUS-01`
 - 人话任务名：把上一节课沉淀的教学记忆安全送回下一节明确课程
-- 当前状态：`READY_FOR_USER_MANUAL_TEST`
-- 目标状态：`READY_FOR_USER_MANUAL_TEST`
+- 当前状态：`USER_ACCEPTED`
+- 目标状态：`USER_ACCEPTED`
 - Resolved Starting HEAD：`b9b946c632aa28604c0d57242e0b987056abcb88`
 - Branch：`codex/native-miniprogram-rebuild`
 - 启动状态：允许状态 B；前序 acceptance commit 已存在，无需补建
@@ -41,8 +41,8 @@
 
 ## 当前阶段与下一动作
 
-- 当前阶段：实现与自动工程验证已完成，等待用户在微信开发者工具人工验收。
-- 下一动作：交给 GPT Review 检阅实现、synthetic 证据和已知限制；随后由用户按下方清单人工验收。不得自动写成 `USER_ACCEPTED`，不得进入下一功能。
+- 当前阶段：用户已在微信开发者工具完成人工验收并明确回复“验收通过”；本轮仅记录 acceptance 并创建 docs-only commit。
+- 下一动作：交给 GPT Review 检阅 acceptance commit。accepted tag、push、部署及下一功能均须另行授权，本轮不得继续。
 
 ## 实现结果
 
@@ -96,14 +96,23 @@
 11. 断开 synthetic 网络后确认显示网络失败和重试；恢复后可重新读取，不能变成“暂无历史”。
 12. 退出登录，确认 Token 与课程上下文清理，受保护页面不再显示旧教学记忆。
 
+## 用户人工验收结果
+
+- 验收日期：`2026-07-14`
+- 用户原话：`验收通过`
+- 验收范围：本任务人工验收清单所覆盖的课前教学记忆回流主链；验收结论来自用户在微信开发者工具中的实际操作，不以自动测试替代。
+- 收线清理：人工验收期间 synthetic 评价数由 `3` reset/reseed 回基线 `2`；最终 `5102 / 27027 / 27028` 均无监听。
+- 现场保护：受保护 `5001 / 8080 / 27017` 继续由原 PID `23460 / 23561 / 1519` 监听；安全后端 worktree clean；历史主工作区保留原有 10 项 unstaged dirty 与空 index。
+- 结论：`USER_ACCEPTED`；本轮只创建 docs-only acceptance commit，不创建 accepted tag、不 push、不部署、不进入下一功能。
+
 ## 最终边界
 
-- `USER_ACCEPTED = NO`
+- `USER_ACCEPTED = YES`
 - `CURRENT_TASK_ACCEPTED_TAG = NO`
 - `PUSH = NO`
 - `DEPLOY = NO`
 - `NEXT_FEATURE = NO`
-- 最终状态：`READY_FOR_USER_MANUAL_TEST`
+- 最终状态：`USER_ACCEPTED`
 - 下一接收方：GPT Review
 
 # 已验收任务档案：P1-MP-NATIVE-TEACHING-MEMORY-HOTFIX-01-REGENERATE-DRAFT
