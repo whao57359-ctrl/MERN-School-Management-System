@@ -40,6 +40,12 @@ const buildLessonScheduleText = ({ lessonDate, startTime, endTime } = {}) => (
   `${lessonDate} ${startTime}-${endTime}`
 );
 
+const buildCourseTime = ({ lessonDate, startTime } = {}) => (
+  /^\d{4}-\d{2}-\d{2}$/.test(lessonDate || "") && /^\d{2}:\d{2}$/.test(startTime || "")
+    ? `${lessonDate}T${startTime}:00+08:00`
+    : ""
+);
+
 const splitTextList = (value, limit = 20) => [...new Set(
   String(value || "")
     .split(/[，,、\n]/)
@@ -121,6 +127,8 @@ const buildStudentCard = (student) => {
     detailText: details.join(" · ") || "学生信息待补充",
     statusText: student?.status === "paused" ? "暂停" : "在读",
     isPaused: student?.status === "paused",
+    evaluationCompleted: false,
+    evaluationStatusText: "待评价",
     avatarColor: getStablePresetColor(id || name, "student"),
     formData: {
       name,
@@ -165,10 +173,13 @@ Page({
     classRecordLoading: false,
     classRecordLoaded: false,
     classRecordContextConflict: false,
+    classLessonRecordId: "",
     classRecordForm: createEmptyClassRecordForm(),
     classRecordSaving: false,
     classRecordError: "",
     classRecordSuccess: "",
+    lessonProgressLoading: false,
+    lessonProgressError: "",
     copyStatus: "",
     loading: true,
     error: ""
@@ -217,8 +228,11 @@ Page({
             classCardBorder: toRgba(classColor, 0.8),
             loading: false
           });
-          this.loadStudents(classId);
-          if (this.data.hasLessonContext) this.loadClassRecord(classId);
+          await Promise.all([
+            this.loadStudents(classId),
+            this.data.hasLessonContext ? this.loadClassRecord(classId) : Promise.resolve()
+          ]);
+          if (this.data.hasLessonContext) await this.loadLessonProgressStatus();
           return;
         }
         this.setData({ loading: false, error: "当前老师无权查看该班级。" });
@@ -255,6 +269,7 @@ Page({
         classRecordLoading: false,
         classRecordLoaded: Boolean(record) && !hasLessonConflict,
         classRecordContextConflict: hasLessonConflict,
+        classLessonRecordId: record && !hasLessonConflict ? getEntityId(record) : "",
         classRecordForm: record && !hasLessonConflict ? buildClassRecordForm(record) : createEmptyClassRecordForm(),
         classRecordError: hasLessonConflict
           ? "该班级当天已有另一个课次记录，当前课次不能覆盖它。"
@@ -266,7 +281,7 @@ Page({
         [ERROR_CODES.FORBIDDEN]: "当前老师无权读取该班级课后记录。",
         [ERROR_CODES.NETWORK_ERROR]: "班级课后记录暂时无法读取，请检查网络后重试。"
       }[error?.code] || "班级课后记录暂时无法读取，请稍后重试。";
-      this.setData({ classRecordLoading: false, classRecordError: message });
+      this.setData({ classRecordLoading: false, classLessonRecordId: "", classRecordError: message });
     }
   },
 
@@ -325,9 +340,11 @@ Page({
       this.setData({
         classRecordSaving: false,
         classRecordLoaded: true,
+        classLessonRecordId: getEntityId(savedRecord),
         classRecordForm: buildClassRecordForm(savedRecord),
         classRecordSuccess: "本节课班级记录已保存。"
       });
+      await this.loadLessonProgressStatus();
     } catch (error) {
       const serverMessage = typeof error?.payload?.message === "string" ? error.payload.message : "";
       const statusMessage = {
@@ -382,6 +399,56 @@ Page({
         [ERROR_CODES.NETWORK_ERROR]: "学生名单暂时无法读取，请检查网络后重试。"
       }[error?.code] || "学生名单暂时无法读取，请稍后重试。";
       this.setData({ studentsLoading: false, studentCards: [], studentError: message });
+    }
+  },
+
+  async loadLessonProgressStatus() {
+    const courseTime = buildCourseTime(this.data.lessonContext);
+    if (!courseTime || !this.data.classId || !this.data.hasLessonContext) return;
+    if (this.data.classRecordContextConflict) {
+      this.setData({ lessonProgressError: "当前课次与当天已有班级记录冲突，学生评价状态不可用。" });
+      return;
+    }
+    if (!this.data.classLessonRecordId) {
+      this.setData({
+        lessonProgressLoading: false,
+        lessonProgressError: "保存班级共性记录后，将显示本节课每名学生的评价状态。",
+        studentCards: this.data.studentCards.map((student) => ({
+          ...student,
+          evaluationCompleted: false,
+          evaluationStatusText: "待评价"
+        }))
+      });
+      return;
+    }
+
+    this.setData({ lessonProgressLoading: true, lessonProgressError: "" });
+    try {
+      const { data } = await teacherRequest({ path: "/Teacher/StudentProgress?page=1&limit=200" });
+      const records = Array.isArray(data?.records) ? data.records : [];
+      const evaluatedStudentIds = new Set(records.filter((record) => (
+        String(record?.classId || "") === this.data.classId
+        && getEntityId(record?.classLessonRecordId) === this.data.classLessonRecordId
+        && Date.parse(record?.courseTime || "") === Date.parse(courseTime)
+        && ["saved", "confirmed"].includes(record?.saveStatus || "saved")
+      )).map((record) => String(record?.student?.id || "")).filter(Boolean));
+
+      this.setData({
+        lessonProgressLoading: false,
+        lessonProgressError: "",
+        studentCards: this.data.studentCards.map((student) => ({
+          ...student,
+          evaluationCompleted: evaluatedStudentIds.has(student.id),
+          evaluationStatusText: evaluatedStudentIds.has(student.id) ? "已评价" : "待评价"
+        }))
+      });
+    } catch (error) {
+      const message = {
+        [ERROR_CODES.SESSION_EXPIRED]: "登录状态已失效，请返回老师首页重新登录。",
+        [ERROR_CODES.FORBIDDEN]: "当前老师无权读取本节课评价状态。",
+        [ERROR_CODES.NETWORK_ERROR]: "学生评价状态暂时无法读取，请检查网络后重试。"
+      }[error?.code] || "学生评价状态暂时无法读取，请稍后重试。";
+      this.setData({ lessonProgressLoading: false, lessonProgressError: message });
     }
   },
 

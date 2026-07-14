@@ -431,6 +431,28 @@ page {
   color: #765018;
 }
 
+.evaluation-status {
+  flex: none;
+  padding: 8rpx 14rpx;
+  border-radius: 999rpx;
+  background: #f2f4f7;
+  color: #667085;
+  font-size: 21rpx;
+  font-weight: 800;
+}
+
+.evaluation-status.completed {
+  background: #e7f4ec;
+  color: #356b50;
+}
+
+.progress-status-note {
+  margin-top: 16rpx;
+  color: #667085;
+  font-size: 23rpx;
+  line-height: 1.55;
+}
+
 .student-actions {
   display: flex;
   flex: none;

@@ -104,12 +104,13 @@
       <view class="student-heading">
         <view>
           <view class="panel-title">学生</view>
-          <view class="student-count">{{studentsLoading ? '同步中' : studentCards.length + ' 位'}}</view>
+          <view class="student-count">{{studentsLoading || lessonProgressLoading ? '同步中' : studentCards.length + ' 位'}}</view>
         </view>
         <button wx:if="{{!showStudentForm}}" class="add-student-button" bindtap="openStudentForm">添加学生</button>
       </view>
 
       <view wx:if="{{studentSaveSuccess}}" class="save-notice success">{{studentSaveSuccess}}</view>
+      <view wx:if="{{lessonProgressError}}" class="progress-status-note">{{lessonProgressError}}</view>
 
       <form wx:if="{{showStudentForm}}" class="student-form" bindsubmit="submitStudent">
         <view class="form-title-row">
@@ -179,6 +180,7 @@
           </view>
           <view class="student-actions">
             <view class="student-status {{item.isPaused ? 'paused' : ''}}">{{item.statusText}}</view>
+            <view wx:if="{{hasLessonContext}}" class="evaluation-status {{item.evaluationCompleted ? 'completed' : ''}}">{{item.evaluationStatusText}}</view>
             <button class="training-record-button" data-student-id="{{item.id}}" disabled="{{!hasLessonContext}}" bindtap="openTrainingRecord">{{hasLessonContext ? '课后评价' : '请先选课'}}</button>
             <button class="edit-student-button" data-student-id="{{item.id}}" bindtap="openEditStudent">编辑</button>
           </view>
