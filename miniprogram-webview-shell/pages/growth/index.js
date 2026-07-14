@@ -32,6 +32,26 @@ const toTimeKey = (date) => date
 
 const getStudentId = (record) => String(record?.student?.id || record?.student?._id || "");
 const getClassId = (record) => String(record?.classId || record?.danceClass?.id || record?.danceClass?._id || "");
+const getEntityId = (value) => String(value?._id || value?.id || value || "");
+
+const parseLessonKey = (value) => {
+  const parts = String(value || "").split("|");
+  if (parts.length !== 5 || parts[0] !== "native-v1") return null;
+  const [, classId, lessonDate, startTime, endTime] = parts;
+  if (!classId
+    || !/^\d{4}-\d{2}-\d{2}$/.test(lessonDate)
+    || !/^\d{2}:\d{2}$/.test(startTime)
+    || !/^\d{2}:\d{2}$/.test(endTime)) return null;
+  return { classId, lessonDate, startTime, endTime };
+};
+
+const getPersistedLessonContext = (record, classReports) => {
+  const classLessonRecordId = getEntityId(record?.classLessonRecordId);
+  if (!classLessonRecordId) return null;
+  const report = (Array.isArray(classReports) ? classReports : [])
+    .find((item) => getEntityId(item) === classLessonRecordId);
+  return report ? parseLessonKey(report.lessonKey) : null;
+};
 
 const findLessonEndTime = (danceClass, lessonDate, startTime) => {
   if (!danceClass || !lessonDate || !startTime) return "";
@@ -77,7 +97,7 @@ const SCORE_FIELDS = [
   ["performance", "表现力"]
 ];
 
-const buildRecordCards = (records, danceClasses) => {
+const buildRecordCards = (records, danceClasses, classReports) => {
   const histories = new Map();
   (Array.isArray(records) ? records : []).forEach((record) => {
     const key = getStudentId(record) || record?.student?.name || "";
@@ -98,7 +118,14 @@ const buildRecordCards = (records, danceClasses) => {
       const recordDate = getRecordDate(record);
       const lessonDate = toDateKey(recordDate);
       const startTime = toTimeKey(recordDate);
-      const endTime = findLessonEndTime(danceClass, lessonDate, startTime);
+      const persistedContext = getPersistedLessonContext(record, classReports);
+      const contextVerified = Boolean(persistedContext
+        && persistedContext.classId === classId
+        && persistedContext.lessonDate === lessonDate
+        && persistedContext.startTime === startTime);
+      const endTime = contextVerified
+        ? persistedContext.endTime
+        : findLessonEndTime(danceClass, lessonDate, startTime);
       return {
         id: String(record?.id || record?._id || identity),
         studentId,
@@ -111,6 +138,10 @@ const buildRecordCards = (records, danceClasses) => {
         startTime,
         endTime,
         lessonTimeText: endTime ? `${startTime}-${endTime}` : (startTime || "时间待确认"),
+        canReopenLesson: contextVerified,
+        contextSourceText: contextVerified
+          ? "后端课次记录已确认"
+          : "仅按当前固定课表推算，不能恢复原课次",
         summary: getSummary(record),
         nextLessonHint: getNextLessonHint(record),
         attendanceText: ATTENDANCE_LABELS[record?.attendanceStatus || record?.attendance?.status] || "未记录",
@@ -176,8 +207,19 @@ Page({
         teacherRequest({ path: "/Teacher/StudentProgress?page=1&limit=200" }),
         teacherRequest({ path: ({ teacher }) => `/Teacher/DanceClasses/${encodeURIComponent(teacher.id)}` })
       ]);
+      const records = Array.isArray(recordResponse.data?.records) ? recordResponse.data.records : [];
       const danceClasses = Array.isArray(classResponse.data) ? classResponse.data : [];
-      const recordCards = buildRecordCards(recordResponse.data?.records, danceClasses);
+      const reportDates = [...new Set(records
+        .filter((record) => getEntityId(record?.classLessonRecordId))
+        .map((record) => toDateKey(getRecordDate(record)))
+        .filter(Boolean))];
+      const reportResponses = await Promise.all(reportDates.map((reportDate) => teacherRequest({
+        path: ({ teacher }) => `/Teacher/ClassSessionReports/${encodeURIComponent(teacher.id)}?reportDate=${encodeURIComponent(reportDate)}`
+      })));
+      const classReports = reportResponses.flatMap((response) => (
+        Array.isArray(response.data?.data) ? response.data.data : []
+      ));
+      const recordCards = buildRecordCards(records, danceClasses, classReports);
       this.setData({ loading: false, recordCards }, () => this.applySearch());
     } catch (error) {
       const errorCode = error?.code || ERROR_CODES.SERVER_ERROR;
@@ -218,8 +260,8 @@ Page({
   reopenLesson(event) {
     const recordId = String(event.currentTarget.dataset.recordId || "");
     const card = this.data.recordCards.find((item) => item.id === recordId);
-    if (!card?.studentId || !card?.classId || !card?.lessonDate || !card?.startTime || !card?.endTime) {
-      this.setData({ contextNotice: "该历史记录缺少可验证的固定课表结束时间，不能恢复课程入口。" });
+    if (!card?.canReopenLesson || !card?.studentId || !card?.classId || !card?.lessonDate || !card?.startTime || !card?.endTime) {
+      this.setData({ contextNotice: "该历史记录缺少后端确认的完整课次，不能恢复课程入口。" });
       return;
     }
     const context = saveLessonContext({

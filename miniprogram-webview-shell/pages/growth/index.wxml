@@ -64,6 +64,10 @@
           <text class="detail-value">{{item.lessonDate}} · {{item.lessonTimeText}}</text>
         </view>
         <view class="detail-row">
+          <text class="detail-label">课次来源</text>
+          <text class="detail-value">{{item.contextSourceText}}</text>
+        </view>
+        <view class="detail-row">
           <text class="detail-label">出勤状态</text>
           <text class="detail-value">{{item.attendanceText}}</text>
         </view>
@@ -101,7 +105,7 @@
           </view>
         </view>
         <button class="image-button" data-record-id="{{item.id}}" catchtap="generateGrowthImage">生成成长图片</button>
-        <button class="image-button" data-record-id="{{item.id}}" catchtap="reopenLesson">重新进入这节课</button>
+        <button class="image-button" data-record-id="{{item.id}}" disabled="{{!item.canReopenLesson}}" catchtap="reopenLesson">重新进入这节课</button>
       </view>
     </view>
   </view>

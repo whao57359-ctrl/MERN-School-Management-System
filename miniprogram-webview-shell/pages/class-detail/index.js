@@ -32,6 +32,14 @@ const createEmptyClassRecordForm = () => ({
 
 const getEntityId = (value) => String(value?._id || value?.id || value || "");
 
+const buildLessonKey = ({ classId, lessonDate, startTime, endTime } = {}) => (
+  ["native-v1", classId, lessonDate, startTime, endTime].map((value) => String(value || "")).join("|")
+);
+
+const buildLessonScheduleText = ({ lessonDate, startTime, endTime } = {}) => (
+  `${lessonDate} ${startTime}-${endTime}`
+);
+
 const getMatchingLessonContext = (options = {}) => {
   const stored = getLessonContext();
   const classId = String(options.classId || "");
@@ -166,6 +174,7 @@ Page({
     classRecordDate: "",
     classRecordLoading: false,
     classRecordLoaded: false,
+    classRecordContextConflict: false,
     classRecordForm: createEmptyClassRecordForm(),
     classRecordSaving: false,
     classRecordError: "",
@@ -250,10 +259,16 @@ Page({
       });
       const reports = Array.isArray(data?.data) ? data.data : [];
       const record = reports.find((item) => getEntityId(item?.danceClass) === String(classId));
+      const lessonKey = buildLessonKey(this.data.lessonContext);
+      const hasLessonConflict = Boolean(record?.lessonKey && record.lessonKey !== lessonKey);
       this.setData({
         classRecordLoading: false,
-        classRecordLoaded: Boolean(record),
-        classRecordForm: record ? buildClassRecordForm(record) : createEmptyClassRecordForm()
+        classRecordLoaded: Boolean(record) && !hasLessonConflict,
+        classRecordContextConflict: hasLessonConflict,
+        classRecordForm: record && !hasLessonConflict ? buildClassRecordForm(record) : createEmptyClassRecordForm(),
+        classRecordError: hasLessonConflict
+          ? "该班级当天已有另一个课次记录，当前课次不能覆盖它。"
+          : ""
       });
     } catch (error) {
       const message = {
@@ -279,6 +294,10 @@ Page({
 
   async submitClassRecord() {
     if (this.data.classRecordSaving || !this.data.danceClass || !this.data.classId) return;
+    if (this.data.classRecordContextConflict) {
+      this.setData({ classRecordError: "该班级当天已有另一个课次记录，当前课次不能覆盖它。" });
+      return;
+    }
     if (!this.data.hasLessonContext || !this.data.classRecordDate) {
       this.setData({ classRecordError: "请先从课表选择一节课程。" });
       return;
@@ -298,8 +317,8 @@ Page({
       classId: this.data.classId,
       reportDate: this.data.classRecordDate,
       className: this.data.danceClass.danceClassName || "",
-      scheduleText: this.data.scheduleItems.map((item) => `${item.dayOfWeek} ${item.time}`).join("；"),
-      lessonKey: "",
+      scheduleText: buildLessonScheduleText(this.data.lessonContext),
+      lessonKey: buildLessonKey(this.data.lessonContext),
       danceTypes,
       actions,
       trainingFocus: String(form.trainingFocus || "").trim(),

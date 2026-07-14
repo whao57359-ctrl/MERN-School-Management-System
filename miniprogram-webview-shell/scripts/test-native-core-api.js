@@ -62,6 +62,9 @@ const expectStatus = async (name, expected, action) => {
 };
 
 const entityId = (value) => String(value?._id || value?.id || value || "");
+const buildLessonKey = (classId) => (
+  ["native-v1", classId, selectedContext.lessonDate, selectedContext.startTime, selectedContext.endTime].join("|")
+);
 
 const loginTeacher = async (email) => {
   const response = await expectStatus(`login ${email.split("@")[0]}`, 200, () => request("POST", "/TeacherLogin", {
@@ -159,6 +162,29 @@ const main = async () => {
   const beforeRecords = Array.isArray(before.data?.records) ? before.data.records : [];
   const marker = `AUTHZ_SYNTHETIC_NATIVE_CORE_${Date.now()}`;
   const courseTime = `${selectedContext.lessonDate}T${selectedContext.startTime}:00+08:00`;
+  const lessonKey = buildLessonKey(classAId);
+  const scheduleText = `${selectedContext.lessonDate} ${selectedContext.startTime}-${selectedContext.endTime}`;
+  const classContext = await expectStatus("save selected lesson backend context", 200, () => request(
+    "PUT",
+    "/Teacher/ClassSessionReport",
+    {
+      token: loginA.token,
+      body: {
+        classId: classAId,
+        reportDate: selectedContext.lessonDate,
+        className: classA.danceClassName,
+        lessonKey,
+        scheduleText,
+        classObservationText: marker
+      }
+    }
+  ));
+  const classLessonRecordId = entityId(classContext.data?.data);
+  if (!classLessonRecordId
+    || classContext.data?.data?.lessonKey !== lessonKey
+    || classContext.data?.data?.scheduleText !== scheduleText) {
+    throw new Error("class lesson context was not persisted with start and end time");
+  }
   const created = await expectStatus("save selected lesson feedback", 200, () => request(
     "POST",
     "/Teacher/StudentProgress",
@@ -169,6 +195,7 @@ const main = async () => {
         danceClass: classAId,
         studentName: student.name,
         className: classA.danceClassName,
+        classLessonRecordId,
         courseTime,
         attendance: { status: "present" },
         scores: { physical: 71, flexibility: 72, coordination: 73, technique: 74, performance: 75 },
@@ -185,6 +212,9 @@ const main = async () => {
     || Date.parse(created.data.date) !== Date.parse(courseTime)) {
     throw new Error("saved feedback did not preserve selected lesson date and start time");
   }
+  if (entityId(created.data.classLessonRecordId) !== classLessonRecordId) {
+    throw new Error("saved feedback was not linked to the backend lesson context");
+  }
 
   const after = await expectStatus("growth readback after save", 200, () => request(
     "GET", `/Teacher/StudentProgress?studentId=${studentId}&page=1&limit=50`, { token: loginA.token }
@@ -196,13 +226,25 @@ const main = async () => {
     || matching.student?.id !== studentId
     || matching.classId !== classAId
     || matching.teacher?.id !== teacherAId
+    || entityId(matching.classLessonRecordId) !== classLessonRecordId
     || Date.parse(matching.courseTime) !== Date.parse(courseTime)) {
     throw new Error("growth readback did not preserve the selected student, class, teacher, and lesson time");
+  }
+  const classContextReadBack = await expectStatus("lesson context readback after save", 200, () => request(
+    "GET",
+    `/Teacher/ClassSessionReports/${teacherAId}?reportDate=${selectedContext.lessonDate}`,
+    { token: loginA.token }
+  ));
+  const matchingContext = (Array.isArray(classContextReadBack.data?.data) ? classContextReadBack.data.data : [])
+    .find((record) => entityId(record) === classLessonRecordId);
+  if (matchingContext?.lessonKey !== lessonKey || matchingContext?.scheduleText !== scheduleText) {
+    throw new Error("growth readback could not recover the selected lesson end time from backend data");
   }
 
   console.log(JSON.stringify({
     pass: true,
     selectedContext: { classId: classAId, studentId, ...selectedContext },
+    classLessonRecordId,
     statuses: results,
     recordCount: `${beforeRecords.length}->${afterRecords.length}`
   }, null, 2));

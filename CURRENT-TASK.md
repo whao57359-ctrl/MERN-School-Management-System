@@ -4,7 +4,7 @@
 
 - 任务编号：`P1-MP-NATIVE-TEACHER-CORE-CLOSED-LOOP-AUTONOMOUS-01`
 - 人话任务名：原生老师端安全登录到 synthetic 评价回读最小闭环
-- 当前状态：`FAILED`
+- 当前状态：`WAITING_MANUAL_TEST`
 - 目标状态：`READY_FOR_USER_MANUAL_TEST`
 - 任务类型：autonomous native implementation and verification
 - 起始版本：`dc2f496d841d1bf498f813ed4ff01ca6050fac0c`
@@ -88,6 +88,7 @@
 | 老师本人信息 | `GET /Teacher/Profile` | `SECURED_CORE` | Teacher Bearer Token | `_id / name / email / school` |
 | 本人班级与固定课表 | `GET /Teacher/DanceClasses/:teacherId` | `SECURED_CORE` | Teacher Bearer Token；路径 ID 只来自会话 | 班级 `_id`、名称、`weeklyScheduleSlots` 或 `scheduleDays/startTime/endTime` |
 | 班内学生 | `GET /DanceClass/Students/:id` | `SECURED_CORE` | Teacher Bearer Token；后端验证授课归属 | 学生 `_id / name / danceClass / school` |
+| 完整课次上下文 | `PUT /Teacher/ClassSessionReport`、`GET /Teacher/ClassSessionReports/:teacherId?reportDate=...` | `SECURED_CORE` | Teacher Bearer Token；`classId / reportDate / lessonKey / scheduleText` | 可信 `teacher / school / danceClass / lessonKey / scheduleText` |
 | 保存评价 | `POST /Teacher/StudentProgress` | `SECURED_CORE` | Teacher Bearer Token；`student / danceClass / courseTime / attendance / scores` | 已保存记录及可信 `teacher / school / date / courseTime` |
 | 成长回读 | `GET /Teacher/StudentProgress?studentId=...` | `SECURED_CORE` | Teacher Bearer Token；后端限制本人班级学生 | `records[]`，含学生、班级、老师、日期、评价和成长字段 |
 | 退出 | 客户端 | — | 清理 Token、课程上下文和页面状态 | `CLIENT_LOGOUT_ONLY` |
@@ -97,7 +98,7 @@
 
 ## 下一动作
 
-交给 GPT Review 确认安全后端接口缺口，并另开后端任务决定如何持久化和回读课程 `endTime`。在后端契约补齐并重新完成 synthetic 闭环验证前，不进入用户微信开发者工具人工验收。不得跨 worktree 自行修改后端，也不得自动进入 AI 文案、成长图片、班级群文案、Admin、真实数据、部署、tag 或 push。
+交给 GPT Review 检阅本任务证据；随后由用户在微信开发者工具执行下方人工验收。不得把自动测试记录为用户已验收，也不得自动进入 AI 文案、成长图片、班级群文案、Admin、真实数据、部署、tag 或 push。
 
 ## 实施与自动验证结果
 
@@ -106,22 +107,24 @@
 - 登录成功后读取 `GET /Teacher/Profile`；重启页面时用同一安全接口恢复会话；401 清理 Token 和课程上下文并返回登录页。
 - 首页固定课表只在老师明确点击课程卡后建立 `classId / lessonDate / startTime / endTime`；班级、学生和点评页逐层校验同一课程上下文。
 - 无课程上下文时仍可查看本人班级和班内学生，但点评按钮禁用，直接进入点评页也会被拦截。
-- 点评保存改用安全核心 `POST /Teacher/StudentProgress`，`courseTime` 精确由 `lessonDate + startTime` 生成；不使用页面打开时刻、保存点击时刻或“今天”兜底。
-- 保存后立即按 studentId 回读 `GET /Teacher/StudentProgress` 并核对 record/student/class/courseTime；成长页按后端记录与本人固定课表还原日期、开始/结束时间，可重新进入同一课程。
+- 点评保存先用安全核心 `PUT /Teacher/ClassSessionReport` 持久化完整 `lessonKey / scheduleText`，再把返回的 `classLessonRecordId` 关联到安全核心 `POST /Teacher/StudentProgress`；`courseTime` 精确由 `lessonDate + startTime` 生成，不使用页面打开时刻、保存点击时刻或“今天”兜底。
+- 保存后同时回读 `GET /Teacher/StudentProgress` 和对应日期的 `GET /Teacher/ClassSessionReports/:teacherId`，核对 record/student/class/courseTime/classLessonRecordId/lessonKey/scheduleText；成长页只允许使用后端关联记录恢复并重新进入相同开始、结束时间的课程。
+- 同班同日若已有不同 `lessonKey`，班级记录和学生评价都会阻止覆盖；历史记录若只有当前固定课表推算结果，会明确标注且不能恢复入口，避免不同课次混用。
 - 已移除 app 注册和源码中仅调用禁用私教接口的 4 个临时私教页面；“我的”页不再调用 `PrivateLessonSchedules`。
 - 原生页面完整性：`PASS 7 pages`。
-- 原生老师核心链守卫：`PASS 27/27`，包含运行时 mock 会话/课程上下文/Bearer/401/403 验证与跨文件静态边界。
+- 原生老师核心链守卫：`PASS 36/36`，包含运行时 mock 会话/课程上下文/Bearer/401/403、后端课次关联、同日冲突阻止、历史课次恢复与跨文件静态边界。
 - 全部原生 JavaScript：`node --check PASS`；全部原生 JSON：解析 `PASS`；`git diff --check PASS`。
 - ESLint：`NOT_AVAILABLE`（原生目录没有 package.json 或 ESLint 配置；未安装依赖）。
 - 微信开发者工具 CLI：已检测到，但 CLI 不提供独立 compile 命令；未自动操作 IDE，原生编译与交互仍需用户人工验证。
 - `project.private.config.json` 未纳入任何提交；`project.config.json` 未修改。
 
-## 最终独立质检阻塞
+## 最终独立质检结论
 
-- 安全后端 `studentProgress` 记录只持久化 `courseTime`；它能精确表达 `lessonDate + startTime`，但 schema、创建控制器和标准化回读结果均没有课程 `endTime` 字段。
-- 原生成长页当前只能把记录的 `courseTime` 与老师“当前固定课表”联查后反推出结束时间。若固定课表随后被修改，旧评价无法证明或恢复保存当时的原课程结束时间，因此不满足“保存并回读同一完整 `classId / lessonDate / startTime / endTime` 课程上下文”的硬要求。
-- 该缺口不能在允许修改的原生源码范围内可靠修复；将 `endTime` 仅保存到本机缓存、塞入评价文本或向后端发送未定义字段都不构成可信持久化。
-- 本任务明确禁止修改安全后端、schema 和数据库结构，所以最终结果必须收口为 `BLOCKED`；此前的 `200` 保存与回读证据只证明 teacher/student/class/courseTime 归属，不足以把任务标记为 `READY_FOR_USER_MANUAL_TEST`。
+- 首轮质检确认 `StudentProgress` 本体没有 `endTime`，因此拒绝用当前固定课表反推结果冒充完整后端回读。
+- 继续审计后确认安全核心已存在专用关联：`ClassSessionReport` 可持久化 `lessonKey / scheduleText`，`StudentProgress.classLessonRecordId` 可将学生评价绑定到该后端课次记录；无需修改后端、schema、门禁或数据库结构。
+- 原生实现只允许评价关联与当前 `classId / lessonDate / startTime / endTime` 完全一致的后端课次记录；同班同日出现不同 `lessonKey` 时阻止覆盖，避免不同课次混用。
+- synthetic 保存与刷新回读已验证 `classLessonRecordId -> lessonKey / scheduleText` 关联，课程结束时间来自后端课次记录而不是当前课表反推；测试数据已 reset/reseed，隔离服务已停止。
+- 自动工程证据已满足任务卡要求，当前进入 `WAITING_MANUAL_TEST`；这只表示可以交给用户测试，不表示 `USER_ACCEPTED`。
 
 ## Synthetic 闭环证据
 
@@ -130,7 +133,7 @@
 - 合法老师登录、本人 Profile、本人课程、本人班级学生：`200`。
 - 错误密码：未签发 Token；无 Token：`401`；非老师、跨老师、跨校：`403`。
 - 历史学生成长读取：`410`；LessonSnapshots：`503`；PrivateLessonSchedules：`503`。
-- synthetic 评价保存：`200`；成长回读：`200`；目标 student/class/teacher/courseTime 一致；该学生记录数精确 `2 -> 3`。
+- synthetic 完整课次保存：`200`；评价保存：`200`；成长与课次关联回读：`200`；目标 student/class/teacher/courseTime/classLessonRecordId/lessonKey/scheduleText 一致；该学生记录数精确 `1 -> 2`。
 - 后端既有 `testTeacherWebAuthzCompat.js`：`PASS`，覆盖无 Token/伪造/过期、同校未授课、跨校、合法写入与回读。
 - 后端既有 `testPublicSensitiveReadClosure.js`：`PASS 38 requests`，数据库在受保护读取/410 验证中不变。
 - 后端既有 `testTransitionPublicApiGate.js`：`FAIL`，仅因脚本仍硬编码旧统计 `SECURED_CORE=14 / BLOCKED=89`，而当前已接受策略为 `15 / 88`；任务禁止修改安全后端，实际 401/403/410/503 已由上述集成测试验证。
@@ -144,7 +147,7 @@
 - 历史主工作区：`codex/phase-2-parent-safe-api / ad23a39`，原有 10 项 unstaged dirty 与空 index 保持不变。
 - accepted tag：未创建；push：未执行；公网部署：未执行；真实数据库：未访问。
 
-## 后端缺口补齐后的用户人工验收清单（当前不得开始）
+## 用户人工验收清单
 
 1. 微信开发者工具打开 `/Users/wanghao/Documents/舞蹈老师教务系统-native-rebuild/miniprogram-webview-shell`。
 2. 普通编译，确认没有新增 error。
@@ -161,4 +164,4 @@
 13. 从底部“班级”Tab 直接进入班级，确认学生可查看但点评入口显示“请先选课”。
 14. 退出登录，确认回到登录页；再次访问受保护页面时不能看到旧会话数据。
 
-后端缺口补齐并重新完成 synthetic 自动验证前不得开始人工验证；人工验证前不得记录 `USER_ACCEPTED`，不得创建 accepted tag。
+人工验证前不得记录 `USER_ACCEPTED`，不得创建 accepted tag。

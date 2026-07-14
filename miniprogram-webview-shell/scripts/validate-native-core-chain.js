@@ -28,6 +28,10 @@ const sourceFiles = walk(projectRoot).filter((filePath) => (
 ));
 const sourceByFile = new Map(sourceFiles.map((filePath) => [filePath, fs.readFileSync(filePath, "utf8")]));
 const allSource = [...sourceByFile.values()].join("\n");
+const runtimeSource = sourceFiles
+  .filter((filePath) => !filePath.endsWith(`${path.sep}project.config.json`))
+  .map((filePath) => fs.readFileSync(filePath, "utf8"))
+  .join("\n");
 const pageJavaScript = sourceFiles
   .filter((filePath) => filePath.includes(`${path.sep}pages${path.sep}`) && filePath.endsWith(".js"))
   .map((filePath) => fs.readFileSync(filePath, "utf8"))
@@ -43,6 +47,7 @@ const growthSource = read("pages/growth/index.js");
 const appConfig = JSON.parse(read("app.json"));
 
 check("native-only markup", !/<web-view\b/i.test(allSource));
+check("historical shell name absent from runtime source", !/miniprogram-webview-shell/.test(runtimeSource));
 const urls = [...allSource.matchAll(/https?:\/\/[^\s"'`]+/g)].map((match) => match[0]);
 check("local synthetic URL only", urls.every((url) => url.startsWith("http://127.0.0.1:5102")), urls.join(", "));
 check("protected services absent", !/127\.0\.0\.1:(?:5001|27017)|localhost:(?:5001|27017)/.test(allSource));
@@ -64,9 +69,24 @@ check("secure feedback endpoint", trainingSource.includes('path: "/Teacher/Stude
   && trainingSource.includes("student: this.data.studentId")
   && trainingSource.includes("danceClass: this.data.classId")
   && trainingSource.includes("existingRecord")
-  && trainingSource.includes("已加载这节课已有的学生评价"));
+  && trainingSource.includes("已加载并核对这节课已有的学生评价"));
+check("selected end time persisted in class lesson record", classSource.includes('"native-v1"')
+  && classSource.includes("buildLessonScheduleText(this.data.lessonContext)")
+  && classSource.includes('path: "/Teacher/ClassSessionReport"'));
+check("same-day lesson conflict cannot overwrite class record", classSource.includes("classRecordContextConflict: hasLessonConflict")
+  && /submitClassRecord[\s\S]*this\.data\.classRecordContextConflict[\s\S]*不能覆盖/.test(classSource));
+check("feedback binds backend lesson context", trainingSource.includes("ensureClassLessonContextRecord")
+  && trainingSource.includes("classLessonRecordId")
+  && trainingSource.includes("contextRecord?.lessonKey !== lessonKey")
+  && trainingSource.includes("contextRecord?.scheduleText !== scheduleText"));
 check("growth readback is server-backed", growthSource.includes("/Teacher/StudentProgress?page=1&limit=200")
   && growthSource.includes("saveLessonContext") && growthSource.includes("reopenLesson"));
+check("growth restores end time from linked backend record", growthSource.includes("getPersistedLessonContext")
+  && growthSource.includes("record?.classLessonRecordId")
+  && growthSource.includes("/Teacher/ClassSessionReports/")
+  && growthSource.includes("persistedContext.endTime"));
+check("history re-entry requires verified backend context", growthSource.includes("canReopenLesson: contextVerified")
+  && growthSource.includes("!card?.canReopenLesson"));
 check("errors differ from empty states", homeWxml.indexOf("scheduleError") < homeWxml.indexOf("selectedLessons.length === 0")
   && classWxml.indexOf("studentError") < classWxml.indexOf("studentCards.length === 0"));
 check("logout clears course context", /clearTeacherSession[\s\S]*clearLessonContext/.test(teacherRequestSource));
@@ -90,12 +110,14 @@ const storage = new Map();
 let nextResponse = { statusCode: 200, data: {} };
 let capturedRequest = null;
 let relaunchedTo = "";
+let navigatedTo = "";
 
 global.wx = {
   getStorageSync: (key) => storage.get(key),
   setStorageSync: (key, value) => storage.set(key, value),
   removeStorageSync: (key) => storage.delete(key),
   reLaunch: ({ url }) => { relaunchedTo = url; },
+  navigateTo: ({ url }) => { navigatedTo = url; },
   request: (options) => {
     capturedRequest = options;
     options.success(nextResponse);
@@ -137,6 +159,39 @@ const runBehaviorChecks = async () => {
   const savedContext = requestModule.saveLessonContext(validContext);
   check("lesson context roundtrip", requestModule.getLessonContext()?.lessonDate === savedContext.lessonDate
     && requestModule.getLessonContext()?.endTime === "11:00");
+
+  let capturedPage = null;
+  global.Page = (config) => { capturedPage = config; };
+  const classPagePath = path.join(projectRoot, "pages/class-detail/index.js");
+  delete require.cache[require.resolve(classPagePath)];
+  require(classPagePath);
+  const classPage = {
+    data: { classRecordSaving: false, danceClass: {}, classId: "class-a", classRecordContextConflict: true },
+    setData(update) { Object.assign(this.data, update); }
+  };
+  await capturedPage.submitClassRecord.call(classPage);
+  check("same-day conflict blocks class record write behavior", /不能覆盖/.test(classPage.data.classRecordError || ""));
+
+  capturedPage = null;
+  const growthPagePath = path.join(projectRoot, "pages/growth/index.js");
+  delete require.cache[require.resolve(growthPagePath)];
+  require(growthPagePath);
+  const growthConfig = capturedPage;
+  const blockedCard = {
+    id: "record-blocked", studentId: "student-a", classId: "class-a", className: "Synthetic Class",
+    lessonDate: "2099-01-05", startTime: "10:00", endTime: "11:00", canReopenLesson: false
+  };
+  const verifiedCard = { ...blockedCard, id: "record-verified", canReopenLesson: true };
+  const growthPage = {
+    data: { recordCards: [blockedCard, verifiedCard], contextNotice: "" },
+    setData(update) { Object.assign(this.data, update); }
+  };
+  growthConfig.reopenLesson.call(growthPage, { currentTarget: { dataset: { recordId: blockedCard.id } } });
+  check("unverified history cannot restore lesson behavior", /缺少后端确认/.test(growthPage.data.contextNotice || ""));
+  growthConfig.reopenLesson.call(growthPage, { currentTarget: { dataset: { recordId: verifiedCard.id } } });
+  check("verified history restores exact lesson behavior", requestModule.getLessonContext()?.endTime === "11:00"
+    && navigatedTo.includes("lessonDate=2099-01-05") && navigatedTo.includes("endTime=11%3A00"));
+  delete global.Page;
 
   let incompleteContextRejected = false;
   try {

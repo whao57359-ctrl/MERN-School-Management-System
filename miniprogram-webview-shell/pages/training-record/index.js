@@ -30,6 +30,12 @@ const EMPTY_SCORES = Object.freeze({
 
 const getEntityId = (value) => String(value?._id || value?.id || value || "");
 const isExcusedAttendance = (value) => value === "absent" || value === "leave";
+const buildLessonKey = ({ classId, lessonDate, startTime, endTime } = {}) => (
+  ["native-v1", classId, lessonDate, startTime, endTime].map((value) => String(value || "")).join("|")
+);
+const buildLessonScheduleText = ({ lessonDate, startTime, endTime } = {}) => (
+  `${lessonDate} ${startTime}-${endTime}`
+);
 const getClassRecordSummary = (record) => [
   ...(Array.isArray(record?.danceTypes) ? record.danceTypes : []),
   ...(Array.isArray(record?.actions) ? record.actions.map((item) => item?.name) : []),
@@ -80,6 +86,7 @@ Page({
     danceClass: null,
     student: null,
     classLessonRecord: null,
+    classLessonContextConflict: "",
     classLessonSummary: "",
     lessonDate: "",
     startTime: "",
@@ -181,13 +188,24 @@ Page({
       ));
       const attendance = existingRecord?.attendanceStatus || "present";
       const attendanceIndex = Math.max(ATTENDANCE_OPTIONS.findIndex((item) => item.value === attendance), 0);
+      const lessonKey = buildLessonKey(this.data);
+      const classLessonContextConflict = classLessonRecord?.lessonKey && classLessonRecord.lessonKey !== lessonKey
+        ? "该班级当天已有另一个课次记录，不能覆盖或混用课程上下文。"
+        : "";
+      const exactClassLessonRecord = classLessonContextConflict ? null : classLessonRecord;
+      const exactClassLessonRecordId = getEntityId(exactClassLessonRecord);
+      const existingContextVerified = Boolean(existingRecord
+        && exactClassLessonRecordId
+        && getEntityId(existingRecord.classLessonRecordId) === exactClassLessonRecordId
+        && exactClassLessonRecord?.lessonKey === lessonKey);
 
       this.setData({
         danceClass,
         student,
-        classLessonRecord,
-        classLessonSummary: classLessonRecord
-          ? `${(classLessonRecord.danceTypes || []).join("、") || "未填写舞种"} · ${classLessonRecord.trainingFocus || "未填写训练重点"}`
+        classLessonRecord: exactClassLessonRecord,
+        classLessonContextConflict,
+        classLessonSummary: exactClassLessonRecord
+          ? `${(exactClassLessonRecord.danceTypes || []).join("、") || "未填写舞种"} · ${exactClassLessonRecord.trainingFocus || "未填写训练重点"}`
           : "本节课未填写班级共性记录，可直接保存学生个人评价。",
         loading: false,
         loadError: "",
@@ -201,8 +219,9 @@ Page({
           parentWechatCopy: existingRecord.parentWechatCopy || existingRecord.growthFeedback?.parentMessage || "",
           saved: true,
           savedRecordId: String(existingRecord.id || ""),
-          readBackVerified: true,
-          saveSuccess: "已加载这节课已有的学生评价。"
+          readBackVerified: existingContextVerified,
+          saveSuccess: existingContextVerified ? "已加载并核对这节课已有的学生评价。" : "",
+          saveError: existingContextVerified ? "" : "已有评价缺少可核对的完整后端课次上下文，请勿重复保存。"
         } : {})
       });
     } catch (error) {
@@ -307,12 +326,57 @@ Page({
   validateForm() {
     if (!this.data.danceClass || !this.data.student) return "班级或学生信息尚未准备好。";
     if (!this.data.lessonDate || !this.data.startTime || !this.data.endTime) return "课程日期或时间不完整。";
+    if (this.data.classLessonContextConflict) return this.data.classLessonContextConflict;
     if (!this.data.teacherObservationText.trim()) return "请填写这个学生的个人观察。";
     if (!isExcusedAttendance(this.data.attendance)) {
       const hasScore = SCORE_FIELDS.some(({ key }) => normalizeScore(this.data.scores[key]) !== null);
       if (!hasScore) return "出勤或迟到时，请至少填写一项五维评分。";
     }
     return "";
+  },
+
+  async ensureClassLessonContextRecord() {
+    if (this.data.classLessonContextConflict) throw new Error(this.data.classLessonContextConflict);
+    const lessonKey = buildLessonKey(this.data);
+    const scheduleText = buildLessonScheduleText(this.data);
+    const existing = this.data.classLessonRecord;
+    if (existing?.lessonKey === lessonKey
+      && existing?.scheduleText === scheduleText
+      && getEntityId(existing)) return existing;
+
+    const payload = {
+      classId: this.data.classId,
+      reportDate: this.data.lessonDate,
+      className: this.data.danceClass?.danceClassName || "",
+      lessonKey,
+      scheduleText,
+      danceTypes: Array.isArray(existing?.danceTypes) ? existing.danceTypes : [],
+      actions: Array.isArray(existing?.actions) ? existing.actions.map((action) => ({
+        actionId: action?.actionId || action?.id || "",
+        name: action?.name || "",
+        danceType: action?.danceType || "",
+        category: action?.category || ""
+      })) : [],
+      trainingFocus: existing?.trainingFocus || "",
+      musicSpeed: existing?.musicSpeed || "",
+      fitnessItems: Array.isArray(existing?.fitnessItems) ? existing.fitnessItems : [],
+      classObservationText: existing?.classObservationText || "",
+      classGroupCopy: existing?.classGroupCopy || existing?.generatedText || ""
+    };
+    const { data } = await teacherRequest({
+      path: "/Teacher/ClassSessionReport",
+      method: "PUT",
+      data: payload
+    });
+    const savedRecord = data?.data || null;
+    if (!getEntityId(savedRecord)
+      || getEntityId(savedRecord?.danceClass) !== this.data.classId
+      || savedRecord?.lessonKey !== lessonKey
+      || savedRecord?.scheduleText !== scheduleText) {
+      throw new Error("后端未返回可核对的完整课程上下文记录。");
+    }
+    this.setData({ classLessonRecord: savedRecord });
+    return savedRecord;
   },
 
   async submitRecord() {
@@ -328,13 +392,24 @@ Page({
       this.setData({ saveError: "课程日期或开始时间格式无效。" });
       return;
     }
-    const classLessonRecordId = getEntityId(this.data.classLessonRecord);
+    this.setData({ saving: true, saveError: "", saveSuccess: "" });
+    let classLessonRecord = null;
+    try {
+      classLessonRecord = await this.ensureClassLessonContextRecord();
+    } catch (error) {
+      this.setData({
+        saving: false,
+        saveError: getErrorMessage(error, error?.message || "课程上下文无法保存，请稍后重试。")
+      });
+      return;
+    }
+    const classLessonRecordId = getEntityId(classLessonRecord);
     const payload = {
       student: this.data.studentId,
       danceClass: this.data.classId,
       studentName: this.data.student?.name || "",
       className: this.data.danceClass?.danceClassName || "",
-      ...(classLessonRecordId ? { classLessonRecordId } : {}),
+      classLessonRecordId,
       courseTime,
       attendance: { status: this.data.attendance },
       scores: buildScoresForSubmit(this.data.scores, this.data.attendance),
@@ -347,7 +422,7 @@ Page({
       },
       parentWechatCopy: this.data.parentWechatCopy.trim(),
       growthFeedback: {
-        trainingContent: getClassRecordSummary(this.data.classLessonRecord),
+        trainingContent: getClassRecordSummary(classLessonRecord),
         observedChange: this.data.teacherObservationText.trim(),
         nextGoal: this.data.nextLessonFocus.trim(),
         parentMessage: this.data.parentWechatCopy.trim()
@@ -355,7 +430,6 @@ Page({
       saveStatus: "saved"
     };
 
-    this.setData({ saving: true, saveError: "", saveSuccess: "" });
     let savedRecordId = "";
     try {
       const { data: savedRecord } = await teacherRequest({
@@ -391,16 +465,33 @@ Page({
 
   async verifySavedRecord(savedRecordId, courseTime = buildCourseTime(this.data)) {
     if (!savedRecordId || !courseTime) throw new Error("缺少保存记录或课程时间，无法回读。");
-      const { data: readBack } = await teacherRequest({
-        path: `/Teacher/StudentProgress?studentId=${encodeURIComponent(this.data.studentId)}&page=1&limit=50`
-      });
+      const session = getTeacherSession();
+      const [progressResponse, classRecordResponse] = await Promise.all([
+        teacherRequest({
+          path: `/Teacher/StudentProgress?studentId=${encodeURIComponent(this.data.studentId)}&page=1&limit=50`
+        }),
+        teacherRequest({
+          path: `/Teacher/ClassSessionReports/${encodeURIComponent(session.teacher.id)}?reportDate=${encodeURIComponent(this.data.lessonDate)}`
+        })
+      ]);
+      const readBack = progressResponse.data;
       const matching = (Array.isArray(readBack?.records) ? readBack.records : []).find((record) => (
         String(record.id || "") === savedRecordId
         && String(record.student?.id || "") === this.data.studentId
         && String(record.classId || "") === this.data.classId
         && Date.parse(record.courseTime || "") === Date.parse(courseTime)
       ));
-      if (!matching) throw new Error("保存成功，但未能回读同一课程记录。");
+      const classLessonRecordId = getEntityId(matching?.classLessonRecordId);
+      const lessonKey = buildLessonKey(this.data);
+      const scheduleText = buildLessonScheduleText(this.data);
+      const reports = Array.isArray(classRecordResponse.data?.data) ? classRecordResponse.data.data : [];
+      const contextRecord = reports.find((record) => getEntityId(record) === classLessonRecordId);
+      if (!matching
+        || !classLessonRecordId
+        || contextRecord?.lessonKey !== lessonKey
+        || contextRecord?.scheduleText !== scheduleText) {
+        throw new Error("保存成功，但未能从后端回读同一完整课程上下文。");
+      }
       this.setData({
         saving: false,
         saved: true,
