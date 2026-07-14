@@ -5,8 +5,7 @@
     "pages/growth/index",
     "pages/profile/index",
     "pages/class-detail/index",
-    "pages/training-record/index"
-    ,"pages/private-lessons/index",
+    "pages/training-record/index",
     "pages/feedback/index"
   ],
   "window": {

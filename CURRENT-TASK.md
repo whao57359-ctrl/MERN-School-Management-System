@@ -44,8 +44,11 @@
 - `miniprogram-webview-shell/pages/growth/index.js`
 - `miniprogram-webview-shell/pages/growth/index.wxml`
 - `miniprogram-webview-shell/pages/profile/index.js`
+- `miniprogram-webview-shell/app.json`（仅移除本任务禁止的私教页面注册）
 - `miniprogram-webview-shell/scripts/validate-native-pages.js`
 - 本任务确有必要的同目录轻量测试脚本（新增前必须先证明现有 validator 无法覆盖）
+
+允许删除已从 `app.json` 注销、仅调用 `BLOCKED_TRANSITION` 私教接口且不属于本任务目标的四个 `pages/private-lessons/index.*` 临时页面文件；不得删除其他页面。
 
 ## 禁止修改与禁止动作
 
