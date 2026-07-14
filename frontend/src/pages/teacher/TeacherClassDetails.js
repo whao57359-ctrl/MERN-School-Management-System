@@ -535,6 +535,7 @@ const TeacherClassDetails = () => {
                 )
                 : undefined,
             id: student._id,
+            classId: getId(student.danceClass),
             hasEvaluatedForCurrentLesson: hasCurrentLessonRecord(student._id),
         };
     })
@@ -740,10 +741,15 @@ const TeacherClassDetails = () => {
             setClassReportNotice("请从课表选择本次课程后再写点评；系统不会用今天日期代替。");
             return;
         }
+        const targetClassId = row.classId || classID;
+        if (!targetClassId) {
+            setClassReportNotice("无法确认当前学生所属班级，请返回课表重新进入本次课程。");
+            return;
+        }
         const inheritedClassContent = selectedSharedCourseItems.map((item) => item.id);
         const params = new URLSearchParams();
         if (row.id) params.set("studentId", row.id);
-        if (classID) params.set("classId", classID);
+        params.set("classId", targetClassId);
         if (row.name) params.set("studentName", row.name);
         if (className) params.set("className", className);
         if (lessonContext.lessonDate) params.set("lessonDate", lessonContext.lessonDate);

@@ -156,11 +156,30 @@ addIncludesCheck(
   "frontend/src/pages/teacher/TeacherHomePage.js",
   "/DanceClass/Students/"
 );
-addIncludesCheck(
-  "teacher homepage keeps LessonSnapshot fallback copy",
-  "frontend/src/pages/teacher/TeacherHomePage.js",
-  "课程快照暂不可用，已显示本地班级入口"
-);
+checks.push(() => {
+  const homePath = "frontend/src/pages/teacher/TeacherHomePage.js";
+  const home = read(homePath);
+  const {
+    findTransitionPublicApiPolicy,
+    TRANSITION_PUBLIC_API_STATUSES,
+  } = require(path.join(repoRoot, "backend/security/transitionPublicApiPolicy.js"));
+  const lessonSnapshots = findTransitionPublicApiPolicy("GET", "/Teacher/LessonSnapshots");
+  const privateLessons = findTransitionPublicApiPolicy("GET", "/Teacher/PrivateLessonSchedules/example");
+  const optionalRequestsRemoved = !home.includes("axios.get(`${API}/Teacher/LessonSnapshots`")
+    && !home.includes("axios.get(`${API}/Teacher/PrivateLessonSchedules/");
+  const coreFlowPresent = home.includes("getTeacherDanceClasses(currentUser)")
+    && home.includes("/DanceClass/Students/")
+    && home.includes("openClassEntry(primaryTodayTaskEntry)")
+    && home.includes("openTrainingEntry(primaryTodayTaskEntry)");
+  return {
+    label: "teacher homepage keeps optional transition features blocked without breaking core flow",
+    pass: lessonSnapshots?.status === TRANSITION_PUBLIC_API_STATUSES.BLOCKED_TRANSITION
+      && privateLessons?.status === TRANSITION_PUBLIC_API_STATUSES.BLOCKED_TRANSITION
+      && optionalRequestsRemoved
+      && coreFlowPresent,
+    detail: "LessonSnapshots and PrivateLessonSchedules stay BLOCKED_TRANSITION, optional requests stay off the homepage, and the course/class/student/feedback entry chain remains present",
+  };
+});
 addIncludesCheck(
   "teacher homepage emphasizes next lesson",
   "frontend/src/pages/teacher/TeacherHomePage.js",

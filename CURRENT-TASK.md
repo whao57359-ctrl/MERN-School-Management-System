@@ -2,34 +2,51 @@
 
 ## 任务身份
 
-- 任务编号：`P0-TEACHER-LESSON-DATE-CONTEXT-HOTFIX-01`
-- 任务名称：老师课程实例日期上下文最小热修
-- 当前状态：`WAITING_GPT_REVIEW`
-- 任务类型：teacher web compatibility + synthetic browser regression
-- 起始 HEAD：`e7bc7ac2703a77b4bb2e14f2c58e3f615c4104c4`
+- 任务编号：`P0-TEACHER-WEB-MINIMAL-RESTORE-CLOSEOUT-COMMIT-01`
+- 任务名称：老师旧网页最小恢复正式提交与冻结
+- 当前状态：`ACCEPTED`
+- 任务类型：accepted teacher web checkpoint commit + local tag freeze
+- 起始 HEAD：`8cc4f60f73f73b0c50e6520f8939dbc728407cf8`
+- 前序验收：`P0-TEACHER-WEB-MINIMAL-RESTORE-CLOSEOUT-01 ACCEPTED / 用户人工验收通过`
 
 ## 唯一目标与完成边界
 
-只修复老师从明确课程实例进入班级、点评、保存和成长回读时的课程日期/时间上下文。不得以“今天”代替未传入的课程日期；没有明确课程日期的班级入口必须阻止进入点评保存。门禁保持开启；不修改门禁分类、后端 API、Admin、原生、schema、依赖、公网或真实数据。
+只提交并冻结已人工验收通过的老师旧网页核心链：登录取得 Token → 本人课程/班级/学生 → 明确课程实例的点评入口 → 用户本人真实保存 → 成长回读 → 退出。后端继续只绑定 `127.0.0.1:5001`，并显式设置 `TRANSITION_PUBLIC_API_GATE=true`；只能经现有 H5 `/api` 代理访问，不能直接暴露后端端口。
 
-## 实现与验证结果
+已完成真实库加密备份和隔离恢复演练。私教课与课程快照继续保持 `BLOCKED_TRANSITION`，不允许请求失败、无限加载或首页错误阻断核心班级链。用户人工验收发现课程日期、学生所属班级和班级 AI 文案三个阻断点，并已明确授权修复；仅将现有老师 AI 文案接口按严格 Teacher JWT 纳入核心链，不开放其他被阻断接口。本轮不修改 schema、不批量操作真实数据、不做旧网页 UI/功能重构、不启用 MongoDB 认证改造；只允许创建本任务指定的本地 accepted tag，不 push。
 
-- 断点一：无日期的班级直达入口可打开点评页。现在显示“请先选择本次课程”，且点击点评不会导航或以今天日期保存。
-- 断点二：点评保存仍使用页面打开时刻。现在保存只使用 URL 中的 `lessonDate + startTime`；缺少明确日期/时间时拒绝保存。
-- 断点三：严格 API 的成长记录返回 `student.id`，旧页面只识别 `_id`，导致回看找不到记录。现在同时识别两种受控字段。
-- 断点四：成长回看 URL 未携带已保存课程实例。现在从已保存 `courseTime/date` 恢复 `lessonDate/startTime`，并标记来源为 `growth_record`。
-- synthetic 浏览器（门禁开启）链：Teacher 登录 → 选择 2026-07-13 周一课程 → 本人班级 → 点评页确认 2026-07-13 / 10:00-11:00 → 使用已有的 `studentId` 点评路由选择本班 synthetic 学员 → 保存评价 → 成长记录回读 → 回看页恢复同一日期/时间 → 退出。当前自动浏览器未能展开 MUI 学员下拉项，未将该控件交互误报为通过。
-- synthetic 数据库核验：保存记录的 `date` 与 `courseTime` 均为 `2026-07-13T10:00`（本地时间）；未使用保存时刻。成长列表只展示每名学生最新课程，因此该历史实例通过其已保存记录 ID 回看；未扩大列表产品行为。
+## 当前事实与下一动作
+
+- 登录路径、Token 返回字段与前端读取字段一致；在用户单次明确授权后，仅重置了已确认存在的该老师账户密码。经现有 H5 `/api` 代理复验：登录 `200`、已签发 Token、本人信息 `200`、本人课程 `200`、班级学生 `200`、成长记录读取 `200`；未输出或保存凭据、Token、身份或业务内容。
+- 已验证候选真实库备份的 SHA-256，并在独立 `127.0.0.1:27028` 恢复库完成集合数量与索引数量一致性演练；恢复目录保留，未删除。
+- 首页和个人中心已移除对 `LessonSnapshots`、`PrivateLessonSchedules` 的调用；两项仍保持门禁封锁，不再制造核心班级链错误。
+- 首页选择课程时会把当前所选日期继续传入班级页；班级页会把学生所属舞蹈班级标识继续传入点评页，且仍禁止使用“今天”代替缺失课程日期。
+- 班级 AI 文案接口已改为严格 Bearer JWT，仅允许 Teacher；过渡门禁仅将该接口归为 `SECURED_CORE`，课程快照和私教课仍为 `BLOCKED_TRANSITION`。公网代理实测：无 Token `401`、非 Teacher `403`、合法 Teacher `200`、返回 AI 文案非空。
+- `frontend/build-prod` 已构建为 `main.d803f317.js`；本机和公网老师入口均实际加载该包，且 HTML 入口为 `no-store`。旧 `main.0f517ac9.js` 不再是当前入口包。
+- 受控服务正在运行：后端仅绑定 `127.0.0.1:5001`，H5 代理监听 `8080` 并只将 `/api` 转发到该后端；公网入口只访问 H5 代理。门禁实测：健康检查 `200`、课程快照 `503`、无 Token 核心课程 `401`。
+- 唯一过时静态断言已改为核验当前正式规则：课程快照与私教课继续为 `BLOCKED_TRANSITION`，首页不请求这两项可选接口，课程、班级、学生和点评入口保持存在。当前守卫实际共有 47 项，最终 `47/47 PASS`；没有删除另外 4 条有效守卫来伪造任务卡预估的 `43/43` 数量。
+- 最终只读过渡门禁矩阵 `PASS`：127 条入口全部覆盖，`PUBLIC_AUTH 3 / SECURED_CORE 15 / RETIRED_410 21 / BLOCKED_TRANSITION 88`；健康检查 `200`，课程快照、私教课和未知路径均 `503`，AI 无 Token `401`。
+- 最终只读老师权限矩阵 `PASS`：无 Token `401`、非老师 `403`、本人课程/班级学生 `200`、跨老师 `403`、合法老师 AI 文案 `200` 且返回非空 AI 结果；没有执行真实评价或其他业务数据写入。
+- frontend production build `PASS`，最终主包仍为 `main.d803f317.js`；本地与公网文件 SHA-256 均为 `d684582508566e948bbde02435d53cadd2c262f80a00fe8fed6e2991772f35ff`，内容一致。
+- 用户已明确确认公网老师网页人工验收通过：登录与 Token、本人课程、班级、学生、点评入口、本人真实评价保存、成长回读和退出均按本任务验收口径通过。
+- 学生记录删除仍由过渡门禁返回 `503`，属于正在迁移的非核心删除能力，不纳入本次老师网页恢复验收，也未因验收通过而开放。
+- 老师旧网页核心链已人工验收并冻结。
+- 冻结后仅允许安全修复、稳定性修复和严重阻断 Bug 修复；禁止新增页面、AI 功能、UI 重做或独立业务规则。
+- 下一动作：按明确文件清单提交并创建本地 `v0.2-p0-teacher-web-minimal-restore-accepted` tag；受控服务保持运行。后续工作返回 `/Users/wanghao/Documents/舞蹈老师教务系统-native-rebuild` 的原生微信小程序主线，不再继续旧网页功能开发，不 push。
 
 ## 本轮文件范围
 
-- 老师网页：`frontend/src/pages/teacher/TeacherClassDetails.js`、`frontend/src/pages/teacher/TrainingRecord.js`、`frontend/src/pages/teacher/TeacherMobileShell.js`。
-- 验证与元数据：`backend/scripts/smokeClassroomMainlineGuard.js`、本文件。
-- 未修改后端业务/API、门禁策略、Admin、原生、schema、配置或依赖。
+- `frontend/src/pages/teacher/TeacherHomePage.js`
+- `frontend/src/pages/teacher/TeacherProfile.js`（本任务前序可选功能兼容修复）
+- `frontend/src/pages/teacher/TeacherClassDetails.js`
+- `backend/routes/route.js`
+- `backend/security/transitionPublicApiPolicy.js`
+- `backend/scripts/smokeClassroomMainlineGuard.js`（仅修正唯一过时静态守卫）
+- 本文件
 
-## 下一动作
+## 禁止范围
 
-等待 GPT Review；不得自动进入 Token 撤销、登录限流、Admin 写入迁移、公网恢复、accepted/tag、push 或部署。
+- 除 `POST /Teacher/ParentFeedbackDraft` 严格 Teacher JWT 门禁归类外的后端业务/API和门禁分类、schema、MongoDB 配置、Admin、原生小程序、私教课迁移、课程快照迁移、旧网页 UI 重构、cpolar 独立 API 隧道、任务指定 tag 以外的 tag、push。
 
 # 历史任务档案：P0-TRANSITION-PUBLIC-API-ALLOWLIST-GATE-01（已完成，非当前任务）
 
