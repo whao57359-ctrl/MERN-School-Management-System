@@ -42,6 +42,36 @@ const getClassRecordSummary = (record) => [
   record?.trainingFocus
 ].filter(Boolean).join("、");
 
+const getPreviousTeachingMemory = (records, { classId, courseTime } = {}) => {
+  const currentTime = Date.parse(courseTime || "");
+  if (!classId || Number.isNaN(currentTime)) return null;
+  const previous = (Array.isArray(records) ? records : [])
+    .filter((record) => (
+      String(record?.classId || "") === classId
+      && getEntityId(record?.classLessonRecordId)
+      && !Number.isNaN(Date.parse(record?.courseTime || ""))
+      && Date.parse(record.courseTime) < currentTime
+    ))
+    .sort((left, right) => Date.parse(right.courseTime) - Date.parse(left.courseTime))[0];
+  if (!previous) return null;
+  const previousDate = new Date(previous.courseTime);
+  return {
+    dateText: Number.isNaN(previousDate.getTime())
+      ? "上节课"
+      : `${previousDate.getMonth() + 1}月${previousDate.getDate()}日`,
+    visibleChange: previous.growthFeedback?.observedChange
+      || previous.teacherObservationText
+      || "未填写可见变化",
+    currentBlocker: previous.internalAdviceCard?.currentBlocker || "未填写当前卡点",
+    suggestedFocus: previous.internalAdviceCard?.nextLessonFocus
+      || previous.growthFeedback?.nextGoal
+      || "未填写建议重点",
+    parentSupportSuggestion: previous.internalAdviceCard?.parentSupportSuggestion
+      || previous.growthFeedback?.parentSupport
+      || "未填写家长配合建议"
+  };
+};
+
 const buildCourseTime = ({ lessonDate, startTime } = {}) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(lessonDate || "") || !/^\d{2}:\d{2}$/.test(startTime || "")) return "";
   return `${lessonDate}T${startTime}:00+08:00`;
@@ -88,8 +118,11 @@ Page({
     scoreFields: SCORE_FIELDS,
     scores: { ...EMPTY_SCORES },
     teacherObservationText: "",
+    visibleChange: "",
     currentBlocker: "",
     nextLessonFocus: "",
+    parentSupportSuggestion: "",
+    previousTeachingMemory: null,
     parentWechatCopy: "",
     parentDraftLoading: false,
     parentDraftSource: "",
@@ -169,7 +202,8 @@ Page({
         path: `/Teacher/StudentProgress?studentId=${encodeURIComponent(studentId)}&page=1&limit=50`
       });
       const courseTime = buildCourseTime(this.data);
-      const existingRecord = (Array.isArray(progressResponse.data?.records) ? progressResponse.data.records : []).find((record) => (
+      const progressRecords = Array.isArray(progressResponse.data?.records) ? progressResponse.data.records : [];
+      const existingRecord = progressRecords.find((record) => (
         String(record.student?.id || "") === studentId
         && String(record.classId || "") === classId
         && Date.parse(record.courseTime || "") === Date.parse(courseTime)
@@ -195,6 +229,7 @@ Page({
         classLessonSummary: exactClassLessonRecord
           ? `${(exactClassLessonRecord.danceTypes || []).join("、") || "未填写舞种"} · ${exactClassLessonRecord.trainingFocus || "未填写训练重点"}`
           : "本节课未填写班级共性记录，可直接保存学生个人评价。",
+        previousTeachingMemory: getPreviousTeachingMemory(progressRecords, { classId, courseTime }),
         loading: false,
         loadError: "",
         ...(existingRecord ? {
@@ -202,8 +237,12 @@ Page({
           attendanceIndex,
           scores: { ...EMPTY_SCORES, ...(existingRecord.scores || {}) },
           teacherObservationText: existingRecord.teacherObservationText || existingRecord.teacherComment || "",
+          visibleChange: existingRecord.growthFeedback?.observedChange || "",
           currentBlocker: existingRecord.internalAdviceCard?.currentBlocker || "",
           nextLessonFocus: existingRecord.internalAdviceCard?.nextLessonFocus || existingRecord.growthFeedback?.nextGoal || "",
+          parentSupportSuggestion: existingRecord.internalAdviceCard?.parentSupportSuggestion
+            || existingRecord.growthFeedback?.parentSupport
+            || "",
           parentWechatCopy: existingRecord.parentWechatCopy || existingRecord.growthFeedback?.parentMessage || "",
           saved: true,
           savedRecordId: String(existingRecord.id || ""),
@@ -254,7 +293,7 @@ Page({
   updateTextField(event) {
     if (this.data.saving || this.data.saved) return;
     const field = String(event.currentTarget.dataset.field || "");
-    if (!["currentBlocker", "nextLessonFocus", "parentWechatCopy"].includes(field)) return;
+    if (!["visibleChange", "currentBlocker", "nextLessonFocus", "parentSupportSuggestion", "parentWechatCopy"].includes(field)) return;
     this.setData({ [field]: String(event.detail.value || ""), saveError: "", parentDraftNotice: "" });
   },
 
@@ -276,7 +315,7 @@ Page({
           courseTime: this.data.lessonDate,
           attendanceStatus: this.data.attendance,
           trainingContent: getClassRecordSummary(this.data.classLessonRecord),
-          observedChange: observation,
+          observedChange: this.data.visibleChange.trim() || observation,
           nextGoal: this.data.nextLessonFocus.trim()
         }
       });
@@ -316,6 +355,10 @@ Page({
     if (!this.data.lessonDate || !this.data.startTime || !this.data.endTime) return "课程日期或时间不完整。";
     if (this.data.classLessonContextConflict) return this.data.classLessonContextConflict;
     if (!this.data.teacherObservationText.trim()) return "请填写这个学生的个人观察。";
+    if (!isExcusedAttendance(this.data.attendance) && !this.data.visibleChange.trim()) return "请填写这个学生本节课的可见变化。";
+    if (!isExcusedAttendance(this.data.attendance) && !this.data.currentBlocker.trim()) return "请填写这个学生当前的主要卡点。";
+    if (!this.data.nextLessonFocus.trim()) return "请确认下节课重点。";
+    if (!this.data.parentSupportSuggestion.trim()) return "请填写家长配合建议。";
     if (!isExcusedAttendance(this.data.attendance)) {
       const hasScore = SCORE_FIELDS.some(({ key }) => normalizeScore(this.data.scores[key]) !== null);
       if (!hasScore) return "出勤或迟到时，请至少填写一项五维评分。";
@@ -405,14 +448,17 @@ Page({
       teacherComment: "",
       teacherObservationText: this.data.teacherObservationText.trim(),
       internalAdviceCard: {
+        lessonObservation: this.data.visibleChange.trim(),
         currentBlocker: this.data.currentBlocker.trim(),
-        nextLessonFocus: this.data.nextLessonFocus.trim()
+        nextLessonFocus: this.data.nextLessonFocus.trim(),
+        parentSupportSuggestion: this.data.parentSupportSuggestion.trim()
       },
       parentWechatCopy: this.data.parentWechatCopy.trim(),
       growthFeedback: {
         trainingContent: getClassRecordSummary(classLessonRecord),
-        observedChange: this.data.teacherObservationText.trim(),
+        observedChange: this.data.visibleChange.trim(),
         nextGoal: this.data.nextLessonFocus.trim(),
+        parentSupport: this.data.parentSupportSuggestion.trim(),
         parentMessage: this.data.parentWechatCopy.trim()
       },
       saveStatus: "saved"
@@ -477,7 +523,11 @@ Page({
       if (!matching
         || !classLessonRecordId
         || contextRecord?.lessonKey !== lessonKey
-        || contextRecord?.scheduleText !== scheduleText) {
+        || contextRecord?.scheduleText !== scheduleText
+        || matching.growthFeedback?.observedChange !== this.data.visibleChange.trim()
+        || matching.internalAdviceCard?.currentBlocker !== this.data.currentBlocker.trim()
+        || matching.internalAdviceCard?.nextLessonFocus !== this.data.nextLessonFocus.trim()
+        || matching.internalAdviceCard?.parentSupportSuggestion !== this.data.parentSupportSuggestion.trim()) {
         throw new Error("保存成功，但未能从后端回读同一完整课程上下文。");
       }
       this.setData({

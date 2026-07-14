@@ -20,9 +20,33 @@
     <view class="inherited-card">
       <view class="section-title">课程上下文{{classLessonRecord ? '与班级内容' : ''}}</view>
       <view class="inherited-date">{{lessonDate}} · {{lessonTimeText}}</view>
+      <view wx:if="{{classLessonRecord}}" class="inherited-source">来源：本节课班级共性记录</view>
       <view class="inherited-summary">{{classLessonSummary}}</view>
       <view class="chip-list">
         <text wx:for="{{classLessonRecord.actions}}" wx:key="name" class="content-chip">{{item.name}}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{previousTeachingMemory}}" class="previous-memory-card">
+      <view class="section-title">上节课教学记忆</view>
+      <view class="memory-source">{{previousTeachingMemory.dateText}}后端记录 · 仅供本节课参考，老师可按现场调整</view>
+      <view class="memory-grid">
+        <view class="memory-item">
+          <view class="memory-label">上节课可见变化</view>
+          <view class="memory-value">{{previousTeachingMemory.visibleChange}}</view>
+        </view>
+        <view class="memory-item">
+          <view class="memory-label">上节课当前卡点</view>
+          <view class="memory-value">{{previousTeachingMemory.currentBlocker}}</view>
+        </view>
+        <view class="memory-item">
+          <view class="memory-label">本节课建议重点</view>
+          <view class="memory-value">{{previousTeachingMemory.suggestedFocus}}</view>
+        </view>
+        <view class="memory-item">
+          <view class="memory-label">上次家长配合建议</view>
+          <view class="memory-value">{{previousTeachingMemory.parentSupportSuggestion}}</view>
+        </view>
       </view>
     </view>
 
@@ -54,6 +78,11 @@
         <view class="counter">{{teacherObservationText.length}} / 500</view>
       </label>
 
+      <label class="section-block">
+        <view class="section-title">本节课可见变化 *</view>
+        <textarea class="observation-input" data-field="visibleChange" value="{{visibleChange}}" maxlength="500" placeholder="例如：重心转换比上节课更稳定。" disabled="{{saving || saved}}" bindinput="updateTextField" />
+      </label>
+
       <view class="section-block advice-grid">
         <label>
           <view class="section-title">当前卡点</view>
@@ -64,6 +93,11 @@
           <textarea class="short-textarea" data-field="nextLessonFocus" value="{{nextLessonFocus}}" maxlength="300" placeholder="老师确认：下节课重点抓什么" disabled="{{saving || saved}}" bindinput="updateTextField" />
         </label>
       </view>
+
+      <label class="section-block">
+        <view class="section-title">家长配合建议 *</view>
+        <textarea class="short-textarea" data-field="parentSupportSuggestion" value="{{parentSupportSuggestion}}" maxlength="300" placeholder="例如：每天用慢速音乐练习 5 分钟，观察重心是否稳定。" disabled="{{saving || saved}}" bindinput="updateTextField" />
+      </label>
 
       <view class="section-block parent-copy-card">
         <view class="section-title">个人家长微信文案</view>

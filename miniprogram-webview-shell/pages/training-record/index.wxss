@@ -13,6 +13,7 @@ page {
 .summary-card,
 .form-card,
 .inherited-card,
+.previous-memory-card,
 .state-card {
   padding: 34rpx 30rpx;
   border: 1rpx solid #e4e9ef;
@@ -26,13 +27,52 @@ page {
   background: #f1f8fa;
 }
 
+.previous-memory-card {
+  margin-top: 24rpx;
+  border-color: #d8e8dd;
+  background: #f6fbf7;
+}
+
 .inherited-date,
+.inherited-source,
 .draft-note,
-.draft-status {
+.draft-status,
+.memory-source {
   margin-top: 10rpx;
   color: #667085;
   font-size: 23rpx;
   line-height: 1.5;
+}
+
+.inherited-source {
+  color: #237f9e;
+  font-weight: 700;
+}
+
+.memory-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16rpx;
+  margin-top: 22rpx;
+}
+
+.memory-item {
+  padding: 20rpx;
+  border-radius: 18rpx;
+  background: #ffffff;
+}
+
+.memory-label {
+  color: #3f7657;
+  font-size: 22rpx;
+  font-weight: 800;
+}
+
+.memory-value {
+  margin-top: 10rpx;
+  color: #344054;
+  font-size: 25rpx;
+  line-height: 1.6;
 }
 
 .inherited-summary {
