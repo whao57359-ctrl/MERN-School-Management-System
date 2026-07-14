@@ -138,6 +138,7 @@ check("private project config excluded", !changedFiles.split(/\r?\n/).some((name
 
 const storage = new Map();
 let nextResponse = { statusCode: 200, data: {} };
+let failNextRequest = false;
 let capturedRequest = null;
 let relaunchedTo = "";
 let navigatedTo = "";
@@ -150,6 +151,11 @@ global.wx = {
   navigateTo: ({ url }) => { navigatedTo = url; },
   request: (options) => {
     capturedRequest = options;
+    if (failNextRequest) {
+      failNextRequest = false;
+      options.fail();
+      return;
+    }
     options.success(nextResponse);
   }
 };
@@ -250,6 +256,31 @@ const runBehaviorChecks = async () => {
     forbiddenCode = error.code;
   }
   check("403 is not empty fallback", forbiddenCode === requestModule.ERROR_CODES.FORBIDDEN
+    && Boolean(requestModule.getTeacherSession()));
+
+  for (const [statusCode, expectedCode] of [
+    [410, requestModule.ERROR_CODES.RETIRED],
+    [503, requestModule.ERROR_CODES.MIGRATING]
+  ]) {
+    nextResponse = { statusCode, data: {} };
+    let receivedCode = "";
+    try {
+      await requestModule.teacherRequest({ path: "/Teacher/Profile" });
+    } catch (error) {
+      receivedCode = error.code;
+    }
+    check(`${statusCode} keeps its own error state`, receivedCode === expectedCode
+      && Boolean(requestModule.getTeacherSession()));
+  }
+
+  failNextRequest = true;
+  let networkCode = "";
+  try {
+    await requestModule.teacherRequest({ path: "/Teacher/Profile" });
+  } catch (error) {
+    networkCode = error.code;
+  }
+  check("network failure keeps its own error state", networkCode === requestModule.ERROR_CODES.NETWORK_ERROR
     && Boolean(requestModule.getTeacherSession()));
 
   requestModule.saveLessonContext(validContext);

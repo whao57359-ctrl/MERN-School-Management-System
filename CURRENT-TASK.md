@@ -4,7 +4,7 @@
 
 - 任务编号：`P1-MP-NATIVE-TEACHING-MEMORY-CLOSED-LOOP-AUTONOMOUS-01`
 - 人话任务名：原生老师端最小教学记忆闭环
-- 当前状态：`IMPLEMENTING`
+- 当前状态：`READY_FOR_USER_MANUAL_TEST`
 - Mode：`AUTONOMOUS_TARGET_MODE`
 - Previous task：`USER_ACCEPTED_AND_TAGGED`
 - Target：`READY_FOR_USER_MANUAL_TEST`
@@ -81,7 +81,34 @@
 
 ## 下一动作
 
-只读审计原生页面与现有安全 API，形成不修改后端的最小实现批次；随后按上述白名单连续实现并验证，最终停在 `READY_FOR_USER_MANUAL_TEST`。
+交给 GPT Review 检阅本任务的实现与自动验证证据；通过检阅后，由用户在微信开发者工具按下方清单执行人工验收。不得把自动验证写成 `USER_ACCEPTED`，不得自动创建本任务 accepted tag、push 或部署。
+
+## 实施与自动验证结果
+
+- `edd7865`：建立本任务卡并锁定 autonomous、synthetic 与保护边界。
+- `1a8e1ac`：班级详情增加明确课次的班级共性记录保存、回读及学生评价完成状态。
+- `f1ff53e`：学生评价继承班级记录，并分别保存个人观察、可见变化、当前卡点、下节课重点和家长配合建议；保存后执行安全 API 精确回读。
+- `06f33de`：成长记录回读并展示可见变化、家长配合建议和班级记录来源；后续课程显示上次变化、当前卡点与本次建议重点，明确标记“仅供参考，老师可调整”。
+- `1f06a99`：扩展原生闭环静态守卫和 synthetic API 集成断言；未修改 backend、API、schema、model、门禁允许清单、React frontend 或运行配置。
+- 原生页面完整性：`PASS 7 pages`；原生老师核心链守卫：`PASS 48/48`。
+- 全部原生 JavaScript：`node --check PASS`；全部原生 JSON：解析 `PASS`；`git diff --check PASS`。
+- 禁止项扫描：无 `<web-view>`、外部 H5 老师/管理入口、`/Admin/*` 页面入口、业务页自行拼接 Bearer、空参数 `new Date()` 课次兜底或明文 secret；`project.private.config.json` 未被 Git 跟踪。
+- Synthetic 教学记忆闭环：合法登录、Profile、班级、学生、班级记录保存、学生评价保存、成长回读、后续课记忆回读均为 `PASS`；无 Token `401`、跨老师/跨校/非老师 `403`、旧成长接口 `410`、LessonSnapshots/PrivateLessonSchedules `503` 均保持明确且互不混淆。
+- 后端既有兼容验证：`testTeacherWebAuthzCompat.js PASS`；公开敏感读取关闭验证：`38 requests PASS` 且数据库数量不变；学生课次契约：`PASS`。
+- 已知限制：既有 `testClassLessonRecordOwnership.js` 在当前安全控制器正确返回跨老师 `403` 时仍期待 `200`，属于旧脚本断言滞后；本任务未修改后端来迎合该断言，且主链 synthetic 权限矩阵已独立验证跨老师为 `403`。
+- Synthetic 数据已 guarded reset/reseed 到基线：学校 2、管理员 2、老师 3、班级 3、学生 4、家长 2、课后评价 2、成长记录 1、私教排课 1、私教报告 1、一次性学生 1。
+- 本轮启动的 `5102 / 27027` 已停止，`27028` 无监听；受保护的 `5001 / 8080 / 27017` 仍由原 PID `23460 / 23561 / 1519` 监听，5001 与 8080 健康检查均为 `200`，27017 启动时间仍为 `2026-07-12 13:31:01`。
+- 安全后端 worktree 保持 clean；历史主工作区原有 10 项 dirty 保持未暂存，未整理、restore、stash、stage、commit 或清理。
+- 当前结论：`READY_FOR_USER_MANUAL_TEST`；不是 `USER_ACCEPTED`，本任务未 tag、未 push、未部署。
+
+## 用户人工验收清单
+
+1. 在微信开发者工具使用 synthetic 老师账号登录，从课表明确选择 `2026-07-13 10:00-11:00` 课程进入班级。
+2. 填写并保存班级共性课后记录，确认刷新后仍能回读，学生列表显示待评价/已评价状态。
+3. 进入同班学生评价，确认班级内容有清楚来源标识，分别填写个人观察、可见变化、当前卡点、下节课重点和家长配合建议并保存。
+4. 打开成长记录，确认刷新后回读同一明确课次和上述个人字段，不混入其他日期、班级或学生记录。
+5. 再进入该学生后续课程，确认显示上次变化、当前卡点和本次建议重点，并显示“仅供参考，老师可调整”。
+6. 从底部“班级”无课次上下文进入，确认只能查看班级与学生，评价入口被阻止并提示“请先从课表选择一节课程”。
 
 # 已验收任务档案：P1-MP-NATIVE-TEACHER-CORE-CLOSED-LOOP-AUTONOMOUS-01
 
