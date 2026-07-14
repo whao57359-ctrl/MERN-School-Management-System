@@ -59,6 +59,10 @@ check("teacher path identity is stable id", /Teacher\/DanceClasses\/\$\{encodeUR
   && !/path\s*:[^\n]*teacher\.name/.test(allSource));
 check("lesson selection creates full context", ["classId", "lessonDate", "startTime", "endTime"]
   .every((field) => homeSource.includes(field)) && homeSource.includes("saveLessonContext"));
+check("route lesson context is decoded centrally", teacherRequestSource.includes("decodeRouteValue")
+  && teacherRequestSource.includes("decodeURIComponent")
+  && classSource.includes("getMatchingLessonContext")
+  && trainingSource.includes("getMatchingLessonContext"));
 check("class feedback route carries full context", ["studentId", "classId", "lessonDate", "startTime", "endTime"]
   .every((field) => classSource.includes(field)) && classSource.includes("请先从课表选择一节课程"));
 check("direct feedback entry blocked", trainingSource.includes("getMatchingLessonContext")
@@ -159,6 +163,12 @@ const runBehaviorChecks = async () => {
   const savedContext = requestModule.saveLessonContext(validContext);
   check("lesson context roundtrip", requestModule.getLessonContext()?.lessonDate === savedContext.lessonDate
     && requestModule.getLessonContext()?.endTime === "11:00");
+  check("encoded route context matches stored lesson behavior", requestModule.getMatchingLessonContext({
+    classId: "class-a",
+    lessonDate: "2099-01-05",
+    startTime: "10%3A00",
+    endTime: "11%3A00"
+  })?.endTime === "11:00");
 
   let capturedPage = null;
   global.Page = (config) => { capturedPage = config; };

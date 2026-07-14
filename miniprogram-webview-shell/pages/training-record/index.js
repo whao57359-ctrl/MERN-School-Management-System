@@ -1,7 +1,7 @@
 const {
   ERROR_CODES,
   getTeacherSession,
-  getLessonContext,
+  getMatchingLessonContext,
   teacherRequest
 } = require("../../utils/teacher-request");
 
@@ -41,18 +41,6 @@ const getClassRecordSummary = (record) => [
   ...(Array.isArray(record?.actions) ? record.actions.map((item) => item?.name) : []),
   record?.trainingFocus
 ].filter(Boolean).join("、");
-
-const getMatchingLessonContext = (options = {}) => {
-  const stored = getLessonContext();
-  const expected = {
-    classId: String(options.classId || ""),
-    lessonDate: String(options.lessonDate || ""),
-    startTime: String(options.startTime || ""),
-    endTime: String(options.endTime || "")
-  };
-  if (!stored || Object.entries(expected).some(([key, value]) => !value || stored[key] !== value)) return null;
-  return stored;
-};
 
 const buildCourseTime = ({ lessonDate, startTime } = {}) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(lessonDate || "") || !/^\d{2}:\d{2}$/.test(startTime || "")) return "";

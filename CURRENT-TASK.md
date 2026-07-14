@@ -4,8 +4,8 @@
 
 - 任务编号：`P1-MP-NATIVE-TEACHER-CORE-CLOSED-LOOP-AUTONOMOUS-01`
 - 人话任务名：原生老师端安全登录到 synthetic 评价回读最小闭环
-- 当前状态：`WAITING_MANUAL_TEST`
-- 目标状态：`READY_FOR_USER_MANUAL_TEST`
+- 当前状态：`ACCEPTED`
+- 目标状态：`USER_ACCEPTED`
 - 任务类型：autonomous native implementation and verification
 - 起始版本：`dc2f496d841d1bf498f813ed4ff01ca6050fac0c`
 
@@ -165,3 +165,15 @@
 14. 退出登录，确认回到登录页；再次访问受保护页面时不能看到旧会话数据。
 
 人工验证前不得记录 `USER_ACCEPTED`，不得创建 accepted tag。
+
+## 用户人工验收结果（2026-07-14）
+
+- 用户明确结论：其余验收通过；从底部“班级”直接进入时，评价入口仍提示“请先选课”。
+- 人工验收结果：`USER_ACCEPTED`。
+- 真实微信开发者工具首次验证发现 `navigateTo` 的时间参数以 `10%3A00 / 11%3A00` 进入 `onLoad(options)`，与本地课程上下文 `10:00 / 11:00` 严格比较后被误判为不一致。
+- `P1-MP-NATIVE-LESSON-CONTEXT-NAVIGATION-FIX-01` 已把安全解码和课程上下文匹配集中到统一请求层，班级页与点评页共同复用；课表进入、班级到点评、成长记录重新进入同一课次均已人工验证通过。
+- 班级课次记录、学生个人评价、安全接口回读、成长记录同课次上下文与重新进入均通过；无课程上下文的直达入口继续正确阻止评价。
+- 微信开发者工具的启动超时、组件按需注入和 Canvas 2D 提示未被用于替代业务验收；当前业务请求证据为 `200`。
+- 本轮未创建 commit、tag 或 push；接受结论不等于已创建 Git checkpoint 或 accepted tag。
+- 微信开发者工具自动产生的 `project.config.json` 修改和未跟踪 `project.private.config.json` 仍保留现场，未清理、未暂存、未提交。
+- Synthetic `5102 / 27027` 按运行任务要求继续保持，等待用户明确要求收线后再 reset/reseed 和停止。

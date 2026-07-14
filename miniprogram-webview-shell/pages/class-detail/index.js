@@ -1,7 +1,7 @@
 const {
   ERROR_CODES,
   getTeacherSession,
-  getLessonContext,
+  getMatchingLessonContext,
   teacherRequest
 } = require("../../utils/teacher-request");
 const CLASS_COLOR_PRESETS = ["#9fc9e4", "#f6d9cf", "#cfeadf", "#f7efd9", "#e6deee", "#dceff2"];
@@ -39,16 +39,6 @@ const buildLessonKey = ({ classId, lessonDate, startTime, endTime } = {}) => (
 const buildLessonScheduleText = ({ lessonDate, startTime, endTime } = {}) => (
   `${lessonDate} ${startTime}-${endTime}`
 );
-
-const getMatchingLessonContext = (options = {}) => {
-  const stored = getLessonContext();
-  const classId = String(options.classId || "");
-  if (!stored || stored.classId !== classId) return null;
-  if (["lessonDate", "startTime", "endTime"].some((key) => String(options[key] || "") !== stored[key])) {
-    return null;
-  }
-  return stored;
-};
 
 const splitTextList = (value, limit = 20) => [...new Set(
   String(value || "")

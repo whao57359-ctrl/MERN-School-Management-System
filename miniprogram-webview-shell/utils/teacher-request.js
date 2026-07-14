@@ -18,6 +18,15 @@ const normalizeId = (value) => {
   return String(value).trim();
 };
 
+const decodeRouteValue = (value) => {
+  const source = String(value === null || value === undefined ? "" : value);
+  try {
+    return decodeURIComponent(source);
+  } catch (_error) {
+    return source;
+  }
+};
+
 const normalizeTeacher = (teacher = {}) => ({
   id: normalizeId(teacher),
   name: String(teacher.name || teacher.email || "老师"),
@@ -55,12 +64,12 @@ const clearTeacherSession = () => {
 
 const normalizeLessonContext = (context = {}) => {
   const normalized = {
-    classId: normalizeId(context.classId),
-    lessonDate: String(context.lessonDate || ""),
-    startTime: String(context.startTime || ""),
-    endTime: String(context.endTime || ""),
-    className: String(context.className || ""),
-    scheduleId: normalizeId(context.scheduleId)
+    classId: decodeRouteValue(normalizeId(context.classId)),
+    lessonDate: decodeRouteValue(context.lessonDate),
+    startTime: decodeRouteValue(context.startTime),
+    endTime: decodeRouteValue(context.endTime),
+    className: decodeRouteValue(context.className),
+    scheduleId: decodeRouteValue(normalizeId(context.scheduleId))
   };
   const valid = normalized.classId
     && /^\d{4}-\d{2}-\d{2}$/.test(normalized.lessonDate)
@@ -70,6 +79,15 @@ const normalizeLessonContext = (context = {}) => {
 };
 
 const getLessonContext = () => normalizeLessonContext(wx.getStorageSync(LESSON_CONTEXT_KEY));
+
+const getMatchingLessonContext = (candidate = {}) => {
+  const stored = getLessonContext();
+  const normalized = normalizeLessonContext(candidate);
+  if (!stored || !normalized) return null;
+  const matches = ["classId", "lessonDate", "startTime", "endTime"]
+    .every((key) => stored[key] === normalized[key]);
+  return matches ? stored : null;
+};
 
 const saveLessonContext = (context) => {
   const normalized = normalizeLessonContext(context);
@@ -168,6 +186,7 @@ module.exports = {
   saveTeacherSession,
   clearTeacherSession,
   getLessonContext,
+  getMatchingLessonContext,
   saveLessonContext,
   clearLessonContext,
   publicRequest,
