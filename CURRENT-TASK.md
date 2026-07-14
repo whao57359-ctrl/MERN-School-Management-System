@@ -2,6 +2,52 @@
 
 ## 任务身份
 
+- 任务编号：`P1-MP-NATIVE-PRECLASS-TEACHING-MEMORY-RETURN-AUTONOMOUS-01`
+- 人话任务名：把上一节课沉淀的教学记忆安全送回下一节明确课程
+- 当前状态：`IMPLEMENTING`
+- 目标状态：`READY_FOR_USER_MANUAL_TEST`
+- Resolved Starting HEAD：`b9b946c632aa28604c0d57242e0b987056abcb88`
+- Branch：`codex/native-miniprogram-rebuild`
+- 启动状态：允许状态 B；前序 acceptance commit 已存在，无需补建
+
+## 唯一目标
+
+只在 native rebuild worktree 内，使用已有 Teacher Bearer 安全 API 和后端已保存记录，让老师从首页选择当前或未来的明确课程后，在班级详情看到上一节相关班级共性记录、每名学生最近一次下节课教学提醒，并保持当前新课次 lessonContext 进入点评。不得猜测同班同日歧义课次，不修改 backend/API/schema/model，不使用真实数据，不 tag、push 或部署。
+
+## 允许修改与分批门禁
+
+- `CURRENT-TASK.md`
+- `miniprogram-webview-shell/pages/class-detail/index.js`
+- `miniprogram-webview-shell/pages/class-detail/index.wxml`
+- `miniprogram-webview-shell/pages/class-detail/index.wxss`
+- `miniprogram-webview-shell/utils/preclass-memory.js`
+- `miniprogram-webview-shell/scripts/test-native-preclass-memory.js`
+- 每批仅修改 2–5 个文件；只用文件清单式 staging；禁止 `git add .` 和 `git add -A`。
+
+## 禁止修改与保护边界
+
+- 禁止修改历史主工作区、安全后端 worktree、React frontend、backend/API/schema/model、依赖、build 配置、`AGENTS.md`、`project.config.json` 和 `project.private.config.json`。
+- 只允许 synthetic `5102 / 27027 / 27028`；不得访问真实数据库或真实账号，不得写入或重启 `5001 / 8080 / 27017`。
+- 禁止 tag、push、deploy、amend、rebase、reset、stash、restore 和不可逆清理。
+
+## Phase 0 只读能力审计
+
+- lessonContext 由首页明确课程卡保存 `classId / lessonDate / startTime / endTime`，班级详情与点评页均通过统一请求层严格匹配；退出登录会同时清理 Token 与 lessonContext。
+- 班级共性记录由 `PUT /Teacher/ClassSessionReport` 保存；学生评价由 `POST /Teacher/StudentProgress` 保存，并由后端可信关联 `classLessonRecordId`。
+- `GET /Teacher/StudentProgress?page=1&limit=200` 只返回当前 Teacher 所授班级记录，并回传精确 `classId / student.id / courseTime / classLessonRecordId`、班级记录快照 `inheritedLessonContent` 及学生 `internalAdviceCard`；足以在客户端按当前明确课程开始时间严格筛选早于当前课次的后端记录。
+- 班级课次快照含训练舞种、动作、训练重点和班级整体观察；学生提醒实际存储在 `internalAdviceCard.nextLessonFocus`，个人观察在 `teacherObservationText / internalAdviceCard.lessonObservation`。
+- 安全错误由统一请求层区分 `401 SESSION_EXPIRED / 403 FORBIDDEN / 410 RETIRED / 503 MIGRATING / NETWORK_ERROR / SERVER_ERROR`。
+- 已知限制：班级课次报告当前按 `class + teacher + reportDate` 唯一；如同班同日出现无法由 `classLessonRecordId + courseTime` 唯一确定的冲突，客户端必须显示 ambiguous 安全态，不展示猜测内容。若 API `total` 超过本次安全读取的 200 条，也不得把不完整窗口伪装成“无历史记录”。
+
+## 当前阶段与下一动作
+
+- 当前阶段：实现最小课前教学提醒读取、严格匹配、空态/错误态和当前新课次点评入口。
+- 下一动作：完成纯函数匹配器与 class-detail 原生展示，扩展专项守卫；随后运行 synthetic API 纵向闭环、回归、清理和聚焦提交，最终停在 `READY_FOR_USER_MANUAL_TEST`。
+
+# 已验收任务档案：P1-MP-NATIVE-TEACHING-MEMORY-HOTFIX-01-REGENERATE-DRAFT
+
+## 任务身份
+
 - 任务编号：`P1-MP-NATIVE-TEACHING-MEMORY-HOTFIX-01-REGENERATE-DRAFT`
 - 人话任务名：只修复原生老师端“重新生成草稿”暂不可用
 - 当前状态：`USER_ACCEPTED`
