@@ -39,6 +39,63 @@
       <view class="muted">当前可查看班级和学生，但课后评价入口已锁定。</view>
     </view>
 
+    <view wx:if="{{hasLessonContext}}" class="preclass-section">
+      <view class="preclass-heading">
+        <view>
+          <view class="panel-title">课前教学提醒</view>
+          <view class="preclass-current">当前课程：{{lessonDate}} · {{lessonTimeText}}</view>
+        </view>
+        <view class="preclass-badge">后端回读</view>
+      </view>
+
+      <view wx:if="{{preclassMemoryLoading}}" class="preclass-state muted">正在读取此前教学记忆…</view>
+      <view wx:elif="{{preclassMemoryError}}" class="preclass-state notice error">
+        <view>{{preclassMemoryError}}</view>
+        <button class="inline-retry" bindtap="retryPreclassMemory">重试课前提醒</button>
+      </view>
+      <view wx:elif="{{preclassMemoryState === 'ambiguous'}}" class="preclass-state notice">
+        <view class="preclass-state-title">暂时无法确定关联课次</view>
+        <view class="muted">历史窗口不完整或同一课次存在冲突，为避免串课，本次不展示猜测内容。仍可进入当前课程点评。</view>
+      </view>
+      <view wx:else>
+        <view wx:if="{{preclassClassMemory}}" class="preclass-class-card">
+          <view class="memory-date">上一节相关课程 · {{preclassClassMemory.dateText}}</view>
+          <view class="memory-block">
+            <view class="memory-label">上次班级训练</view>
+            <view class="memory-value">{{preclassClassMemory.trainingContent}}</view>
+          </view>
+          <view class="memory-block">
+            <view class="memory-label">班级共性问题</view>
+            <view class="memory-value">{{preclassClassMemory.classObservation}}</view>
+          </view>
+          <view wx:if="{{preclassClassMemory.musicSpeed}}" class="memory-meta">上次音乐速度：{{preclassClassMemory.musicSpeed}}</view>
+        </view>
+        <view wx:else class="preclass-state muted">该班级在当前课程之前暂无历史记录。</view>
+
+        <view class="preclass-student-list">
+          <view wx:for="{{preclassStudentMemories}}" wx:key="studentId" class="preclass-student-card">
+            <view class="preclass-student-head">
+              <view class="preclass-student-name">{{item.studentName}}</view>
+              <view wx:if="{{item.state === 'ready'}}" class="memory-date">{{item.dateText}}</view>
+            </view>
+            <view wx:if="{{item.state === 'ready'}}">
+              <view class="memory-block compact">
+                <view class="memory-label">上次个人观察</view>
+                <view class="memory-value">{{item.observation}}</view>
+              </view>
+              <view class="memory-block compact">
+                <view class="memory-label">下节课教学提醒</view>
+                <view class="memory-value focus">{{item.nextLessonFocus}}</view>
+              </view>
+            </view>
+            <view wx:elif="{{item.state === 'ambiguous'}}" class="memory-empty">暂时无法确定关联课次，不展示猜测内容。</view>
+            <view wx:else class="memory-empty">该学生暂无历史记录。</view>
+            <button class="start-lesson-button" data-student-id="{{item.studentId}}" bindtap="openTrainingRecord">开始本节课点评</button>
+          </view>
+        </view>
+      </view>
+    </view>
+
     <view wx:if="{{hasLessonContext}}" class="class-record-section">
       <view class="record-heading">
         <view>

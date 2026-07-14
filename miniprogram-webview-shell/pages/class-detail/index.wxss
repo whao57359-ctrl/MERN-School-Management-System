@@ -521,3 +521,107 @@ page {
   background: #ffffff;
   color: #475467;
 }
+.preclass-section {
+  margin-top: 24rpx;
+  padding: 30rpx;
+  border: 1rpx solid #cfe3ec;
+  border-radius: 28rpx;
+  background: #f7fbfd;
+}
+
+.preclass-heading,
+.preclass-student-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20rpx;
+}
+
+.preclass-current,
+.memory-date,
+.memory-meta {
+  margin-top: 8rpx;
+  color: #6c7b84;
+  font-size: 24rpx;
+  line-height: 1.5;
+}
+
+.preclass-badge {
+  flex: none;
+  padding: 8rpx 14rpx;
+  border-radius: 999rpx;
+  background: #dceef5;
+  color: #315d70;
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.preclass-state {
+  margin-top: 22rpx;
+  padding: 24rpx;
+  border-radius: 20rpx;
+  background: #fff;
+}
+
+.preclass-state-title,
+.preclass-student-name {
+  color: #20343d;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.preclass-class-card,
+.preclass-student-card {
+  margin-top: 22rpx;
+  padding: 24rpx;
+  border: 1rpx solid #dbe8ed;
+  border-radius: 22rpx;
+  background: #fff;
+}
+
+.memory-block {
+  margin-top: 20rpx;
+}
+
+.memory-block.compact {
+  margin-top: 16rpx;
+}
+
+.memory-label {
+  color: #6a7a82;
+  font-size: 23rpx;
+}
+
+.memory-value {
+  margin-top: 6rpx;
+  color: #26383f;
+  font-size: 27rpx;
+  line-height: 1.65;
+  word-break: break-all;
+}
+
+.memory-value.focus {
+  color: #21576b;
+  font-weight: 600;
+}
+
+.memory-empty {
+  margin-top: 18rpx;
+  color: #74838a;
+  font-size: 25rpx;
+  line-height: 1.6;
+}
+
+.start-lesson-button {
+  margin: 22rpx 0 0;
+  border: 0;
+  border-radius: 18rpx;
+  background: #2f6f86;
+  color: #fff;
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.start-lesson-button::after {
+  border: 0;
+}

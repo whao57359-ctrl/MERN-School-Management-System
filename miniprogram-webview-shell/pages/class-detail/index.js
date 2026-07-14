@@ -4,6 +4,7 @@ const {
   getMatchingLessonContext,
   teacherRequest
 } = require("../../utils/teacher-request");
+const { buildPreclassMemory } = require("../../utils/preclass-memory");
 const CLASS_COLOR_PRESETS = ["#9fc9e4", "#f6d9cf", "#cfeadf", "#f7efd9", "#e6deee", "#dceff2"];
 const STUDENT_COLOR_PRESETS = ["#7fb7d9", "#e99a87", "#7fc39d", "#dbbb62", "#ad8dca", "#62b5bd"];
 const GENDER_OPTIONS = [
@@ -180,6 +181,11 @@ Page({
     classRecordSuccess: "",
     lessonProgressLoading: false,
     lessonProgressError: "",
+    preclassMemoryLoading: false,
+    preclassMemoryState: "empty",
+    preclassMemoryError: "",
+    preclassClassMemory: null,
+    preclassStudentMemories: [],
     copyStatus: "",
     loading: true,
     error: ""
@@ -211,6 +217,21 @@ Page({
     this.loadClass(classId);
   },
 
+  onShow() {
+    if (!this.data.danceClass || !this.data.hasLessonContext || !this.data.lessonContext) return;
+    const lessonContext = getMatchingLessonContext(this.data.lessonContext);
+    if (!lessonContext) {
+      this.setData({
+        preclassMemoryState: "ambiguous",
+        preclassMemoryError: "当前课程上下文已变化，请返回课表重新选择课程。",
+        preclassClassMemory: null,
+        preclassStudentMemories: []
+      });
+      return;
+    }
+    this.loadPreclassMemory().then(() => this.loadLessonProgressStatus());
+  },
+
   async loadClass(classId) {
     this.setData({ loading: true, error: "" });
     try {
@@ -232,7 +253,10 @@ Page({
             this.loadStudents(classId),
             this.data.hasLessonContext ? this.loadClassRecord(classId) : Promise.resolve()
           ]);
-          if (this.data.hasLessonContext) await this.loadLessonProgressStatus();
+          if (this.data.hasLessonContext) {
+            await this.loadPreclassMemory();
+            await this.loadLessonProgressStatus();
+          }
           return;
         }
         this.setData({ loading: false, error: "当前老师无权查看该班级。" });
@@ -450,6 +474,54 @@ Page({
       }[error?.code] || "学生评价状态暂时无法读取，请稍后重试。";
       this.setData({ lessonProgressLoading: false, lessonProgressError: message });
     }
+  },
+
+  async loadPreclassMemory() {
+    if (!this.data.hasLessonContext || !this.data.lessonContext || !this.data.classId) return;
+    this.setData({
+      preclassMemoryLoading: true,
+      preclassMemoryError: "",
+      preclassMemoryState: "empty",
+      preclassClassMemory: null,
+      preclassStudentMemories: []
+    });
+    try {
+      const { data } = await teacherRequest({ path: "/Teacher/StudentProgress?page=1&limit=200" });
+      const records = Array.isArray(data?.records) ? data.records : [];
+      const total = Number(data?.total || records.length);
+      const result = buildPreclassMemory({
+        records,
+        students: this.data.studentCards,
+        lessonContext: this.data.lessonContext,
+        isComplete: Number.isFinite(total) && total <= records.length
+      });
+      this.setData({
+        preclassMemoryLoading: false,
+        preclassMemoryState: result.state,
+        preclassMemoryError: "",
+        preclassClassMemory: result.classMemory,
+        preclassStudentMemories: result.studentMemories
+      });
+    } catch (error) {
+      const message = {
+        [ERROR_CODES.SESSION_EXPIRED]: "登录状态已失效，请返回老师首页重新登录。",
+        [ERROR_CODES.FORBIDDEN]: "当前老师无权读取这个班级的历史教学记录。",
+        [ERROR_CODES.RETIRED]: "历史教学记录接口已关闭，不能使用旧接口回退。",
+        [ERROR_CODES.MIGRATING]: "课前教学记忆能力暂时不可用，请稍后重试。",
+        [ERROR_CODES.NETWORK_ERROR]: "网络连接失败，已保留当前课程，可重试读取教学记忆。"
+      }[error?.code] || "课前教学记忆暂时无法读取，请稍后重试。";
+      this.setData({
+        preclassMemoryLoading: false,
+        preclassMemoryState: "error",
+        preclassMemoryError: message,
+        preclassClassMemory: null,
+        preclassStudentMemories: []
+      });
+    }
+  },
+
+  retryPreclassMemory() {
+    this.loadPreclassMemory();
   },
 
   retryStudents() {
