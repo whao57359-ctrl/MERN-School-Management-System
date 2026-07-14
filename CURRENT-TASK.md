@@ -4,7 +4,7 @@
 
 - 任务编号：`P1-MP-NATIVE-TEACHER-CORE-CLOSED-LOOP-AUTONOMOUS-01`
 - 人话任务名：原生老师端安全登录到 synthetic 评价回读最小闭环
-- 当前状态：`READY_FOR_USER_MANUAL_TEST`
+- 当前状态：`FAILED`
 - 目标状态：`READY_FOR_USER_MANUAL_TEST`
 - 任务类型：autonomous native implementation and verification
 - 起始版本：`dc2f496d841d1bf498f813ed4ff01ca6050fac0c`
@@ -97,7 +97,7 @@
 
 ## 下一动作
 
-直接交给 GPT Review；随后由用户在微信开发者工具完成下方人工验收。不得自动进入 AI 文案、成长图片、班级群文案、Admin、真实数据、部署、tag 或 push。
+交给 GPT Review 确认安全后端接口缺口，并另开后端任务决定如何持久化和回读课程 `endTime`。在后端契约补齐并重新完成 synthetic 闭环验证前，不进入用户微信开发者工具人工验收。不得跨 worktree 自行修改后端，也不得自动进入 AI 文案、成长图片、班级群文案、Admin、真实数据、部署、tag 或 push。
 
 ## 实施与自动验证结果
 
@@ -115,6 +115,13 @@
 - ESLint：`NOT_AVAILABLE`（原生目录没有 package.json 或 ESLint 配置；未安装依赖）。
 - 微信开发者工具 CLI：已检测到，但 CLI 不提供独立 compile 命令；未自动操作 IDE，原生编译与交互仍需用户人工验证。
 - `project.private.config.json` 未纳入任何提交；`project.config.json` 未修改。
+
+## 最终独立质检阻塞
+
+- 安全后端 `studentProgress` 记录只持久化 `courseTime`；它能精确表达 `lessonDate + startTime`，但 schema、创建控制器和标准化回读结果均没有课程 `endTime` 字段。
+- 原生成长页当前只能把记录的 `courseTime` 与老师“当前固定课表”联查后反推出结束时间。若固定课表随后被修改，旧评价无法证明或恢复保存当时的原课程结束时间，因此不满足“保存并回读同一完整 `classId / lessonDate / startTime / endTime` 课程上下文”的硬要求。
+- 该缺口不能在允许修改的原生源码范围内可靠修复；将 `endTime` 仅保存到本机缓存、塞入评价文本或向后端发送未定义字段都不构成可信持久化。
+- 本任务明确禁止修改安全后端、schema 和数据库结构，所以最终结果必须收口为 `BLOCKED`；此前的 `200` 保存与回读证据只证明 teacher/student/class/courseTime 归属，不足以把任务标记为 `READY_FOR_USER_MANUAL_TEST`。
 
 ## Synthetic 闭环证据
 
@@ -137,7 +144,7 @@
 - 历史主工作区：`codex/phase-2-parent-safe-api / ad23a39`，原有 10 项 unstaged dirty 与空 index 保持不变。
 - accepted tag：未创建；push：未执行；公网部署：未执行；真实数据库：未访问。
 
-## 用户人工验收清单
+## 后端缺口补齐后的用户人工验收清单（当前不得开始）
 
 1. 微信开发者工具打开 `/Users/wanghao/Documents/舞蹈老师教务系统-native-rebuild/miniprogram-webview-shell`。
 2. 普通编译，确认没有新增 error。
@@ -154,4 +161,4 @@
 13. 从底部“班级”Tab 直接进入班级，确认学生可查看但点评入口显示“请先选课”。
 14. 退出登录，确认回到登录页；再次访问受保护页面时不能看到旧会话数据。
 
-人工验证前不得记录 `USER_ACCEPTED`，不得创建 accepted tag。
+后端缺口补齐并重新完成 synthetic 自动验证前不得开始人工验证；人工验证前不得记录 `USER_ACCEPTED`，不得创建 accepted tag。
