@@ -1,6 +1,7 @@
 const {
   ERROR_CODES,
   getTeacherSession,
+  getLessonContext,
   teacherRequest
 } = require("../../utils/teacher-request");
 
@@ -29,12 +30,28 @@ const EMPTY_SCORES = Object.freeze({
 
 const getEntityId = (value) => String(value?._id || value?.id || value || "");
 const isExcusedAttendance = (value) => value === "absent" || value === "leave";
-const getLocalDateText = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 const getClassRecordSummary = (record) => [
   ...(Array.isArray(record?.danceTypes) ? record.danceTypes : []),
   ...(Array.isArray(record?.actions) ? record.actions.map((item) => item?.name) : []),
   record?.trainingFocus
 ].filter(Boolean).join("、");
+
+const getMatchingLessonContext = (options = {}) => {
+  const stored = getLessonContext();
+  const expected = {
+    classId: String(options.classId || ""),
+    lessonDate: String(options.lessonDate || ""),
+    startTime: String(options.startTime || ""),
+    endTime: String(options.endTime || "")
+  };
+  if (!stored || Object.entries(expected).some(([key, value]) => !value || stored[key] !== value)) return null;
+  return stored;
+};
+
+const buildCourseTime = ({ lessonDate, startTime } = {}) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(lessonDate || "") || !/^\d{2}:\d{2}$/.test(startTime || "")) return "";
+  return `${lessonDate}T${startTime}:00+08:00`;
+};
 
 const normalizeScore = (value) => {
   if (value === "" || value === null || value === undefined) return null;
@@ -64,7 +81,10 @@ Page({
     student: null,
     classLessonRecord: null,
     classLessonSummary: "",
-    lessonDate: getLocalDateText(),
+    lessonDate: "",
+    startTime: "",
+    endTime: "",
+    lessonTimeText: "",
     loading: true,
     loadError: "",
     attendanceOptions: ATTENDANCE_OPTIONS,
@@ -82,7 +102,9 @@ Page({
     saving: false,
     saved: false,
     saveError: "",
-    saveSuccess: ""
+    saveSuccess: "",
+    savedRecordId: "",
+    readBackVerified: false
   },
 
   onLoad(options) {
@@ -90,9 +112,10 @@ Page({
     const classId = String(options?.classId || "");
     const studentId = String(options?.studentId || "");
     const session = getTeacherSession();
+    const lessonContext = getMatchingLessonContext(options);
 
-    if (!classId || !studentId) {
-      this.setData({ loading: false, loadError: "缺少班级或学生信息，无法进入课后评价。" });
+    if (!classId || !studentId || !lessonContext) {
+      this.setData({ loading: false, loadError: "请先从课表选择一节课程，再进入学生课后评价。" });
       return;
     }
     if (!session?.token || !session?.teacher?.id) {
@@ -100,7 +123,14 @@ Page({
       return;
     }
 
-    this.setData({ classId, studentId });
+    this.setData({
+      classId,
+      studentId,
+      lessonDate: lessonContext.lessonDate,
+      startTime: lessonContext.startTime,
+      endTime: lessonContext.endTime,
+      lessonTimeText: `${lessonContext.startTime}-${lessonContext.endTime}`
+    });
     this.loadContext();
   },
 
@@ -128,22 +158,25 @@ Page({
         return;
       }
 
-      const session = getTeacherSession();
-      const recordResponse = await teacherRequest({
-        path: `/Teacher/ClassSessionReports/${encodeURIComponent(session.teacher.id)}?reportDate=${encodeURIComponent(this.data.lessonDate)}`
-      });
-      const reports = Array.isArray(recordResponse.data?.data) ? recordResponse.data.data : [];
-      const classLessonRecord = reports.find((item) => getEntityId(item?.danceClass) === classId);
-      if (!classLessonRecord) {
-        this.setData({ loading: false, loadError: "请先在班级详情页保存当天班级共性记录，再填写学生个人反馈。" });
-        return;
+      let classLessonRecord = null;
+      try {
+        const session = getTeacherSession();
+        const recordResponse = await teacherRequest({
+          path: `/Teacher/ClassSessionReports/${encodeURIComponent(session.teacher.id)}?reportDate=${encodeURIComponent(this.data.lessonDate)}`
+        });
+        const reports = Array.isArray(recordResponse.data?.data) ? recordResponse.data.data : [];
+        classLessonRecord = reports.find((item) => getEntityId(item?.danceClass) === classId) || null;
+      } catch (error) {
+        if (error?.code === ERROR_CODES.SESSION_EXPIRED || error?.code === ERROR_CODES.FORBIDDEN) throw error;
       }
 
       this.setData({
         danceClass,
         student,
         classLessonRecord,
-        classLessonSummary: `${(classLessonRecord.danceTypes || []).join("、") || "未填写舞种"} · ${classLessonRecord.trainingFocus || "未填写训练重点"}`,
+        classLessonSummary: classLessonRecord
+          ? `${(classLessonRecord.danceTypes || []).join("、") || "未填写舞种"} · ${classLessonRecord.trainingFocus || "未填写训练重点"}`
+          : "本节课未填写班级共性记录，可直接保存学生个人评价。",
         loading: false,
         loadError: ""
       });
@@ -248,7 +281,7 @@ Page({
 
   validateForm() {
     if (!this.data.danceClass || !this.data.student) return "班级或学生信息尚未准备好。";
-    if (!this.data.classLessonRecord?._id && !this.data.classLessonRecord?.id) return "当天班级共性记录尚未准备好。";
+    if (!this.data.lessonDate || !this.data.startTime || !this.data.endTime) return "课程日期或时间不完整。";
     if (!this.data.teacherObservationText.trim()) return "请填写这个学生的个人观察。";
     if (!isExcusedAttendance(this.data.attendance)) {
       const hasScore = SCORE_FIELDS.some(({ key }) => normalizeScore(this.data.scores[key]) !== null);
@@ -265,13 +298,19 @@ Page({
       return;
     }
 
+    const courseTime = buildCourseTime(this.data);
+    if (!courseTime) {
+      this.setData({ saveError: "课程日期或开始时间格式无效。" });
+      return;
+    }
+    const classLessonRecordId = getEntityId(this.data.classLessonRecord);
     const payload = {
       student: this.data.studentId,
       danceClass: this.data.classId,
       studentName: this.data.student?.name || "",
       className: this.data.danceClass?.danceClassName || "",
-      classLessonRecordId: getEntityId(this.data.classLessonRecord),
-      courseTime: new Date().toISOString(),
+      ...(classLessonRecordId ? { classLessonRecordId } : {}),
+      courseTime,
       attendance: { status: this.data.attendance },
       scores: buildScoresForSubmit(this.data.scores, this.data.attendance),
       actions: [],
@@ -292,15 +331,71 @@ Page({
     };
 
     this.setData({ saving: true, saveError: "", saveSuccess: "" });
+    let savedRecordId = "";
     try {
-      await teacherRequest({ path: "/ProgressCreate", method: "POST", data: payload });
-      this.setData({ saving: false, saved: true, saveSuccess: "学生个人反馈已保存，并继承当天班级内容。" });
+      const { data: savedRecord } = await teacherRequest({
+        path: "/Teacher/StudentProgress",
+        method: "POST",
+        data: payload
+      });
+      savedRecordId = getEntityId(savedRecord);
+      if (!savedRecordId) throw new Error("保存响应缺少记录标识。");
+      this.setData({
+        saving: false,
+        saved: true,
+        savedRecordId,
+        saveSuccess: "学生个人反馈已保存，正在回读确认。"
+      });
     } catch (error) {
       this.setData({
         saving: false,
         saveError: getErrorMessage(error, "课后记录保存失败，请稍后重试。")
       });
+      return;
     }
+
+    try {
+      await this.verifySavedRecord(savedRecordId, courseTime);
+    } catch (error) {
+      this.setData({
+        saving: false,
+        saveError: getErrorMessage(error, "评价已保存，但成长回读暂时失败，请重试回读。")
+      });
+    }
+  },
+
+  async verifySavedRecord(savedRecordId, courseTime = buildCourseTime(this.data)) {
+    if (!savedRecordId || !courseTime) throw new Error("缺少保存记录或课程时间，无法回读。");
+      const { data: readBack } = await teacherRequest({
+        path: `/Teacher/StudentProgress?studentId=${encodeURIComponent(this.data.studentId)}&page=1&limit=50`
+      });
+      const matching = (Array.isArray(readBack?.records) ? readBack.records : []).find((record) => (
+        String(record.id || "") === savedRecordId
+        && String(record.student?.id || "") === this.data.studentId
+        && String(record.classId || "") === this.data.classId
+        && Date.parse(record.courseTime || "") === Date.parse(courseTime)
+      ));
+      if (!matching) throw new Error("保存成功，但未能回读同一课程记录。");
+      this.setData({
+        saving: false,
+        saved: true,
+        savedRecordId,
+        readBackVerified: true,
+        saveSuccess: "学生个人反馈已保存，并已从安全接口回读确认。"
+      });
+  },
+
+  retryReadBack() {
+    if (!this.data.savedRecordId || this.data.readBackVerified) return;
+    this.setData({ saveError: "", saveSuccess: "正在重新读取已保存的成长记录…" });
+    this.verifySavedRecord(this.data.savedRecordId).catch((error) => {
+      this.setData({ saveError: getErrorMessage(error, "成长回读仍不可用，请稍后重试。") });
+    });
+  },
+
+  goGrowth() {
+    if (!this.data.readBackVerified) return;
+    wx.switchTab({ url: "/pages/growth/index" });
   },
 
   goBack() {

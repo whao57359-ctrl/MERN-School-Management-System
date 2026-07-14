@@ -1,6 +1,7 @@
 const {
   ERROR_CODES,
   getTeacherSession,
+  getLessonContext,
   teacherRequest
 } = require("../../utils/teacher-request");
 const CLASS_COLOR_PRESETS = ["#9fc9e4", "#f6d9cf", "#cfeadf", "#f7efd9", "#e6deee", "#dceff2"];
@@ -29,14 +30,17 @@ const createEmptyClassRecordForm = () => ({
   classGroupCopy: ""
 });
 
-const getLocalDateText = (date = new Date()) => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-};
-
 const getEntityId = (value) => String(value?._id || value?.id || value || "");
+
+const getMatchingLessonContext = (options = {}) => {
+  const stored = getLessonContext();
+  const classId = String(options.classId || "");
+  if (!stored || stored.classId !== classId) return null;
+  if (["lessonDate", "startTime", "endTime"].some((key) => String(options[key] || "") !== stored[key])) {
+    return null;
+  }
+  return stored;
+};
 
 const splitTextList = (value, limit = 20) => [...new Set(
   String(value || "")
@@ -135,6 +139,10 @@ const buildStudentCard = (student) => {
 Page({
   data: {
     classId: "",
+    lessonContext: null,
+    hasLessonContext: false,
+    lessonDate: "",
+    lessonTimeText: "",
     danceClass: null,
     scheduleItems: [],
     classCardBackground: "#eef7fb",
@@ -155,7 +163,7 @@ Page({
     studentSaving: false,
     studentSaveError: "",
     studentSaveSuccess: "",
-    classRecordDate: getLocalDateText(),
+    classRecordDate: "",
     classRecordLoading: false,
     classRecordLoaded: false,
     classRecordForm: createEmptyClassRecordForm(),
@@ -181,7 +189,15 @@ Page({
       return;
     }
 
-    this.setData({ classId });
+    const lessonContext = getMatchingLessonContext(options);
+    this.setData({
+      classId,
+      lessonContext,
+      hasLessonContext: Boolean(lessonContext),
+      lessonDate: lessonContext?.lessonDate || "",
+      lessonTimeText: lessonContext ? `${lessonContext.startTime}-${lessonContext.endTime}` : "",
+      classRecordDate: lessonContext?.lessonDate || ""
+    });
     this.loadClass(classId);
   },
 
@@ -203,7 +219,7 @@ Page({
             loading: false
           });
           this.loadStudents(classId);
-          this.loadClassRecord(classId);
+          if (this.data.hasLessonContext) this.loadClassRecord(classId);
           return;
         }
         this.setData({ loading: false, error: "当前老师无权查看该班级。" });
@@ -226,7 +242,7 @@ Page({
 
   async loadClassRecord(classId) {
     const session = getTeacherSession();
-    if (!session?.teacher?.id || !classId) return;
+    if (!session?.teacher?.id || !classId || !this.data.classRecordDate) return;
     this.setData({ classRecordLoading: true, classRecordError: "", classRecordSuccess: "" });
     try {
       const { data } = await teacherRequest({
@@ -263,6 +279,10 @@ Page({
 
   async submitClassRecord() {
     if (this.data.classRecordSaving || !this.data.danceClass || !this.data.classId) return;
+    if (!this.data.hasLessonContext || !this.data.classRecordDate) {
+      this.setData({ classRecordError: "请先从课表选择一节课程。" });
+      return;
+    }
     const form = this.data.classRecordForm;
     const danceTypes = splitTextList(form.danceTypesText);
     const actions = splitTextList(form.actionsText, 30).map((name) => ({ name }));
@@ -389,8 +409,24 @@ Page({
       this.setData({ studentError: "未找到要评价的学生，请刷新名单后重试。" });
       return;
     }
+    const lessonContext = this.data.lessonContext;
+    if (!lessonContext) {
+      this.setData({ studentError: "请先从课表选择一节课程。" });
+      return;
+    }
+    const query = {
+      classId: this.data.classId,
+      studentId: student.id,
+      lessonDate: lessonContext.lessonDate,
+      startTime: lessonContext.startTime,
+      endTime: lessonContext.endTime,
+      scheduleId: lessonContext.scheduleId
+    };
     wx.navigateTo({
-      url: `/pages/training-record/index?classId=${encodeURIComponent(this.data.classId)}&studentId=${encodeURIComponent(student.id)}`
+      url: `/pages/training-record/index?${Object.entries(query)
+        .filter(([, value]) => value)
+        .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+        .join("&")}`
     });
   },
 

@@ -29,7 +29,17 @@
 
     </view>
 
-    <view class="class-record-section">
+    <view wx:if="{{hasLessonContext}}" class="state-card">
+      <view class="panel-title">当前课程</view>
+      <view>{{lessonDate}} · {{lessonTimeText}}</view>
+      <view class="muted">后续学生评价将始终使用这节课的日期和时间。</view>
+    </view>
+    <view wx:else class="state-card notice">
+      <view>请先从课表选择一节课程</view>
+      <view class="muted">当前可查看班级和学生，但课后评价入口已锁定。</view>
+    </view>
+
+    <view wx:if="{{hasLessonContext}}" class="class-record-section">
       <view class="record-heading">
         <view>
           <view class="panel-title">本节课班级记录</view>
@@ -169,7 +179,7 @@
           </view>
           <view class="student-actions">
             <view class="student-status {{item.isPaused ? 'paused' : ''}}">{{item.statusText}}</view>
-            <button class="training-record-button" data-student-id="{{item.id}}" bindtap="openTrainingRecord">课后评价</button>
+            <button class="training-record-button" data-student-id="{{item.id}}" disabled="{{!hasLessonContext}}" bindtap="openTrainingRecord">{{hasLessonContext ? '课后评价' : '请先选课'}}</button>
             <button class="edit-student-button" data-student-id="{{item.id}}" bindtap="openEditStudent">编辑</button>
           </view>
         </view>
