@@ -4,7 +4,7 @@
 
 - 任务编号：`P1-MP-NATIVE-PRECLASS-TEACHING-MEMORY-RETURN-AUTONOMOUS-01`
 - 人话任务名：把上一节课沉淀的教学记忆安全送回下一节明确课程
-- 当前状态：`IMPLEMENTING`
+- 当前状态：`READY_FOR_USER_MANUAL_TEST`
 - 目标状态：`READY_FOR_USER_MANUAL_TEST`
 - Resolved Starting HEAD：`b9b946c632aa28604c0d57242e0b987056abcb88`
 - Branch：`codex/native-miniprogram-rebuild`
@@ -41,8 +41,70 @@
 
 ## 当前阶段与下一动作
 
-- 当前阶段：实现最小课前教学提醒读取、严格匹配、空态/错误态和当前新课次点评入口。
-- 下一动作：完成纯函数匹配器与 class-detail 原生展示，扩展专项守卫；随后运行 synthetic API 纵向闭环、回归、清理和聚焦提交，最终停在 `READY_FOR_USER_MANUAL_TEST`。
+- 当前阶段：实现与自动工程验证已完成，等待用户在微信开发者工具人工验收。
+- 下一动作：交给 GPT Review 检阅实现、synthetic 证据和已知限制；随后由用户按下方清单人工验收。不得自动写成 `USER_ACCEPTED`，不得进入下一功能。
+
+## 实现结果
+
+- `6d4955e docs: start native preclass memory return`：建立本任务事实源，记录允许状态 B、审计结论、文件白名单和保护边界。
+- `c6d2156 feat: return teaching memory to upcoming native lessons`：新增纯函数历史匹配器、class-detail 课前教学提醒区和专项 synthetic 守卫。
+- 班级详情使用 `GET /Teacher/StudentProgress?page=1&limit=200` 回读当前 Teacher 授课范围内的后端记录；不使用页面内存、写死 fixture、今天或页面打开时间。
+- 匹配只接受同班、可信 `classLessonRecordId`、已保存状态且 `courseTime` 严格早于当前 lessonContext 开始时间的记录；未来、其他班级和无课次关联记录均排除。
+- 班级提醒从最近一个可唯一确定的后端课次快照读取舞种、动作、训练重点、体能项目、音乐速度和班级整体观察；学生提醒按每名学生分别选择最近一条符合条件的个人观察与 `nextLessonFocus`。
+- 同一 `classLessonRecordId` 出现多个课次时间、同一最近时间出现多个课次 ID、同课次快照不一致或 API 窗口不完整时统一进入 ambiguous 安全态，不展示猜测内容。
+- 学生 A/B 的提醒分别计算；无历史学生显示正常空态。每名学生均可从提醒卡点击“开始本节课点评”，跳转继续使用当前新课程的 `classId / lessonDate / startTime / endTime`；返回班级页时重新核对存储中的 lessonContext 并刷新后端提醒。
+- 401 清理会话并返回登录；403、410、503、network、server、empty、ambiguous 保持不同状态，不把权限或网络错误伪装成无历史记录。
+
+## 自动验证证据
+
+- 原生课前教学记忆纯函数与静态专项：`PASS 19/19`。
+- Synthetic API 纵向闭环：`PASS 49/49`。实际完成上一课班级记录与学生 A/B 不同提醒写入、后端重新读取、下一课严格过滤、学生 C 空态、未来记录排除、跨班排除、同班同日冲突隐藏、401/403/410/503 检查。
+- Synthetic 既有原生主链 API：`PASS`；保存和回读精确 `classLessonRecordId / courseTime / lessonKey / scheduleText`，记录数 `3 -> 4`。
+- 原生页面完整性：`PASS 7 pages`；原生老师核心链守卫：`PASS 48/48`，包含 network 独立状态、401 清理 Token/lessonContext、403/410/503 区分和退出清理。
+- 后端既有老师兼容验证：`PASS`；公开敏感读取关闭：`PASS 38 requests` 且受保护读取不改变数据库；学生课次契约：`PASS`。
+- `testTransitionPublicApiGate.js`：`KNOWN FAIL`，脚本仍期待旧策略统计；当前实际为 `PUBLIC_AUTH=3 / SECURED_CORE=15 / RETIRED_410=21 / BLOCKED_TRANSITION=88`。本任务未修改后端迎合旧断言，实际受保护接口状态已由上述 API 证据覆盖。
+- 全部原生 JavaScript `node --check PASS`；全部原生 JSON 解析 `PASS`；`git diff --check PASS`。
+- secret literal、Bearer 集中化、H5/web-view/Admin 路由边界、`project.private.config.json` 未跟踪、DevTools 配置无漂移：全部 `PASS`。
+
+## Synthetic 清理与现场保护
+
+- 测试结束前数据为学校 2、管理员 2、老师 3、班级 3、学生 5、评价 8；已 guarded reset/reseed 回基线：学校 2、管理员 2、老师 3、班级 3、学生 4、家长 2、评价 2、成长记录 1、私教排课 1、私教报告 1、一次性学生 1。
+- reset/reseed 后专项临时学生 `0`、专项临时评价 `0`、班级课次报告 `0`，证明临时写入已消失。
+- 本轮启动的 `5102 / 27027` 已停止；`27028` 未启动且最终无监听。
+- 受保护 `5001 / 8080 / 27017` 前后 PID 均为 `23460 / 23561 / 1519`；5001、8080 最终健康检查均为 `200`。
+- 安全后端 worktree 保持 `codex/p0-backend-authz-boundary / c924c77` 且 Git clean；历史主工作区保持 `codex/phase-2-parent-safe-api / ad23a39` 原有 10 项 unstaged dirty 与空 index，未写入、整理、stash、restore、stage 或 commit。
+
+## 已知限制
+
+- 当前安全列表 API 单页最多返回 200 条；若 Teacher 历史总数超过本次完整窗口，页面显示 ambiguous 安全态，不把不完整结果当作最近记录。
+- 历史班级共性内容通过已关联学生评价中的后端可信 `inheritedLessonContent` 快照回流；如果某次只保存班级记录、没有任何学生评价与其关联，现有安全 API 无法跨日期枚举该孤立记录，本页显示无历史而不猜测。
+- `ClassSessionReport` 当前按班级、老师、日期唯一；同班同日多课次仍不是完整后端能力。本实现只在 `classLessonRecordId + courseTime` 唯一一致时展示，否则明确进入 ambiguous。
+- 微信开发者工具编译与真实交互仍需用户人工完成；自动测试不等于移动端验收。
+
+## 用户人工验收清单
+
+1. 启动既有 synthetic `27027 / 5102` 安全环境，微信开发者工具打开 native rebuild 的 `miniprogram-webview-shell`。
+2. 使用 synthetic 老师登录，在首页周日历选择一节拥有此前记录的后续课程。
+3. 进入班级详情，确认“当前课程”与“上一节相关课程”日期时间可清楚区分。
+4. 核对课前教学提醒中的上次班级训练和班级共性问题来自此前已保存记录。
+5. 核对学生 A 的个人观察和下节课教学提醒；切换学生 B，确认内容不同且不串人。
+6. 查看无历史记录学生，确认显示正常空态而不是网络错误。
+7. 点击“开始本节课点评”，确认点评页使用当前新课次，而不是上一课次日期、时间或 lessonId。
+8. 返回班级详情，确认当前 lessonContext 和课前提醒仍正确；再次进入不串课。
+9. 选择无历史课程，确认显示班级/学生无历史空态且仍可开始当前课程点评。
+10. 在可构造的歧义数据下确认显示“暂时无法确定关联课次”，不展示猜测内容。
+11. 断开 synthetic 网络后确认显示网络失败和重试；恢复后可重新读取，不能变成“暂无历史”。
+12. 退出登录，确认 Token 与课程上下文清理，受保护页面不再显示旧教学记忆。
+
+## 最终边界
+
+- `USER_ACCEPTED = NO`
+- `CURRENT_TASK_ACCEPTED_TAG = NO`
+- `PUSH = NO`
+- `DEPLOY = NO`
+- `NEXT_FEATURE = NO`
+- 最终状态：`READY_FOR_USER_MANUAL_TEST`
+- 下一接收方：GPT Review
 
 # 已验收任务档案：P1-MP-NATIVE-TEACHING-MEMORY-HOTFIX-01-REGENERATE-DRAFT
 
