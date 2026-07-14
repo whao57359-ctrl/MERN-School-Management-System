@@ -2,6 +2,89 @@
 
 ## 任务身份
 
+- 任务编号：`P1-MP-NATIVE-TEACHING-MEMORY-CLOSED-LOOP-AUTONOMOUS-01`
+- 人话任务名：原生老师端最小教学记忆闭环
+- 当前状态：`IMPLEMENTING`
+- Mode：`AUTONOMOUS_TARGET_MODE`
+- Previous task：`USER_ACCEPTED_AND_TAGGED`
+- Target：`READY_FOR_USER_MANUAL_TEST`
+- 起始版本：`b4bcd25d079392226ff2a6c21c5fc3bdaf7986ec`
+- 上一阶段 accepted tag：`v0.2-p1-mp-native-teacher-core-closed-loop-accepted`
+
+## 唯一目标
+
+只在 native rebuild worktree 内，把已验收的原生老师核心链升级为最小教学记忆闭环：明确课次的班级共性课后记录 → 学生继承班级内容并补充个性观察 → 成长记录从 synthetic 后端回读 → 后续课程显示上次变化、当前卡点和本次建议重点。完成自动工程验证后只停在 `READY_FOR_USER_MANUAL_TEST`，不得写成 `USER_ACCEPTED`。
+
+## 产品边界
+
+- 班级共性内容只填写一次，并清楚标记为班级记录来源。
+- 学生个性记录区分：个人观察、可见变化、当前卡点、下节课重点、家长配合建议。
+- 下节课提醒只供老师参考，使用“继续巩固、重点加强、尝试连接、逐步过渡、观察是否稳定完成”等非保证表达。
+- 所有记录必须关联明确 `classId / lessonDate / startTime / endTime / classLessonRecordId`；不得用今天、页面打开时间或最近课程兜底。
+- 同班同日多课次在后端能力不足时保持安全阻止，不得错误覆盖。
+- 从底部“班级”无课次上下文直达时只允许查看班级和学生，禁止填写班级记录或学生评价，并提示“请先从课表选择一节课程”。
+
+## 执行位置与保护边界
+
+- 唯一业务写入 worktree：`/Users/wanghao/Documents/舞蹈老师教务系统-native-rebuild`
+- Branch：`codex/native-miniprogram-rebuild`
+- 只读安全 API 事实源：`/Users/wanghao/Documents/舞蹈老师教务系统-backend-authz` @ `c924c77b2422c9133a5b6a6849782c8014bd8966`
+- synthetic 环境：Backend `127.0.0.1:5102`；MongoDB `127.0.0.1:27027`；database `dance-school-authz-sandbox`；`TRANSITION_PUBLIC_API_GATE=true`
+- 老师旧网页保护服务：`5001 / 8080 / 27017` 必须持续运行且不得停止、重启或修改。
+- 历史主工作区 `/Users/wanghao/Documents/舞蹈老师教务系统` 禁止写入、整理、restore、stash、stage、commit 或清理。
+
+## 允许修改与分批门禁
+
+每批只修改 2–5 个明确文件，验证后只按完整文件清单暂存并创建范围清晰的 commit：
+
+- `CURRENT-TASK.md`
+- `miniprogram-webview-shell/utils/teacher-request.js`
+- `miniprogram-webview-shell/pages/webview/index.js`
+- `miniprogram-webview-shell/pages/webview/index.wxml`
+- `miniprogram-webview-shell/pages/class-detail/index.js`
+- `miniprogram-webview-shell/pages/class-detail/index.wxml`
+- `miniprogram-webview-shell/pages/training-record/index.js`
+- `miniprogram-webview-shell/pages/training-record/index.wxml`
+- `miniprogram-webview-shell/pages/growth/index.js`
+- `miniprogram-webview-shell/pages/growth/index.wxml`
+- `miniprogram-webview-shell/pages/profile/index.js`
+- `miniprogram-webview-shell/scripts/validate-native-pages.js`
+- 现有 validator 无法覆盖时，本任务确有必要的同目录轻量测试脚本。
+
+## 禁止修改与禁止动作
+
+- 禁止修改 backend、API、schema、model、过渡门禁允许清单、React frontend、Admin Web、依赖与运行配置。
+- 禁止修改 `project.private.config.json`，禁止提交 AppID、Token、密码、JWT secret 或 Mongo URI。
+- 禁止真实数据、真实老师账号写入、真实 `5001` 原生开发测试、公开部署与 cpolar 管理。
+- 禁止解锁 `LessonSnapshots` 或 `PrivateLessonSchedules`。
+- 禁止收费、课包、考勤、招生、作业、家长端、月历、复杂排课、私教课、成长图片、语音、动作知识库、自动知识沉淀和完整 AI Agent。
+- 禁止 `git add .`、`git add -A`、rebase、amend、reset、restore、stash、push；本任务不创建 accepted tag。
+
+## 实施阶段
+
+1. 审计现有原生页面、统一请求层和安全 API 契约，确认无需修改后端。
+2. 增加班级课后记录填写、保存、回读和学生完成状态。
+3. 增加学生继承班级内容、个性观察、当前卡点、下节课重点和家长配合建议。
+4. 增加成长记录的后端回读与后续课程教学提醒。
+5. 扩展轻量守卫，执行 synthetic 行为、权限、错误状态、语法、JSON、secret、原生完整性与 diff 验证。
+6. reset/reseed synthetic 数据，停止本轮启动的 `5102 / 27027`，确认 `27028` 无监听、`5001 / 8080 / 27017` 持续运行，native worktree clean。
+
+## Phase 0 已完成证据
+
+- 老师旧网页安全 worktree：`codex/p0-backend-authz-boundary / c924c77`，Git clean，未修改 tracked 文件。
+- 正式前端包 `main.d803f317.js` SHA-256 为 `d684582508566e948bbde02435d53cadd2c262f80a00fe8fed6e2991772f35ff`。
+- 已恢复 `127.0.0.1:5001` 与 `8080`；后端健康、代理健康、静态入口均为 `200`，无 Token 的 `/Teacher/Profile` 为 `401`。
+- 真实 MongoDB `27017` 保持原 PID `1519`，未停止或重启。
+- 已创建本地 annotated tag `v0.2-p1-mp-native-teacher-core-closed-loop-accepted`，精确指向 `b4bcd25d079392226ff2a6c21c5fc3bdaf7986ec`；未 push。
+
+## 下一动作
+
+只读审计原生页面与现有安全 API，形成不修改后端的最小实现批次；随后按上述白名单连续实现并验证，最终停在 `READY_FOR_USER_MANUAL_TEST`。
+
+# 已验收任务档案：P1-MP-NATIVE-TEACHER-CORE-CLOSED-LOOP-AUTONOMOUS-01
+
+## 任务身份
+
 - 任务编号：`P1-MP-NATIVE-TEACHER-CORE-CLOSED-LOOP-AUTONOMOUS-01`
 - 人话任务名：原生老师端安全登录到 synthetic 评价回读最小闭环
 - 当前状态：`ACCEPTED`
