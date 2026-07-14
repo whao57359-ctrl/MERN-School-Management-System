@@ -43,6 +43,7 @@
 - `miniprogram-webview-shell/pages/training-record/index.wxml`
 - `miniprogram-webview-shell/pages/growth/index.js`
 - `miniprogram-webview-shell/pages/growth/index.wxml`
+- `miniprogram-webview-shell/pages/profile/index.js`
 - `miniprogram-webview-shell/scripts/validate-native-pages.js`
 - 本任务确有必要的同目录轻量测试脚本（新增前必须先证明现有 validator 无法覆盖）
 

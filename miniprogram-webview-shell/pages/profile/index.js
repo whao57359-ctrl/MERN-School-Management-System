@@ -29,20 +29,6 @@ const buildProfile = (payload, session) => {
 
 const getEntityId = (value) => String(value?._id || value?.id || value || "");
 
-const getWeekRange = (date = new Date()) => {
-  const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const weekday = start.getDay() || 7;
-  start.setDate(start.getDate() - weekday + 1);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 7);
-  const toDateText = (value) => [
-    value.getFullYear(),
-    String(value.getMonth() + 1).padStart(2, "0"),
-    String(value.getDate()).padStart(2, "0")
-  ].join("-");
-  return { start: toDateText(start), end: toDateText(end) };
-};
-
 const getFixedSlotCount = (danceClass) => {
   const weeklySlots = Array.isArray(danceClass?.weeklyScheduleSlots)
     ? danceClass.weeklyScheduleSlots.filter((slot) => slot?.dayOfWeek)
@@ -118,10 +104,9 @@ Page({
     }
     this.setData({ statsLoading: true, statsError: "" });
     try {
-      const [{ data: classesData }, { data: schedulesData }] = await Promise.all([
-        teacherRequest({ path: `/Teacher/DanceClasses/${encodeURIComponent(teacherId)}` }),
-        teacherRequest({ path: `/Teacher/PrivateLessonSchedules/${encodeURIComponent(teacherId)}` })
-      ]);
+      const { data: classesData } = await teacherRequest({
+        path: `/Teacher/DanceClasses/${encodeURIComponent(teacherId)}`
+      });
       const danceClasses = Array.isArray(classesData) ? classesData : [];
       const studentGroups = await Promise.all(danceClasses.map(async (danceClass) => {
         const classId = getEntityId(danceClass);
@@ -130,11 +115,6 @@ Page({
         return Array.isArray(data) ? data : [];
       }));
       const studentIds = new Set(studentGroups.flat().map(getEntityId).filter(Boolean));
-      const schedules = Array.isArray(schedulesData?.data) ? schedulesData.data : [];
-      const week = getWeekRange();
-      const privateLessonCount = schedules.filter((item) => (
-        item?.lessonDate >= week.start && item.lessonDate < week.end
-      )).length;
       const fixedLessonCount = danceClasses.reduce((total, danceClass) => total + getFixedSlotCount(danceClass), 0);
       this.setData({
         statsLoading: false,
@@ -142,7 +122,7 @@ Page({
         stats: {
           classCount: danceClasses.length,
           studentCount: studentIds.size,
-          weeklyLessonCount: fixedLessonCount + privateLessonCount
+          weeklyLessonCount: fixedLessonCount
         }
       });
     } catch (error) {
@@ -176,7 +156,7 @@ Page({
   },
 
   goPrivateLessons() {
-    wx.navigateTo({ url: "/pages/private-lessons/index" });
+    wx.showToast({ title: "私教功能仍在安全迁移中", icon: "none" });
   },
 
   goFeedback() {
