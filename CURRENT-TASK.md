@@ -4,9 +4,10 @@
 
 - 任务编号：`P1-MP-NATIVE-TEACHING-MEMORY-HOTFIX-01-REGENERATE-DRAFT`
 - 人话任务名：只修复原生老师端“重新生成草稿”暂不可用
-- 当前状态：`READY_FOR_USER_MANUAL_TEST`
-- 目标状态：`READY_FOR_USER_MANUAL_TEST`
+- 当前状态：`USER_ACCEPTED`
+- 目标状态：`USER_ACCEPTED`
 - 起始版本：`b12577f46b6304d1d1aa15888d6f0bb905c76ab3`
+- Hotfix commit：`03a6c2da20bf34652cdc5cc1db6c121238a45b2c`
 - Branch：`codex/native-miniprogram-rebuild`
 
 ## 唯一目标
@@ -30,7 +31,17 @@
 
 ## 下一动作
 
-由用户只复测“重新生成草稿”：分别确认 AI unavailable 时两次基础文案结构不同、草稿可编辑和复制，以及快速连点不会并发污染。此前已人工验收通过的班级记录、学生评价、成长回读、下节课提醒、课次保护和退出清理不需要重新全量验收。不得自动进入 accepted、tag、push 或下一功能。
+本任务已由用户明确回复“验收通过”，正式状态更新为 `USER_ACCEPTED`。本轮只提交 acceptance 记录，不创建 accepted tag、不 push、不部署、不进入下一功能。
+
+- 下一状态：`WAITING_USER_TAG_DECISION`
+
+## 用户人工验收结果
+
+- 验收日期：`2026-07-14`
+- 用户原话：`验收通过`
+- 验收范围：本 hotfix 的“重新生成草稿”缺口；此前已通过的班级记录、学生评价、成长回读、下节课提醒、课次保护和退出清理保持原结论。
+- 收线清理：人工验收产生的 synthetic 数据已 reset/reseed 回基线，本轮 5102/27027 已停止，27028 无监听。
+- 结论：`USER_ACCEPTED`；未创建 accepted tag，未 push，未部署。
 
 ## 根因与修复
 
@@ -52,7 +63,7 @@
 - Synthetic 已 guarded reset/reseed 回基线：学校 2、管理员 2、老师 3、班级 3、学生 4、家长 2、评价 2、成长记录 1、私教排课 1、私教报告 1、一次性学生 1。
 - `5102 / 27027 / 27028` 最终均无监听；受保护 `5001 / 8080 / 27017` 前后 PID 均为 `23460 / 23561 / 1519`，5001 和 8080 健康检查为 `200`。
 - 安全后端 worktree 保持 clean；历史主工作区未写入、整理、restore、stash、stage、commit 或清理。
-- 当前结论：`READY_FOR_USER_MANUAL_TEST`；不是 `USER_ACCEPTED`，未 tag、未 push、未部署。
+- 当前结论：用户已明确验收通过，任务正式状态为 `USER_ACCEPTED`；未创建 accepted tag，未 push、未部署。
 
 ## 最小人工验收
 
