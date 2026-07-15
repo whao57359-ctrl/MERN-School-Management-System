@@ -49,16 +49,20 @@
 - Commit：`2d8c6c0 feat: add expandable native schedule calendar`
 - 结果：首页无功能胶囊已删除；周历按所选日期定位；6 周月历可展开/收起、切换前后月并选日；原生页面 `PASS 7`、核心守卫 `PASS 53/53`。
 
-## 当前原生批次 2（4 文件）
+## 已完成原生批次 2
+
+- Commit：`89dce6e style: restore native class card hierarchy`
+- 结果：班级主 Tab 重复“课表”入口已删除；班级卡片已有稳定浅色底、边框层级与点击态；原生页面 `PASS 7`、核心守卫 `PASS 53/53`。
+
+## 当前原生批次 3（5 文件）
 
 - `CURRENT-TASK.md`
-- `miniprogram-webview-shell/pages/classes/index.js`
-- `miniprogram-webview-shell/pages/classes/index.wxml`
-- `miniprogram-webview-shell/pages/classes/index.wxss`
+- `miniprogram-webview-shell/pages/growth/index.js`
+- `miniprogram-webview-shell/pages/growth/index.wxml`
+- `miniprogram-webview-shell/pages/growth/index.wxss`
+- `miniprogram-webview-shell/pages/profile/index.wxml`
 
-目标：删除班级主 Tab 右上重复“课表”入口；为班级卡片增加稳定的浅色底、边框层级和点击态，同时保持新增班级/排课/删除的现有业务入口不变。
-
-下一批已限定为成长卡片与个人页顶部统一，文件清单将在本批验证后写回任务卡；不得提前混入。
+目标：删除成长和个人主 Tab 右上重复“课表”入口；为成长记录卡增加按学生稳定映射的浅色底、边框层级和点击态。个人页私教按钮本批仍不接线，待私教真实页面创建后再接，避免临时断链。
 
 ## 人工验收与最终边界
 

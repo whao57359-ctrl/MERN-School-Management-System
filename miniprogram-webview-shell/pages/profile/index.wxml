@@ -5,7 +5,6 @@
       <view class="title">老师账号</view>
       <view class="subtitle">查看老师账号与原生功能入口。</view>
     </view>
-    <button class="home-button" bindtap="goTeacherHome">课表</button>
   </view>
 
   <view wx:if="{{loading}}" class="state-card muted">正在读取老师资料…</view>

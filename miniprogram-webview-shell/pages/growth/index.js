@@ -5,6 +5,19 @@ const {
 } = require("../../utils/teacher-request");
 
 const WEEKDAY_LABELS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+const GROWTH_CARD_PALETTES = [
+  { background: "#eef8fb", border: "#c6e3ec" },
+  { background: "#fff3ee", border: "#f1d4c9" },
+  { background: "#eef8f2", border: "#cce5d5" },
+  { background: "#fff8e9", border: "#eadcaf" },
+  { background: "#f5f0f9", border: "#dfd3e9" }
+];
+
+const getGrowthCardStyle = (identity) => {
+  const sum = String(identity || "student").split("").reduce((total, character) => total + character.charCodeAt(0), 0);
+  const palette = GROWTH_CARD_PALETTES[sum % GROWTH_CARD_PALETTES.length];
+  return `background-color: ${palette.background}; border-color: ${palette.border};`;
+};
 
 const getRecordTimeValue = (record) => {
   const raw = record?.date || record?.courseTime || record?.updatedAt || record?.createdAt;
@@ -133,6 +146,7 @@ const buildRecordCards = (records, danceClasses, classReports) => {
         studentName,
         initial: studentName.slice(0, 1),
         className: record?.className || "未标注班级",
+        cardStyle: getGrowthCardStyle(identity),
         dateText: formatRecordDate(record),
         lessonDate,
         startTime,

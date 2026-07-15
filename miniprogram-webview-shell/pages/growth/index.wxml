@@ -5,7 +5,6 @@
       <view class="title">学生成长</view>
       <view class="subtitle">查看已保存的学生最新课后记录。</view>
     </view>
-    <button class="home-button" bindtap="goTeacherHome">课表</button>
   </view>
 
   <input
@@ -44,6 +43,7 @@
       wx:for="{{visibleCards}}"
       wx:key="id"
       class="record-card"
+      style="{{item.cardStyle}}"
       bindtap="toggleRecordDetail"
       data-record-id="{{item.id}}"
       hover-class="record-card-active"

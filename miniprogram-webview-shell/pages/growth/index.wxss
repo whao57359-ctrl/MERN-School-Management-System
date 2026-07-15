@@ -77,14 +77,19 @@ page {
   box-sizing: border-box;
   width: 100%;
   padding: 32rpx;
-  border: 1rpx solid #e5eaf1;
+  border: 2rpx solid #e5eaf1;
   border-radius: 28rpx;
   background: #ffffff;
   box-shadow: 0 14rpx 38rpx rgba(31, 52, 78, 0.07);
 }
 
 .record-card-active {
-  background: #fafdfe;
+  opacity: 0.82;
+  transform: scale(0.99);
+}
+
+.record-card {
+  transition: opacity 120ms ease, transform 120ms ease;
 }
 
 .record-header {
