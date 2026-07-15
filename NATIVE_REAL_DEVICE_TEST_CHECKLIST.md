@@ -7,9 +7,9 @@
 - 环境：`STAGING_REAL_DEVICE`
 - 候选类型：微信开发者工具 preview；不是体验版、审核版或正式版
 - 建议候选版本标识：`0.3.0-rc.1`（仅记录，未上传）
-- 固定候选代码 commit：`dd56d859e70c509d026099d79f67a6478e36d611`
+- 固定候选代码 commit：`dd56d859e70cae724218930640c13dba601d7e16`
 - 关键网络修复 commit：`473cccfb236af7310f12c62f024f85530a9916d3`
-- preview 来源 HEAD：`dd56d859e70c509d026099d79f67a6478e36d611`
+- preview 来源 HEAD：`dd56d859e70cae724218930640c13dba601d7e16`
 - API Base URL：`https://dance-2026-staging.vip.cpolar.cn`
 - request 合法域名：`https://dance-2026-staging.vip.cpolar.cn`
 - preview 生成时间：`2026-07-15 11:54:03 +0800`
