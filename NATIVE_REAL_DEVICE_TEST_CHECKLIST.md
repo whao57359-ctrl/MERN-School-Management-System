@@ -21,6 +21,7 @@ preview 二维码的可用期由微信平台控制。如果手机提示二维码
 
 - HTTPS `/api/health`：TLS 正常、HTTP `200`，返回 `{"status":"ok","environment":"staging"}`。
 - 阿里云 cpolar：`active / enabled / Restart=on-failure`；`http -> 127.0.0.1:80`，再由 Nginx 转发至 `127.0.0.1:5103`。
+- 最终公网边界：Nginx 只监听服务器 loopback，UFW 不再放行 `80/tcp`，公网 IP 临时 HTTP 已关闭；手机候选入口只使用 cpolar 保留域名 HTTPS。
 - Mac 独立性：舞蹈项目旧隧道已停止，公网健康检查仍通过；其他项目 cpolar 和本机 `5001 / 8080 / 27017` 未触碰。
 - 微信开发者工具：服务端口开启、CLI 已登录、正常域名校验开启、compile 完成、CLI preview 成功；代码包 `186587 bytes`。
 - 静态守卫：页面 `7/7`、核心链 `52/52`、草稿回归 `26/26`、JavaScript 语法和 JSON 解析通过。
