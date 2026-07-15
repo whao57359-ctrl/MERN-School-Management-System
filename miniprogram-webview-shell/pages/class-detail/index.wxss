@@ -140,6 +140,45 @@ page {
   margin-top: 24rpx;
 }
 
+.content-picker {
+  margin-top: 24rpx;
+  padding: 24rpx;
+  border: 2rpx solid #d9e8ee;
+  border-radius: 24rpx;
+  background: #f8fcfd;
+}
+
+.content-tabs,
+.content-items,
+.selected-content-list { display: flex; flex-wrap: wrap; gap: 12rpx; }
+.content-tabs { margin-top: 16rpx; }
+.content-scroll { width: 100%; margin-top: 16rpx; white-space: nowrap; }
+.content-scroll-row { display: inline-flex; gap: 12rpx; padding-right: 20rpx; }
+.content-items { margin-top: 18rpx; max-height: 320rpx; overflow-y: auto; }
+
+.content-tab,
+.content-filter,
+.content-item,
+.selected-chip {
+  width: auto;
+  min-height: 64rpx;
+  margin: 0;
+  padding: 0 20rpx;
+  border: 2rpx solid #d7e3e8;
+  border-radius: 999rpx;
+  background: #fff;
+  color: #475467;
+  font-size: 23rpx;
+  line-height: 60rpx;
+}
+.content-tab.selected, .content-filter.selected { border-color: #78b8cc; background: #e7f5f9; color: #176b87; font-weight: 800; }
+.content-item.selected { border-color: #237f9e; background: #237f9e; color: #fff; font-weight: 800; }
+.selected-content { margin-top: 22rpx; padding-top: 20rpx; border-top: 1rpx solid #dce9ee; }
+.selected-content-title { margin-bottom: 14rpx; color: #237f9e; font-size: 23rpx; font-weight: 800; }
+.selected-chip { border-color: #9ccfdd; background: #eaf7fa; color: #176b87; }
+.content-tab::after, .content-filter::after, .content-item::after, .selected-chip::after { border: 0; }
+.preclass-next-note { margin-top: 20rpx; padding: 18rpx 20rpx; border-radius: 18rpx; background: #f4f7fa; color: #667085; font-size: 23rpx; line-height: 1.55; }
+
 .record-field {
   min-width: 0;
 }
@@ -174,8 +213,8 @@ page {
 }
 
 .record-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-direction: column;
   gap: 16rpx;
   margin-top: 24rpx;
 }
@@ -184,10 +223,19 @@ page {
 .save-record-button,
 .inline-retry {
   margin: 0;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   border-radius: 999rpx;
   font-size: 24rpx;
   font-weight: 800;
 }
+
+.review-next-card { display: flex; flex-direction: column; gap: 20rpx; margin-top: 26rpx; padding: 24rpx; border: 2rpx solid #bfe0d0; border-radius: 24rpx; background: #eef9f3; }
+.review-next-title { color: #246647; font-size: 28rpx; font-weight: 900; }
+.review-next-copy { margin-top: 8rpx; color: #527363; font-size: 23rpx; line-height: 1.5; }
+.next-review-button { width: 100%; min-width: 0; box-sizing: border-box; margin: 0; border-radius: 18rpx; background: #237f9e; color: #fff; font-size: 27rpx; font-weight: 900; }
+.next-review-button::after { border: 0; }
 
 .copy-button {
   border: 1rpx solid #cfe3eb;

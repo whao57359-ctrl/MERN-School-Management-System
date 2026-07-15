@@ -33,6 +33,8 @@ const EMPTY_SCORES = Object.freeze({
   performance: ""
 });
 
+const EVALUATION_DRAFT_PREFIX = "nativeTeacherEvaluationDraft:v1";
+
 const getEntityId = (value) => String(value?._id || value?.id || value || "");
 const isExcusedAttendance = (value) => value === "absent" || value === "leave";
 const buildLessonKey = ({ classId, lessonDate, startTime, endTime } = {}) => (
@@ -92,6 +94,39 @@ const normalizeScore = (value) => {
 const buildScoresForSubmit = (scores, attendance) => Object.fromEntries(
   SCORE_FIELDS.map(({ key }) => [key, isExcusedAttendance(attendance) ? 0 : (normalizeScore(scores[key]) ?? 0)])
 );
+
+const getEvaluationDraftKey = ({ classId, studentId, lessonDate, startTime, endTime } = {}) => {
+  if (!classId || !studentId || !lessonDate || !startTime || !endTime) return "";
+  return [EVALUATION_DRAFT_PREFIX, classId, studentId, lessonDate, startTime, endTime].join(":");
+};
+
+const normalizeDraftScores = (scores) => Object.fromEntries(SCORE_FIELDS.map(({ key }) => {
+  const score = normalizeScore(scores?.[key]);
+  return [key, score === null ? "" : score];
+}));
+
+const readEvaluationDraft = (context) => {
+  const key = getEvaluationDraftKey(context);
+  if (!key) return null;
+  try {
+    const draft = wx.getStorageSync(key);
+    if (!draft || typeof draft !== "object" || draft.contextKey !== key) return null;
+    const attendance = ATTENDANCE_OPTIONS.some((item) => item.value === draft.attendance) ? draft.attendance : "present";
+    return {
+      attendance,
+      attendanceIndex: Math.max(ATTENDANCE_OPTIONS.findIndex((item) => item.value === attendance), 0),
+      scores: isExcusedAttendance(attendance) ? { ...EMPTY_SCORES } : normalizeDraftScores(draft.scores),
+      teacherObservationText: String(draft.teacherObservationText || "").slice(0, 500),
+      visibleChange: String(draft.visibleChange || "").slice(0, 500),
+      currentBlocker: String(draft.currentBlocker || "").slice(0, 300),
+      nextLessonFocus: String(draft.nextLessonFocus || "").slice(0, 300),
+      parentSupportSuggestion: String(draft.parentSupportSuggestion || "").slice(0, 300),
+      parentWechatCopy: String(draft.parentWechatCopy || "").slice(0, 2000)
+    };
+  } catch (error) {
+    return null;
+  }
+};
 
 const getErrorMessage = (error, fallback) => {
   if (error?.code === ERROR_CODES.SESSION_EXPIRED) return "登录状态已失效，请返回老师首页重新登录。";
@@ -168,6 +203,14 @@ Page({
     this.loadContext();
   },
 
+  onHide() {
+    this.persistEvaluationDraft();
+  },
+
+  onUnload() {
+    this.persistEvaluationDraft();
+  },
+
   async loadContext() {
     const { classId, studentId } = this.data;
     this.setData({ loading: true, loadError: "" });
@@ -226,6 +269,7 @@ Page({
         && exactClassLessonRecordId
         && getEntityId(existingRecord.classLessonRecordId) === exactClassLessonRecordId
         && exactClassLessonRecord?.lessonKey === lessonKey);
+      const localDraft = existingRecord ? null : readEvaluationDraft({ ...this.data, classId, studentId });
 
       this.setData({
         danceClass,
@@ -255,8 +299,12 @@ Page({
           readBackVerified: existingContextVerified,
           saveSuccess: existingContextVerified ? "已加载并核对这节课已有的学生评价。" : "",
           saveError: existingContextVerified ? "" : "已有评价缺少可核对的完整后端课次上下文，请勿重复保存。"
+        } : localDraft ? {
+          ...localDraft,
+          saveSuccess: "已恢复这名学员在本节课的本地草稿。"
         } : {})
       });
+      if (existingRecord) this.clearEvaluationDraft();
     } catch (error) {
       this.setData({
         loading: false,
@@ -279,21 +327,22 @@ Page({
       attendance,
       scores: isExcusedAttendance(attendance) ? { ...EMPTY_SCORES } : this.data.scores,
       saveError: ""
-    });
+    }, () => this.persistEvaluationDraft());
   },
 
   updateScore(event) {
     if (this.data.saving || this.data.saved || isExcusedAttendance(this.data.attendance)) return;
     const key = String(event.currentTarget.dataset.key || "");
     if (!SCORE_FIELDS.some((field) => field.key === key)) return;
-    const rawValue = String(event.detail.value || "").replace(/[^\d]/g, "").slice(0, 3);
-    const numericValue = rawValue === "" ? "" : Math.min(100, Number(rawValue));
-    this.setData({ [`scores.${key}`]: numericValue, saveError: "" });
+    const rawValue = Number(event.detail.value);
+    if (!Number.isFinite(rawValue)) return;
+    const numericValue = Math.min(100, Math.max(0, Math.round(rawValue)));
+    this.setData({ [`scores.${key}`]: numericValue, saveError: "" }, () => this.persistEvaluationDraft());
   },
 
   updateObservation(event) {
     if (this.data.saving || this.data.saved) return;
-    this.setData({ teacherObservationText: String(event.detail.value || ""), saveError: "" });
+    this.setData({ teacherObservationText: String(event.detail.value || ""), saveError: "" }, () => this.persistEvaluationDraft());
   },
 
   updateTextField(event) {
@@ -301,7 +350,39 @@ Page({
     const field = String(event.currentTarget.dataset.field || "");
     if (!["visibleChange", "currentBlocker", "nextLessonFocus", "parentSupportSuggestion", "parentWechatCopy"].includes(field)) return;
     if (this.data.saved && field !== "parentWechatCopy") return;
-    this.setData({ [field]: String(event.detail.value || ""), saveError: "", parentDraftNotice: "" });
+    this.setData({ [field]: String(event.detail.value || ""), saveError: "", parentDraftNotice: "" }, () => this.persistEvaluationDraft());
+  },
+
+  persistEvaluationDraft() {
+    if (this.data.saved || this.data.loading || !this.data.classId || !this.data.studentId) return;
+    const contextKey = getEvaluationDraftKey(this.data);
+    if (!contextKey) return;
+    try {
+      wx.setStorageSync(contextKey, {
+        contextKey,
+        attendance: this.data.attendance,
+        scores: normalizeDraftScores(this.data.scores),
+        teacherObservationText: this.data.teacherObservationText,
+        visibleChange: this.data.visibleChange,
+        currentBlocker: this.data.currentBlocker,
+        nextLessonFocus: this.data.nextLessonFocus,
+        parentSupportSuggestion: this.data.parentSupportSuggestion,
+        parentWechatCopy: this.data.parentWechatCopy,
+        updatedAt: Date.now()
+      });
+    } catch (error) {
+      // Storage failure must never clear or block the in-memory form.
+    }
+  },
+
+  clearEvaluationDraft() {
+    const contextKey = getEvaluationDraftKey(this.data);
+    if (!contextKey) return;
+    try {
+      wx.removeStorageSync(contextKey);
+    } catch (error) {
+      // The server-backed record remains authoritative even if local cleanup fails.
+    }
   },
 
   async generateParentDraft() {
@@ -535,6 +616,7 @@ Page({
         savedRecordId,
         saveSuccess: "学生个人反馈已保存，正在回读确认。"
       });
+      this.clearEvaluationDraft();
     } catch (error) {
       this.setData({
         saving: false,

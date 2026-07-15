@@ -7,7 +7,7 @@ page {
 .page-shell {
   min-height: 100vh;
   box-sizing: border-box;
-  padding: 48rpx 32rpx 80rpx;
+  padding: 48rpx 32rpx calc(80rpx + env(safe-area-inset-bottom));
 }
 
 .summary-card,
@@ -167,12 +167,12 @@ page {
 }
 
 .score-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16rpx 0;
+  display: block;
+  padding: 18rpx 0 12rpx;
   border-bottom: 1rpx solid #edf0f4;
 }
+
+.score-heading { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; }
 
 .score-label {
   color: #344054;
@@ -180,17 +180,8 @@ page {
   font-weight: 700;
 }
 
-.score-input {
-  width: 180rpx;
-  height: 68rpx;
-  box-sizing: border-box;
-  padding: 0 18rpx;
-  border: 1rpx solid #d8e3e8;
-  border-radius: 16rpx;
-  background: #ffffff;
-  text-align: right;
-  font-size: 26rpx;
-}
+.score-value { flex: none; min-width: 96rpx; color: #237f9e; text-align: right; font-size: 25rpx; font-weight: 900; }
+.score-slider { width: 100%; margin: 12rpx 0 0; padding: 8rpx 0; }
 
 .excused-note {
   margin-top: 16rpx;

@@ -65,10 +65,13 @@
           {{attendance === 'leave' ? '本次请假，不评价五维能力。' : '本次缺课，不评价五维能力。'}}
         </view>
         <view wx:else class="score-list">
-          <label wx:for="{{scoreFields}}" wx:key="key" class="score-row">
-            <text class="score-label">{{item.label}}</text>
-            <input class="score-input" data-key="{{item.key}}" value="{{scores[item.key]}}" type="number" maxlength="3" placeholder="0–100" disabled="{{saving || saved}}" bindinput="updateScore" />
-          </label>
+          <view wx:for="{{scoreFields}}" wx:key="key" class="score-row">
+            <view class="score-heading">
+              <text class="score-label">{{item.label}}</text>
+              <text class="score-value">{{scores[item.key] === '' ? '未评分' : scores[item.key]}}</text>
+            </view>
+            <slider class="score-slider" data-key="{{item.key}}" min="0" max="100" step="1" value="{{scores[item.key] || 0}}" block-size="24" activeColor="#237f9e" backgroundColor="#dce8ed" disabled="{{saving || saved}}" bindchanging="updateScore" bindchange="updateScore" />
+          </view>
         </view>
       </view>
 
