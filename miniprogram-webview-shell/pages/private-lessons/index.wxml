@@ -1,7 +1,7 @@
 <view class="page-shell">
   <view class="page-header">
-    <view><view class="eyebrow">老师端 · 私教</view><view class="title">私教课</view><view class="subtitle">本人排课、单学员课堂记录与成长回读。</view></view>
-    <button wx:if="{{!selectedSchedule && !showScheduleForm}}" class="add-button" bindtap="openCreateSchedule">新增排课</button>
+    <view class="page-header-copy"><view class="eyebrow page-eyebrow">Orpheus·教师端</view><view class="title">私教课</view><view class="subtitle">本人排课、单学员课堂记录与成长回读。</view></view>
+    <button wx:if="{{!selectedSchedule && !showScheduleForm}}" class="add-button private-primary-action" hover-class="primary-action-pressed" bindtap="openCreateSchedule">＋ 新增排课</button>
   </view>
   <view wx:if="{{notice}}" class="notice">{{notice}}</view>
   <view wx:if="{{loading}}" class="state-card muted">正在同步本人私教数据…</view>
@@ -20,33 +20,72 @@
   <view wx:if="{{!loading && !error && !selectedSchedule && !showScheduleForm}}">
     <view wx:if="{{schedules.length === 0}}" class="state-card muted">暂无本人私教排课，可点击“新增排课”。</view>
     <view wx:else class="schedule-list">
-      <view wx:for="{{schedules}}" wx:key="id" class="schedule-card" hover-class="card-active" data-schedule-id="{{item.id}}" bindtap="openSchedule">
-        <view class="card-top"><view><view class="private-badge">私教</view><view class="student-name">{{item.studentName}}</view></view><view class="status">{{item.statusLabel}}</view></view>
-        <view class="meta">{{item.lessonDate}} · {{item.startTime}}-{{item.endTime}}</view>
-        <view class="meta">{{item.locationName}} · {{item.className}}</view>
-        <view class="card-actions"><button data-schedule-id="{{item.id}}" catchtap="openEditSchedule">编辑排课</button><button class="danger" data-schedule-id="{{item.id}}" catchtap="deleteSchedule">删除</button></view>
+      <view wx:for="{{schedules}}" wx:key="id" wx:for-item="scheduleCard" class="schedule-card" style="{{scheduleCard.cardStyle}}" hover-class="card-active" data-schedule-id="{{scheduleCard.id}}" bindtap="openSchedule">
+        <view class="card-top"><view><view class="private-badge">私教课</view><view class="student-name">{{scheduleCard.studentName}}</view></view><view class="status" style="color: {{scheduleCard.accentColor}};">{{scheduleCard.statusLabel}}</view></view>
+        <view class="meta">{{scheduleCard.lessonDate}} · {{scheduleCard.startTime}}-{{scheduleCard.endTime}}</view>
+        <view class="meta">{{scheduleCard.locationName}} · {{scheduleCard.className}}</view>
+        <button class="enter-record-button" data-schedule-id="{{scheduleCard.id}}" hover-class="primary-action-pressed" catchtap="openSchedule"><text class="enter-record-label">进入本节私教记录</text><text class="enter-record-arrow">›</text></button>
+        <view class="card-actions utility-actions">
+          <button data-schedule-id="{{scheduleCard.id}}" catchtap="togglePrivateColorPicker"><view class="color-tool-copy"><text class="color-tool-title">配色</text><text class="color-tool-value">{{scheduleCard.colorLabel}}</text></view></button>
+          <button data-schedule-id="{{scheduleCard.id}}" catchtap="openEditSchedule">编辑排课</button>
+          <button class="danger" data-schedule-id="{{scheduleCard.id}}" catchtap="deleteSchedule">删除</button>
+        </view>
+        <view wx:if="{{colorPickerScheduleId === scheduleCard.id}}" class="private-color-picker">
+          <view class="private-color-title">为“{{colorPickerScheduleName}}”选择卡片颜色</view>
+          <view class="private-color-options">
+            <button
+              wx:for="{{colorOptions}}"
+              wx:key="key"
+              wx:for-item="colorOption"
+              class="private-color-option {{colorOption.key === scheduleCard.colorKey ? 'selected' : ''}}"
+              data-schedule-id="{{scheduleCard.id}}"
+              data-color-key="{{colorOption.key}}"
+              catchtap="choosePrivateColor"
+            ><view class="private-color-swatch" style="{{colorOption.swatchStyle}}"></view><text>{{colorOption.label}}</text><text class="private-color-check">{{colorOption.key === scheduleCard.colorKey ? '✓' : ''}}</text></button>
+          </view>
+          <button class="private-color-reset" data-schedule-id="{{scheduleCard.id}}" catchtap="resetPrivateColor">恢复默认 ORPHEUS 青蓝</button>
+        </view>
       </view>
     </view>
   </view>
 
   <view wx:if="{{selectedSchedule && !showScheduleForm}}">
-    <view class="card detail-card">
+    <view class="card detail-card" style="{{selectedSchedule.cardStyle}}">
       <view class="card-top"><view><view class="private-badge">私教课详情</view><view class="student-name">{{selectedSchedule.studentName}}</view></view><view class="status">{{selectedSchedule.statusLabel}}</view></view>
       <view class="detail-grid"><view><text>日期</text><text class="detail-value">{{selectedSchedule.lessonDate}}</text></view><view><text>时间</text><text class="detail-value">{{selectedSchedule.startTime}}-{{selectedSchedule.endTime}}</text></view><view><text>校区</text><text class="detail-value">{{selectedSchedule.locationName}}</text></view><view><text>来源班级</text><text class="detail-value">{{selectedSchedule.className}}</text></view></view>
       <view wx:if="{{selectedSchedule.note}}" class="schedule-note">教学提醒：{{selectedSchedule.note}}</view>
-      <button class="text-button" bindtap="closeScheduleDetail">返回私教列表</button>
+      <view class="detail-actions"><button class="text-button" bindtap="closeScheduleDetail">返回私教列表</button><button class="growth-button" hover-class="primary-action-pressed" bindtap="goGrowth">查看成长记录</button></view>
     </view>
     <view class="card memory-card"><view class="section-title">上一次私教提醒</view><view wx:if="{{previousReport}}" class="memory-copy"><view>{{previousReport.professionalObservation || '上次未填写专业观察'}}</view><view wx:if="{{previousReport.nextGoal}}" class="next-goal">上次目标：{{previousReport.nextGoal}}</view></view><view wx:else class="muted">该学生暂无更早的私教记录。</view></view>
     <view class="card form-card">
-      <view class="section-title">本节动作与训练内容</view>
-      <view class="content-tabs"><button wx:for="{{contentBranches}}" wx:key="key" class="content-tab {{selectedContentBranch === item.key ? 'selected' : ''}}" data-branch="{{item.key}}" bindtap="selectContentBranch">{{item.label}}</button></view>
-      <scroll-view wx:if="{{selectedContentBranch === 'latin'}}" scroll-x class="content-scroll"><view class="content-row"><button wx:for="{{danceOptions}}" wx:key="*this" class="content-filter {{selectedDance === item ? 'selected' : ''}}" data-dance="{{item}}" bindtap="selectDance">{{item}}</button></view></scroll-view>
-      <scroll-view scroll-x class="content-scroll"><view class="content-row"><button wx:for="{{categoryOptions}}" wx:key="*this" class="content-filter {{selectedCategory === item ? 'selected' : ''}}" data-category="{{item}}" bindtap="selectContentCategory">{{item}}</button></view></scroll-view>
-      <view class="content-items"><button wx:for="{{visibleCourseItems}}" wx:key="id" class="content-item {{item.selected ? 'selected' : ''}}" data-item-id="{{item.id}}" bindtap="toggleCourseItem">{{item.name}}</button></view>
-      <view wx:if="{{selectedCourseItems.length}}" class="selected-summary">已选择：<text wx:for="{{selectedCourseItems}}" wx:key="id">{{item.name}}{{index === selectedCourseItems.length - 1 ? '' : '、'}}</text></view>
+      <view class="content-flow-header"><view><view class="section-title">本节动作与训练内容</view><view class="content-flow-copy">按顺序选择训练方向、细分项目和具体动作。</view></view><view class="content-path">{{selectedContentBranch === 'latin' ? '拉丁舞' : selectedContentBranch === 'foundation' ? '舞蹈基础' : '素质训练'}}<text wx:if="{{selectedContentBranch === 'latin'}}"> › {{selectedDance}}</text><text> › {{selectedCategory}}</text></view></view>
+      <view class="content-step current-step"><view class="step-heading"><view class="step-number">1</view><view><view class="step-title">训练方向</view><view class="step-copy">先确定本节私教训练类型</view></view></view><view class="content-tabs"><button wx:for="{{contentBranches}}" wx:key="key" class="content-tab {{selectedContentBranch === item.key ? 'selected' : ''}}" data-branch="{{item.key}}" bindtap="selectContentBranch"><text class="selected-indicator">{{selectedContentBranch === item.key ? '✓' : ''}}</text><text class="content-option-label">{{item.label}}</text></button></view></view>
+      <view class="step-connector">↓</view>
+      <view class="content-step"><view class="step-heading"><view class="step-number">2</view><view><view class="step-title">细分项目</view><view class="step-copy">当前选择决定可选动作范围</view></view></view><view wx:if="{{selectedContentBranch === 'latin'}}" class="step-subgroup"><view class="subgroup-label">舞种</view><view class="content-filter-grid"><button wx:for="{{danceOptions}}" wx:key="*this" class="content-filter {{selectedDance === item ? 'selected' : ''}}" data-dance="{{item}}" bindtap="selectDance"><text class="selected-indicator">{{selectedDance === item ? '✓' : ''}}</text><text class="content-option-label">{{item}}</text></button></view></view><view class="step-subgroup"><view class="subgroup-label">训练类别</view><view class="content-filter-grid"><button wx:for="{{categoryOptions}}" wx:key="*this" class="content-filter {{selectedCategory === item ? 'selected' : ''}}" data-category="{{item}}" bindtap="selectContentCategory"><text class="selected-indicator">{{selectedCategory === item ? '✓' : ''}}</text><text class="content-option-label">{{item}}</text></button></view></view></view>
+      <view class="step-connector">↓</view>
+      <view class="content-step action-step">
+        <view class="step-heading"><view class="step-number">3</view><view><view class="step-title">具体动作</view><view class="step-copy">可多选；再次点击可取消</view></view></view>
+        <view class="content-items content-action-list">
+          <block wx:for="{{visibleCourseItems}}" wx:key="id">
+            <button wx:if="{{customActionDeleteMode && item.custom}}" class="content-item delete-custom-item" data-item-id="{{item.id}}" bindtap="deleteCustomAction"><text class="delete-action-label">删除</text><text class="action-label">{{item.name}}</text></button>
+            <button wx:else class="content-item {{item.selected ? 'selected' : ''}}" data-item-id="{{item.id}}" bindtap="toggleCourseItem"><text class="action-check">{{item.selected ? '✓' : '+'}}</text><text class="action-label">{{item.name}}</text></button>
+          </block>
+        </view>
+        <view class="custom-action-toolbar">
+          <button class="custom-action-button" bindtap="openCustomActionForm">＋ 自定义</button>
+          <button class="custom-action-button delete-mode-button {{customActionDeleteMode ? 'active' : ''}}" bindtap="toggleCustomActionDeleteMode">{{customActionDeleteMode ? '完成删除' : '删除自定义'}}</button>
+        </view>
+        <view wx:if="{{customActionOpen}}" class="custom-action-form">
+          <view class="custom-action-form-title">添加到“{{selectedCategory}}”</view>
+          <input class="custom-action-input" value="{{customActionDraft}}" maxlength="12" placeholder="输入 2–12 个字的动作名称" focus bindinput="updateCustomActionDraft" />
+          <view wx:if="{{customActionError}}" class="custom-action-error">{{customActionError}}</view>
+          <view class="custom-action-form-buttons"><button class="custom-action-cancel" bindtap="closeCustomActionForm">取消</button><button class="custom-action-confirm" bindtap="addCustomAction">加入本节课</button></view>
+        </view>
+      </view>
+      <view class="selected-summary {{selectedCourseItems.length ? '' : 'empty'}}"><view class="selected-summary-title">已选择 {{selectedCourseItems.length}} 项</view><view wx:if="{{selectedCourseItems.length}}"><text wx:for="{{selectedCourseItems}}" wx:key="id">{{item.name}}{{index === selectedCourseItems.length - 1 ? '' : '、'}}</text></view><view wx:else class="selected-empty">还没有选择动作，请从上方第 3 步点选。</view></view>
       <input class="field-control" data-field="trainingFocus" value="{{reportForm.trainingFocus}}" maxlength="500" placeholder="本节私教训练重点" bindinput="updateReportField" />
       <view class="section-title sub-title">五维评分</view>
-      <view wx:for="{{scoreFields}}" wx:key="key" class="score-row"><view class="score-head"><text>{{item.label}}</text><text class="score-value">{{reportForm.scores[item.key] === '' ? '未评分' : reportForm.scores[item.key]}}</text></view><slider data-key="{{item.key}}" min="0" max="100" step="1" value="{{reportForm.scores[item.key] || 0}}" block-size="24" activeColor="#237f9e" bindchanging="updateScore" bindchange="updateScore" /></view>
+      <view wx:for="{{scoreFields}}" wx:key="key" class="score-row"><view class="score-head"><text>{{item.label}}</text><text class="score-value">{{reportForm.scores[item.key] === '' ? '未评分' : reportForm.scores[item.key]}}</text></view><slider data-key="{{item.key}}" min="0" max="100" step="1" value="{{reportForm.scores[item.key] || 0}}" block-size="24" activeColor="{{brandPrimary}}" bindchanging="updateScore" bindchange="updateScore" /></view>
       <textarea class="textarea" data-field="professionalObservation" value="{{reportForm.professionalObservation}}" maxlength="1000" placeholder="本节专业观察 *" bindinput="updateReportField" />
       <textarea class="textarea" data-field="nextGoal" value="{{reportForm.nextGoal}}" maxlength="500" placeholder="下次私教目标" bindinput="updateReportField" />
       <textarea class="textarea" data-field="parentSummary" value="{{reportForm.parentSummary}}" maxlength="1000" placeholder="给家长的成长反馈" bindinput="updateReportField" />

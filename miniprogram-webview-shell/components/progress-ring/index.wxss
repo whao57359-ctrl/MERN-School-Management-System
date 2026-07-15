@@ -1,0 +1,55 @@
+.progress-ring-shell {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.progress-ring-shell.mini {
+  width: 112rpx;
+  height: 112rpx;
+}
+
+.progress-ring-shell.main {
+  width: 176rpx;
+  height: 176rpx;
+}
+
+.progress-ring-shell.complete.celebratory {
+  border-radius: 50%;
+  background: rgba(234, 244, 246, 0.72);
+  box-shadow: 0 0 0 10rpx rgba(37, 141, 168, 0.06), 0 0 36rpx rgba(37, 141, 168, 0.24);
+}
+
+.progress-ring-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.progress-ring-label {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  color: var(--orpheus-text-primary);
+}
+
+.progress-ring-number {
+  font-size: 32rpx;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.main .progress-ring-number {
+  font-size: 42rpx;
+}
+
+.progress-ring-total {
+  margin-left: 3rpx;
+  color: var(--orpheus-text-muted);
+  font-size: 19rpx;
+  line-height: 1;
+}

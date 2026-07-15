@@ -30,6 +30,9 @@ vm.runInNewContext(pageSource, {
       }
     };
     if (requestPath === "../../utils/parent-draft") return draftUtils;
+    if (requestPath === "../../utils/orpheus-ui") return {
+      COLORS: { brandPrimary: "#258DA8", border: "#DCE5E8" }
+    };
     throw new Error(`unexpected require: ${requestPath}`);
   },
   Page: (definition) => { pageDefinition = definition; },

@@ -1,12 +1,13 @@
 <view class="page-shell">
   <view class="page-header">
     <view>
-      <view class="eyebrow">老师端 · 原生小程序</view>
+      <view class="eyebrow page-eyebrow">Orpheus·教师端</view>
       <view class="title">我的班级</view>
       <view class="subtitle">这里只展示当前老师已经关联的班级。</view>
     </view>
     <view class="header-actions">
-      <button wx:if="{{!showCreateForm}}" class="add-class-button" bindtap="openCreateForm">添加班级</button>
+      <button wx:if="{{!showCreateForm && !showScheduleForm}}" class="add-class-button" bindtap="openCreateForm">添加班级</button>
+      <button wx:if="{{!showCreateForm && !showScheduleForm}}" class="private-schedule-button" bindtap="goPrivateLessons">私教排课</button>
     </view>
   </view>
 
@@ -33,13 +34,13 @@
     </form>
   </view>
 
-  <form wx:if="{{showCreateForm}}" class="create-form" bindsubmit="submitCreateClass">
+  <view wx:if="{{showCreateForm}}" class="create-form" role="region" aria-label="添加班级">
     <view class="form-title-row">
       <view>
         <view class="form-title">添加班级</view>
         <view class="form-subtitle">先建立班级，固定排课将在下一步单独设置。</view>
       </view>
-      <button class="form-close" disabled="{{createSaving}}" bindtap="closeCreateForm">取消</button>
+      <button class="form-close" disabled="{{createSaving}}" bindtap="closeCreateForm">取消添加</button>
     </view>
 
     <label class="field full-field">
@@ -63,10 +64,10 @@
     </view>
 
     <view wx:if="{{createError}}" class="create-notice error">{{createError}}</view>
-    <button class="submit-class-button" form-type="submit" loading="{{createSaving}}" disabled="{{createSaving}}">
+    <button class="submit-class-button" loading="{{createSaving}}" disabled="{{createSaving}}" bindtap="submitCreateClass">
       {{createSaving ? '正在创建…' : '确认创建'}}
     </button>
-  </form>
+  </view>
 
   <form wx:if="{{showScheduleForm}}" class="schedule-form" bindsubmit="submitSchedule">
     <view class="form-title-row">
@@ -130,6 +131,7 @@
     <view
       wx:for="{{classCards}}"
       wx:key="id"
+      wx:for-index="classIndex"
       class="class-card"
       style="{{item.cardStyle}}"
       data-class-id="{{item.id}}"
@@ -137,7 +139,7 @@
       hover-class="class-card-active"
     >
       <view class="card-topline">
-        <text class="class-name">{{item.name}}</text>
+        <view class="class-name-group"><text class="class-name">{{item.name}}</text><text class="class-type-label">班课</text></view>
         <text class="detail-label" style="color: {{item.accentColor}};">查看详情</text>
       </view>
       <view class="meta-row">
@@ -146,10 +148,37 @@
       </view>
       <view class="schedule-text">{{item.scheduleText}}</view>
       <view class="card-actions">
+        <button class="color-button" data-class-id="{{item.id}}" catchtap="toggleClassColorPicker">
+          <view class="color-tool-copy">
+            <text class="color-tool-title">配色</text>
+            <text class="color-tool-value">{{item.colorLabel}}</text>
+          </view>
+        </button>
         <button class="delete-button" data-class-id="{{item.id}}" catchtap="openDeleteConfirm">删除班级</button>
         <button class="schedule-button" data-class-id="{{item.id}}" catchtap="openScheduleForm">
           {{item.scheduleText === '暂未设置固定排课' ? '设置排课' : '编辑排课'}}
         </button>
+      </view>
+      <view wx:if="{{colorPickerClassId === item.id}}" class="color-picker" catchtap="noop">
+        <view class="color-picker-title">为“{{colorPickerClassName}}”选择卡片颜色</view>
+        <view class="color-picker-copy">颜色会同步用于班级列表、首页课程卡和日历标记。</view>
+        <view class="color-options">
+          <button
+            wx:for="{{colorOptions}}"
+            wx:key="key"
+            wx:for-item="colorOption"
+            wx:for-index="colorIndex"
+            class="color-option {{colorOption.key === classCards[classIndex].colorKey ? 'selected' : ''}}"
+            data-class-id="{{classCards[classIndex].id}}"
+            data-color-key="{{colorOption.key}}"
+            catchtap="chooseClassColor"
+          >
+            <view class="color-swatch" style="{{colorOption.swatchStyle}}"></view>
+            <text>{{colorOption.label}}</text>
+            <text class="color-check">{{colorOption.key === classCards[classIndex].colorKey ? '✓' : ''}}</text>
+          </button>
+        </view>
+        <button class="color-reset-button" data-class-id="{{item.id}}" catchtap="resetClassColor">恢复默认 ORPHEUS 青蓝</button>
       </view>
     </view>
   </view>

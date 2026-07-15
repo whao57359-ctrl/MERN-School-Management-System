@@ -69,14 +69,14 @@ page {
 .record-list {
   display: flex;
   flex-direction: column;
-  gap: 24rpx;
+  gap: 18rpx;
 }
 
 .record-card,
 .state-card {
   box-sizing: border-box;
   width: 100%;
-  padding: 32rpx;
+  padding: 24rpx 26rpx;
   border: 2rpx solid #e5eaf1;
   border-radius: 28rpx;
   background: #ffffff;
@@ -95,20 +95,20 @@ page {
 .record-header {
   display: flex;
   align-items: center;
-  gap: 20rpx;
+  gap: 16rpx;
 }
 
 .avatar {
   display: flex;
-  width: 78rpx;
-  height: 78rpx;
+  width: 68rpx;
+  height: 68rpx;
   flex: none;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
   background: #e8f5f8;
   color: #237f9e;
-  font-size: 30rpx;
+  font-size: 27rpx;
   font-weight: 800;
 }
 
@@ -120,7 +120,7 @@ page {
 .student-name {
   overflow: hidden;
   color: #1d2939;
-  font-size: 31rpx;
+  font-size: 29rpx;
   font-weight: 800;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -128,14 +128,18 @@ page {
 
 .class-name,
 .date-text {
-  margin-top: 6rpx;
+  margin-top: 4rpx;
   color: #667085;
   font-size: 24rpx;
 }
 
 .date-text {
   flex: none;
+  max-width: 190rpx;
   margin-top: 0;
+  font-size: 22rpx;
+  line-height: 1.35;
+  text-align: right;
 }
 
 .private-badge {
@@ -149,24 +153,47 @@ page {
   font-weight: 800;
 }
 
+.record-preview-footer {
+  display: flex;
+  align-items: flex-end;
+  gap: 18rpx;
+  margin-top: 16rpx;
+}
+
 .summary {
-  margin-top: 24rpx;
+  display: -webkit-box;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
   color: #475467;
-  font-size: 27rpx;
-  line-height: 1.7;
+  font-size: 25rpx;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.summary.expanded {
+  display: block;
+  overflow: visible;
 }
 
 .detail-toggle {
-  margin-top: 20rpx;
+  min-height: 56rpx;
+  flex: none;
+  padding-top: 8rpx;
+  box-sizing: border-box;
   color: #237f9e;
-  font-size: 25rpx;
+  font-size: 23rpx;
   font-weight: 700;
+  line-height: 1.4;
   text-align: right;
+  white-space: nowrap;
 }
 
 .record-detail {
-  margin-top: 24rpx;
-  padding-top: 24rpx;
+  margin-top: 18rpx;
+  padding-top: 18rpx;
   border-top: 1rpx solid #e5eaf1;
 }
 
@@ -313,4 +340,158 @@ page {
 .retry-button::after,
 .secondary-button::after {
   border: 0;
+}
+
+/* ORPHEUS R6: compact student timeline, using the shared object-color contract. */
+page {
+  background: var(--orpheus-background);
+  color: var(--orpheus-text-primary);
+}
+
+.page-shell {
+  padding: var(--orpheus-space-5) var(--orpheus-space-4) calc(80rpx + env(safe-area-inset-bottom));
+}
+
+.eyebrow {
+  padding: 0 0 10rpx;
+  border-bottom: 5rpx solid var(--orpheus-brand-primary);
+  border-radius: 0;
+  background: transparent;
+  color: var(--orpheus-text-secondary);
+}
+
+.title {
+  color: var(--orpheus-text-primary);
+  font-size: 36rpx;
+  font-weight: 600;
+}
+
+.subtitle,
+.muted,
+.class-name,
+.date-text,
+.summary,
+.detail-label,
+.observation-text,
+.trend-date {
+  color: var(--orpheus-text-secondary);
+}
+
+.search-input {
+  min-height: var(--orpheus-touch-min);
+  border-color: var(--orpheus-border);
+  border-radius: var(--orpheus-radius-medium);
+  background: var(--orpheus-surface);
+  color: var(--orpheus-text-primary);
+}
+
+.record-card,
+.state-card {
+  padding: var(--orpheus-space-3) var(--orpheus-space-4);
+  border-color: var(--orpheus-border);
+  border-radius: var(--orpheus-radius-large);
+  box-shadow: var(--orpheus-shadow-card);
+}
+
+.record-card {
+  transition: opacity var(--orpheus-motion-fast) ease, transform var(--orpheus-motion-fast) ease;
+}
+
+.avatar {
+  border-radius: var(--orpheus-radius-small);
+  background: var(--orpheus-surface);
+  color: var(--entity-accent, var(--orpheus-brand-primary));
+}
+
+.student-name,
+.state-title,
+.score-value,
+.observation-text {
+  color: var(--orpheus-text-primary);
+}
+
+.student-name {
+  font-weight: 600;
+}
+
+.private-badge {
+  border: 1rpx solid var(--entity-accent, var(--orpheus-brand-primary));
+  background: var(--orpheus-surface);
+  color: var(--entity-accent, var(--orpheus-brand-primary));
+}
+
+.record-preview-footer {
+  align-items: flex-end;
+}
+
+.summary {
+  display: block;
+  max-height: 75rpx;
+}
+
+.summary.expanded {
+  max-height: none;
+}
+
+.growth-node {
+  display: inline-block;
+  width: 12rpx;
+  height: 12rpx;
+  margin-right: 10rpx;
+  border-radius: 50%;
+  background: var(--orpheus-growth-coral);
+  vertical-align: 2rpx;
+}
+
+.detail-toggle,
+.detail-value,
+.copy-status {
+  color: var(--orpheus-brand-primary);
+}
+
+.record-detail,
+.trend-row {
+  border-color: var(--orpheus-border);
+}
+
+.score-item,
+.trend-score,
+.parent-copy-detail {
+  background: var(--orpheus-brand-primary-soft);
+  color: var(--orpheus-text-secondary);
+}
+
+.next-hint {
+  border: 1rpx solid rgba(241, 143, 126, 0.32);
+  background: var(--orpheus-growth-coral-soft);
+  color: var(--orpheus-text-primary);
+}
+
+.image-button,
+.retry-button {
+  min-height: var(--orpheus-touch-min);
+  border: 0;
+  border-radius: var(--orpheus-radius-medium);
+  background: var(--orpheus-brand-primary);
+  color: var(--orpheus-surface);
+}
+
+.secondary-button {
+  min-height: var(--orpheus-touch-min);
+  border-color: var(--orpheus-brand-primary);
+  border-radius: var(--orpheus-radius-medium);
+  background: var(--orpheus-surface);
+  color: var(--orpheus-brand-primary);
+}
+
+.image-panel {
+  border-radius: var(--orpheus-radius-large);
+  background: var(--orpheus-surface);
+}
+
+.empty-icon {
+  border: 2rpx dashed var(--orpheus-border);
+  border-radius: var(--orpheus-radius-large);
+  background: var(--orpheus-brand-primary-soft);
+  color: var(--orpheus-brand-primary);
 }

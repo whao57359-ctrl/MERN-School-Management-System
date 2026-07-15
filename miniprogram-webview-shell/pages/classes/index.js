@@ -1,17 +1,18 @@
 const {
   ERROR_CODES,
+  getTeacherSession,
   teacherRequest
 } = require("../../utils/teacher-request");
+const {
+  getCardPalette,
+  getColorOptions,
+  getCardStyle,
+  resetCardPreference,
+  saveCardPreference
+} = require("../../utils/card-preferences");
 const DANCE_STYLE_OPTIONS = ["拉丁舞", "芭蕾", "街舞", "中国舞", "爵士舞", "其他"];
 const LEVEL_OPTIONS = ["初级", "中级", "高级"];
 const WEEKDAY_OPTIONS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
-const CLASS_CARD_PALETTES = [
-  { background: "#eaf6fa", border: "#bedfe9", accent: "#237f9e" },
-  { background: "#fff2ed", border: "#f1d1c5", accent: "#a45f48" },
-  { background: "#eef8f2", border: "#c9e5d4", accent: "#34785a" },
-  { background: "#fff8e8", border: "#ead9aa", accent: "#8b6b20" },
-  { background: "#f4eff9", border: "#ddd0e9", accent: "#74558f" }
-];
 
 const createEmptyClassForm = () => ({
   danceClassName: "",
@@ -75,14 +76,9 @@ const buildScheduleText = (danceClass) => {
   return `${scheduleDays.join("、")} ${danceClass?.startTime || "待定"}-${danceClass?.endTime || "待定"}`;
 };
 
-const getClassCardPalette = (classId) => {
-  const sum = String(classId || "class").split("").reduce((total, character) => total + character.charCodeAt(0), 0);
-  return CLASS_CARD_PALETTES[sum % CLASS_CARD_PALETTES.length];
-};
-
-const buildClassCard = (danceClass) => {
+const buildClassCard = (danceClass, teacherId) => {
   const id = String(danceClass?._id || danceClass?.id || "");
-  const palette = getClassCardPalette(id);
+  const palette = getCardPalette({ teacherId, type: "class", entityId: id, fallbackSeed: id });
   return {
     id,
     name: danceClass?.danceClassName || "未命名班级",
@@ -90,7 +86,9 @@ const buildClassCard = (danceClass) => {
     level: danceClass?.level || "未设置级别",
     scheduleText: buildScheduleText(danceClass),
     scheduleSlots: getEditableScheduleSlots(danceClass),
-    cardStyle: `background-color: ${palette.background}; border-color: ${palette.border};`,
+    cardStyle: getCardStyle(palette),
+    colorKey: palette.key,
+    colorLabel: palette.label,
     accentColor: palette.accent
   };
 };
@@ -101,6 +99,9 @@ Page({
     error: "",
     errorCode: "",
     classCards: [],
+    colorOptions: getColorOptions(),
+    colorPickerClassId: "",
+    colorPickerClassName: "",
     showCreateForm: false,
     createForm: createEmptyClassForm(),
     danceStyleOptions: DANCE_STYLE_OPTIONS,
@@ -144,9 +145,10 @@ Page({
         path: ({ teacher }) => `/Teacher/DanceClasses/${encodeURIComponent(teacher.id)}`
       });
       const danceClasses = Array.isArray(data) ? data : [];
+      const session = getTeacherSession();
       this.setData({
         loading: false,
-        classCards: danceClasses.map(buildClassCard).filter((item) => item.id)
+        classCards: danceClasses.map((item) => buildClassCard(item, session?.teacher?.id)).filter((item) => item.id)
       });
     } catch (error) {
       const errorCode = error?.code || ERROR_CODES.SERVER_ERROR;
@@ -164,6 +166,67 @@ Page({
   },
 
   noop() {},
+
+  toggleClassColorPicker(event) {
+    const classId = String(event.currentTarget.dataset.classId || "");
+    const danceClass = this.data.classCards.find((item) => item.id === classId);
+    if (!danceClass) return;
+    const isClosing = this.data.colorPickerClassId === classId;
+    this.setData({
+      colorPickerClassId: isClosing ? "" : classId,
+      colorPickerClassName: isClosing ? "" : danceClass.name
+    });
+  },
+
+  chooseClassColor(event) {
+    const classId = String(event.currentTarget.dataset.classId || "");
+    const colorKey = String(event.currentTarget.dataset.colorKey || "");
+    const session = getTeacherSession();
+    if (!session?.teacher?.id || !saveCardPreference({
+      teacherId: session.teacher.id,
+      type: "class",
+      entityId: classId,
+      colorKey
+    })) {
+      this.setData({ createSuccess: "", createError: "班级配色暂时无法保存，请稍后重试。" });
+      return;
+    }
+    this.setData({
+      classCards: this.data.classCards.map((item) => {
+        if (item.id !== classId) return item;
+        const palette = getCardPalette({ teacherId: session.teacher.id, type: "class", entityId: classId });
+        return { ...item, cardStyle: getCardStyle(palette), colorKey: palette.key, colorLabel: palette.label, accentColor: palette.accent };
+      }),
+      colorPickerClassId: "",
+      colorPickerClassName: "",
+      createError: "",
+      createSuccess: "班级卡片颜色已保存到本机。"
+    });
+  },
+
+  resetClassColor(event) {
+    const classId = String(event.currentTarget.dataset.classId || "");
+    const session = getTeacherSession();
+    if (!session?.teacher?.id || !resetCardPreference({
+      teacherId: session.teacher.id,
+      type: "class",
+      entityId: classId
+    })) {
+      this.setData({ createSuccess: "", createError: "班级配色暂时无法恢复，请稍后重试。" });
+      return;
+    }
+    this.setData({
+      classCards: this.data.classCards.map((item) => {
+        if (item.id !== classId) return item;
+        const palette = getCardPalette({ teacherId: session.teacher.id, type: "class", entityId: classId });
+        return { ...item, cardStyle: getCardStyle(palette), colorKey: palette.key, colorLabel: palette.label, accentColor: palette.accent };
+      }),
+      colorPickerClassId: "",
+      colorPickerClassName: "",
+      createError: "",
+      createSuccess: "班级卡片已恢复默认 ORPHEUS 青蓝。"
+    });
+  },
 
   openCreateForm() {
     this.setData({
@@ -456,6 +519,10 @@ Page({
     wx.navigateTo({
       url: `/pages/class-detail/index?classId=${encodeURIComponent(classId)}`
     });
+  },
+
+  goPrivateLessons() {
+    wx.navigateTo({ url: "/pages/private-lessons/index" });
   },
 
   goTeacherHome() {

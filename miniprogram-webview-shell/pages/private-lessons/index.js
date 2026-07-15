@@ -11,6 +11,19 @@ const {
   buildSelectionFromRecord,
   buildLessonContentPayload
 } = require("../../utils/lesson-content");
+const {
+  getCardPalette,
+  getColorOptions,
+  getCardStyle,
+  resetCardPreference,
+  saveCardPreference
+} = require("../../utils/card-preferences");
+const {
+  getCustomCourseActions,
+  addCustomCourseAction,
+  deleteCustomCourseAction
+} = require("../../utils/custom-course-actions");
+const { COLORS } = require("../../utils/orpheus-ui");
 
 const SCORE_FIELDS = [
   { key: "physical", label: "素质训练" },
@@ -20,6 +33,7 @@ const SCORE_FIELDS = [
   { key: "performance", label: "表现力" }
 ];
 const EMPTY_SCORES = { physical: "", flexibility: "", coordination: "", technique: "", performance: "" };
+const CENTERED_SCORES = { physical: 50, flexibility: 50, coordination: 50, technique: 50, performance: 50 };
 const STATUS_LABELS = { scheduled: "已排课", report_pending: "待填写记录", review_pending: "待审核", approved: "已确认" };
 const DRAFT_PREFIX = "nativePrivateLessonDraft:v1";
 
@@ -32,15 +46,25 @@ const today = () => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 };
 const emptyScheduleForm = () => ({ student: "", studentName: "", danceClass: "", className: "", lessonDate: today(), startTime: "", endTime: "", note: "" });
-const emptyReportForm = () => ({ trainingFocus: "", professionalObservation: "", nextGoal: "", parentSummary: "", scores: { ...EMPTY_SCORES } });
+const emptyReportForm = () => ({ trainingFocus: "", professionalObservation: "", nextGoal: "", parentSummary: "", scores: { ...CENTERED_SCORES } });
 const normalizeScore = (value) => {
   if (value === "" || value === null || value === undefined) return null;
   const number = Number(value);
   return Number.isFinite(number) ? Math.min(100, Math.max(0, Math.round(number))) : null;
 };
+const courseItemKey = (item = {}) => [item.branch, item.dance, item.category, item.name]
+  .map((value) => String(value || ""))
+  .join("|");
 const markSelected = (items, selected) => {
-  const ids = new Set((selected || []).map((item) => item.id));
-  return (items || []).map((item) => ({ ...item, selected: ids.has(item.id) }));
+  const selectedKeys = new Set((selected || []).map(courseItemKey));
+  return (items || []).map((item) => ({ ...item, selected: selectedKeys.has(courseItemKey(item)) }));
+};
+const getVisibleCourseItems = ({ branch, dance, category, selectedItems } = {}) => {
+  const teacherId = getTeacherSession()?.teacher?.id;
+  return markSelected([
+    ...getItems(branch, dance, category),
+    ...getCustomCourseActions({ teacherId, branch, dance, category })
+  ], selectedItems);
 };
 const getDraftKey = (scheduleId) => scheduleId ? `${DRAFT_PREFIX}:${scheduleId}` : "";
 const messageFor = (error, fallback) => ({
@@ -49,9 +73,10 @@ const messageFor = (error, fallback) => ({
   [ERROR_CODES.NETWORK_ERROR]: "网络连接失败，请检查后重试。"
 }[error?.code] || error?.payload?.message || fallback);
 
-const buildScheduleCard = (schedule, reports) => {
+const buildScheduleCard = (schedule, reports, teacherId) => {
   const id = getEntityId(schedule);
   const report = (reports || []).find((item) => getEntityId(item?.schedule) === id) || null;
+  const palette = getCardPalette({ teacherId, type: "private", entityId: id, fallbackSeed: id });
   return {
     ...schedule,
     id,
@@ -61,12 +86,16 @@ const buildScheduleCard = (schedule, reports) => {
     className: schedule?.className || getName(schedule?.danceClass, "未标注班级"),
     locationName: getName(schedule?.school, "校区待确认"),
     statusLabel: STATUS_LABELS[schedule?.status] || "状态待确认",
+    cardStyle: getCardStyle(palette),
+    colorKey: palette.key,
+    colorLabel: palette.label,
+    accentColor: palette.accent,
     report,
     hasReport: Boolean(report)
   };
 };
 
-const buildReportForm = (report) => ({
+const buildReportForm = (report) => report ? ({
   trainingFocus: String(report?.lessonContent?.trainingFocus || report?.focusArea || ""),
   professionalObservation: String(report?.professionalObservation || ""),
   nextGoal: String(report?.nextGoal || ""),
@@ -75,14 +104,18 @@ const buildReportForm = (report) => ({
     const value = normalizeScore(report?.scores?.[key]);
     return [key, value === null ? "" : value];
   }))
-});
+}) : emptyReportForm();
 
 Page({
   data: {
     loading: true,
     error: "",
     notice: "",
+    brandPrimary: COLORS.brandPrimary,
     schedules: [],
+    colorOptions: getColorOptions(),
+    colorPickerScheduleId: "",
+    colorPickerScheduleName: "",
     reports: [],
     students: [],
     selectedSchedule: null,
@@ -98,6 +131,10 @@ Page({
     selectedCategory: getCategories("latin")[0],
     visibleCourseItems: markSelected(getItems("latin", LATIN_DANCES[0], getCategories("latin")[0]), []),
     selectedCourseItems: [],
+    customActionOpen: false,
+    customActionDraft: "",
+    customActionDeleteMode: false,
+    customActionError: "",
     showScheduleForm: false,
     editingScheduleId: "",
     scheduleForm: emptyScheduleForm(),
@@ -138,7 +175,7 @@ Page({
       ]);
       const reports = Array.isArray(reportResponse.data?.data) ? reportResponse.data.data : [];
       const schedules = (Array.isArray(scheduleResponse.data?.data) ? scheduleResponse.data.data : [])
-        .map((item) => buildScheduleCard(item, reports));
+        .map((item) => buildScheduleCard(item, reports, session.teacher.id));
       const classes = Array.isArray(classResponse.data) ? classResponse.data : [];
       const studentGroups = await Promise.all(classes.map(async (danceClass) => {
         const classId = getEntityId(danceClass);
@@ -160,6 +197,75 @@ Page({
   },
 
   retryLoad() { this.loadData(); },
+
+  togglePrivateColorPicker(event) {
+    const scheduleId = String(event.currentTarget.dataset.scheduleId || "");
+    const schedule = this.data.schedules.find((item) => item.id === scheduleId);
+    if (!schedule) return;
+    const isClosing = this.data.colorPickerScheduleId === scheduleId;
+    this.setData({
+      colorPickerScheduleId: isClosing ? "" : scheduleId,
+      colorPickerScheduleName: isClosing ? "" : `${schedule.studentName} · ${schedule.lessonDate}`
+    });
+  },
+
+  choosePrivateColor(event) {
+    const scheduleId = String(event.currentTarget.dataset.scheduleId || "");
+    const colorKey = String(event.currentTarget.dataset.colorKey || "");
+    const session = getTeacherSession();
+    if (!session?.teacher?.id || !saveCardPreference({
+      teacherId: session.teacher.id,
+      type: "private",
+      entityId: scheduleId,
+      colorKey
+    })) {
+      this.setData({ notice: "私教课配色暂时无法保存，请稍后重试。" });
+      return;
+    }
+    const schedules = this.data.schedules.map((schedule) => {
+      if (schedule.id !== scheduleId) return schedule;
+      const palette = getCardPalette({ teacherId: session.teacher.id, type: "private", entityId: scheduleId });
+      return { ...schedule, cardStyle: getCardStyle(palette), colorKey: palette.key, colorLabel: palette.label, accentColor: palette.accent };
+    });
+    const selectedSchedule = this.data.selectedSchedule?.id === scheduleId
+      ? schedules.find((schedule) => schedule.id === scheduleId)
+      : this.data.selectedSchedule;
+    this.setData({
+      schedules,
+      selectedSchedule,
+      colorPickerScheduleId: "",
+      colorPickerScheduleName: "",
+      notice: "私教课卡片颜色已保存到本机，并会同步到首页日历。"
+    });
+  },
+
+  resetPrivateColor(event) {
+    const scheduleId = String(event.currentTarget.dataset.scheduleId || "");
+    const session = getTeacherSession();
+    if (!session?.teacher?.id || !resetCardPreference({
+      teacherId: session.teacher.id,
+      type: "private",
+      entityId: scheduleId
+    })) {
+      this.setData({ notice: "私教课配色暂时无法恢复，请稍后重试。" });
+      return;
+    }
+    const schedules = this.data.schedules.map((schedule) => {
+      if (schedule.id !== scheduleId) return schedule;
+      const palette = getCardPalette({ teacherId: session.teacher.id, type: "private", entityId: scheduleId });
+      return { ...schedule, cardStyle: getCardStyle(palette), colorKey: palette.key, colorLabel: palette.label, accentColor: palette.accent };
+    });
+    const selectedSchedule = this.data.selectedSchedule?.id === scheduleId
+      ? schedules.find((schedule) => schedule.id === scheduleId)
+      : this.data.selectedSchedule;
+    this.setData({
+      schedules,
+      selectedSchedule,
+      colorPickerScheduleId: "",
+      colorPickerScheduleName: "",
+      notice: "私教课卡片已恢复默认 ORPHEUS 青蓝。"
+    });
+  },
 
   openSchedule(event) {
     const id = String(event.currentTarget.dataset.scheduleId || "");
@@ -187,7 +293,16 @@ Page({
       previousReport,
       reportForm,
       selectedCourseItems: courseItems,
-      visibleCourseItems: markSelected(this.data.visibleCourseItems, courseItems),
+      visibleCourseItems: getVisibleCourseItems({
+        branch: this.data.selectedContentBranch,
+        dance: this.data.selectedDance,
+        category: this.data.selectedCategory,
+        selectedItems: courseItems
+      }),
+      customActionOpen: false,
+      customActionDraft: "",
+      customActionDeleteMode: false,
+      customActionError: "",
       notice: draft ? "已恢复这节私教课的本地草稿。" : ""
     });
     this.requestedScheduleId = selected.id;
@@ -195,8 +310,12 @@ Page({
 
   closeScheduleDetail() {
     if (this.data.reportSaving) return;
-    this.setData({ selectedSchedule: null, previousReport: null, reportForm: emptyReportForm(), selectedCourseItems: [], notice: "" });
+    this.setData({ selectedSchedule: null, previousReport: null, reportForm: emptyReportForm(), selectedCourseItems: [], customActionOpen: false, customActionDraft: "", customActionDeleteMode: false, customActionError: "", notice: "" });
     this.requestedScheduleId = "";
+  },
+
+  goGrowth() {
+    wx.switchTab({ url: "/pages/growth/index" });
   },
 
   selectContentBranch(event) {
@@ -204,25 +323,109 @@ Page({
     if (!BRANCHES.some((item) => item.key === branch)) return;
     const categoryOptions = getCategories(branch);
     const selectedCategory = categoryOptions[0];
-    this.setData({ selectedContentBranch: branch, categoryOptions, selectedCategory, visibleCourseItems: markSelected(getItems(branch, this.data.selectedDance, selectedCategory), this.data.selectedCourseItems) });
+    this.setData({ selectedContentBranch: branch, categoryOptions, selectedCategory, visibleCourseItems: getVisibleCourseItems({ branch, dance: this.data.selectedDance, category: selectedCategory, selectedItems: this.data.selectedCourseItems }), customActionOpen: false, customActionDeleteMode: false, customActionError: "" });
   },
   selectDance(event) {
     const selectedDance = String(event.currentTarget.dataset.dance || "");
     if (!LATIN_DANCES.includes(selectedDance)) return;
-    this.setData({ selectedDance, visibleCourseItems: markSelected(getItems(this.data.selectedContentBranch, selectedDance, this.data.selectedCategory), this.data.selectedCourseItems) });
+    this.setData({ selectedDance, visibleCourseItems: getVisibleCourseItems({ branch: this.data.selectedContentBranch, dance: selectedDance, category: this.data.selectedCategory, selectedItems: this.data.selectedCourseItems }), customActionOpen: false, customActionDeleteMode: false, customActionError: "" });
   },
   selectContentCategory(event) {
     const selectedCategory = String(event.currentTarget.dataset.category || "");
     if (!this.data.categoryOptions.includes(selectedCategory)) return;
-    this.setData({ selectedCategory, visibleCourseItems: markSelected(getItems(this.data.selectedContentBranch, this.data.selectedDance, selectedCategory), this.data.selectedCourseItems) });
+    this.setData({ selectedCategory, visibleCourseItems: getVisibleCourseItems({ branch: this.data.selectedContentBranch, dance: this.data.selectedDance, category: selectedCategory, selectedItems: this.data.selectedCourseItems }), customActionOpen: false, customActionDeleteMode: false, customActionError: "" });
   },
   toggleCourseItem(event) {
     const id = String(event.currentTarget.dataset.itemId || "");
-    const existing = this.data.selectedCourseItems.find((item) => item.id === id);
     const source = this.data.visibleCourseItems.find((item) => item.id === id);
+    const existing = this.data.selectedCourseItems.find((item) => item.id === id || (source && courseItemKey(item) === courseItemKey(source)));
     if (!existing && !source) return;
-    const selectedCourseItems = existing ? this.data.selectedCourseItems.filter((item) => item.id !== id) : [...this.data.selectedCourseItems, source];
+    const selectedCourseItems = existing ? this.data.selectedCourseItems.filter((item) => courseItemKey(item) !== courseItemKey(existing)) : [...this.data.selectedCourseItems, source];
     this.setData({ selectedCourseItems, visibleCourseItems: markSelected(this.data.visibleCourseItems, selectedCourseItems), notice: "" }, () => this.persistReportDraft());
+  },
+  openCustomActionForm() {
+    if (this.data.reportSaving) return;
+    this.setData({ customActionOpen: true, customActionDeleteMode: false, customActionError: "" });
+  },
+  closeCustomActionForm() {
+    this.setData({ customActionOpen: false, customActionDraft: "", customActionError: "" });
+  },
+  updateCustomActionDraft(event) {
+    this.setData({ customActionDraft: String(event.detail.value || ""), customActionError: "" });
+  },
+  addCustomAction() {
+    if (this.data.reportSaving) return;
+    const scope = {
+      teacherId: getTeacherSession()?.teacher?.id,
+      branch: this.data.selectedContentBranch,
+      dance: this.data.selectedDance,
+      category: this.data.selectedCategory
+    };
+    const result = addCustomCourseAction({
+      ...scope,
+      name: this.data.customActionDraft,
+      presetNames: getItems(scope.branch, scope.dance, scope.category).map((item) => item.name)
+    });
+    if (!result.ok) {
+      const messages = {
+        length: "请输入 2–12 个字的动作名称。",
+        duplicate: "这个动作已经存在，请直接点选。",
+        storage: "自定义动作保存失败，请稍后重试。"
+      };
+      this.setData({ customActionError: messages[result.reason] || "当前无法添加自定义动作。" });
+      return;
+    }
+    const selectedCourseItems = this.data.selectedCourseItems.some((item) => courseItemKey(item) === courseItemKey(result.item))
+      ? this.data.selectedCourseItems
+      : [...this.data.selectedCourseItems, result.item];
+    this.setData({
+      selectedCourseItems,
+      visibleCourseItems: getVisibleCourseItems({ ...scope, selectedItems: selectedCourseItems }),
+      customActionOpen: false,
+      customActionDraft: "",
+      customActionError: "",
+      notice: ""
+    }, () => this.persistReportDraft());
+  },
+  toggleCustomActionDeleteMode() {
+    if (this.data.reportSaving) return;
+    if (!this.data.visibleCourseItems.some((item) => item.custom)) {
+      wx.showToast({ title: "当前分类暂无自定义动作", icon: "none" });
+      return;
+    }
+    this.setData({ customActionDeleteMode: !this.data.customActionDeleteMode, customActionOpen: false, customActionDraft: "", customActionError: "" });
+  },
+  deleteCustomAction(event) {
+    if (this.data.reportSaving) return;
+    const itemId = String(event.currentTarget.dataset.itemId || "");
+    const item = this.data.visibleCourseItems.find((candidate) => candidate.id === itemId && candidate.custom);
+    if (!item) return;
+    wx.showModal({
+      title: "删除自定义动作",
+      content: `确认删除“${item.name}”吗？系统预置动作不会受影响。`,
+      confirmText: "删除",
+      confirmColor: "#b42318",
+      success: ({ confirm }) => {
+        if (!confirm) return;
+        const scope = {
+          teacherId: getTeacherSession()?.teacher?.id,
+          branch: this.data.selectedContentBranch,
+          dance: this.data.selectedDance,
+          category: this.data.selectedCategory
+        };
+        if (!deleteCustomCourseAction({ ...scope, itemId })) {
+          wx.showToast({ title: "删除失败，请稍后重试", icon: "none" });
+          return;
+        }
+        const selectedCourseItems = this.data.selectedCourseItems.filter((candidate) => courseItemKey(candidate) !== courseItemKey(item));
+        this.setData({
+          selectedCourseItems,
+          visibleCourseItems: getVisibleCourseItems({ ...scope, selectedItems: selectedCourseItems }),
+          customActionDeleteMode: false,
+          notice: ""
+        }, () => this.persistReportDraft());
+      }
+    });
   },
   updateReportField(event) {
     const field = String(event.currentTarget.dataset.field || "");

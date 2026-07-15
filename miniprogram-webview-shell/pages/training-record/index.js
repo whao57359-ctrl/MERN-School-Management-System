@@ -9,6 +9,7 @@ const {
   buildDraftContextKey,
   validateDraftFacts
 } = require("../../utils/parent-draft");
+const { COLORS } = require("../../utils/orpheus-ui");
 
 const ATTENDANCE_OPTIONS = [
   { label: "出勤", value: "present" },
@@ -31,6 +32,14 @@ const EMPTY_SCORES = Object.freeze({
   coordination: "",
   technique: "",
   performance: ""
+});
+
+const CENTERED_SCORES = Object.freeze({
+  physical: 50,
+  flexibility: 50,
+  coordination: 50,
+  technique: 50,
+  performance: 50
 });
 
 const EVALUATION_DRAFT_PREFIX = "nativeTeacherEvaluationDraft:v1";
@@ -156,7 +165,7 @@ Page({
     attendanceIndex: 0,
     attendance: "present",
     scoreFields: SCORE_FIELDS,
-    scores: { ...EMPTY_SCORES },
+    scores: { ...CENTERED_SCORES },
     teacherObservationText: "",
     visibleChange: "",
     currentBlocker: "",
@@ -168,6 +177,8 @@ Page({
     parentDraftSource: "",
     parentDraftNotice: "",
     parentDraftGeneration: 0,
+    brandPrimary: COLORS.brandPrimary,
+    controlTrack: COLORS.border,
     saving: false,
     saved: false,
     saveError: "",
@@ -325,7 +336,11 @@ Page({
     this.setData({
       attendanceIndex,
       attendance,
-      scores: isExcusedAttendance(attendance) ? { ...EMPTY_SCORES } : this.data.scores,
+      scores: isExcusedAttendance(attendance)
+        ? { ...EMPTY_SCORES }
+        : (SCORE_FIELDS.some(({ key }) => normalizeScore(this.data.scores[key]) !== null)
+          ? this.data.scores
+          : { ...CENTERED_SCORES }),
       saveError: ""
     }, () => this.persistEvaluationDraft());
   },
@@ -685,9 +700,28 @@ Page({
     });
   },
 
-  goGrowth() {
+  continueReviewClassStudents() {
     if (!this.data.readBackVerified) return;
-    wx.switchTab({ url: "/pages/growth/index" });
+    const query = {
+      classId: this.data.classId,
+      lessonDate: this.data.lessonDate,
+      startTime: this.data.startTime,
+      endTime: this.data.endTime
+    };
+    const queryText = Object.entries(query).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join("&");
+    wx.redirectTo({ url: `/pages/student-review-list/index?${queryText}` });
+  },
+
+  returnToClass() {
+    if (!this.data.readBackVerified) return;
+    const query = {
+      classId: this.data.classId,
+      lessonDate: this.data.lessonDate,
+      startTime: this.data.startTime,
+      endTime: this.data.endTime
+    };
+    const queryText = Object.entries(query).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join("&");
+    wx.redirectTo({ url: `/pages/class-detail/index?${queryText}` });
   },
 
   goBack() {

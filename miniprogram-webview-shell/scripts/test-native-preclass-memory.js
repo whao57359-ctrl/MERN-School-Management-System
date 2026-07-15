@@ -132,11 +132,11 @@ check("current lesson context drives training entry", ["lessonDate", "startTime"
   .every((field) => classSource.includes(`${field}: lessonContext.${field}`)));
 check("returning to class revalidates lesson context", classSource.includes("onShow()")
   && classSource.includes("getMatchingLessonContext(this.data.lessonContext)"));
-check("preclass UI exposes class and student memory", /课前教学提醒/.test(classWxml)
+check("preclass UI exposes class memory and routes student memory to the independent list", /课前教学提醒/.test(classWxml)
   && /班级共性问题/.test(classWxml)
-  && /下节课教学提醒/.test(classWxml));
+  && /学生个人教学记忆将在保存班级记录后/.test(classWxml));
 check("empty and ambiguous are explicit", /暂无历史记录/.test(classWxml) && /暂时无法确定关联课次/.test(classWxml));
-check("current lesson action remains available", /开始本节课点评/.test(classWxml));
+check("current lesson action remains available", /下一步：点评学员/.test(classWxml));
 
 const runSyntheticIntegration = async (backendRoot) => {
   if (!backendRoot) return;

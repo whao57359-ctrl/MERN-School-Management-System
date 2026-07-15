@@ -1,6 +1,13 @@
 <view class="page-shell">
   <view wx:if="{{!teacher}}" class="login-card">
-    <view class="eyebrow">老师端 · 原生小程序</view>
+    <view class="brand-lockup">
+      <image class="brand-mark" src="/assets/orpheus/A2_brand-teal_180.png" mode="aspectFit" />
+      <view class="brand-copy">
+        <view class="brand-name"><text>ORPHEUS</text> Class</view>
+        <view class="brand-subtitle">舞蹈教师教务与教学记录工具</view>
+      </view>
+    </view>
+    <view class="eyebrow">每一节课，都留下成长轨迹。</view>
     <view class="title">欢迎回来</view>
     <view class="description">登录后查看本人班级课、私教课与学生成长记录。</view>
 
@@ -22,7 +29,8 @@
 
   <view wx:else class="schedule-card">
     <view class="schedule-header">
-      <view>
+      <view class="schedule-header-copy">
+        <view class="eyebrow page-eyebrow">Orpheus·教师端</view>
         <view class="page-title">我的课表</view>
         <view class="schedule-section-meta">{{monthLabel}} · {{weekLabel}}</view>
       </view>
@@ -31,13 +39,27 @@
     <view class="week-calendar">
       <view class="calendar-toolbar">
         <view class="calendar-toolbar-title">{{calendarExpanded ? '月历' : '本周'}}</view>
-        <button class="calendar-toggle" bindtap="toggleCalendar">{{calendarExpanded ? '收起月历' : '展开月历'}}</button>
+        <view class="calendar-toggle-slot">
+          <button class="calendar-toggle" aria-label="{{calendarExpanded ? '收起月历' : '展开月历'}}" bindtap="toggleCalendar">
+            <view class="calendar-icon" aria-hidden="true">
+              <view class="calendar-icon-rings"><text></text><text></text></view>
+              <view class="calendar-icon-grid"><text></text><text></text><text></text><text></text></view>
+            </view>
+          </button>
+        </view>
       </view>
       <view wx:if="{{calendarExpanded}}" class="month-calendar">
         <view class="month-nav">
           <button class="month-nav-button" data-offset="-1" bindtap="changeCalendarMonth">上月</button>
           <view class="month-nav-title">{{monthLabel}}</view>
           <button class="month-nav-button" data-offset="1" bindtap="changeCalendarMonth">下月</button>
+        </view>
+        <view class="month-summary-row">
+          <view class="calendar-legend">
+            <view class="legend-item"><view class="legend-marker class-marker"></view><text>班课</text></view>
+            <view class="legend-item"><view class="legend-marker private-marker"></view><text>私教</text></view>
+          </view>
+          <view class="month-counts">本月 {{monthClassLessonCount}} 班课 · {{monthPrivateLessonCount}} 私教</view>
         </view>
         <view class="month-weekdays">
           <text wx:for="{{monthWeekdayLabels}}" wx:key="*this">{{item}}</text>
@@ -50,9 +72,10 @@
             data-date-key="{{item.dateKey}}"
             bindtap="selectScheduleDate"
           >
-            <view class="date-number">{{item.dateNumber}}</view>
+            <view class="month-date-top"><view class="date-number">{{item.dateNumber}}</view><view wx:if="{{item.isToday}}" class="month-date-state">今</view></view>
             <view class="date-markers">
-              <view wx:for="{{item.lessonMarkers}}" wx:for-item="marker" wx:key="key" class="date-marker" style="background-color: {{marker.classColor}};"></view>
+              <view wx:for="{{item.lessonMarkers}}" wx:for-item="marker" wx:for-index="markerIndex" wx:key="key" wx:if="{{markerIndex < 4}}" class="date-marker {{marker.markerType === 'private' ? 'private-marker' : 'class-marker'}}" style="background-color: {{marker.classColor}};"></view>
+              <text wx:if="{{item.lessonCount > 4}}" class="date-marker-count">+{{item.lessonCount - 4}}</text>
             </view>
           </button>
         </view>
@@ -66,17 +89,27 @@
           bindtap="selectScheduleDate"
         >
           <view class="weekday">{{item.weekdayShort}}</view>
-          <view class="date-number">{{item.dateNumber}}</view>
+          <view class="date-number-row"><view class="date-number">{{item.dateNumber}}</view></view>
           <view class="date-markers">
             <view
               wx:for="{{item.lessonMarkers}}"
               wx:for-item="marker"
+              wx:for-index="markerIndex"
               wx:key="key"
-              class="date-marker"
+              wx:if="{{markerIndex < 4}}"
+              class="date-marker {{marker.markerType === 'private' ? 'private-marker' : 'class-marker'}}"
               style="background-color: {{marker.classColor}};"
             ></view>
+            <text wx:if="{{item.lessonCount > 4}}" class="date-marker-count">+{{item.lessonCount - 4}}</text>
           </view>
         </button>
+      </view>
+    </view>
+    <view class="selected-date-summary">
+      <view><view class="selected-date-kicker">当前查看</view><view class="selected-date-title">{{selectedIsToday ? '今天 · ' : ''}}{{selectedDateLabel}}</view></view>
+      <view class="selected-date-types">
+        <view class="type-count class-count"><view class="legend-marker class-marker"></view><text>班课 {{selectedClassLessonCount}}</text></view>
+        <view class="type-count private-count"><view class="legend-marker private-marker"></view><text>私教 {{selectedPrivateLessonCount}}</text></view>
       </view>
     </view>
     <view class="schedule-section-heading">
@@ -102,7 +135,7 @@
         >
           <view class="lesson-card-top">
             <view class="lesson-name">{{item.className}}</view>
-            <view class="lesson-status">{{item.privateLesson ? '私教' : '计划'}}</view>
+            <view class="lesson-status" style="border-color: {{item.accentColor}};"><text class="lesson-type-icon">{{item.privateLesson ? '私' : '班'}}</text>{{item.privateLesson ? '私教课' : '班级课'}}</view>
           </view>
           <view class="lesson-time">{{item.startTime}}-{{item.endTime}} · {{item.privateLesson ? item.statusLabel : '固定排课'}}</view>
           <view class="lesson-main">

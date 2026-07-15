@@ -18,6 +18,43 @@ page {
   padding: 48rpx 40rpx;
 }
 
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: var(--orpheus-space-3);
+  margin-bottom: var(--orpheus-space-4);
+}
+
+.brand-mark {
+  width: 112rpx;
+  height: 112rpx;
+  flex: none;
+}
+
+.brand-copy {
+  min-width: 0;
+}
+
+.brand-name {
+  color: var(--orpheus-text-primary);
+  font-size: 31rpx;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.brand-name text {
+  color: var(--orpheus-brand-primary);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.brand-subtitle {
+  margin-top: var(--orpheus-space-1);
+  color: var(--orpheus-text-secondary);
+  font-size: 23rpx;
+  line-height: 1.45;
+}
+
 .schedule-card {
   width: 100%;
   box-sizing: border-box;
@@ -223,6 +260,19 @@ input {
   font-weight: 800;
 }
 
+.lesson-type-icon {
+  display: inline-flex;
+  width: 34rpx;
+  height: 34rpx;
+  align-items: center;
+  justify-content: center;
+  margin-right: 8rpx;
+  border: 1rpx solid currentColor;
+  border-radius: 10rpx;
+  font-size: 19rpx;
+  line-height: 1;
+}
+
 .lesson-main {
   display: flex;
   align-items: center;
@@ -250,6 +300,12 @@ input {
 .week-calendar {
   width: 100%;
   margin-top: 30rpx;
+  padding: 22rpx;
+  box-sizing: border-box;
+  border: 1rpx solid #dfe7ee;
+  border-radius: 28rpx;
+  background: #ffffff;
+  box-shadow: 0 12rpx 32rpx rgba(31, 52, 78, 0.06);
 }
 
 .calendar-toolbar,
@@ -274,7 +330,7 @@ input {
 .calendar-toggle,
 .month-nav-button {
   width: auto;
-  min-height: 64rpx;
+  min-height: 80rpx;
   margin: 0;
   padding: 0 22rpx;
   border-radius: 999rpx;
@@ -282,7 +338,7 @@ input {
   color: #237f9e;
   font-size: 23rpx;
   font-weight: 800;
-  line-height: 64rpx;
+  line-height: 80rpx;
 }
 
 .calendar-toggle::after,
@@ -296,62 +352,158 @@ input {
 }
 
 .month-nav {
-  margin-bottom: 18rpx;
+  margin-bottom: 14rpx;
 }
 
-.month-weekdays,
-.month-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+.month-nav .month-nav-button {
+  width: 27%;
+  min-width: 0;
+  min-height: 72rpx;
+  flex: 0 0 27%;
+  padding: 0 14rpx;
+  line-height: 72rpx;
+}
+
+.month-nav .month-nav-title {
+  min-width: 0;
+  flex: 1;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.month-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-bottom: 20rpx;
+  padding: 16rpx 18rpx;
+  border-radius: 18rpx;
+  background: #f5f8fb;
+}
+
+.calendar-legend,
+.legend-item,
+.selected-date-types,
+.type-count {
+  display: flex;
+  align-items: center;
+}
+
+.calendar-legend {
+  gap: 18rpx;
+}
+
+.legend-item,
+.type-count {
+  gap: 8rpx;
+  color: #475467;
+  font-size: 21rpx;
+  font-weight: 700;
+}
+
+.month-counts {
+  color: #667085;
+  font-size: 20rpx;
+  text-align: right;
 }
 
 .month-weekdays {
-  margin-bottom: 8rpx;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.month-weekdays {
+  margin-bottom: 10rpx;
+  padding: 0 4rpx;
   color: #667085;
-  font-size: 21rpx;
+  font-size: 22rpx;
+  font-weight: 700;
   text-align: center;
 }
 
 .month-grid {
-  gap: 8rpx;
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  padding: 6rpx;
+  box-sizing: border-box;
+  border: 1rpx solid #e4eaf0;
+  border-radius: 22rpx;
+  background: #f5f7fa;
+  overflow: hidden;
 }
 
 .month-date-button {
   position: relative;
-  width: 100%;
+  width: 14.285714%;
   min-width: 0;
-  min-height: 78rpx;
+  height: 94rpx;
+  flex: 0 0 14.285714%;
   margin: 0;
-  padding: 10rpx 2rpx 8rpx;
-  border-radius: 18rpx;
-  background: #f8fafc;
+  padding: 9rpx 4rpx 7rpx;
+  box-sizing: border-box;
+  border: 1rpx solid transparent;
+  border-radius: 14rpx;
+  background: #ffffff;
   color: #344054;
   line-height: 1;
+  overflow: hidden;
 }
 
 .month-date-button.outside {
-  color: #b2bac6;
-  opacity: 0.68;
+  background: #f8fafc;
+  color: #aeb7c4;
+  opacity: 0.72;
 }
 
 .month-date-button.today {
-  box-shadow: inset 0 0 0 2rpx #9fc9e4;
+  border-color: #237f9e;
+  box-shadow: inset 0 0 0 1rpx #237f9e;
 }
 
 .month-date-button.selected {
+  border-color: #237f9e;
   background: #237f9e;
   color: #ffffff;
   box-shadow: none;
 }
 
 .month-date-button .date-number {
+  margin: 0;
   font-size: 24rpx;
   font-weight: 800;
 }
 
+.month-date-top {
+  display: flex;
+  min-height: 30rpx;
+  align-items: center;
+  justify-content: center;
+  gap: 4rpx;
+}
+
+.month-date-state {
+  display: flex;
+  width: 25rpx;
+  height: 25rpx;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #237f9e;
+  color: #ffffff;
+  font-size: 16rpx;
+  font-weight: 900;
+}
+
+.month-date-button.selected .month-date-state {
+  background: #ffffff;
+  color: #237f9e;
+}
+
 .month-date-button .date-markers {
-  min-height: 8rpx;
-  margin-top: 8rpx;
+  min-height: 22rpx;
+  margin-top: 7rpx;
 }
 
 .week-row {
@@ -367,6 +519,7 @@ input {
   flex: 0 0 14.285714%;
   margin: 0;
   box-sizing: border-box;
+  min-height: 132rpx;
   padding: 16rpx 2rpx 13rpx;
   border: 2rpx solid #e2e8f0;
   border-radius: 22rpx;
@@ -396,19 +549,106 @@ input {
   font-weight: 900;
 }
 
+.date-number-row {
+  display: flex;
+  min-height: 38rpx;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.today-text {
+  margin-top: 2rpx;
+  color: #237f9e;
+  font-size: 16rpx;
+  font-weight: 800;
+}
+
 .date-markers {
   display: flex;
-  min-height: 8rpx;
+  min-height: 20rpx;
   margin-top: 9rpx;
   align-items: center;
   justify-content: center;
   gap: 4rpx;
 }
 
-.date-marker {
-  width: 22rpx;
+.date-marker,
+.legend-marker {
+  flex: none;
+}
+
+.class-marker,
+.private-marker {
+  position: relative;
+  width: 24rpx;
   height: 6rpx;
+  overflow: hidden;
   border-radius: 999rpx;
+  background: #3d93ad;
+}
+
+.private-marker {
+  background: #c97962;
+}
+
+.private-marker::after {
+  position: absolute;
+  top: 1rpx;
+  left: 4rpx;
+  width: 4rpx;
+  height: 4rpx;
+  border-radius: 50%;
+  background: #ffffff;
+  content: "";
+}
+
+.date-marker-count {
+  color: #667085;
+  font-size: 16rpx;
+  font-weight: 800;
+}
+
+.month-date-button.selected .date-marker-count {
+  color: #ffffff;
+}
+
+.selected-date-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  margin-top: 20rpx;
+  padding: 22rpx 24rpx;
+  border: 1rpx solid #d8e4ea;
+  border-radius: 22rpx;
+  background: #f8fbfc;
+}
+
+.selected-date-kicker {
+  color: #667085;
+  font-size: 20rpx;
+  font-weight: 700;
+}
+
+.selected-date-title {
+  margin-top: 5rpx;
+  color: #27313d;
+  font-size: 28rpx;
+  font-weight: 900;
+}
+
+.selected-date-types {
+  flex: none;
+  gap: 10rpx;
+}
+
+.type-count {
+  min-height: 52rpx;
+  padding: 0 13rpx;
+  border-radius: 999rpx;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1rpx #dfe7ee;
 }
 
 .schedule-section-heading {
@@ -448,4 +688,274 @@ input {
   border: 2rpx solid #d8dee8;
   background: #ffffff;
   color: #475467;
+}
+
+/* ORPHEUS R6: schedule workspace hierarchy and semantic calendar states. */
+page {
+  background: var(--orpheus-background);
+  color: var(--orpheus-text-primary);
+}
+
+.page-shell {
+  padding: var(--orpheus-space-4) var(--orpheus-space-3) calc(48rpx + env(safe-area-inset-bottom));
+}
+
+.login-card,
+.week-calendar {
+  border-color: var(--orpheus-border);
+  border-radius: var(--orpheus-radius-large);
+  background: var(--orpheus-surface);
+  box-shadow: var(--orpheus-shadow-card);
+}
+
+.page-title,
+.title {
+  color: var(--orpheus-text-primary);
+  font-size: 36rpx;
+  font-weight: 600;
+}
+
+.description,
+.muted,
+.schedule-section-meta,
+.month-counts,
+.selected-date-kicker {
+  color: var(--orpheus-text-secondary);
+}
+
+.teacher-avatar {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: var(--orpheus-radius-small);
+  background: var(--orpheus-brand-primary-soft);
+  color: var(--orpheus-brand-primary-dark);
+  font-weight: 600;
+}
+
+.eyebrow,
+.calendar-toggle,
+.month-nav-button {
+  background: var(--orpheus-brand-primary-soft);
+  color: var(--orpheus-brand-primary-dark);
+}
+
+.calendar-toggle,
+.month-nav-button,
+.primary-button {
+  min-height: var(--orpheus-touch-min);
+  border-radius: var(--orpheus-radius-medium);
+  line-height: var(--orpheus-touch-min);
+}
+
+.primary-button,
+.lesson-action {
+  background: var(--orpheus-brand-primary);
+  color: var(--orpheus-surface);
+}
+
+.week-row {
+  gap: 4rpx;
+}
+
+.date-button,
+.month-date-button {
+  border-color: transparent;
+  background: var(--orpheus-surface);
+  color: var(--orpheus-text-secondary);
+  transition: background-color var(--orpheus-motion-fast), color var(--orpheus-motion-fast);
+}
+
+.date-button.today,
+.month-date-button.today {
+  border-color: transparent;
+  color: var(--orpheus-brand-primary);
+  box-shadow: none;
+}
+
+.date-button.selected,
+.month-date-button.selected {
+  border-color: transparent;
+  background: var(--orpheus-brand-primary-soft);
+  color: var(--orpheus-brand-primary-dark);
+  box-shadow: none;
+}
+
+.month-date-state,
+.month-date-button.selected .month-date-state {
+  width: auto;
+  height: auto;
+  padding: 0;
+  background: transparent;
+  color: var(--orpheus-brand-primary-dark);
+  font-size: 16rpx;
+}
+
+.selected-date-summary,
+.month-summary-row {
+  border-color: var(--orpheus-border);
+  background: var(--orpheus-surface);
+}
+
+.selected-date-title,
+.schedule-section-title,
+.lesson-name {
+  color: var(--orpheus-text-primary);
+  font-weight: 600;
+}
+
+.lesson-row {
+  padding: 26rpx 26rpx 24rpx;
+  border-radius: var(--orpheus-radius-medium);
+  box-shadow: var(--orpheus-shadow-card);
+}
+
+.lesson-status {
+  border: 1rpx solid var(--orpheus-border);
+  border-radius: var(--orpheus-radius-small);
+  background: var(--orpheus-surface);
+  color: var(--orpheus-text-secondary);
+}
+
+.lesson-time {
+  color: var(--orpheus-brand-primary-dark);
+}
+
+.lesson-note {
+  color: var(--orpheus-text-secondary);
+}
+
+.lesson-action {
+  min-height: 64rpx;
+  padding: 0 24rpx;
+  border-radius: var(--orpheus-radius-small);
+  line-height: 64rpx;
+}
+
+/* R7-R1: compact calendar control without a redundant daily-task card. */
+.schedule-header {
+  align-items: flex-start;
+}
+
+.schedule-header-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.schedule-header .page-title {
+  margin-top: 16rpx;
+}
+
+.calendar-toolbar {
+  display: flex;
+  width: 100%;
+  min-height: var(--orpheus-touch-min);
+  padding-bottom: 10rpx;
+  box-sizing: border-box;
+}
+
+.calendar-toolbar-title {
+  min-width: 0;
+  flex: 1;
+}
+
+.calendar-toggle-slot {
+  display: flex;
+  width: 14.285714%;
+  min-width: 0;
+  flex: 0 0 14.285714%;
+  align-items: center;
+  justify-content: center;
+}
+
+.calendar-toggle {
+  position: static;
+  display: flex;
+  width: var(--orpheus-touch-min);
+  min-width: var(--orpheus-touch-min);
+  height: var(--orpheus-touch-min);
+  min-height: var(--orpheus-touch-min);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--orpheus-radius-medium);
+  background: transparent;
+  line-height: 1;
+}
+
+.calendar-icon {
+  position: relative;
+  display: flex;
+  width: 58rpx;
+  height: 58rpx;
+  align-items: center;
+  justify-content: center;
+  border: 1rpx solid var(--orpheus-border);
+  border-radius: var(--orpheus-radius-small);
+  background: var(--orpheus-brand-primary-soft);
+  box-sizing: border-box;
+}
+
+.calendar-icon::before {
+  position: absolute;
+  top: 14rpx;
+  right: 7rpx;
+  left: 7rpx;
+  height: 1rpx;
+  background: var(--orpheus-brand-primary-dark);
+  content: "";
+}
+
+.calendar-icon-rings {
+  position: absolute;
+  top: 7rpx;
+  right: 11rpx;
+  left: 11rpx;
+  display: flex;
+  justify-content: space-between;
+}
+
+.calendar-icon-rings text {
+  width: 4rpx;
+  height: 10rpx;
+  border-radius: 999rpx;
+  background: var(--orpheus-brand-primary-dark);
+}
+
+.calendar-icon-grid {
+  display: grid;
+  width: 28rpx;
+  margin-top: 12rpx;
+  grid-template-columns: repeat(2, 6rpx);
+  justify-content: space-between;
+  row-gap: 6rpx;
+}
+
+.calendar-icon-grid text {
+  width: 6rpx;
+  height: 6rpx;
+  border-radius: 2rpx;
+  background: var(--orpheus-brand-primary-dark);
+  opacity: 0.76;
+}
+
+.date-button {
+  min-height: 106rpx;
+  padding: 12rpx 2rpx 10rpx;
+}
+
+.date-number-row {
+  min-height: 34rpx;
+}
+
+.date-number {
+  margin-top: 5rpx;
+}
+
+.date-markers {
+  flex-direction: column;
+  margin-top: 6rpx;
+  gap: 3rpx;
 }

@@ -1,5 +1,59 @@
 page {
+  --orpheus-brand-primary: #258da8;
+  --orpheus-brand-primary-dark: #1f748b;
+  --orpheus-brand-primary-soft: #eaf4f6;
+  --orpheus-growth-coral: #f18f7e;
+  --orpheus-growth-coral-soft: #fff0ec;
+  --orpheus-text-primary: #17262d;
+  --orpheus-text-secondary: #53656d;
+  --orpheus-text-muted: #84939a;
+  --orpheus-surface: #ffffff;
+  --orpheus-background: #f5f7f8;
+  --orpheus-border: #dce5e8;
+  --orpheus-complete: #2f8f6b;
+  --orpheus-pending: #b8791a;
+  --orpheus-danger: #c35a5a;
+  --orpheus-info: #258da8;
+  --orpheus-space-1: 8rpx;
+  --orpheus-space-2: 16rpx;
+  --orpheus-space-3: 24rpx;
+  --orpheus-space-4: 32rpx;
+  --orpheus-space-5: 40rpx;
+  --orpheus-radius-small: 14rpx;
+  --orpheus-radius-medium: 22rpx;
+  --orpheus-radius-large: 30rpx;
+  --orpheus-shadow-card: 0 10rpx 28rpx rgba(23, 38, 45, 0.06);
+  --orpheus-touch-min: 88rpx;
+  --orpheus-motion-fast: 180ms;
+  --orpheus-motion-save: 320ms;
   width: 100%;
   height: 100%;
-  background: #ffffff;
+  background: var(--orpheus-background);
+  color: var(--orpheus-text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC", sans-serif;
+}
+
+button {
+  box-sizing: border-box;
+  font-family: inherit;
+}
+
+button::after {
+  border: 0;
+}
+
+/* R7 shared page marker: text plus a short rule, never a pill. */
+.eyebrow.page-eyebrow {
+  display: inline-block;
+  width: auto;
+  max-width: 100%;
+  padding: 0 0 10rpx;
+  border: 0;
+  border-bottom: 5rpx solid var(--orpheus-brand-primary);
+  border-radius: 0;
+  background: transparent;
+  color: var(--orpheus-text-secondary);
+  font-size: 23rpx;
+  font-weight: 600;
+  line-height: 1.35;
 }

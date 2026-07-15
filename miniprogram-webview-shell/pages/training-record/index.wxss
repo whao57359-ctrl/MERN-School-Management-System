@@ -51,15 +51,18 @@ page {
 
 .memory-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 16rpx;
   margin-top: 22rpx;
 }
 
 .memory-item {
+  min-width: 0;
   padding: 20rpx;
+  box-sizing: border-box;
   border-radius: 18rpx;
   background: #ffffff;
+  overflow: hidden;
 }
 
 .memory-label {
@@ -73,6 +76,8 @@ page {
   color: #344054;
   font-size: 25rpx;
   line-height: 1.6;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .inherited-summary {
@@ -208,7 +213,7 @@ page {
 
 .advice-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 16rpx;
 }
 
@@ -319,4 +324,223 @@ page {
   background: transparent;
   color: #667085;
   font-size: 25rpx;
+}
+
+/* ORPHEUS R6: dense recording workflow, one stable hierarchy. */
+page {
+  background: var(--orpheus-background);
+  color: var(--orpheus-text-primary);
+}
+
+.page-shell {
+  padding: var(--orpheus-space-5) var(--orpheus-space-4) calc(80rpx + env(safe-area-inset-bottom));
+}
+
+.summary-card,
+.form-card,
+.inherited-card,
+.previous-memory-card,
+.state-card {
+  padding: var(--orpheus-space-4);
+  border-color: var(--orpheus-border);
+  border-radius: var(--orpheus-radius-large);
+  background: var(--orpheus-surface);
+  box-shadow: var(--orpheus-shadow-card);
+}
+
+.inherited-card,
+.previous-memory-card,
+.form-card {
+  margin-top: var(--orpheus-space-3);
+}
+
+.inherited-card {
+  background: var(--orpheus-brand-primary-soft);
+}
+
+.previous-memory-card {
+  border-color: var(--orpheus-border);
+  background: var(--orpheus-surface);
+}
+
+.eyebrow,
+.inherited-source,
+.picker-arrow,
+.score-value {
+  color: var(--orpheus-brand-primary);
+}
+
+/* R7: stable button geometry and a next-student workflow after verified save. */
+.draft-button,
+.copy-button,
+.submit-button,
+.secondary-button,
+.continue-review-button,
+.text-button {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--orpheus-touch-min);
+  align-items: center;
+  justify-content: center;
+  margin-right: 0;
+  margin-left: 0;
+  padding: 0 20rpx;
+  box-sizing: border-box;
+  border-radius: var(--orpheus-radius-medium);
+  font-size: 26rpx;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.post-save-actions {
+  display: flex;
+  width: 100%;
+  align-items: stretch;
+  gap: var(--orpheus-space-2);
+  margin-top: var(--orpheus-space-4);
+}
+
+.post-save-actions .continue-review-button,
+.post-save-actions .secondary-button {
+  width: 0;
+  min-width: 0;
+  flex: 1 1 0;
+  margin-top: 0;
+  font-size: 24rpx;
+}
+
+.continue-review-button {
+  border: 0;
+  background: var(--orpheus-brand-primary);
+  color: var(--orpheus-surface);
+  font-weight: 600;
+}
+
+.post-save-actions .secondary-button {
+  border: 1rpx solid var(--orpheus-brand-primary);
+  background: var(--orpheus-surface);
+  color: var(--orpheus-brand-primary);
+}
+
+.student-name {
+  color: var(--orpheus-text-primary);
+  font-size: 36rpx;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.section-title,
+.state-title {
+  color: var(--orpheus-text-primary);
+  font-size: 31rpx;
+  font-weight: 600;
+}
+
+.class-name,
+.scope-note,
+.state-copy,
+.muted,
+.submit-note,
+.inherited-date,
+.inherited-source,
+.draft-note,
+.draft-status,
+.memory-source {
+  color: var(--orpheus-text-secondary);
+}
+
+.memory-label,
+.score-label,
+.memory-value,
+.inherited-summary {
+  color: var(--orpheus-text-primary);
+}
+
+.memory-item,
+.parent-copy-card {
+  border: 1rpx solid var(--orpheus-border);
+  background: var(--orpheus-surface);
+}
+
+.content-chip {
+  border: 1rpx solid var(--orpheus-brand-primary);
+  background: var(--orpheus-surface);
+  color: var(--orpheus-brand-primary);
+}
+
+.picker-control,
+.observation-input,
+.short-textarea,
+.parent-copy-input {
+  border-color: var(--orpheus-border);
+  background: var(--orpheus-surface);
+  color: var(--orpheus-text-primary);
+}
+
+.score-row,
+.scope-note {
+  border-color: var(--orpheus-border);
+}
+
+.excused-note {
+  background: var(--orpheus-growth-coral-soft);
+  color: var(--orpheus-text-secondary);
+}
+
+.draft-button,
+.submit-button,
+.secondary-button {
+  min-height: var(--orpheus-touch-min);
+  border: 0;
+  border-radius: var(--orpheus-radius-medium);
+  background: var(--orpheus-brand-primary);
+  color: var(--orpheus-surface);
+}
+
+.draft-button[disabled],
+.submit-button[disabled],
+.secondary-button[disabled] {
+  background: var(--orpheus-text-muted);
+  color: var(--orpheus-surface);
+}
+
+.copy-button {
+  min-height: var(--orpheus-touch-min);
+  border-color: var(--orpheus-brand-primary);
+  border-radius: var(--orpheus-radius-medium);
+  background: var(--orpheus-surface);
+  color: var(--orpheus-brand-primary);
+}
+
+.notice.success {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--orpheus-space-2);
+  background: var(--orpheus-growth-coral-soft);
+  color: var(--orpheus-text-primary);
+}
+
+.save-completion-node {
+  flex: none;
+  width: 14rpx;
+  height: 14rpx;
+  margin-top: 11rpx;
+  border-radius: 50%;
+  background: var(--orpheus-growth-coral);
+}
+
+.notice.error,
+.error-card {
+  background: var(--orpheus-growth-coral-soft);
+  color: var(--orpheus-danger);
+}
+
+.counter,
+.text-button {
+  color: var(--orpheus-text-muted);
+}
+
+.text-button {
+  min-height: var(--orpheus-touch-min);
 }

@@ -1,7 +1,7 @@
 <view class="page-shell">
   <view class="page-header">
     <view>
-      <view class="eyebrow">老师端 · 原生小程序</view>
+      <view class="eyebrow page-eyebrow">Orpheus·教师端</view>
       <view class="title">学生成长</view>
       <view class="subtitle">查看已保存的学生最新课后记录。</view>
     </view>
@@ -56,8 +56,13 @@
         </view>
         <view class="date-text">{{item.dateText}} {{item.lessonTimeText}}</view>
       </view>
-      <view class="summary">{{item.summary}}</view>
-      <view class="detail-toggle">{{expandedRecordId === item.id ? '收起记录' : '查看完整记录'}}</view>
+      <view class="record-preview-footer">
+        <view class="summary {{expandedRecordId === item.id ? 'expanded' : ''}}">
+          <text wx:if="{{item.visibleChange || item.nextLessonHint}}" class="growth-node" aria-hidden="true"></text>
+          <text>{{item.summary}}</text>
+        </view>
+        <view class="detail-toggle">{{expandedRecordId === item.id ? '收起记录' : '查看完整记录'}}</view>
+      </view>
       <view wx:if="{{expandedRecordId === item.id}}" class="record-detail">
         <view class="detail-row">
           <text class="detail-label">课程上下文</text>

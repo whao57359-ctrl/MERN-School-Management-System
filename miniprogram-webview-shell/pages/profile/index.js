@@ -4,6 +4,7 @@ const {
   getTeacherSession,
   teacherRequest
 } = require("../../utils/teacher-request");
+const { COLORS } = require("../../utils/orpheus-ui");
 
 const getDisplayName = (value, fallback) => {
   if (!value) return fallback;
@@ -162,18 +163,6 @@ Page({
     wx.reLaunch({ url: "/pages/webview/index" });
   },
 
-  goClasses() {
-    wx.reLaunch({ url: "/pages/classes/index" });
-  },
-
-  goGrowth() {
-    wx.reLaunch({ url: "/pages/growth/index" });
-  },
-
-  goPrivateLessons() {
-    wx.navigateTo({ url: "/pages/private-lessons/index" });
-  },
-
   goFeedback() {
     wx.navigateTo({ url: "/pages/feedback/index" });
   },
@@ -197,7 +186,7 @@ Page({
       title: "退出登录",
       content: "确认退出当前老师账号吗？",
       confirmText: "确认退出",
-      confirmColor: "#b54708",
+      confirmColor: COLORS.danger,
       success: ({ confirm }) => {
         if (!confirm) return;
         clearTeacherSession();

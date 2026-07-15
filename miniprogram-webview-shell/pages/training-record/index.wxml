@@ -10,7 +10,7 @@
 
   <view wx:else>
     <view class="summary-card">
-      <view class="eyebrow">明确课程 + 学生个性反馈</view>
+      <view class="eyebrow page-eyebrow">Orpheus·教师端</view>
       <view class="student-name">{{student.name}}</view>
       <view class="class-name">{{danceClass.danceClassName}}</view>
       <view class="class-name">{{lessonDate}} · {{lessonTimeText}}</view>
@@ -70,7 +70,7 @@
               <text class="score-label">{{item.label}}</text>
               <text class="score-value">{{scores[item.key] === '' ? '未评分' : scores[item.key]}}</text>
             </view>
-            <slider class="score-slider" data-key="{{item.key}}" min="0" max="100" step="1" value="{{scores[item.key] || 0}}" block-size="24" activeColor="#237f9e" backgroundColor="#dce8ed" disabled="{{saving || saved}}" bindchanging="updateScore" bindchange="updateScore" />
+            <slider class="score-slider" data-key="{{item.key}}" min="0" max="100" step="1" value="{{scores[item.key]}}" block-size="24" activeColor="{{brandPrimary}}" backgroundColor="{{controlTrack}}" disabled="{{saving || saved}}" bindchanging="updateScore" bindchange="updateScore" />
           </view>
         </view>
       </view>
@@ -114,12 +114,18 @@
       </view>
 
       <view wx:if="{{saveError}}" class="notice error">{{saveError}}</view>
-      <view wx:if="{{saveSuccess}}" class="notice success">{{saveSuccess}}</view>
+      <view wx:if="{{saveSuccess}}" class="notice success">
+        <text class="save-completion-node" aria-hidden="true"></text>
+        <text>{{saveSuccess}}</text>
+      </view>
 
       <button class="submit-button" loading="{{saving}}" disabled="{{saving || saved}}" bindtap="submitRecord">
         {{saving ? '正在保存…' : saved ? '已保存' : '确认并保存学生反馈'}}
       </button>
-      <button wx:if="{{readBackVerified}}" class="secondary-button" bindtap="goGrowth">查看成长回读</button>
+      <view wx:if="{{readBackVerified}}" class="post-save-actions">
+        <button class="continue-review-button" bindtap="continueReviewClassStudents">继续点评本班学员</button>
+        <button class="secondary-button" bindtap="returnToClass">回到班级</button>
+      </view>
       <button wx:if="{{saved && !readBackVerified}}" class="secondary-button" bindtap="retryReadBack">重试成长回读</button>
       <view class="submit-note">保存固定使用上方课程日期和开始时间；重复点击会被阻止。</view>
     </view>

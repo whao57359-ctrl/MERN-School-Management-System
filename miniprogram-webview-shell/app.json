@@ -12,14 +12,14 @@
   ],
   "window": {
     "navigationBarTitleText": "老师端",
-    "navigationBarBackgroundColor": "#ffffff",
+    "navigationBarBackgroundColor": "#FFFFFF",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#ffffff"
+    "backgroundColor": "#F5F7F8"
   },
   "tabBar": {
-    "color": "#667085",
-    "selectedColor": "#237f9e",
-    "backgroundColor": "#ffffff",
+    "color": "#53656D",
+    "selectedColor": "#258DA8",
+    "backgroundColor": "#FFFFFF",
     "borderStyle": "white",
     "list": [
       {
@@ -41,5 +41,8 @@
     ]
   },
   "style": "v2",
+  "usingComponents": {
+    "orpheus-progress-ring": "/components/progress-ring/index"
+  },
   "sitemapLocation": "sitemap.json"
 }

@@ -40,18 +40,27 @@ const pageJavaScript = sourceFiles
   .join("\n");
 
 const teacherRequestSource = read("utils/teacher-request.js");
+const cardPreferenceSource = read("utils/card-preferences.js");
+const customCourseActionSource = read("utils/custom-course-actions.js");
 const homeSource = read("pages/webview/index.js");
 const homeWxml = read("pages/webview/index.wxml");
+const homeWxss = read("pages/webview/index.wxss");
+const classListSource = read("pages/classes/index.js");
+const classListWxml = read("pages/classes/index.wxml");
+const classListWxss = read("pages/classes/index.wxss");
 const classSource = read("pages/class-detail/index.js");
 const classWxml = read("pages/class-detail/index.wxml");
+const classWxss = read("pages/class-detail/index.wxss");
 const studentReviewSource = read("pages/student-review-list/index.js");
 const studentReviewWxml = read("pages/student-review-list/index.wxml");
 const trainingSource = read("pages/training-record/index.js");
 const trainingWxml = read("pages/training-record/index.wxml");
 const growthSource = read("pages/growth/index.js");
 const growthWxml = read("pages/growth/index.wxml");
+const growthWxss = read("pages/growth/index.wxss");
 const privateLessonSource = read("pages/private-lessons/index.js");
 const privateLessonWxml = read("pages/private-lessons/index.wxml");
+const privateLessonWxss = read("pages/private-lessons/index.wxss");
 const appConfig = JSON.parse(read("app.json"));
 const projectConfig = JSON.parse(read("project.config.json"));
 const stagingApiBaseUrl = "https://dance-2026-staging.vip.cpolar.cn";
@@ -81,6 +90,90 @@ check("growth reads private reports and reopens their schedule only", growthSour
   && growthSource.includes("/pages/private-lessons/index?scheduleId="));
 check("profile weekly count includes dated private schedules", read("pages/profile/index.js").includes("fixedLessonCount + privateLessonCount")
   && read("pages/profile/index.js").includes("/Teacher/PrivateLessonSchedules/"));
+check("card preferences are local, teacher scoped and R6 namespaced", cardPreferenceSource.includes('const STORAGE_PREFIX = "orpheus_ui_color_v1"')
+  && cardPreferenceSource.includes('const LEGACY_STORAGE_PREFIX = "teacherCardPreferences:v1"')
+  && cardPreferenceSource.includes("storageKey(teacherId)")
+  && cardPreferenceSource.includes("resetCardPreference")
+  && !/teacherRequest|wx\.request/.test(cardPreferenceSource));
+check("class private and student cards expose labeled color controls", classListSource.includes('type: "class"')
+  && classListWxml.includes('class="color-tool-value">{{item.colorLabel}}')
+  && classSource.includes('type: "student"')
+  && classWxml.includes("配色 · {{studentCard.colorLabel}}")
+  && privateLessonSource.includes('type: "private"')
+  && privateLessonWxml.includes('class="color-tool-value">{{scheduleCard.colorLabel}}'));
+check("home refreshes private schedules and normalizes their dates", /async onShow\(\)[\s\S]*loadPlannedLessons\(\)/.test(homeSource)
+  && homeSource.includes("normalizeDateKey(schedule?.lessonDate) === lessonDate"));
+check("calendar differentiates class and private beyond color", homeSource.includes('markerType: lesson.privateLesson ? "private" : "class"')
+  && homeWxml.includes("班课") && homeWxml.includes("私教")
+  && homeWxml.includes("class-marker") && homeWxml.includes("private-marker")
+  && homeWxml.includes("selectedPrivateLessonCount"));
+check("three-stage content selection has progressive hierarchy", [classWxml, privateLessonWxml].every((source) => (
+  source.includes("训练方向") && source.includes("细分项目") && source.includes("具体动作")
+  && source.includes("step-number") && source.includes("content-path")
+)));
+check("private lesson primary actions are explicit", privateLessonWxml.includes("＋ 新增排课")
+  && privateLessonWxml.includes("进入本节私教记录")
+  && privateLessonWxml.includes("查看成长记录")
+  && privateLessonWxml.includes("primary-action-pressed"));
+check("real-device month calendar uses fixed seven-column flex sizing", homeWxss.includes(".month-grid")
+  && /\.month-grid\s*\{[\s\S]*display:\s*flex;[\s\S]*flex-wrap:\s*wrap;/.test(homeWxss)
+  && /\.month-date-button\s*\{[\s\S]*width:\s*14\.285714%;[\s\S]*flex:\s*0 0 14\.285714%;/.test(homeWxss)
+  && !/\.month-grid\s*\{[\s\S]{0,180}grid-template-columns/.test(homeWxss));
+check("private page mobile actions have bounded full-width layout", privateLessonWxml.includes("page-header-copy")
+  && privateLessonWxml.includes("enter-record-label")
+  && privateLessonWxss.includes(".add-button { display: flex; width: auto; max-width: none; min-height: 88rpx; align-self: stretch; align-items: center; justify-content: center;")
+  && privateLessonWxss.includes(".enter-record-button { position: relative; display: flex; width: auto; max-width: none;")
+  && privateLessonWxss.includes("align-items: center; justify-content: center; margin: 22rpx 0 0;")
+  && privateLessonWxss.includes(".card-actions button { display: flex; width: 0; min-width: 0; min-height: 88rpx; flex: 1 1 0; align-items: center; justify-content: center;"));
+check("class and private content buttons use direct separated centered flex layouts", [classWxml, privateLessonWxml].every((source) => (
+  source.includes('class="content-filter-grid"')
+  && source.includes("content-action-list")
+  && !source.includes("content-item-shell")
+  && !/<scroll-view[^>]*class="content-scroll"/.test(source)
+)) && [classWxss, privateLessonWxss].every((source) => (
+  source.includes(".content-tabs, .content-filter-grid, .content-items { display: flex;")
+  && source.includes(".content-tab { display: flex; width: 32%;")
+  && source.includes(".content-filter { display: flex; width: 48.5%;")
+  && /\.content-action-list\s*\{[\s\S]*gap:\s*12rpx 3%;/.test(source)
+  && /\.content-action-list \.content-item\s*\{[\s\S]*flex-basis:\s*48\.5%;/.test(source)
+  && !source.includes(".content-tabs { display: grid")
+  && !source.includes(".content-items { display: grid")
+)));
+check("class and private lessons share teacher-scoped custom course actions", customCourseActionSource.includes("teacherCustomCourseActions:v1")
+  && customCourseActionSource.includes("storageKey(teacherId)")
+  && !/teacherRequest|wx\.request/.test(customCourseActionSource)
+  && [classSource, privateLessonSource].every((source) => (
+    source.includes("getCustomCourseActions")
+    && source.includes("addCustomCourseAction")
+    && source.includes("deleteCustomCourseAction")
+  ))
+  && [classWxml, privateLessonWxml].every((source) => (
+    source.includes("＋ 自定义")
+    && source.includes("删除自定义")
+    && source.includes("加入本节课")
+  )));
+check("class cards keep three centered utility buttons in one row", classListWxml.includes('class="card-actions"')
+  && classListWxml.includes('class="color-tool-title">配色')
+  && classListWxml.includes('class="color-tool-value">{{item.colorLabel}}')
+  && classListWxml.includes("删除班级")
+  && classListWxss.includes(".card-actions .color-button,")
+  && classListWxss.includes("width: 32%;")
+  && classListWxss.includes("flex: 0 0 32%;")
+  && classListWxss.includes("flex-wrap: nowrap;")
+  && classListWxss.includes("min-height: 88rpx;")
+  && classListWxss.includes("align-items: center;")
+  && classListWxss.includes("justify-content: center;"));
+check("growth cards use compact preview footer", growthWxml.includes('class="record-preview-footer"')
+  && growthWxml.includes("查看完整记录")
+  && growthWxss.includes(".record-preview-footer")
+  && growthWxss.includes("-webkit-line-clamp: 2;")
+  && growthWxss.includes("max-width: 190rpx;")
+  && growthWxss.includes("text-align: right;"));
+check("color choices use bounded two-column flex layout", [classListWxss, classWxss, privateLessonWxss].every((source) => (
+  /color-options\s*\{[\s\S]{0,180}display:\s*flex;/.test(source)
+  && /color-option\s*\{[\s\S]{0,180}width:\s*48\.5%;/.test(source)
+  && !/color-options\s*\{[\s\S]{0,180}grid-template-columns/.test(source)
+)));
 check("retired progress routes absent", !/\/ProgressCreate|\/Progress\/Student\//.test(allSource));
 check("pages use unified request layer", !/\bwx\.request\s*\(/.test(pageJavaScript));
 check("unified request layer adds staging API path prefix", teacherRequestSource.includes('const API_PATH_PREFIX = "/api"')

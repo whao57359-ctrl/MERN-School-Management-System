@@ -1,23 +1,18 @@
 const {
   ERROR_CODES,
+  getTeacherSession,
   saveLessonContext,
   teacherRequest
 } = require("../../utils/teacher-request");
+const { getCardPalette, getCardStyle } = require("../../utils/card-preferences");
+const { COLORS, OBJECT_COLOR_PRESETS } = require("../../utils/orpheus-ui");
 
 const WEEKDAY_LABELS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
-const GROWTH_CARD_PALETTES = [
-  { background: "#eef8fb", border: "#c6e3ec" },
-  { background: "#fff3ee", border: "#f1d4c9" },
-  { background: "#eef8f2", border: "#cce5d5" },
-  { background: "#fff8e9", border: "#eadcaf" },
-  { background: "#f5f0f9", border: "#dfd3e9" }
-];
-
-const getGrowthCardStyle = (identity) => {
-  const sum = String(identity || "student").split("").reduce((total, character) => total + character.charCodeAt(0), 0);
-  const palette = GROWTH_CARD_PALETTES[sum % GROWTH_CARD_PALETTES.length];
-  return `background-color: ${palette.background}; border-color: ${palette.border};`;
-};
+const getStudentCardStyle = (teacherId, identity) => getCardStyle(getCardPalette({
+  teacherId,
+  type: "student",
+  entityId: identity
+}));
 
 const getRecordTimeValue = (record) => {
   const raw = record?.date || record?.courseTime || record?.lessonDate || record?.updatedAt || record?.createdAt;
@@ -110,7 +105,7 @@ const SCORE_FIELDS = [
   ["performance", "表现力"]
 ];
 
-const buildRecordCards = (records, danceClasses, classReports) => {
+const buildRecordCards = (records, danceClasses, classReports, teacherId) => {
   const histories = new Map();
   (Array.isArray(records) ? records : []).forEach((record) => {
     const key = getStudentId(record) || record?.student?.name || "";
@@ -146,7 +141,7 @@ const buildRecordCards = (records, danceClasses, classReports) => {
         studentName,
         initial: studentName.slice(0, 1),
         className: record?.className || "未标注班级",
-        cardStyle: getGrowthCardStyle(identity),
+        cardStyle: getStudentCardStyle(teacherId, identity),
         dateText: formatRecordDate(record),
         lessonDate,
         startTime,
@@ -197,7 +192,7 @@ const buildRecordCards = (records, danceClasses, classReports) => {
     });
 };
 
-const buildPrivateRecordCards = (reports) => {
+const buildPrivateRecordCards = (reports, teacherId) => {
   const histories = new Map();
   (Array.isArray(reports) ? reports : []).forEach((report) => {
     const identity = getEntityId(report?.student) || report?.studentName || "";
@@ -223,7 +218,7 @@ const buildPrivateRecordCards = (reports) => {
         studentName,
         initial: studentName.slice(0, 1),
         className: report?.className || "单学员课程",
-        cardStyle: "background-color: #fff3e8; border-color: #efc59f;",
+        cardStyle: getStudentCardStyle(teacherId, identity),
         dateText: report?.lessonDate ? `${Number(report.lessonDate.slice(5, 7))}月${Number(report.lessonDate.slice(8, 10))}日` : formatRecordDate(report),
         lessonDate: report?.lessonDate || "",
         startTime: String(lessonTimeText).slice(0, 5),
@@ -288,6 +283,8 @@ Page({
   async loadGrowthRecords() {
     this.setData({ loading: true, error: "", errorCode: "" });
     try {
+      const session = getTeacherSession();
+      const teacherId = String(session?.teacher?.id || "");
       const [recordResponse, classResponse, privateResponse] = await Promise.all([
         teacherRequest({ path: "/Teacher/StudentProgress?page=1&limit=200" }),
         teacherRequest({ path: ({ teacher }) => `/Teacher/DanceClasses/${encodeURIComponent(teacher.id)}` }),
@@ -307,8 +304,8 @@ Page({
         Array.isArray(response.data?.data) ? response.data.data : []
       ));
       const recordCards = [
-        ...buildRecordCards(records, danceClasses, classReports),
-        ...buildPrivateRecordCards(privateReports)
+        ...buildRecordCards(records, danceClasses, classReports, teacherId),
+        ...buildPrivateRecordCards(privateReports, teacherId)
       ].sort((left, right) => `${right.lessonDate} ${right.startTime}`.localeCompare(`${left.lessonDate} ${left.startTime}`));
       this.setData({ loading: false, recordCards }, () => this.applySearch());
     } catch (error) {
@@ -378,33 +375,33 @@ Page({
     if (!card) return;
     this.setData({ generatingImage: true, imageNotice: "" });
     const context = wx.createCanvasContext("growthCanvas", this);
-    context.setFillStyle("#f6f8fb"); context.fillRect(0, 0, 690, 900);
-    context.setFillStyle("#ffffff"); context.fillRect(30, 30, 630, 840);
-    context.setFillStyle("#237f9e"); context.setFontSize(22); context.fillText("学生成长记录", 60, 85);
-    context.setFillStyle("#1d2939"); context.setFontSize(34); context.fillText(card.studentName, 60, 140);
-    context.setFillStyle("#667085"); context.setFontSize(20); context.fillText(`${card.className} · ${card.dateText}`, 60, 178);
-    context.setFillStyle("#344054"); context.setFontSize(22); context.fillText("本节五维", 60, 230);
+    context.setFillStyle(COLORS.background); context.fillRect(0, 0, 690, 900);
+    context.setFillStyle(COLORS.surface); context.fillRect(30, 30, 630, 840);
+    context.setFillStyle(COLORS.brandPrimary); context.setFontSize(22); context.fillText("学生成长记录", 60, 85);
+    context.setFillStyle(COLORS.textPrimary); context.setFontSize(34); context.fillText(card.studentName, 60, 140);
+    context.setFillStyle(COLORS.textSecondary); context.setFontSize(20); context.fillText(`${card.className} · ${card.dateText}`, 60, 178);
+    context.setFillStyle(COLORS.textPrimary); context.setFontSize(22); context.fillText("本节五维", 60, 230);
     card.scoreRows.forEach((score, index) => {
       const x = 60 + (index % 3) * 190; const y = 280 + Math.floor(index / 3) * 90;
-      context.setFillStyle("#edf7fb"); context.fillRect(x, y - 34, 160, 64);
-      context.setFillStyle("#667085"); context.setFontSize(16); context.fillText(score.label, x + 12, y - 8);
-      context.setFillStyle("#237f9e"); context.setFontSize(24); context.fillText(String(score.value), x + 105, y);
+      context.setFillStyle(COLORS.brandSoft); context.fillRect(x, y - 34, 160, 64);
+      context.setFillStyle(COLORS.textSecondary); context.setFontSize(16); context.fillText(score.label, x + 12, y - 8);
+      context.setFillStyle(COLORS.brandPrimary); context.setFontSize(24); context.fillText(String(score.value), x + 105, y);
     });
-    context.setFillStyle("#344054"); context.setFontSize(22); context.fillText("老师观察", 60, 480);
-    context.setFillStyle("#475467"); context.setFontSize(18);
+    context.setFillStyle(COLORS.textPrimary); context.setFontSize(22); context.fillText("老师观察", 60, 480);
+    context.setFillStyle(COLORS.textSecondary); context.setFontSize(18);
     const text = String(card.observation || "").slice(0, 90);
     for (let i = 0; i < text.length; i += 25) context.fillText(text.slice(i, i + 25), 60, 525 + (i / 25) * 34);
-    context.setFillStyle("#344054"); context.setFontSize(22); context.fillText("最近五次五维趋势", 60, 675);
-    const colors = ["#7fb7d9", "#e99a87", "#7fc39d", "#dbbb62", "#ad8dca"];
+    context.setFillStyle(COLORS.textPrimary); context.setFontSize(22); context.fillText("最近五次五维趋势", 60, 675);
+    const colors = OBJECT_COLOR_PRESETS.slice(0, 5).map((preset) => preset.accent);
     card.scoreRows.forEach((score, index) => {
       context.setFillStyle(colors[index]); context.fillRect(60 + index * 112, 698, 12, 12);
-      context.setFillStyle("#667085"); context.setFontSize(14); context.fillText(score.label, 78 + index * 112, 710);
+      context.setFillStyle(COLORS.textSecondary); context.setFontSize(14); context.fillText(score.label, 78 + index * 112, 710);
     });
     const chartLeft = 90; const chartTop = 745; const chartWidth = 500; const chartHeight = 95;
-    context.setStrokeStyle("#e4e7ec"); context.strokeRect(chartLeft, chartTop, chartWidth, chartHeight);
+    context.setStrokeStyle(COLORS.border); context.strokeRect(chartLeft, chartTop, chartWidth, chartHeight);
     card.trendRows.forEach((row, index) => {
       const x = card.trendRows.length === 1 ? chartLeft + chartWidth / 2 : chartLeft + index * chartWidth / (card.trendRows.length - 1);
-      context.setFillStyle("#667085"); context.setFontSize(13); context.fillText(row.dateText, x - 24, 865);
+      context.setFillStyle(COLORS.textSecondary); context.setFontSize(13); context.fillText(row.dateText, x - 24, 865);
     });
     SCORE_FIELDS.forEach(([, label], scoreIndex) => {
       context.beginPath(); context.setStrokeStyle(colors[scoreIndex]); context.setLineWidth(3);

@@ -171,7 +171,7 @@ page {
 
 .info-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 30rpx;
   padding: 24rpx 0;
@@ -193,7 +193,18 @@ page {
   overflow-wrap: anywhere;
 }
 
-.preference-value { color: #237f9e; font-weight: 700; }
+.preference-picker {
+  min-width: 0;
+  flex: none;
+}
+
+.preference-value {
+  max-width: none;
+  color: #237f9e;
+  font-weight: 700;
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
 .preference-notice { padding: 14rpx 0; color: #237f9e; font-size: 23rpx; }
 
 .action-card {
@@ -203,6 +214,7 @@ page {
 .action-row {
   display: flex;
   width: 100%;
+  min-width: 0;
   margin: 0;
   padding: 24rpx 0;
   align-items: center;
@@ -212,6 +224,29 @@ page {
   border-radius: 0;
   background: transparent;
   text-align: left;
+}
+
+.feedback-entry {
+  display: flex;
+  width: 100%;
+  min-height: var(--orpheus-touch-min);
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 24rpx 0;
+  box-sizing: border-box;
+  border-top: 1rpx solid var(--orpheus-border);
+  color: var(--orpheus-text-primary);
+  text-align: left;
+}
+
+.feedback-entry-pressed {
+  opacity: 0.72;
+}
+
+.action-copy {
+  min-width: 0;
+  flex: 1;
 }
 
 .action-title {
@@ -294,4 +329,179 @@ page {
 
 .stats-retry::after {
   border: 0;
+}
+
+/* ORPHEUS R6: restrained account surface plus the single allowed about lockup. */
+page {
+  background: var(--orpheus-background);
+  color: var(--orpheus-text-primary);
+}
+
+.page-shell {
+  padding: var(--orpheus-space-5) var(--orpheus-space-4) calc(80rpx + env(safe-area-inset-bottom));
+}
+
+.eyebrow {
+  padding-bottom: 10rpx;
+  border-bottom: 5rpx solid var(--orpheus-brand-primary);
+  border-radius: 0;
+  background: transparent;
+  color: var(--orpheus-text-secondary);
+}
+
+.title {
+  color: var(--orpheus-text-primary);
+  font-size: 36rpx;
+  font-weight: 600;
+}
+
+.subtitle,
+.muted,
+.profile-line,
+.stat-label,
+.stats-state,
+.info-value,
+.action-description {
+  color: var(--orpheus-text-secondary);
+}
+
+.profile-card,
+.section-card,
+.state-card {
+  padding: var(--orpheus-space-4);
+  border-color: var(--orpheus-border);
+  border-radius: var(--orpheus-radius-large);
+  background: var(--orpheus-surface);
+  box-shadow: var(--orpheus-shadow-card);
+}
+
+.avatar {
+  border-radius: var(--orpheus-radius-medium);
+  background: var(--orpheus-brand-primary-soft);
+  color: var(--orpheus-brand-primary);
+}
+
+.teacher-name,
+.section-title,
+.state-title,
+.info-label,
+.action-title {
+  color: var(--orpheus-text-primary);
+}
+
+.teacher-name,
+.section-title {
+  font-weight: 600;
+}
+
+.stat-item {
+  border: 1rpx solid var(--orpheus-border);
+  border-radius: var(--orpheus-radius-medium);
+  background: var(--orpheus-brand-primary-soft);
+}
+
+.stat-value,
+.preference-value,
+.preference-notice,
+.permission-note,
+.arrow {
+  color: var(--orpheus-brand-primary);
+}
+
+.info-row,
+.action-row {
+  border-color: var(--orpheus-border);
+}
+
+.action-row {
+  box-sizing: border-box;
+  width: 100%;
+  margin-right: 0;
+  margin-left: 0;
+  padding-right: 0;
+  padding-left: 0;
+  min-height: var(--orpheus-touch-min);
+}
+
+.action-row .arrow {
+  flex: none;
+  margin-left: var(--orpheus-space-2);
+}
+
+.permission-note {
+  border: 1rpx solid var(--orpheus-border);
+  border-radius: var(--orpheus-radius-medium);
+  background: var(--orpheus-brand-primary-soft);
+}
+
+.retry-button,
+.stats-retry {
+  min-height: var(--orpheus-touch-min);
+  border-color: var(--orpheus-brand-primary);
+  border-radius: var(--orpheus-radius-medium);
+  background: var(--orpheus-brand-primary);
+  color: var(--orpheus-surface);
+}
+
+.secondary-button {
+  min-height: var(--orpheus-touch-min);
+  border-color: var(--orpheus-brand-primary);
+  border-radius: var(--orpheus-radius-medium);
+  background: var(--orpheus-surface);
+  color: var(--orpheus-brand-primary);
+}
+
+.logout-button {
+  min-height: var(--orpheus-touch-min);
+  border-color: var(--orpheus-danger);
+  border-radius: var(--orpheus-radius-medium);
+  background: var(--orpheus-surface);
+  color: var(--orpheus-danger);
+}
+
+.brand-about-card {
+  display: grid;
+  grid-template-columns: 96rpx minmax(0, 1fr);
+  gap: var(--orpheus-space-3);
+  align-items: center;
+}
+
+.brand-mark {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: var(--orpheus-radius-medium);
+}
+
+.brand-about-copy {
+  min-width: 0;
+}
+
+.brand-name {
+  color: var(--orpheus-text-primary);
+  font-size: 31rpx;
+  font-weight: 600;
+  letter-spacing: 1rpx;
+}
+
+.brand-subtitle,
+.brand-tagline-en {
+  margin-top: 5rpx;
+  color: var(--orpheus-text-secondary);
+  font-size: 22rpx;
+}
+
+.brand-tagline {
+  margin-top: 12rpx;
+  color: var(--orpheus-brand-primary);
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.brand-story {
+  grid-column: 1 / -1;
+  padding-top: var(--orpheus-space-3);
+  border-top: 1rpx solid var(--orpheus-border);
+  color: var(--orpheus-text-secondary);
+  font-size: 24rpx;
+  line-height: 1.65;
 }

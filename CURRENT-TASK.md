@@ -1,5 +1,367 @@
 # 当前唯一任务
 
+## 当前执行任务：MP-RB-04-R7-R2-CALENDAR-REAL-DEVICE-REPAIR
+
+### 任务身份
+
+- 人话任务名：根据 R7-R1 真机截图修正周历按钮列位与日期标记布局
+- 当前状态：`ACCEPTED`
+- 目标状态：`ACCEPTED`
+- Starting HEAD：`c4fe41453dfc667b719a567957dbd6cd767eb34b`
+- Branch：`codex/native-miniprogram-rebuild`
+- 当前日期：`2026-07-15`
+- 授权来源：用户提供 `截屏 2026-07-15 22.56.21.png` 并明确要求继续修改日历按钮、当日蓝线与多课程标记布局
+- 任务关系：这是 R7-R1 同一真机验收轮的窄范围修复；下方 R7-R1 据本次真实手机截图改记为 `FAILED`，不进入新产品阶段。
+
+### 唯一目标与证据
+
+只修正首页日历三项真机问题：把月历开关从当前不稳定的工具栏绝对定位改成与七列日期同源的第七列插槽，使其中心固定在周日正上方；删除日期数字下方用于表达“今天”的青蓝短线；把单日课程 marker 从横向排列改为日期格内部纵向堆叠，最多直接显示四条，更多课程再显示数量，避免侵占相邻日期边界。
+
+- 真机截图证明：日历按钮目前落在周五/周六上方而非周日列；15 日同时存在选中背景、青蓝文字与额外短线，短线视觉冗余；同日两条 marker 已横向接近日期格边界，四节课会进一步挤占相邻列。
+- Apple 设计复核边界：保留不小于 `88rpx` 的按钮触控区；使用固定列位和几何形状而非仅靠颜色传达；日期内容必须在不同手机宽度下保持自己的布局边界。
+
+### 允许修改与禁止项
+
+- 只允许修改 4 个文件：`CURRENT-TASK.md`、`pages/webview/index.wxml`、`pages/webview/index.wxss`、`scripts/test-native-r7-ui.js`。
+- 禁止修改首页数据计算、日期选择逻辑、排课数据、班课/私教语义、其他页面、frontend、backend、API、schema、依赖、AppID、Secret 或真实数据。
+- 禁止 stage、commit、tag、push、体验版上传、审核、发布或写 `ACCEPTED / USER_ACCEPTED`。
+
+### 验收矩阵与下一动作
+
+1. 收起周历和展开月历两种状态下，日历按钮中心都位于第七列（周日）上方，按钮触控区不小于 `88rpx`。
+2. 周历与月历均不再生成日期数字下方的“今天”青蓝短线；选中背景和月历“今”文字继续保留既有语义。
+3. 单日 marker 在日期格内纵向排列；四节课直接显示四条同宽同厚标记，私教继续保留圆点特征；第五节起显示剩余数量。
+4. 实现完成：工具栏新增与日期七列同源的 `calendar-toggle-slot`，固定占第七列 `14.285714%`，按钮取消绝对定位且保留 `88rpx` 触控区；周历和月历日期数字均不再生成“今天”短线。
+5. 周历与月历的单日 marker 均改为纵向排列，直接显示前四节课，第五节起显示剩余数量；班课/私教继续共享宽高，私教继续保留圆点特征。
+6. 自动证据通过：R7 专项 `19/19`、日历/颜色专项、原生页面 `9/9`、核心链 `71/71` 与 `git diff --check`。微信开发者工具对正确 native rebuild 项目完成普通编译，Problems `0`；调试器既有 `1 error / 2 warnings` 未指向本轮源文件。
+7. 新 preview 于约 `2026-07-15 23:05 +0800` 生成，代码包 `344 KB`，显示将于 `23:30` 失效；二维码截图 `97154 bytes`、SHA-256 `f5da38a93c079c29e811e2398c1c60275a241d0960bb22729ec6b094850e2f05`，原生运行时代码指纹 `0dba351efd97ee7a42b2b42ff64af9163c49e559ff7b997e041e64342ea958d4`。
+8. 用户于 `2026-07-15` 明确回报“人工测试已完成，结果 PASS。”；R7-R2 的三项真机验收要求据此通过，当前任务状态更新为 `ACCEPTED`。该结论只覆盖本任务与当前 R2–R7 合法原生成果，不升级为 tag、push、merge、cherry-pick、体验版上传、审核或发布授权。
+9. 用户已单独授权更新本任务卡、显式暂存当前 R7-R2 全部合法成果并创建一个本地收口 commit。收口时必须排除日志、缓存、构建产物、DevTools 本机配置、战略文档提交 `8774fe36` 与其他无关文件；commit 后确认 worktree clean、index 为空并停止，不启动后续任务。
+
+---
+
+## 当前执行任务：MP-RB-04-R7-R1-REAL-DEVICE-UI-REPAIR
+
+### 任务身份
+
+- 人话任务名：根据 R7 真机复检修正首页、课堂内容、班级入口与添加表单
+- 当前状态：`FAILED`
+- 目标状态：`WAITING_MANUAL_TEST`
+- Starting HEAD：`c4fe41453dfc667b719a567957dbd6cd767eb34b`
+- Branch：`codex/native-miniprogram-rebuild`
+- 当前日期：`2026-07-15`
+- 授权来源：用户提交的 5 张真实手机截图、7 组明确修正意见与“依然最高权限”的实现授权
+- 任务关系：这是未通过的 R7 同一验收轮修复，不是后续产品阶段；下方 R7 候选据本轮真机反馈改记为 `FAILED`。
+
+### 唯一目标
+
+只在当前已保护的 R2–R7 dirty 原生成果上完成同一轮可用性修复：所有业务页左上统一为 `Orpheus·教师端`；删除首页“老师今日任务”卡及其额外报告请求；把月历开关做成右侧、小型、Apple 风格日历图标；让班课与私教日历线条具有相同总长度与厚度，同时用私教圆点特征区分；让班级详情的“班课”标签不再独占一行；把班课与私教“具体动作”改成和训练方向/细分项目相同的独立按钮结构；“我的”只保留左对齐的问题反馈入口，并把私教排课入口移到班级页“添加班级”旁；修复添加班级表单的异常边框/层叠与弱取消态。完成自动验证、窄屏视觉检查、微信开发者工具编译和新 preview 后停在用户手机人工验收门。
+
+### Phase 0 事实与保护
+
+- 正确 worktree：`/Users/wanghao/Documents/舞蹈老师教务系统-native-rebuild`；`codex/native-miniprogram-rebuild @ c4fe41453dfc667b719a567957dbd6cd767eb34b`。
+- 起始现场：33 个 tracked modified + 11 个 untracked status entries，index 为空；均为待验收的 R2–R7 原生成果，不得整体清理、回退或命名为 accepted baseline。
+- 非侵入式 tracked diff 备份：`/tmp/mp-rb-04-r7-before-r7r1.patch`，SHA-256 `76ab42e89b4a9bb445e10a385680814503ac2af7d98d09e058a4befb77f4ad56`；未执行 stash、stage、restore、reset、clean 或切分支。
+- 受保护公网站点根路径与 `/api/health` 为 HTTP `200`，staging `/api/health` 为 HTTP `200 / environment=staging`；本机 5001 安全迁移边界按既有设计返回 `503`，8080 返回 `200`，5001 / 8080 / 27017 / cpolar PID 仍为 `23460 / 23561 / 1519 / 84839`，未重启或改动服务。
+- 5 张截图只证明 R7 真机视觉/交互问题，不等同于修复后验收。
+
+### 允许修改与分批门禁
+
+每批只修改 2–5 个文件：
+
+1. 任务卡与专项守卫：`CURRENT-TASK.md`、`miniprogram-webview-shell/scripts/test-native-r7-ui.js`。
+2. 首页：`pages/webview/index.js`、`pages/webview/index.wxml`、`pages/webview/index.wxss`。
+3. 班课/私教课堂内容：`pages/class-detail/index.wxml`、`pages/class-detail/index.wxss`、`pages/private-lessons/index.wxml`、`pages/private-lessons/index.wxss`。
+4. 班级管理：`pages/classes/index.js`、`pages/classes/index.wxml`、`pages/classes/index.wxss`。
+5. 我的页：`pages/profile/index.js`、`pages/profile/index.wxml`、`pages/profile/index.wxss`。
+6. 其余业务页 eyebrow、验收清单与视觉/preview 证据继续按 2–5 文件小批完成；二维码与截图保存在 Git 外。
+
+### 禁止修改与保护边界
+
+- 禁止修改 React frontend、backend、API、controller、schema、model、依赖、数据库结构、真实业务数据、cpolar、域名、AppID、Secret 或其他项目仓库。
+- 删除“老师今日任务”时不得影响学员点评页继续使用的真实完成度环；不得删除班课/私教排课、课堂记录、服务器回读、自定义动作或已有 payload。
+- 添加班级与私教排课只调整入口、表单容器与导航，不改变创建接口、字段、鉴权或写入契约。
+- 禁止 reset、clean、restore、stash、切分支、stage、commit、tag、push、体验版上传、审核、发布或写 `ACCEPTED / USER_ACCEPTED`。
+
+### 验收矩阵与下一动作
+
+1. 九个主要业务页左上统一显示 `Orpheus·教师端` 与既有青蓝下划线。
+2. 首页不再渲染或请求“老师今日任务”；学员点评完成度环保持不变。
+3. 月历按钮视觉为小日历，点击区不小于 `88rpx`，固定在周历卡最右侧；班课/私教 marker 宽高一致，私教另有可见圆点特征且不只靠颜色。
+4. 班级详情的“班课”标签与班名保持同一标题流；班课、私教“具体动作”移除额外 wrapper，改为独立两列按钮，每个边框、圆角和间距清楚。
+5. “我的”移除“我的班级 / 学生成长 / 私教排课与报告”，仅保留左对齐“问题反馈”卡片。
+6. 班级页在“添加班级”旁新增“私教排课”入口；二者均保持明确触控面积且不挤压页头。
+7. 添加班级使用稳定的块级表单容器，不与班级卡重叠；取消按钮显示“取消添加”，具备清楚边框、对比与触控面积；创建 API 契约不变。
+8. R7-R1 实现完成：九个主要业务页 eyebrow 统一为 `Orpheus·教师端`；首页“老师今日任务”及额外班课/私教报告请求已删除；日历按钮改为右侧小日历，班课/私教 marker 共享 `24rpx × 6rpx` 几何且私教保留圆点特征。
+9. 班级详情“班课”标签已进入标题流；班课/私教具体动作均改为无额外 wrapper 的独立两列按钮。“我的”仅保留左对齐问题反馈；班级页并列提供“添加班级 / 私教排课”，新增班级表单改为稳定块级容器并显示清楚的“取消添加”。
+10. 自动证据通过：R7-R1 专项 `18/18`、原生页面 `9/9`、核心链 `71/71`、草稿重新生成 `26/26`、课前教学记忆 `19/19`、ORPHEUS 专项 `27/27`，以及私教、五维滑杆/草稿、日历/颜色、自定义动作、全部 JavaScript 语法、运行时 JSON 与 `git diff --check`。320 / 375 / 430 三档 synthetic 页面已人工视觉核对，只作为布局证据，不替代手机验收。
+11. 微信开发者工具已对正确 native rebuild 项目重新编译，Problems `0`；preview 成功，代码包 `344 KB`，生成时间约 `2026-07-15 22:47 +0800`，显示将于 `23:12` 失效。调试器显示的 `1 error / 2 warnings` 为 WeChatLib timeout 与平台提示，未指向本轮项目源文件，不伪写为零。二维码截图为 `97138 bytes`，SHA-256 `0e8d8d772055aa6ef6b2e936d1eafc9d7fc27023985191c6acae512aa15f4690`；原生运行时代码指纹为 `3671da442a51c8cc0eb953edaea134b0494f8b34f202e2995d774032b0af5efb`。
+12. 当前下一动作仅为用户扫描 R7-R1 preview，按 `NATIVE_REAL_DEVICE_TEST_CHECKLIST.md` 的 R7-R1 八项复检；状态保持 `WAITING_MANUAL_TEST`。用户明确“验收通过”前不得进入 accepted、commit、tag、push、体验版上传、审核或发布。
+
+---
+
+## 当前执行任务：MP-RB-04-R7-REAL-DEVICE-UI-USABILITY
+
+### 任务身份
+
+- 人话任务名：根据第七轮真机截图完成 ORPHEUS 原生界面可用性收口
+- 当前状态：`FAILED`
+- 目标状态：`WAITING_MANUAL_TEST`
+- Starting HEAD：`c4fe41453dfc667b719a567957dbd6cd767eb34b`
+- Branch：`codex/native-miniprogram-rebuild`
+- 当前日期：`2026-07-15`
+- 授权来源：用户提交的 14 项真机反馈、6 张真实手机截图，以及“依然给你所有权限，完成后发给我新的二维码”的明确实现授权
+
+### 唯一目标
+
+只在 native rebuild worktree 已保护的 R2–R6 合法 dirty 成果上，完成同一轮真实手机可用性收口：统一文字加下划线页眉、彻底禁止卡片左侧深色括号型点缀、修正窄屏按钮和资料页布局、压缩周/月历与班级详情上下文、增加只消费真实排课与记录数据的老师今日任务环、把五维评分新记录默认值置中，并把完成单个学员后的主动作改成继续点评本班学员或回到班级。完成最小自动验证、三档窄屏视觉检查、微信开发者工具编译和新 preview 后停在用户手机人工验收门，不自动接受、提交、打 tag、push、上传体验版或发布。
+
+### Phase 0 基线事实
+
+- 新 worktree：`/Users/wanghao/Documents/舞蹈老师教务系统-native-rebuild`；`codex/native-miniprogram-rebuild @ c4fe41453dfc667b719a567957dbd6cd767eb34b`。
+- R6 现场为 31 个 tracked modified + 15 个 untracked，index 为空；全部属于待验收的 R2–R6 原生成果，必须原样保留并在其上小步追加。
+- 非侵入式 tracked diff 备份：`/tmp/mp-rb-04-r6-before-r7.patch`，SHA-256 `2373c9a27902ff6398a7b44c14b3b28246dc9f1efb191b567d9960146c626203`；未执行 stash、stage、restore、reset、clean 或切分支。
+- 受保护站点 `https://dance-2026.vip.cpolar.cn/` 与 `/api/health` 均为 HTTP 200；5001/8080/27017/cpolar PID 为 `23460 / 23561 / 1519 / 84839`。
+- 原工作区 frontend/backend 无新增 diff；安全后端 worktree `codex/p0-backend-authz-boundary @ b28b3ce` clean。
+- 本轮 6 张截图只证明真实手机视觉问题，不等同于业务验收；修正后仍必须由用户扫码复检。
+
+### 允许修改与分批门禁
+
+每一批只允许 2–5 个文件，且不得把聊天或截图自动扩大为后端、API 或产品路线变更：
+
+1. 任务卡、公共页眉/卡片规则和 R7 静态守卫：`CURRENT-TASK.md`、`app.wxss`、`utils/card-preferences.js`、一个 R7 专项测试。
+2. 首页与真实今日任务环：`pages/webview/index.js`、`pages/webview/index.wxml`、`pages/webview/index.wxss`、`components/progress-ring/index.js`、`components/progress-ring/index.wxml`、`components/progress-ring/index.wxss`，拆成不超过 5 文件的小批。
+3. 班级列表、成长、我的和点评列表：对应页面的 `.wxml/.wxss`，每批 2–5 文件；仅调整视觉与已有字段呈现。
+4. 班级详情与私教课堂内容：对应页面的 `.js/.wxml/.wxss`，每批 2–5 文件；保留 R5 自定义动作和现有 payload。
+5. 学员训练记录：`pages/training-record/index.js`、`pages/training-record/index.wxml`、`pages/training-record/index.wxss`；默认置中只用于新记录，既有草稿/已保存分数不得覆盖。
+6. 清单、专项测试、三档视觉夹具与 preview 证据按每批 2–5 文件推进；二维码与截图保存在 Git 外。
+
+### 禁止修改与保护边界
+
+- 禁止修改 React frontend、backend、API、controller、schema、model、依赖、数据库结构、真实业务数据、cpolar、域名、AppID、Secret 或其他项目仓库。
+- 禁止伪造老师今日任务、完成数、漏课班级或五维分数；进度环只能由今天真实排课与今天真实记录关联计算，读取失败时必须显示不可用而不是误报未完成。
+- 禁止覆盖既有草稿和已保存评分；禁止删除保存后的服务器回读校验，只替换老师可见的下一步导航。
+- 禁止回退 R5 自定义动作、系统动作保护、对象色名称 `ORPHEUS 青蓝`、紧凑班级卡或成长卡。
+- 禁止 reset、clean、restore、stash、切分支、`git add .`、stage、commit、tag、push、体验版上传、审核、发布或写 `USER_ACCEPTED / ACCEPTED`。
+
+### R7 验收矩阵与下一动作
+
+1. 所有主要原生业务页页眉统一为“文字 + 下划线”；所有卡片均不得出现左侧深色括号型边线。
+2. `ORPHEUS 青蓝` 名称完整保留且配色工具窄屏不截断；“我的”的家长文案风格单行显示，原生功能列表统一为全宽行式布局。
+3. 月历开关靠右、只显示小图标；本周日期格删除“今天”文字，只以日期高亮并保留排课 marker。
+4. 班课与私教“具体动作”不得重叠；训练方向、课后评价和班级详情底部按钮文字水平/垂直居中且尺寸一致。
+5. “复制班级群文案 / 更新班级记录”横排；“班级记录已就绪”按钮右置并保持窄屏可换行。
+6. 老师今日任务环使用今天真实班课/私教排课与记录计算；有遗漏时列出待记录对象，全部完成时呈现闭合高亮/静态泛光且同时提供文字状态。
+7. 新建班课/私教五维评分默认 `50` 居中；上节课四个教学记忆框不越界；旧草稿与已保存值保持原值。
+8. 单个学生保存且服务器回读成功后，不再以“查看回读”为主动作，改为“继续点评本班学员”和“回到班级”；回读失败时仍保留重试保护。
+9. R7 实现已完成：公共页眉统一为文字加青蓝下划线；卡片左侧深色边线已从共享规则与页面样式移除；窄屏配色、资料页、周/月历、班课/私教动作、班级详情底部操作、五维默认值、教学记忆四格及保存后双导航均按本任务矩阵收口。首页新增的“老师今日任务”只读取当天班课/私教排课与对应报告，关联不唯一或接口失败时安全降级，不把未知伪报为漏课。
+10. 自动证据通过：R7 专项 `14/14`、ORPHEUS 专项 `27/27`、原生页面 `9/9`、核心链 `71/71`、草稿重新生成 `26/26`、课前教学记忆 `19/19`，以及日历/颜色、私教、五维滑杆/草稿、自定义动作、全部 JavaScript 语法、运行时 JSON 与 `git diff --check`。320 / 375 / 430 三档 synthetic 夹具已人工视觉检查，只作为布局证据，不替代真实手机验收。
+11. 微信开发者工具于 `2026-07-15 22:06 +0800` 对正确 native rebuild 项目重新编译并成功生成 preview；Problems 为 `0`，代码包 `347 KB`，二维码将于 `22:31` 失效。preview 触发的一条 WeChatLib `Error: timeout` 为工具内部栈且 Problems 仍为 `0`；清空历史控制台后调试面板为 `0 errors / 0 warnings`。二维码截图 SHA-256 为 `e92b8ed92713450c01a5bcd2d3743898d34e17a3501cfc87e1b2f03729bd1b2c`，原生运行时代码指纹为 `172346acc18e3a9a24e79876bfed516b3c80002557b1fec475416912bf67884a`。
+12. 当前下一动作仅为用户扫描 R7 preview，按 `NATIVE_REAL_DEVICE_TEST_CHECKLIST.md` 的 R7 十项优先复检；状态保持 `WAITING_MANUAL_TEST`。收到用户明确“验收通过”前不得进入 accepted、commit、tag、push、体验版上传、审核或发布。
+
+---
+
+## 当前执行任务：MP-RB-04-R6-ORPHEUS-UI-SYSTEM
+
+### 任务身份
+
+- 人话任务名：统一 ORPHEUS Class 原生小程序整体视觉语言
+- 当前状态：`WAITING_MANUAL_TEST`
+- 目标状态：`WAITING_MANUAL_TEST`
+- Starting HEAD：`c4fe41453dfc667b719a567957dbd6cd767eb34b`
+- Branch：`codex/native-miniprogram-rebuild`
+- 当前日期：`2026-07-15`
+- 授权来源：用户提供的 R6 完整目标书、ORPHEUS Class V3.1 品牌规范图与冻结头像附件
+
+### 唯一目标
+
+只在 native rebuild worktree 的现有 R5 合法 dirty 成果上，建立克制、可维护、功能语义明确的 ORPHEUS Class 原生视觉系统；统一 token、对象色板、卡片、按钮、文字、日历 marker 与必要的真实数据进度表达，保留 R5 自定义动作、按钮居中、紧凑班级卡和紧凑成长卡，不改变 backend/API/schema/依赖/真实数据。完成自动验证、DevTools 构建和新 preview 后停在用户手机人工验收门，不自动接受、提交、打 tag、push、上传体验版或发布。
+
+### Phase 0 基线事实
+
+- 新 worktree：`/Users/wanghao/Documents/舞蹈老师教务系统-native-rebuild`；`codex/native-miniprogram-rebuild @ c4fe41453dfc667b719a567957dbd6cd767eb34b`。
+- R5 起始现场精确为 19 个 modified + 6 个 untracked，`git diff --check PASS`；这些均为合法 R2–R5 原生成果，index 为空。
+- 非侵入式 tracked diff 备份：`/tmp/mp-rb-04-r5-before-r6.patch`，SHA-256 `266636459f4b425aac6c6adb94815acfe15b9eb301ba5b16bf40bf4360db2c03`；未执行 stash、stage、restore、reset 或清理。
+- 受保护站点 `https://dance-2026.vip.cpolar.cn/` 与 `/api/health` 均为 HTTP 200；5001/8080/27017 PID 为 `23460 / 23561 / 1519`；cpolar PID `84839`。
+- 原工作区 frontend/backend 无新增 diff；安全后端 worktree `codex/p0-backend-authz-boundary @ b28b3ce` clean。
+- DevTools 起始事实为 Problems `0`、debugger `2 errors / 4 warnings`：已登出 Profile 401、既有 WeChatLib timeout；HarmonyOS getSystemInfo、关闭合法域名校验、teacher-request 合法域名提示、自动热重载。不得伪写成任务书预估的 `1 / 4`。
+- 正式品牌事实源：Open Design `brand-identity-v4.html`，标题为 `V3.1 无光晕交付版`；冻结 SVG `orpheus-assets/A2_brand-teal.svg`，314 bytes，SHA-256 `dc5b23ec17477d28af7480dad67f1eaf256a8e9861c6a1ad8b38696227bebefe`；附件 180 PNG 与正式导出字节一致，SHA-256 `ef734b2140f236fda3cceb46fc5459f40358fd67dc885d0b50ad0ff71376fd1d`。
+
+### 允许修改与分批门禁
+
+1. 任务卡与设计基础（5 文件）：`CURRENT-TASK.md`、`app.wxss`、`utils/orpheus-ui.js`、`utils/card-preferences.js`、`scripts/test-native-calendar-colors.js`。
+2. 冻结品牌交付件与登录/品牌展示（2–5 文件）：只允许字节一致的正式 SVG/PNG 与其原生引用页面。
+3. 首页/日历、班级/学员、私教/动作、点评/成长/我的按每批 2–5 个文件推进；页面只消费公共 token 与现有业务数据。
+4. 必要进度组件、禁止模式守卫、三档视觉夹具、清单和 preview 继续按每批 2–5 个文件推进；二维码与截图保存在 Git 外。
+
+### 禁止修改与保护边界
+
+- 禁止修改 React frontend、backend、API、controller、schema、model、依赖、数据库结构、真实业务数据、cpolar、域名、AppID、Secret 或其他项目仓库。
+- 禁止修改冻结 SVG path、开口、节点、比例和颜色；禁止制作品牌变体、光晕、Logo 动画或把 Logo 复制到业务卡片。
+- 禁止回退 R5 自定义动作、系统动作保护、按钮居中、班级三按钮横排和成长紧凑卡片。
+- 禁止 reset、clean、restore、stash、切分支、`git add .`、stage、commit、tag、push、体验版上传、审核、发布或写 `USER_ACCEPTED / ACCEPTED`。
+- 视觉统一不得伪造课程、进度、成长分数或数据节点；涉及 API/数据源的私教日历缺陷必须保留为独立问题。
+
+### 当前执行计划与下一动作
+
+1. 已完成公共视觉 token、7 色安全对象色板、旧偏好迁移、冻结品牌资产接入，以及首页/周月历/班级/私教/点评/成长/我的页面的 R6 视觉统一；R5 自定义动作、按钮居中、班级三按钮横排和成长紧凑卡片均保留。
+2. 已新增只消费真实 `completedCount / studentCards.length` 的共享进度环；总数为 0 时隐藏，只有真实完成态才允许出现 Coral 成功点。品牌图形只出现在登录页和“关于 ORPHEUS Class”。
+3. 自动证据当前通过：ORPHEUS 专项 `27/27`、原生页面 `9/9`、核心链 `71/71`、自定义动作、日历/颜色、全部 JavaScript 语法、运行时 JSON 和 `git diff --check`。视觉夹具为显式 synthetic 数据，只用于三档宽度布局质检，不冒充 staging 业务数据或手机验收。
+4. 微信开发者工具已完成 R6 编译，Problems 为 `0`；登录与 Bearer Profile 的 staging 只读接口均返回 `200`。自动化输入未形成可稳定复用的模拟器登录态，因此真实业务页证据继续由用户手机扫码完成，不注入 Token、不执行业务写入。
+5. R6 preview 已于 `2026-07-15 16:09 +0800` 刷新，开发者工具报告代码包 `334 KB`，二维码将于 `16:34` 失效；二维码截图 SHA-256 为 `559c5b58c0d8110521000b97c1d9bbb33dcb66d8dce4d6a59faf9db4bc679ed9`，原生运行时代码指纹为 `dd5f8409d4d36d23a480043363eed789846fa88c6b7c6bfea4f45f472670fac1`。下一动作仅为扫描 R6 preview，按 `NATIVE_REAL_DEVICE_TEST_CHECKLIST.md` 优先检查 R6 视觉规则。收到用户明确“验收通过”前保持 `WAITING_MANUAL_TEST`；不得 commit、tag、push、上传体验版、审核或发布。
+
+---
+
+## 当前执行任务：MP-RB-04-R5-COMPACT-CARDS-CUSTOM-ACTIONS
+
+### 任务身份
+
+- 人话任务名：恢复班课/私教自定义动作，并压缩班级与成长卡片
+- 当前状态：`WAITING_MANUAL_TEST`
+- 目标状态：`WAITING_MANUAL_TEST`
+- Starting HEAD：`c4fe41453dfc667b719a567957dbd6cd767eb34b`
+- Branch：`codex/native-miniprogram-rebuild`
+- 当前日期：`2026-07-15`
+
+### 唯一目标
+
+保持 R2-R4 已验证的 staging 数据链、老师权限、草稿、课堂内容 payload、月历和配色规则不变，完成本轮三项同一视觉可用性闭环：班课与私教的“具体动作”均恢复老师本机自定义动作的新增/删除；修正相关按钮文字的水平与垂直居中；把“我的班级”三个工具按钮稳定为同一横排，并通过日期与详情入口重新排布压缩“成长”卡片高度。完成最小自动验证和微信 preview 后，仅交用户真机复检，不自动升级为验收通过。
+
+### 实现授权与设计规则
+
+- 用户明确指出旧版本已有“自定义/删除自定义”并要求本轮恢复，同时要求班级、成长卡片以老师愿意使用、首屏易读和操作方便为准；本轮截图与补充文字构成实现授权。
+- 自定义动作仅保存在当前老师本机，按训练方向/舞种/类别隔离；新增后自动加入本节课，删除只允许删除自定义动作，系统预置动作不可删除。
+- 自定义动作继续复用既有课堂内容 payload，不新增后端、API 或 schema；班课与私教共享同一老师本机动作库。
+- 所有核心触控按钮保持至少 `88rpx`，文字明确水平/垂直居中；删除动作有文字与颜色双重提示，不只依赖颜色。
+
+### 允许修改与分批顺序
+
+1. 自定义动作公共能力与班课接入（5 文件）：`CURRENT-TASK.md`、`utils/custom-course-actions.js`、`pages/class-detail/index.js`、`pages/class-detail/index.wxml`、`pages/class-detail/index.wxss`。
+2. 私教接入（4 文件）：`CURRENT-TASK.md`、`pages/private-lessons/index.js`、`pages/private-lessons/index.wxml`、`pages/private-lessons/index.wxss`。
+3. 卡片压缩（4 文件）：`CURRENT-TASK.md`、`pages/classes/index.wxss`、`pages/growth/index.wxml`、`pages/growth/index.wxss`。
+4. 守卫、专项测试与交接（2-5 文件）：`CURRENT-TASK.md`、`scripts/validate-native-core-chain.js`、一个自定义动作专项测试、`NATIVE_REAL_DEVICE_TEST_CHECKLIST.md`；二维码保存在 Git 外。
+
+### 禁止修改与保护边界
+
+- 禁止修改后端、API、schema、依赖、AppID、staging 配置、Secret、课堂内容正式预置词表和既有写入契约。
+- 禁止删除系统预置动作；禁止把老师本机自定义动作写入其他老师空间或后端。
+- 禁止触碰历史主工作区、受保护本机服务和旧公网链路。
+- 禁止 commit、tag、push、上传体验版、审核或发布；自动检查、compile 和 preview 不得冒充用户手机验收。
+
+### R5 实施与独立质检结果
+
+1. 新增老师本机自定义课堂动作库：按老师 ID、训练方向、舞种和训练类别隔离；班课与私教共用同一来源。动作名限制 2–12 字，自动去空格、去重，且不允许与系统预置动作重名。
+2. 班课和私教“具体动作”下方均增加“＋ 自定义 / 删除自定义”。新增动作后自动加入本节课；删除模式只把自定义项变成明确的红色文字删除按钮，系统预置动作不可删除；删除前需二次确认。
+3. 已保存记录中的自定义动作按方向、舞种、类别和名称做语义匹配，避免保存回读后出现未选中或重复选择；私教新增/删除仍立即写入本节 schedule 隔离的本地草稿，班课仍只在用户明确保存记录时写后端。
+4. 两条课堂内容链的动作、工具、输入、取消和确认按钮均使用有界两列 Flex、至少 `88rpx` 触控高度，并明确水平/垂直居中；删除同时使用文字和颜色提示。
+5. “我的班级”卡片减少上下留白，配色、删除班级、设置/编辑排课稳定为同一横排三等分按钮；每个按钮保持至少 `88rpx` 并居中，卡片不再因工具按钮纵向堆叠而过度拉长。
+6. “成长”卡片收紧头像、间距与内边距；日期固定右上并限制宽度，摘要与“查看完整记录”合并为同一底部行，未展开摘要最多两行，展开后恢复完整文本。
+7. 自动证据：自定义动作专项通过老师/舞种/类别隔离、新增、去重、长度与删除；原生页面 `9/9`；核心链 `71/71`；草稿重新生成 `26/26`；日历/颜色、私教、五维滑杆/草稿专项均通过；全部 JavaScript `node --check` 与 `git diff --check` 通过；staging health 返回 `status=ok / environment=staging`。
+8. 微信开发者工具 CLI 登录有效并成功生成 R5 preview，代码包 `298001 bytes`。来源为 `c4fe41453dfc667b719a567957dbd6cd767eb34b + MP-RB-04-R2/R3/R4/R5 未提交工作树`；包含未跟踪文件内容、排除 DevTools 本机配置的原生运行时代码指纹为 `eafb67c9573ccd72e746a8c15ae1a269de68f1e95cbfcad7d8a096660971d237`。二维码：`/Users/wanghao/.codex/visualizations/2026/07/15/019f6402-be0b-7bd3-ac3e-80bcab58ff7d/native-preview-r5-20260715-rc6-c4fe414-dirty/preview-r5.png`；本轮刷新后 SHA-256 `16c1740170053790e0938e3d91ff7be230c06ef445d8e0a8a2311e054ff5bd1a`。
+9. 当前未 commit、未 tag、未 push、未上传体验版、未审核、未发布；自动检查与 preview 不代表手机视觉/交互验收，下一动作仅为用户扫描 R5 二维码复检，状态保持 `WAITING_MANUAL_TEST`。
+
+---
+
+## 任务身份
+
+- 任务编号：`MP-RB-04-R4-CONTENT-BUTTON-LAYOUT-REPAIR`
+- 人话任务名：根据第四轮真机截图修正班课/私教内容按钮重叠并统一私教排版
+- 当前状态：`WAITING_MANUAL_TEST`
+- 目标状态：`WAITING_MANUAL_TEST`
+- Starting HEAD：`c4fe41453dfc667b719a567957dbd6cd767eb34b`
+- Branch：`codex/native-miniprogram-rebuild`
+- 当前日期：`2026-07-15`
+
+## 唯一目标
+
+保持 R2/R3 已成立的业务逻辑、月历、配色、JWT、草稿与 staging API 契约不变，只修正第四轮三张真实手机截图证明的两个共性问题：班课和私教“三段式课堂内容”按钮在真机继续发生横向重叠、截断与越界；私教列表及私教记录页的按钮宽度、字号和文字水平/垂直居中未与其他原生页面规则一致。Codex 必须把两条课堂内容链统一为有明确宽度上限的 Flex 布局，统一私教按钮排版，完成静态守卫、微信开发者工具自检并生成新 preview 后，再交用户手机复检；最终仍停在 `WAITING_MANUAL_TEST`。
+
+## R4 用户真机结论与实现确认
+
+- 用户明确反馈：`私教课和正常课程的按钮都是堆叠严重`，并要求私教课按钮和字体大小、居中方式按其他原生界面规则执行；三张 `2026-07-15 14:12–14:13` 真机截图构成本轮实现授权。
+- 截图证明班课和私教共同使用的 `Grid + minmax()` 以及横向 `scroll-view + inline-flex` 在真实微信环境中继续失效：训练方向、细分项目和具体动作均出现按钮重叠或右侧截断。
+- 私教列表截图证明 `width: 100%` 的小程序原生 `button` 未稳定拉伸，新增排课和进入记录只占约半幅；三个工具按钮虽然等宽，但文字贴近顶部，没有垂直居中。
+- 本轮按移动端紧凑宽度规则处理：训练方向稳定三列，细分项目和具体动作稳定两列；按钮最小触控高度不低于 `88rpx`，文字与图标水平、垂直居中，不依赖 Grid 或横向滚动。
+
+## R4 允许修改与分批顺序
+
+1. 真机布局修正（5 文件）：`CURRENT-TASK.md`、`pages/class-detail/index.wxml`、`pages/class-detail/index.wxss`、`pages/private-lessons/index.wxml`、`pages/private-lessons/index.wxss`。
+2. 守卫与交接（3 文件）：`CURRENT-TASK.md`、`scripts/validate-native-core-chain.js`、`NATIVE_REAL_DEVICE_TEST_CHECKLIST.md`；二维码保存在 Git 外。
+
+## R4 禁止修改与保护边界
+
+- 禁止修改任何 `.js` 业务逻辑、课堂内容数据、选择状态、排课/报告 payload、后端、API、schema、依赖、AppID、staging 配置或 Secret。
+- 禁止用 `display: grid`、`minmax()`、横向滚动或未受限的 `inline-flex` 承担班课/私教课堂内容按钮的核心布局。
+- 禁止 commit、tag、push、上传体验版、审核或发布；自动检查和 DevTools compile 不得冒充用户手机验收。
+
+## R4 当前实施结果
+
+1. 班课与私教的训练方向已统一为受限三列 Flex；舞种、训练类别和具体动作已统一为受限两列 Flex。两条链均已移除课堂内容按钮的 Grid、`minmax()`、横向 `scroll-view` 与 `inline-flex` 核心布局。
+2. 所有课堂内容按钮明确设置 `box-sizing`、固定列宽、最小 `88rpx` 触控高度、水平/垂直居中和容器溢出保护；具体动作的加号/勾选与文字作为一个整体居中。
+3. 私教页标题字号已与班级详情主标题规则对齐；新增排课和进入记录改为容器拉伸的自动宽度按钮，避免小程序原生 `button` 对百分比宽度的真机退化。主按钮、工具按钮、详情按钮和表单按钮均明确设置水平/垂直居中。
+4. 当前仅修改 WXML/WXSS 和静态守卫；未修改任何 JS 业务逻辑、后端、API、schema、依赖或数据契约。
+5. 自动证据：原生页面 `PASS 9 pages`；核心链 `PASS 68/68`；日历/颜色、私教、草稿重新生成 `26/26` 专项均 `PASS`；`git diff --check PASS`；staging health 返回 `status=ok / environment=staging`。
+6. 微信开发者工具已重新编译正确原生项目，构建日志显示 `analyzing codes success`，Problems 为 `0`；未登录模拟器只能证明登录页和编译状态，不能代替用户手机对班课/私教业务页的最终视觉验收。
+7. R4 preview 来源：`c4fe41453dfc667b719a567957dbd6cd767eb34b + MP-RB-04-R2/R3/R4 未提交工作树`；包含未跟踪文件内容的工作树指纹为 `892e3eead9a9ca0b563a0832ada9bd31ba1e194b263e11b922f3be300c6e0cce`；代码包 `278939 bytes`。二维码：`/Users/wanghao/.codex/visualizations/2026/07/15/019f6402-be0b-7bd3-ac3e-80bcab58ff7d/native-preview-r4-20260715-rc5-c4fe414-dirty/preview-r4.png`；SHA-256 `91932080937b158d3ed7d84e4b78910deb3a77292c8647034d94080942179fc4`。
+8. 本轮未 commit、未 tag、未 push、未上传体验版、未审核、未发布；下一动作仅为用户扫描 R4 二维码，优先复检班课/私教三段式按钮及私教页全部按钮的宽度、字号和居中。收到明确“验收通过”前保持 `WAITING_MANUAL_TEST`。
+
+## R3 用户真机结论与实现确认
+
+- 用户明确反馈：`1.月历依然显示问题 2.私教课界面文字，按钮UI偏移问题 3.选择颜色按钮大小`，并要求修好后由 Codex 自己跑一遍检查，再交用户检查；这构成本轮实现和自检授权。
+- 截图 1 证明月历的 `grid-template-columns: repeat(... minmax())` 在真实微信环境未形成稳定 7 列，日期按钮退化成大面积错位块。
+- 截图 2 证明私教页头说明被右侧“新增排课”挤压换行，记录按钮宽度未占满卡片，底部三个操作按钮宽度和基线不稳定。
+- 截图 3 证明颜色选项的三列 Grid 在真机发生横向越界；班级和学员页面复用了相同布局写法，必须一并改为有明确宽度上限的两列 Flex。
+- 本轮不改任何 JS 业务逻辑、后端、API、schema、React frontend、依赖、AppID、staging Secret 或服务器；不把自动检查冒充手机验收。
+
+## R3 允许修改与分批顺序
+
+1. 真机布局修正（5 文件）：`CURRENT-TASK.md`、`pages/webview/index.wxml`、`pages/webview/index.wxss`、`pages/private-lessons/index.wxml`、`pages/private-lessons/index.wxss`。
+2. 颜色按钮一致性与守卫（3 文件）：`pages/classes/index.wxss`、`pages/class-detail/index.wxss`、`scripts/validate-native-core-chain.js`。
+3. 自检与交接（2–4 文件）：`CURRENT-TASK.md`、`NATIVE_REAL_DEVICE_TEST_CHECKLIST.md`，以及确有必要时更新一个既有专项脚本；二维码继续保存在 Git 外。
+
+## R3 禁止修改与保护边界
+
+- 禁止改变三段式业务数据、私教/班课写入边界、Teacher JWT、school/teacher/student/schedule 所有权、报告幂等、五维范围、草稿键的课次隔离。
+- 禁止把本机颜色偏好写入后端或混入排课/成长报告 payload；禁止用颜色替代“班课/私教/今天/选中”文字和形状。
+- 禁止触碰历史主工作区和受保护本机 `5001 / 8080 / 27017`；禁止启动旧 cpolar、localhost 或 synthetic Base URL。
+- 禁止提交 `project.private.config.json`、二维码、Secret、Token、密码、私钥、Mongo URI、AppSecret 或公网 IP。
+- 禁止 `git add .`、`git add -A`、commit、tag、push、上传体验版、微信审核和正式发布；若需要 commit，必须另行获得明确授权。
+
+- 禁止修改本轮所有 `.js` 业务页面、颜色偏好存储、排课/报告 payload、路由和数据刷新逻辑；本轮仅处理 WXML/WXSS 布局与静态守卫。
+- 禁止继续使用已在真机截图中失效的 `grid-template-columns: repeat(... minmax())` 承担月历或颜色选择按钮的核心布局。
+
+## R3 实施与独立质检结果
+
+1. 首页月历已改为固定七列 Flex：每格宽度与 `flex-basis` 均为 `14.285714%`，42 个日期格继续保持 6 周；月份标题禁止换行，上一月/下一月按钮占用受限，日期内容与标记禁止撑破格子。
+2. 私教页头改为纵向稳定布局，“＋ 新增排课”“进入本节私教记录”均占满卡片可用宽度；三个次级操作等宽且最小高度为 `88rpx`，不再由文字长度决定按钮宽度。
+3. 班级、学员、私教三处配色面板统一改为两列 Flex；每个选项宽 `48.5%`、最小高度 `88rpx`，容器限制为卡片宽度并裁切异常溢出。颜色名称与选中勾继续保留，颜色仍只存本机偏好。
+4. 静态守卫已新增三项真机布局约束：七列月历、私教全宽操作区、三处两列配色面板。原生页面 `PASS 9 pages`；核心链 `PASS 67/67`；日历/颜色、五维滑杆/草稿、私教、草稿重新生成 `26/26` 专项均 `PASS`；全部 JavaScript `node --check PASS`、运行时 JSON `PASS 12`、`git diff --check PASS`。
+5. 微信开发者工具已重新编译正确原生项目，Problems 为 `0`；CLI preview 成功，代码包 `278201 bytes`。当前没有可安全复用的已登录模拟器业务会话，因此自动守卫和登录页 compile 不能替代用户手机对月历、私教页及三处配色面板的最终视觉验收。
+6. 新 preview 来源：`c4fe41453dfc667b719a567957dbd6cd767eb34b + MP-RB-04-R2/R3 未提交工作树`；包含未跟踪文件内容的工作树指纹为 `a84e772c7e325aece661c55f8266f4b9e2af648647e5415b6a94c6f01afe9f7c`。二维码：`/Users/wanghao/.codex/visualizations/2026/07/15/019f6402-be0b-7bd3-ac3e-80bcab58ff7d/native-preview-r3-20260715-rc4-c4fe414-dirty/preview-r3.png`；SHA-256 `5471a0677f7d8731c4a62bc5970d460515d6f1dd3951445af7f06f43b1549543`。
+7. 本轮未 commit、未 tag、未 push、未上传体验版、未审核、未发布；状态仅为 `WAITING_MANUAL_TEST`，不代表 `ACCEPTED`。
+
+## 实施与独立质检结果
+
+1. 新增老师本机卡片配色偏好：按老师 ID + `class/private/student` + 对象 ID 隔离，提供 6 个带文字名称与选中勾的低饱和配色；班级详情、学员列表、私教列表和首页统一消费同一偏好。配色不写后端，也不进入排课或报告 payload。
+2. 首页月历保持固定 6 周、42 个唯一日期格；今天、选中日和外月日期使用文字/边框/明暗层级，班课使用圆点、私教使用短条并保留“班课/私教”文字与数量，同日两类课程可以同时出现。
+3. 首页增加 `onShow` 刷新：从私教页新建、编辑或删除排课后返回首页，会重新读取本人私教排课并刷新周历、月历、所选日期列表和数量；ISO 日期也先归一为 `YYYY-MM-DD` 再匹配。
+4. 班课与私教的三段式业务数据和选择逻辑未改变；界面改为“1 训练方向 → 2 细分项目 → 3 具体动作”的渐进层级，并显示当前路径、已选状态、勾选与汇总。
+5. 私教主操作已分级为“＋ 新增排课 / 进入本节私教记录 / 查看成长记录”，增加主按钮高度、对比、阴影和按压反馈；编辑、删除继续保持次级工具动作。
+6. 自动证据：原生页面 `PASS 9 pages`；核心链 `PASS 64/64`；五维滑杆/草稿、私教专项、草稿重新生成 `26/26` 和新日历/颜色专项均 `PASS`；全部 JavaScript `node --check PASS`、运行时 JSON `PASS 10`、敏感信息/localhost/旧域名扫描无命中、`git diff --check PASS`。
+7. 微信开发者工具已打开正确原生项目，当前 compile 的 Problems 为 `0`；未把历史 `12:57 timeout` 或既有选择器 warning 当作新错误。当前没有可安全复用的已登录模拟器会话，因此月历和私教同步的最终视觉与交互证据仍必须来自用户真实手机，不得由静态守卫代替。
+8. 新 preview 已生成：来源为 `c4fe41453dfc667b719a567957dbd6cd767eb34b + MP-RB-04-R2 未提交工作树`，代码差异指纹 `ab3fe3f5fe34566c83e6d5147a14e5321979bdfc465688ed366f11ada75cef63`，包大小 `276674 bytes`。二维码：`/Users/wanghao/.codex/visualizations/2026/07/15/019f6402-be0b-7bd3-ac3e-80bcab58ff7d/native-preview-r2-20260715-134529-c4fe414-dirty/preview-r2.png`，SHA-256 `6ea76ed81274e24e559a4666bb353e8e3be50d91bdac5d722ee8715a9fd61300`。
+9. 本轮未 commit、未 tag、未 push、未上传体验版、未审核、未发布；用户上一轮结论仍是“暂不验收通过”，本轮不得写成 `ACCEPTED`。
+
+## 修复前审计事实与下一动作
+
+1. 修复前首页只在 `onLoad/restoreSession` 读取私教排课，没有 `onShow` 刷新；从私教页创建或编辑后切回首页会继续使用旧 `privateSchedules`，这直接解释了周历、月历和列表不显示新排课。
+2. 修复前班级、学员和私教颜色均由固定哈希或单一常量生成，没有老师可操作的颜色入口，也没有跨页面统一偏好源。
+3. 修复前月历虽有 42 个日期格，但标记只有无标签圆点；班课/私教同日时只靠颜色区分，外月日期、选中日期、今天与下方课程列表的层级不够清楚。
+4. 修复前班级和私教页面同时平铺一级分支、舞种、类别和动作按钮；逻辑正确，但没有步骤标题、当前路径与渐进分组。
+5. 下一动作：用户扫描 R3 新二维码，优先按 `NATIVE_REAL_DEVICE_TEST_CHECKLIST.md` 的 R3 三项复检确认月历、私教页对齐和三处配色按钮尺寸；通过后再按完整清单复核业务主链。请回报“验收通过”，或提供失败步骤、页面、可见现象和发生时间。在收到明确通过前，状态保持 `WAITING_MANUAL_TEST`。
+
+# 前序候选档案：MP-RB-04-NATIVE-PRODUCT-COMPLETION-PRIVATE-LESSON
+
 ## 任务身份
 
 - 任务编号：`MP-RB-04-NATIVE-PRODUCT-COMPLETION-PRIVATE-LESSON`

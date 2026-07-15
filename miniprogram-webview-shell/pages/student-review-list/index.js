@@ -5,8 +5,8 @@ const {
   saveLessonContext,
   teacherRequest
 } = require("../../utils/teacher-request");
+const { getCardPalette, getCardStyle } = require("../../utils/card-preferences");
 
-const CARD_COLORS = ["#7fb7d9", "#e99a87", "#7fc39d", "#dbbb62", "#ad8dca", "#62b5bd"];
 const getEntityId = (value) => String(value?._id || value?.id || value || "");
 const buildLessonKey = ({ classId, lessonDate, startTime, endTime } = {}) => (
   ["native-v1", classId, lessonDate, startTime, endTime].map((value) => String(value || "")).join("|")
@@ -90,15 +90,17 @@ Page({
         && Date.parse(record?.courseTime || "") === Date.parse(courseTime)
       )).map((record) => getEntityId(record?.student)).filter(Boolean));
       const students = Array.isArray(studentResponse.data) ? studentResponse.data : [];
-      const studentCards = students.map((student, index) => {
+      const studentCards = students.map((student) => {
         const id = getEntityId(student);
         const name = student?.name || "学生";
         const completed = completedStudentIds.has(id);
+        const palette = getCardPalette({ teacherId: session.teacher.id, type: "student", entityId: id, fallbackSeed: id || name });
         return {
           id,
           name,
           initial: name.slice(0, 1),
-          avatarColor: CARD_COLORS[index % CARD_COLORS.length],
+          avatarColor: palette.swatch,
+          cardStyle: getCardStyle(palette),
           completed,
           statusText: completed ? "已点评" : "待点评"
         };

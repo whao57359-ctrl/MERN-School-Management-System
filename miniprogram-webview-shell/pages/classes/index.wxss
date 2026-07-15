@@ -12,17 +12,18 @@ page {
 
 .page-header {
   display: flex;
+  flex-direction: column;
   align-items: flex-start;
-  justify-content: space-between;
   gap: 24rpx;
   margin-bottom: 32rpx;
 }
 
 .header-actions {
   display: flex;
-  flex-direction: column;
-  flex: none;
-  gap: 12rpx;
+  width: 100%;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 3%;
 }
 
 .eyebrow {
@@ -51,7 +52,8 @@ page {
 }
 
 .home-button,
-.add-class-button {
+.add-class-button,
+.private-schedule-button {
   min-width: 120rpx;
   margin: 0;
   border: 2rpx solid #cfe3eb;
@@ -68,10 +70,36 @@ page {
   color: #ffffff;
 }
 
+.header-actions .add-class-button,
+.header-actions .private-schedule-button {
+  display: flex;
+  width: 48.5%;
+  min-width: 0;
+  min-height: var(--orpheus-touch-min);
+  flex: 0 0 48.5%;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0 20rpx;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.private-schedule-button {
+  border-color: var(--orpheus-border);
+  background: var(--orpheus-surface);
+  color: var(--orpheus-brand-primary-dark);
+}
+
 .create-form,
 .schedule-form {
+  display: block;
+  width: 100%;
   margin-bottom: 28rpx;
   padding: 30rpx 28rpx;
+  box-sizing: border-box;
+  overflow: hidden;
+  clear: both;
   border: 1rpx solid #cfe3eb;
   border-radius: 28rpx;
   background: #f4fbfd;
@@ -103,13 +131,18 @@ page {
 }
 
 .form-close {
-  min-width: auto;
+  min-width: 158rpx;
+  min-height: var(--orpheus-touch-min);
   margin: 0;
-  padding: 0 8rpx;
-  border: 0;
-  background: transparent;
-  color: #667085;
+  padding: 0 18rpx;
+  box-sizing: border-box;
+  border: 1rpx solid var(--orpheus-border);
+  border-radius: var(--orpheus-radius-small);
+  background: var(--orpheus-surface);
+  color: var(--orpheus-text-secondary);
   font-size: 24rpx;
+  font-weight: 600;
+  line-height: var(--orpheus-touch-min);
 }
 
 .full-field {
@@ -232,6 +265,7 @@ page {
 
 .remove-slot-button,
 .add-slot-button,
+.color-button,
 .schedule-button,
 .delete-button,
 .delete-cancel-button,
@@ -262,14 +296,14 @@ page {
 .class-list {
   display: flex;
   flex-direction: column;
-  gap: 24rpx;
+  gap: 18rpx;
 }
 
 .class-card,
 .state-card {
   box-sizing: border-box;
   width: 100%;
-  padding: 34rpx 32rpx;
+  padding: 26rpx 28rpx;
   border: 2rpx solid #e5eaf1;
   border-radius: 28rpx;
   background: #ffffff;
@@ -288,6 +322,7 @@ page {
 
 .class-card::after,
 .add-class-button::after,
+.private-schedule-button::after,
 .form-close::after,
 .home-button::after,
 .retry-button::after,
@@ -298,6 +333,7 @@ page {
 
 .remove-slot-button::after,
 .add-slot-button::after,
+.color-button::after,
 .schedule-button::after,
 .delete-button::after,
 .delete-cancel-button::after,
@@ -331,38 +367,142 @@ page {
 .meta-row {
   display: flex;
   gap: 16rpx;
-  margin-top: 18rpx;
+  margin-top: 12rpx;
   color: #667085;
   font-size: 26rpx;
 }
 
 .schedule-text {
-  margin-top: 24rpx;
-  padding-top: 22rpx;
+  margin-top: 16rpx;
+  padding-top: 14rpx;
   border-top: 1rpx solid #e7edf3;
   color: #344054;
   font-size: 26rpx;
-  line-height: 1.65;
+  line-height: 1.5;
 }
 
 .schedule-button {
-  min-width: 150rpx;
   border-radius: 999rpx;
   background: #edf7fb;
   color: #237f9e;
   font-size: 24rpx;
 }
 
+.color-button {
+  border: 1rpx solid rgba(71, 84, 103, 0.24);
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.72);
+  color: #344054;
+  font-size: 23rpx;
+}
+
 .card-actions {
   display: flex;
+  width: 100%;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 2%;
+  flex-wrap: nowrap;
+  margin-top: 16rpx;
+  box-sizing: border-box;
+}
+
+.card-actions .color-button,
+.card-actions .delete-button,
+.card-actions .schedule-button {
+  display: flex;
+  width: 32%;
+  min-width: 0;
+  min-height: 88rpx;
+  flex: 0 0 32%;
   align-items: center;
-  justify-content: flex-end;
-  gap: 14rpx;
-  margin-top: 20rpx;
+  justify-content: center;
+  margin: 0;
+  padding: 0 6rpx;
+  box-sizing: border-box;
+  font-size: 21rpx;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.color-picker {
+  width: 100%;
+  margin-top: 22rpx;
+  padding: 22rpx;
+  box-sizing: border-box;
+  border: 1rpx solid rgba(71, 84, 103, 0.2);
+  border-radius: 22rpx;
+  background: rgba(255, 255, 255, 0.82);
+  overflow: hidden;
+}
+
+.color-picker-title {
+  color: #27313d;
+  font-size: 25rpx;
+  font-weight: 900;
+}
+
+.color-picker-copy {
+  margin-top: 6rpx;
+  color: #667085;
+  font-size: 21rpx;
+  line-height: 1.5;
+}
+
+.color-options {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  gap: 12rpx 3%;
+  margin-top: 18rpx;
+}
+
+.color-option {
+  display: flex;
+  width: 48.5%;
+  min-width: 0;
+  min-height: 88rpx;
+  flex: 0 0 48.5%;
+  align-items: center;
+  gap: 9rpx;
+  margin: 0;
+  padding: 0 14rpx;
+  box-sizing: border-box;
+  border: 2rpx solid #d7dee7;
+  border-radius: 18rpx;
+  background: #ffffff;
+  color: #344054;
+  font-size: 22rpx;
+  line-height: 1;
+}
+
+.color-option.selected {
+  border-color: #344054;
+  box-shadow: 0 0 0 2rpx rgba(52, 64, 84, 0.12);
+  font-weight: 800;
+}
+
+.color-option::after {
+  border: 0;
+}
+
+.color-swatch {
+  width: 24rpx;
+  height: 24rpx;
+  flex: none;
+  border: 2rpx solid rgba(31, 41, 55, 0.14);
+  border-radius: 50%;
+}
+
+.color-check {
+  min-width: 18rpx;
+  margin-left: auto;
+  color: #27313d;
+  font-weight: 900;
 }
 
 .delete-button {
-  min-width: 138rpx;
   border-radius: 999rpx;
   background: #f7f1ef;
   color: #956052;
@@ -481,4 +621,186 @@ page {
   border: 2rpx solid #d8dee8;
   background: #ffffff;
   color: #475467;
+}
+
+/* ORPHEUS R6: compact class cards with semantic type and shared object color. */
+page {
+  background: var(--orpheus-background);
+  color: var(--orpheus-text-primary);
+}
+
+.page-shell {
+  padding: var(--orpheus-space-4) var(--orpheus-space-3) calc(48rpx + env(safe-area-inset-bottom));
+}
+
+.title {
+  color: var(--orpheus-text-primary);
+  font-size: 36rpx;
+  font-weight: 600;
+}
+
+.subtitle,
+.muted,
+.form-subtitle,
+.color-picker-copy {
+  color: var(--orpheus-text-secondary);
+  font-size: 24rpx;
+}
+
+.eyebrow,
+.class-type-label {
+  border-radius: var(--orpheus-radius-small);
+  background: var(--orpheus-brand-primary-soft);
+  color: var(--orpheus-brand-primary-dark);
+}
+
+.class-list {
+  gap: var(--orpheus-space-3);
+}
+
+.class-card {
+  padding: 24rpx;
+  border-color: var(--orpheus-border);
+  border-radius: var(--orpheus-radius-medium);
+  box-shadow: var(--orpheus-shadow-card);
+}
+
+.class-name-group {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: flex-start;
+  gap: var(--orpheus-space-2);
+}
+
+.class-name {
+  min-width: 0;
+  color: var(--orpheus-text-primary);
+  font-size: 31rpx;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.class-type-label {
+  flex: none;
+  padding: 7rpx 12rpx;
+  font-size: 20rpx;
+  font-weight: 600;
+}
+
+.detail-label {
+  color: var(--orpheus-text-secondary) !important;
+  font-size: 23rpx;
+}
+
+.meta-row,
+.schedule-text {
+  color: var(--orpheus-text-secondary);
+  font-size: 24rpx;
+}
+
+.card-actions {
+  display: flex;
+  width: 100%;
+  gap: var(--orpheus-space-1);
+}
+
+.card-actions button {
+  width: 0;
+  min-width: 0;
+  min-height: var(--orpheus-touch-min);
+  flex: 1 1 0;
+  margin: 0;
+  padding: 0 6rpx;
+  border-radius: var(--orpheus-radius-small);
+  font-size: 22rpx;
+  line-height: 1.25;
+}
+
+.color-tool-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.15;
+}
+
+.color-tool-title {
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.color-tool-value {
+  max-width: 100%;
+  margin-top: 5rpx;
+  overflow: hidden;
+  font-size: 19rpx;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.color-button,
+.schedule-button {
+  border-color: var(--orpheus-border);
+  background: var(--orpheus-surface);
+  color: var(--orpheus-brand-primary-dark);
+}
+
+.delete-button {
+  border-color: var(--orpheus-danger);
+  background: var(--orpheus-surface);
+  color: var(--orpheus-danger);
+}
+
+.color-picker,
+.create-form,
+.schedule-form,
+.state-card {
+  border-color: var(--orpheus-border);
+  border-radius: var(--orpheus-radius-medium);
+  background: var(--orpheus-surface);
+  box-shadow: var(--orpheus-shadow-card);
+}
+
+.color-option,
+.color-reset-button {
+  min-height: var(--orpheus-touch-min);
+  border-color: var(--orpheus-border);
+  border-radius: var(--orpheus-radius-small);
+  background: var(--orpheus-surface);
+  color: var(--orpheus-text-primary);
+}
+
+.color-option.selected {
+  border-color: var(--entity-accent, var(--orpheus-brand-primary));
+  background: var(--orpheus-brand-primary-soft);
+}
+
+.color-reset-button {
+  width: 100%;
+  margin: var(--orpheus-space-2) 0 0;
+  color: var(--orpheus-brand-primary-dark);
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.add-class-button,
+.submit-class-button {
+  min-height: var(--orpheus-touch-min);
+  border-radius: var(--orpheus-radius-medium);
+  background: var(--orpheus-brand-primary);
+  color: var(--orpheus-surface);
+  font-size: 30rpx;
+  font-weight: 600;
+  line-height: var(--orpheus-touch-min);
+}
+
+.private-schedule-button {
+  min-height: var(--orpheus-touch-min);
+  border-radius: var(--orpheus-radius-medium);
+  font-size: 30rpx;
+  font-weight: 600;
 }

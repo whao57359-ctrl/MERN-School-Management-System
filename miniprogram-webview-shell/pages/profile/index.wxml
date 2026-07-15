@@ -1,9 +1,9 @@
 <view class="page-shell">
   <view class="page-header">
     <view>
-      <view class="eyebrow">老师端 · 原生小程序</view>
-      <view class="title">老师账号</view>
-      <view class="subtitle">查看老师账号与原生功能入口。</view>
+      <view class="eyebrow page-eyebrow">Orpheus·教师端</view>
+      <view class="title">我的</view>
+      <view class="subtitle">账号资料与教学统计。</view>
     </view>
   </view>
 
@@ -24,6 +24,17 @@
         <view class="profile-line">{{profile.account}}</view>
         <view class="profile-line">{{profile.schoolName}}</view>
       </view>
+    </view>
+
+    <view class="section-card brand-about-card">
+      <image class="brand-mark" src="/assets/orpheus/A2_brand-teal_64.png" mode="aspectFit" />
+      <view class="brand-about-copy">
+        <view class="brand-name">ORPHEUS Class</view>
+        <view class="brand-subtitle">舞蹈教师教务与教学记录工具</view>
+        <view class="brand-tagline">每一节课，都留下成长轨迹。</view>
+        <view class="brand-tagline-en">Every lesson leaves a trace.</view>
+      </view>
+      <view class="brand-story">ORPHEUS 来自音乐，也代表课堂记忆的延续。下课不是结束，每一次记录都会连接下一节课，让教学经验和学员成长被长期保留下来。</view>
     </view>
 
     <view class="section-card stats-card">
@@ -57,7 +68,7 @@
       </view>
       <view class="info-row">
         <text class="info-label">家长文案风格</text>
-        <picker range="{{toneOptions}}" range-key="label" value="{{toneIndex}}" disabled="{{preferenceSaving}}" bindchange="updateParentCopyTone">
+        <picker class="preference-picker" range="{{toneOptions}}" range-key="label" value="{{toneIndex}}" disabled="{{preferenceSaving}}" bindchange="updateParentCopyTone">
           <view class="info-value preference-value">{{preferenceSaving ? '保存中…' : toneOptions[toneIndex].label}} ›</view>
         </picker>
       </view>
@@ -73,35 +84,14 @@
     </view>
 
     <view class="section-card action-card">
-      <view class="section-title">原生功能</view>
-      <button class="action-row" bindtap="goClasses">
-        <view>
-          <view class="action-title">我的班级</view>
-          <view class="action-description">查看班级和固定排课</view>
-        </view>
-        <text class="arrow">›</text>
-      </button>
-      <button class="action-row" bindtap="goGrowth">
-        <view>
-          <view class="action-title">学生成长</view>
-          <view class="action-description">查看最新课后成长记录</view>
-        </view>
-        <text class="arrow">›</text>
-      </button>
-      <button class="action-row" bindtap="goPrivateLessons">
-        <view>
-          <view class="action-title">私教排课与报告</view>
-          <view class="action-description">查看本人私教安排并填写成长报告</view>
-        </view>
-        <text class="arrow">›</text>
-      </button>
-      <button class="action-row" bindtap="goFeedback">
-        <view>
+      <view class="section-title">帮助与反馈</view>
+      <view class="feedback-entry" role="button" aria-label="问题反馈" hover-class="feedback-entry-pressed" bindtap="goFeedback">
+        <view class="action-copy">
           <view class="action-title">问题反馈</view>
           <view class="action-description">生成可复制文本并发送给管理员</view>
         </view>
         <text class="arrow">›</text>
-      </button>
+      </view>
     </view>
 
     <view class="permission-note">当前账号只会显示已关联给本老师的班级和课后记录。</view>

@@ -13,8 +13,19 @@ const {
   buildSelectionFromRecord,
   buildLessonContentPayload
 } = require("../../utils/lesson-content");
-const CLASS_COLOR_PRESETS = ["#9fc9e4", "#f6d9cf", "#cfeadf", "#f7efd9", "#e6deee", "#dceff2"];
-const STUDENT_COLOR_PRESETS = ["#7fb7d9", "#e99a87", "#7fc39d", "#dbbb62", "#ad8dca", "#62b5bd"];
+const {
+  getCardPalette,
+  getColorOptions,
+  getCardStyle,
+  resetCardPreference,
+  saveCardPreference
+} = require("../../utils/card-preferences");
+const { COLORS } = require("../../utils/orpheus-ui");
+const {
+  getCustomCourseActions,
+  addCustomCourseAction,
+  deleteCustomCourseAction
+} = require("../../utils/custom-course-actions");
 const GENDER_OPTIONS = [
   { label: "未选择", value: "" },
   { label: "女", value: "女" },
@@ -83,24 +94,19 @@ const findOptionIndex = (options, value) => {
   return index >= 0 ? index : 0;
 };
 
+const courseItemKey = (item = {}) => [item.branch, item.dance, item.category, item.name]
+  .map((value) => String(value || ""))
+  .join("|");
 const markSelectedCourseItems = (items, selectedItems) => {
-  const selectedIds = new Set((Array.isArray(selectedItems) ? selectedItems : []).map((item) => item.id));
-  return (Array.isArray(items) ? items : []).map((item) => ({ ...item, selected: selectedIds.has(item.id) }));
+  const selectedKeys = new Set((Array.isArray(selectedItems) ? selectedItems : []).map(courseItemKey));
+  return (Array.isArray(items) ? items : []).map((item) => ({ ...item, selected: selectedKeys.has(courseItemKey(item)) }));
 };
 
-const getStablePresetColor = (value, palette) => {
-  const source = String(value || "default");
-  const sum = source.split("").reduce((total, character) => total + character.charCodeAt(0), 0);
-  const colors = palette === "student" ? STUDENT_COLOR_PRESETS : CLASS_COLOR_PRESETS;
-  return colors[sum % colors.length];
-};
-
-const toRgba = (hex, alpha) => {
-  const value = String(hex || "").replace("#", "");
-  const red = Number.parseInt(value.slice(0, 2), 16);
-  const green = Number.parseInt(value.slice(2, 4), 16);
-  const blue = Number.parseInt(value.slice(4, 6), 16);
-  return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
+const getVisibleCourseItems = ({ branch, dance, category, selectedItems } = {}) => {
+  const teacherId = getTeacherSession()?.teacher?.id;
+  const presetItems = getItems(branch, dance, category);
+  const customItems = getCustomCourseActions({ teacherId, branch, dance, category });
+  return markSelectedCourseItems([...presetItems, ...customItems], selectedItems);
 };
 
 const buildScheduleItems = (danceClass) => {
@@ -123,10 +129,11 @@ const buildScheduleItems = (danceClass) => {
   }));
 };
 
-const buildStudentCard = (student) => {
+const buildStudentCard = (student, teacherId) => {
   const id = String(student?._id || student?.id || "");
   const name = student?.name || "未命名学生";
   const details = [student?.grade, student?.project].filter(Boolean);
+  const palette = getCardPalette({ teacherId, type: "student", entityId: id, fallbackSeed: id || name });
   return {
     id,
     name,
@@ -136,7 +143,10 @@ const buildStudentCard = (student) => {
     isPaused: student?.status === "paused",
     evaluationCompleted: false,
     evaluationStatusText: "待评价",
-    avatarColor: getStablePresetColor(id || name, "student"),
+    avatarColor: palette.swatch,
+    cardStyle: getCardStyle(palette),
+    colorKey: palette.key,
+    colorLabel: palette.label,
     formData: {
       name,
       gender: String(student?.gender || ""),
@@ -158,9 +168,13 @@ Page({
     lessonTimeText: "",
     danceClass: null,
     scheduleItems: [],
-    classCardBackground: "#eef7fb",
-    classCardBorder: "#c8e2ec",
+    classCardBackground: COLORS.brandPrimarySoft,
+    classCardBorder: COLORS.border,
+    classAccentColor: COLORS.brandPrimary,
     studentCards: [],
+    colorOptions: getColorOptions(),
+    studentColorPickerId: "",
+    studentColorPickerName: "",
     studentsLoading: false,
     studentError: "",
     showStudentForm: false,
@@ -190,6 +204,10 @@ Page({
     selectedCategory: getCategories("latin")[0],
     visibleCourseItems: markSelectedCourseItems(getItems("latin", LATIN_DANCES[0], getCategories("latin")[0]), []),
     selectedCourseItems: [],
+    customActionOpen: false,
+    customActionDraft: "",
+    customActionDeleteMode: false,
+    customActionError: "",
     classRecordSaving: false,
     classRecordError: "",
     classRecordSuccess: "",
@@ -226,7 +244,13 @@ Page({
       hasLessonContext: Boolean(lessonContext),
       lessonDate: lessonContext?.lessonDate || "",
       lessonTimeText: lessonContext ? `${lessonContext.startTime}-${lessonContext.endTime}` : "",
-      classRecordDate: lessonContext?.lessonDate || ""
+      classRecordDate: lessonContext?.lessonDate || "",
+      visibleCourseItems: getVisibleCourseItems({
+        branch: this.data.selectedContentBranch,
+        dance: this.data.selectedDance,
+        category: this.data.selectedCategory,
+        selectedItems: this.data.selectedCourseItems
+      })
     });
     this.loadClass(classId);
   },
@@ -255,12 +279,14 @@ Page({
       if (Array.isArray(data)) {
         const danceClass = data.find((item) => String(item?._id || item?.id || "") === String(classId));
         if (danceClass) {
-          const classColor = getStablePresetColor(classId, "class");
+          const session = getTeacherSession();
+          const classPalette = getCardPalette({ teacherId: session?.teacher?.id, type: "class", entityId: classId, fallbackSeed: classId });
           this.setData({
             danceClass,
             scheduleItems: buildScheduleItems(danceClass),
-            classCardBackground: toRgba(classColor, 0.3),
-            classCardBorder: toRgba(classColor, 0.8),
+            classCardBackground: classPalette.background,
+            classCardBorder: classPalette.border,
+            classAccentColor: classPalette.accent,
             loading: false
           });
           await Promise.all([
@@ -311,7 +337,12 @@ Page({
         classLessonRecordId: record && !hasLessonConflict ? getEntityId(record) : "",
         classRecordForm: record && !hasLessonConflict ? buildClassRecordForm(record) : createEmptyClassRecordForm(),
         selectedCourseItems,
-        visibleCourseItems: markSelectedCourseItems(this.data.visibleCourseItems, selectedCourseItems),
+        visibleCourseItems: getVisibleCourseItems({
+          branch: this.data.selectedContentBranch,
+          dance: this.data.selectedDance,
+          category: this.data.selectedCategory,
+          selectedItems: selectedCourseItems
+        }),
         classRecordError: hasLessonConflict
           ? "该班级当天已有另一个课次记录，当前课次不能覆盖它。"
           : ""
@@ -348,7 +379,10 @@ Page({
       selectedContentBranch: branch,
       categoryOptions,
       selectedCategory,
-      visibleCourseItems: markSelectedCourseItems(getItems(branch, this.data.selectedDance, selectedCategory), this.data.selectedCourseItems),
+      visibleCourseItems: getVisibleCourseItems({ branch, dance: this.data.selectedDance, category: selectedCategory, selectedItems: this.data.selectedCourseItems }),
+      customActionOpen: false,
+      customActionDeleteMode: false,
+      customActionError: "",
       classRecordError: "",
       classRecordSuccess: ""
     });
@@ -360,7 +394,10 @@ Page({
     if (!LATIN_DANCES.includes(dance)) return;
     this.setData({
       selectedDance: dance,
-      visibleCourseItems: markSelectedCourseItems(getItems(this.data.selectedContentBranch, dance, this.data.selectedCategory), this.data.selectedCourseItems)
+      visibleCourseItems: getVisibleCourseItems({ branch: this.data.selectedContentBranch, dance, category: this.data.selectedCategory, selectedItems: this.data.selectedCourseItems }),
+      customActionOpen: false,
+      customActionDeleteMode: false,
+      customActionError: ""
     });
   },
 
@@ -370,18 +407,21 @@ Page({
     if (!this.data.categoryOptions.includes(category)) return;
     this.setData({
       selectedCategory: category,
-      visibleCourseItems: markSelectedCourseItems(getItems(this.data.selectedContentBranch, this.data.selectedDance, category), this.data.selectedCourseItems)
+      visibleCourseItems: getVisibleCourseItems({ branch: this.data.selectedContentBranch, dance: this.data.selectedDance, category, selectedItems: this.data.selectedCourseItems }),
+      customActionOpen: false,
+      customActionDeleteMode: false,
+      customActionError: ""
     });
   },
 
   toggleCourseItem(event) {
     if (this.data.classRecordSaving) return;
     const itemId = String(event.currentTarget.dataset.itemId || "");
-    const existing = this.data.selectedCourseItems.find((item) => item.id === itemId);
     const source = this.data.visibleCourseItems.find((item) => item.id === itemId);
+    const existing = this.data.selectedCourseItems.find((item) => item.id === itemId || (source && courseItemKey(item) === courseItemKey(source)));
     if (!existing && !source) return;
     const selectedCourseItems = existing
-      ? this.data.selectedCourseItems.filter((item) => item.id !== itemId)
+      ? this.data.selectedCourseItems.filter((item) => courseItemKey(item) !== courseItemKey(existing))
       : [...this.data.selectedCourseItems, source];
     this.setData({
       selectedCourseItems,
@@ -398,6 +438,105 @@ Page({
     this.setData({
       selectedCourseItems,
       visibleCourseItems: markSelectedCourseItems(this.data.visibleCourseItems, selectedCourseItems)
+    });
+  },
+
+  openCustomActionForm() {
+    if (this.data.classRecordSaving) return;
+    this.setData({ customActionOpen: true, customActionDeleteMode: false, customActionError: "" });
+  },
+
+  closeCustomActionForm() {
+    this.setData({ customActionOpen: false, customActionDraft: "", customActionError: "" });
+  },
+
+  updateCustomActionDraft(event) {
+    this.setData({ customActionDraft: String(event.detail.value || ""), customActionError: "" });
+  },
+
+  addCustomAction() {
+    if (this.data.classRecordSaving) return;
+    const teacherId = getTeacherSession()?.teacher?.id;
+    const scope = {
+      teacherId,
+      branch: this.data.selectedContentBranch,
+      dance: this.data.selectedDance,
+      category: this.data.selectedCategory
+    };
+    const result = addCustomCourseAction({
+      ...scope,
+      name: this.data.customActionDraft,
+      presetNames: getItems(scope.branch, scope.dance, scope.category).map((item) => item.name)
+    });
+    if (!result.ok) {
+      const messages = {
+        length: "请输入 2–12 个字的动作名称。",
+        duplicate: "这个动作已经存在，请直接点选。",
+        storage: "自定义动作保存失败，请稍后重试。"
+      };
+      this.setData({ customActionError: messages[result.reason] || "当前无法添加自定义动作。" });
+      return;
+    }
+    const selectedCourseItems = this.data.selectedCourseItems.some((item) => courseItemKey(item) === courseItemKey(result.item))
+      ? this.data.selectedCourseItems
+      : [...this.data.selectedCourseItems, result.item];
+    this.setData({
+      selectedCourseItems,
+      visibleCourseItems: getVisibleCourseItems({ ...scope, selectedItems: selectedCourseItems }),
+      customActionOpen: false,
+      customActionDraft: "",
+      customActionError: "",
+      classRecordError: "",
+      classRecordSuccess: ""
+    });
+  },
+
+  toggleCustomActionDeleteMode() {
+    if (this.data.classRecordSaving) return;
+    const hasCustomActions = this.data.visibleCourseItems.some((item) => item.custom);
+    if (!hasCustomActions) {
+      wx.showToast({ title: "当前分类暂无自定义动作", icon: "none" });
+      return;
+    }
+    this.setData({
+      customActionDeleteMode: !this.data.customActionDeleteMode,
+      customActionOpen: false,
+      customActionDraft: "",
+      customActionError: ""
+    });
+  },
+
+  deleteCustomAction(event) {
+    if (this.data.classRecordSaving) return;
+    const itemId = String(event.currentTarget.dataset.itemId || "");
+    const item = this.data.visibleCourseItems.find((candidate) => candidate.id === itemId && candidate.custom);
+    if (!item) return;
+    wx.showModal({
+      title: "删除自定义动作",
+      content: `确认删除“${item.name}”吗？系统预置动作不会受影响。`,
+      confirmText: "删除",
+      confirmColor: "#b42318",
+      success: ({ confirm }) => {
+        if (!confirm) return;
+        const scope = {
+          teacherId: getTeacherSession()?.teacher?.id,
+          branch: this.data.selectedContentBranch,
+          dance: this.data.selectedDance,
+          category: this.data.selectedCategory
+        };
+        if (!deleteCustomCourseAction({ ...scope, itemId })) {
+          wx.showToast({ title: "删除失败，请稍后重试", icon: "none" });
+          return;
+        }
+        const selectedCourseItems = this.data.selectedCourseItems.filter((candidate) => courseItemKey(candidate) !== courseItemKey(item));
+        this.setData({
+          selectedCourseItems,
+          visibleCourseItems: getVisibleCourseItems({ ...scope, selectedItems: selectedCourseItems }),
+          customActionDeleteMode: false,
+          classRecordError: "",
+          classRecordSuccess: ""
+        });
+      }
     });
   },
 
@@ -446,7 +585,12 @@ Page({
         classLessonRecordId: getEntityId(savedRecord),
         classRecordForm: buildClassRecordForm(savedRecord),
         selectedCourseItems,
-        visibleCourseItems: markSelectedCourseItems(this.data.visibleCourseItems, selectedCourseItems),
+        visibleCourseItems: getVisibleCourseItems({
+          branch: this.data.selectedContentBranch,
+          dance: this.data.selectedDance,
+          category: this.data.selectedCategory,
+          selectedItems: selectedCourseItems
+        }),
         classRecordSuccess: "本节课班级记录已保存。"
       });
       await this.loadLessonProgressStatus();
@@ -502,9 +646,10 @@ Page({
         path: `/DanceClass/Students/${encodeURIComponent(classId)}`
       });
       if (Array.isArray(data)) {
+        const session = getTeacherSession();
         this.setData({
           studentsLoading: false,
-          studentCards: data.map(buildStudentCard).filter((student) => student.id)
+          studentCards: data.map((student) => buildStudentCard(student, session?.teacher?.id)).filter((student) => student.id)
         });
         return;
       }
@@ -624,6 +769,67 @@ Page({
   retryStudents() {
     if (!this.data.danceClass || !this.data.classId) return;
     this.loadStudents(this.data.classId);
+  },
+
+  toggleStudentColorPicker(event) {
+    const studentId = String(event.currentTarget.dataset.studentId || "");
+    const student = this.data.studentCards.find((item) => item.id === studentId);
+    if (!student) return;
+    const isClosing = this.data.studentColorPickerId === studentId;
+    this.setData({
+      studentColorPickerId: isClosing ? "" : studentId,
+      studentColorPickerName: isClosing ? "" : student.name
+    });
+  },
+
+  chooseStudentColor(event) {
+    const studentId = String(event.currentTarget.dataset.studentId || "");
+    const colorKey = String(event.currentTarget.dataset.colorKey || "");
+    const session = getTeacherSession();
+    if (!session?.teacher?.id || !saveCardPreference({
+      teacherId: session.teacher.id,
+      type: "student",
+      entityId: studentId,
+      colorKey
+    })) {
+      this.setData({ studentSaveSuccess: "", studentSaveError: "学员配色暂时无法保存，请稍后重试。" });
+      return;
+    }
+    this.setData({
+      studentCards: this.data.studentCards.map((student) => {
+        if (student.id !== studentId) return student;
+        const palette = getCardPalette({ teacherId: session.teacher.id, type: "student", entityId: studentId });
+        return { ...student, avatarColor: palette.swatch, cardStyle: getCardStyle(palette), colorKey: palette.key, colorLabel: palette.label };
+      }),
+      studentColorPickerId: "",
+      studentColorPickerName: "",
+      studentSaveError: "",
+      studentSaveSuccess: "学员卡片颜色已保存到本机。"
+    });
+  },
+
+  resetStudentColor(event) {
+    const studentId = String(event.currentTarget.dataset.studentId || "");
+    const session = getTeacherSession();
+    if (!session?.teacher?.id || !resetCardPreference({
+      teacherId: session.teacher.id,
+      type: "student",
+      entityId: studentId
+    })) {
+      this.setData({ studentSaveSuccess: "", studentSaveError: "学员配色暂时无法恢复，请稍后重试。" });
+      return;
+    }
+    this.setData({
+      studentCards: this.data.studentCards.map((student) => {
+        if (student.id !== studentId) return student;
+        const palette = getCardPalette({ teacherId: session.teacher.id, type: "student", entityId: studentId });
+        return { ...student, avatarColor: palette.swatch, cardStyle: getCardStyle(palette), colorKey: palette.key, colorLabel: palette.label };
+      }),
+      studentColorPickerId: "",
+      studentColorPickerName: "",
+      studentSaveError: "",
+      studentSaveSuccess: "学员卡片已恢复默认 ORPHEUS 青蓝。"
+    });
   },
 
   retryClassRecord() {

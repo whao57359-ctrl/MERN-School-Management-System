@@ -1,0 +1,12 @@
+<view
+  wx:if="{{total > 0}}"
+  class="progress-ring-shell {{size === 'main' ? 'main' : 'mini'}} {{isComplete ? 'complete' : ''}} {{celebratory ? 'celebratory' : ''}}"
+  aria-role="img"
+  aria-label="{{accessibilityLabel}}"
+>
+  <canvas type="2d" id="progress-ring-canvas" class="progress-ring-canvas"></canvas>
+  <view class="progress-ring-label">
+    <view class="progress-ring-number">{{value}}</view>
+    <view class="progress-ring-total">/ {{total}}</view>
+  </view>
+</view>
