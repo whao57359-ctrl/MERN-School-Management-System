@@ -11,6 +11,8 @@ const {
 } = require("../../utils/teacher-request");
 const WEEKDAY_LABELS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 const CLASS_COLOR_PRESETS = ["#9fc9e4", "#f6d9cf", "#cfeadf", "#f7efd9", "#e6deee", "#dceff2"];
+const PRIVATE_LESSON_COLOR = "#e5a36b";
+const PRIVATE_STATUS_LABELS = { scheduled: "已排课", report_pending: "待填写记录", review_pending: "待审核", approved: "已确认" };
 
 const readableError = (payload) => {
   const message = payload?.message;
@@ -29,8 +31,8 @@ const getStableClassColor = (classId) => {
   return CLASS_COLOR_PRESETS[sum % CLASS_COLOR_PRESETS.length];
 };
 
-const buildPlannedLessons = (danceClasses, weekday, lessonDate = "") => {
-  return (Array.isArray(danceClasses) ? danceClasses : []).flatMap((danceClass) => {
+const buildPlannedLessons = (danceClasses, privateSchedules, weekday, lessonDate = "") => {
+  const classLessons = (Array.isArray(danceClasses) ? danceClasses : []).flatMap((danceClass) => {
     const className = danceClass?.danceClassName || "未命名班级";
     const classId = danceClass?._id || danceClass?.id || "";
     const weeklySlots = Array.isArray(danceClass?.weeklyScheduleSlots)
@@ -69,12 +71,35 @@ const buildPlannedLessons = (danceClasses, weekday, lessonDate = "") => {
     }
 
     return [];
-  }).sort((first, second) => (
+  });
+  const privateLessons = (Array.isArray(privateSchedules) ? privateSchedules : [])
+    .filter((schedule) => schedule?.lessonDate === lessonDate)
+    .map((schedule) => {
+      const scheduleId = String(schedule?._id || schedule?.id || "");
+      const studentName = schedule?.studentName || schedule?.student?.name || "学生";
+      return {
+        scheduleKey: `private-${scheduleId}`,
+        scheduleId,
+        privateLesson: true,
+        studentId: String(schedule?.student?._id || schedule?.student?.id || schedule?.student || ""),
+        studentName,
+        className: `${studentName} · 私教`,
+        lessonDate,
+        startTime: schedule?.startTime || "",
+        endTime: schedule?.endTime || "",
+        locationName: schedule?.school?.schoolName || schedule?.school?.name || "校区待确认",
+        statusLabel: PRIVATE_STATUS_LABELS[schedule?.status] || "状态待确认",
+        classColor: PRIVATE_LESSON_COLOR,
+        classCardBackground: "#fbe7d5",
+        classCardBorder: PRIVATE_LESSON_COLOR
+      };
+    });
+  return [...classLessons, ...privateLessons].sort((first, second) => (
     `${first.startTime}-${first.className}`.localeCompare(`${second.startTime}-${second.className}`)
   ));
 };
 
-const buildWeekCalendar = (danceClasses, selectedDate = new Date()) => {
+const buildWeekCalendar = (danceClasses, privateSchedules, selectedDate = new Date()) => {
   const today = new Date();
   const todayKey = toDateKey(today);
   const selectedKey = toDateKey(selectedDate);
@@ -93,7 +118,7 @@ const buildWeekCalendar = (danceClasses, selectedDate = new Date()) => {
       dateNumber: date.getDate(),
       isToday: dateKey === todayKey,
       isSelected: dateKey === selectedKey,
-      lessonMarkers: buildPlannedLessons(danceClasses, weekday, dateKey).map((lesson) => ({
+      lessonMarkers: buildPlannedLessons(danceClasses, privateSchedules, weekday, dateKey).map((lesson) => ({
         key: lesson.scheduleKey,
         classColor: lesson.classColor
       }))
@@ -101,7 +126,7 @@ const buildWeekCalendar = (danceClasses, selectedDate = new Date()) => {
   });
 };
 
-const buildMonthCalendar = (danceClasses, selectedDate = new Date()) => {
+const buildMonthCalendar = (danceClasses, privateSchedules, selectedDate = new Date()) => {
   const todayKey = toDateKey(new Date());
   const selectedKey = toDateKey(selectedDate);
   const firstDay = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1);
@@ -121,7 +146,7 @@ const buildMonthCalendar = (danceClasses, selectedDate = new Date()) => {
       isToday: dateKey === todayKey,
       isSelected: dateKey === selectedKey,
       isCurrentMonth: date.getMonth() === selectedDate.getMonth(),
-      lessonMarkers: buildPlannedLessons(danceClasses, weekday, dateKey).map((lesson) => ({
+      lessonMarkers: buildPlannedLessons(danceClasses, privateSchedules, weekday, dateKey).map((lesson) => ({
         key: lesson.scheduleKey,
         classColor: lesson.classColor
       }))
@@ -129,7 +154,7 @@ const buildMonthCalendar = (danceClasses, selectedDate = new Date()) => {
   });
 };
 
-const buildSelectedSchedule = (danceClasses, selectedDate = new Date()) => {
+const buildSelectedSchedule = (danceClasses, privateSchedules, selectedDate = new Date()) => {
   const todayKey = toDateKey(new Date());
   const selectedDateKey = toDateKey(selectedDate);
   const selectedIsToday = selectedDateKey === todayKey;
@@ -142,9 +167,9 @@ const buildSelectedSchedule = (danceClasses, selectedDate = new Date()) => {
     monthLabel: `${selectedDate.getFullYear()}年${selectedDate.getMonth() + 1}月`,
     weekLabel: `第${weekOfMonth}周`,
     selectedIsToday,
-    calendarDays: buildWeekCalendar(danceClasses, selectedDate),
-    monthCalendarDays: buildMonthCalendar(danceClasses, selectedDate),
-    selectedLessons: buildPlannedLessons(danceClasses, WEEKDAY_LABELS[selectedDate.getDay()], selectedDateKey)
+    calendarDays: buildWeekCalendar(danceClasses, privateSchedules, selectedDate),
+    monthCalendarDays: buildMonthCalendar(danceClasses, privateSchedules, selectedDate),
+    selectedLessons: buildPlannedLessons(danceClasses, privateSchedules, WEEKDAY_LABELS[selectedDate.getDay()], selectedDateKey)
   };
 };
 
@@ -158,9 +183,10 @@ Page({
     teacher: null,
     teacherInitial: "师",
     danceClasses: [],
+    privateSchedules: [],
     monthWeekdayLabels: ["一", "二", "三", "四", "五", "六", "日"],
-    calendarDays: buildWeekCalendar([]),
-    monthCalendarDays: buildMonthCalendar([]),
+    calendarDays: buildWeekCalendar([], []),
+    monthCalendarDays: buildMonthCalendar([], []),
     calendarExpanded: false,
     selectedDateKey: toDateKey(new Date()),
     selectedDateLabel: `${new Date().getMonth() + 1}月${new Date().getDate()}日`,
@@ -231,6 +257,7 @@ Page({
           teacher: session.teacher,
           teacherInitial: session.teacher.name.slice(0, 1),
           danceClasses: [],
+          privateSchedules: [],
           selectedLessons: [],
           scheduleError: ""
         });
@@ -240,7 +267,7 @@ Page({
       this.setData({
         submitting: false,
         error: error?.code === ERROR_CODES.NETWORK_ERROR
-          ? "连接 synthetic 后端失败，请稍后重试。"
+          ? "连接服务失败，请检查网络后重试。"
           : (error?.message || "老师身份验证失败，请稍后重试。")
       });
     });
@@ -268,7 +295,7 @@ Page({
       this.setData({
         teacher: null,
         error: error?.code === ERROR_CODES.NETWORK_ERROR
-          ? "连接 synthetic 后端失败，请稍后重新登录。"
+          ? "连接服务失败，请稍后重新登录。"
           : "登录状态已失效，请重新登录。"
       });
     }
@@ -277,26 +304,27 @@ Page({
   async loadPlannedLessons() {
     this.setData({ loadingSchedule: true, scheduleError: "" });
     try {
-      const { data } = await teacherRequest({
-        path: ({ teacher }) => `/Teacher/DanceClasses/${encodeURIComponent(teacher.id)}`
-      });
-      if (Array.isArray(data)) {
-        const schedule = buildSelectedSchedule(data, new Date(`${this.data.selectedDateKey}T12:00:00`));
+      const [classResponse, privateResponse] = await Promise.all([
+        teacherRequest({ path: ({ teacher }) => `/Teacher/DanceClasses/${encodeURIComponent(teacher.id)}` }),
+        teacherRequest({ path: ({ teacher }) => `/Teacher/PrivateLessonSchedules/${encodeURIComponent(teacher.id)}` })
+      ]);
+      const danceClasses = Array.isArray(classResponse.data) ? classResponse.data : [];
+      const privateSchedules = Array.isArray(privateResponse.data?.data) ? privateResponse.data.data : [];
+      if (Array.isArray(classResponse.data) || classResponse.data?.message === "暂无分配班级") {
+        const schedule = buildSelectedSchedule(danceClasses, privateSchedules, new Date(`${this.data.selectedDateKey}T12:00:00`));
         this.setData({
-          danceClasses: data,
+          danceClasses,
+          privateSchedules,
           ...schedule,
           loadingSchedule: false,
           scheduleError: ""
         });
         return;
       }
-      if (data?.message === "暂无分配班级") {
-        this.setData({ danceClasses: [], selectedLessons: [], loadingSchedule: false, scheduleError: "" });
-        return;
-      }
       this.setData({
         loadingSchedule: false,
         danceClasses: [],
+        privateSchedules: [],
         selectedLessons: [],
         scheduleError: "计划课程暂时无法读取，请稍后重试。"
       });
@@ -306,6 +334,7 @@ Page({
           teacher: null,
           loadingSchedule: false,
           danceClasses: [],
+          privateSchedules: [],
           selectedLessons: [],
           scheduleError: "",
           error: "登录状态已失效，请重新登录。"
@@ -315,6 +344,7 @@ Page({
       this.setData({
         loadingSchedule: false,
         danceClasses: [],
+        privateSchedules: [],
         selectedLessons: [],
         scheduleError: error?.code === ERROR_CODES.FORBIDDEN
           ? "当前老师无权读取课程。"
@@ -332,7 +362,7 @@ Page({
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey || "")) return;
     const selectedDate = new Date(`${dateKey}T12:00:00`);
     if (Number.isNaN(selectedDate.getTime())) return;
-    this.setData(buildSelectedSchedule(this.data.danceClasses, selectedDate));
+    this.setData(buildSelectedSchedule(this.data.danceClasses, this.data.privateSchedules, selectedDate));
   },
 
   toggleCalendar() {
@@ -348,12 +378,16 @@ Page({
     const target = new Date(selectedDate.getFullYear(), selectedDate.getMonth() + offset, 1);
     const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
     target.setDate(Math.min(currentDay, lastDay));
-    this.setData(buildSelectedSchedule(this.data.danceClasses, target));
+    this.setData(buildSelectedSchedule(this.data.danceClasses, this.data.privateSchedules, target));
   },
 
   openLesson(event) {
     const scheduleKey = String(event.currentTarget.dataset.scheduleKey || "");
     const lesson = this.data.selectedLessons.find((item) => item.scheduleKey === scheduleKey);
+    if (lesson?.privateLesson && lesson.scheduleId) {
+      wx.navigateTo({ url: `/pages/private-lessons/index?scheduleId=${encodeURIComponent(lesson.scheduleId)}` });
+      return;
+    }
     if (!lesson?.classId || !lesson?.lessonDate || !lesson?.startTime || !lesson?.endTime) {
       this.setData({ scheduleError: "该课程日期或时间不完整，暂时不能进入点评流程。" });
       return;
@@ -376,8 +410,9 @@ Page({
       teacher: null,
       teacherInitial: "师",
       danceClasses: [],
-      calendarDays: buildWeekCalendar([]),
-      monthCalendarDays: buildMonthCalendar([]),
+      privateSchedules: [],
+      calendarDays: buildWeekCalendar([], []),
+      monthCalendarDays: buildMonthCalendar([], []),
       calendarExpanded: false,
       selectedDateKey: toDateKey(new Date()),
       selectedDateLabel: `${new Date().getMonth() + 1}月${new Date().getDate()}日`,

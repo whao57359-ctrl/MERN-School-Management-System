@@ -156,7 +156,7 @@ Page({
   },
 
   goPrivateLessons() {
-    wx.showToast({ title: "私教功能仍在安全迁移中", icon: "none" });
+    wx.navigateTo({ url: "/pages/private-lessons/index" });
   },
 
   goFeedback() {

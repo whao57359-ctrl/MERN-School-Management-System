@@ -91,6 +91,20 @@
 
 目标：创建老师端私教排课列表、本人班级学生排课 CRUD、单学员私教详情、上次私教提醒、课堂内容按钮、五维滑杆、观察/目标/家长反馈、精确 schedule 草稿和报告保存/编辑；同步守卫 JWT 路由、本人 schedule 和私教/班级隔离。本批不注册页面、不接主导航，避免未验证页面成为正式入口。
 
+## 已完成原生批次 7
+
+- `df2e59e feat: add native private lesson workflow`：私教排课 CRUD、单学员课堂记录、上次提醒、动作/五维/草稿/报告保存与 Teacher Bearer 隔离守卫；原生页面 `PASS 8`、核心守卫 `PASS 55/55`。
+
+## 当前原生批次 8（5 文件）
+
+- `CURRENT-TASK.md`
+- `miniprogram-webview-shell/app.json`
+- `miniprogram-webview-shell/pages/webview/index.js`
+- `miniprogram-webview-shell/pages/webview/index.wxml`
+- `miniprogram-webview-shell/pages/profile/index.js`
+
+目标：只在私教页静态守卫通过后注册正式页面；把本人私教排课合并进首页周/月日历和当天课程卡，并让“我的”页私教入口进入真实页面。班级课与私教课继续保持不同进入路径和写入边界。
+
 ## 人工验收与最终边界
 
 - 最终必须生成新的 Git 外 preview 二维码并更新 `NATIVE_REAL_DEVICE_TEST_CHECKLIST.md`。
