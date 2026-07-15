@@ -1,4 +1,5 @@
 const API_BASE_URL = "https://dance-2026-staging.vip.cpolar.cn";
+const API_PATH_PREFIX = "/api";
 const SESSION_KEY = "teacherNativeSession";
 const LESSON_CONTEXT_KEY = "teacherNativeLessonContext";
 
@@ -129,7 +130,7 @@ const request = ({ path, method = "GET", data, timeout = 8000, session = null } 
 
   return new Promise((resolve, reject) => {
     wx.request({
-      url: `${API_BASE_URL}${requestPath}`,
+      url: `${API_BASE_URL}${API_PATH_PREFIX}${requestPath}`,
       method,
       data,
       timeout,

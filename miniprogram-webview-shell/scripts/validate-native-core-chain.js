@@ -61,6 +61,8 @@ check("protected services absent", !/127\.0\.0\.1:(?:5001|27017)|localhost:(?:50
 check("blocked teacher routes absent", !/LessonSnapshots|PrivateLessonSchedules/.test(allSource));
 check("retired progress routes absent", !/\/ProgressCreate|\/Progress\/Student\//.test(allSource));
 check("pages use unified request layer", !/\bwx\.request\s*\(/.test(pageJavaScript));
+check("unified request layer adds staging API path prefix", teacherRequestSource.includes('const API_PATH_PREFIX = "/api"')
+  && teacherRequestSource.includes("`${API_BASE_URL}${API_PATH_PREFIX}${requestPath}`"));
 check("Bearer header centralized", /Authorization:\s*`Bearer \$\{session\.token\}`/.test(teacherRequestSource));
 check("teacher path identity is stable id", /Teacher\/DanceClasses\/\$\{encodeURIComponent\(teacher\.id\)\}/.test(allSource)
   && !/path\s*:[^\n]*teacher\.name/.test(allSource));
@@ -251,6 +253,7 @@ const runBehaviorChecks = async () => {
   requestModule.saveTeacherSession(validSession);
   nextResponse = { statusCode: 200, data: { ok: true } };
   await requestModule.teacherRequest({ path: "/Teacher/Profile" });
+  check("protected request targets staging API prefix", capturedRequest?.url === `${requestModule.API_BASE_URL}/api/Teacher/Profile`);
   check("protected request sends Bearer", capturedRequest?.header?.Authorization === `Bearer ${syntheticToken}`);
 
   nextResponse = { statusCode: 403, data: { message: "forbidden" } };
