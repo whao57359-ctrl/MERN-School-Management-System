@@ -2,7 +2,7 @@
   <view wx:if="{{!teacher}}" class="login-card">
     <view class="eyebrow">老师端 · 原生小程序</view>
     <view class="title">欢迎回来</view>
-    <view class="description">此原生入口独立于现有老师 H5。</view>
+    <view class="description">登录后查看本人班级课、私教课与学生成长记录。</view>
 
     <view class="field">
       <text class="label">账号 / 邮箱</text>

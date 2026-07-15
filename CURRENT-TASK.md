@@ -133,6 +133,20 @@
 
 目标：新增私教 schedule/报告/五维零分/精确草稿隔离专项测试；清除旧 web-view spike 名称和说明，把项目元数据改为 staging 原生老师端候选，同时保留“不发布、不生产化、不写 secrets”的边界。
 
+## 已完成原生批次 10
+
+- `c0812cd test: protect native private lesson candidate`：私教专项验证覆盖 owned schedule、动作、五维零分、精确草稿、报告保存与班级进度隔离；旧 web-view 项目标题和说明已归一为 staging 原生候选。专项 `PASS`、原生页面 `PASS 9`、核心守卫 `PASS 56/56`。
+
+## 当前原生批次 11（5 文件）
+
+- `CURRENT-TASK.md`
+- `miniprogram-webview-shell/pages/webview/index.wxml`
+- `miniprogram-webview-shell/pages/growth/index.js`
+- `miniprogram-webview-shell/pages/profile/index.js`
+- `miniprogram-webview-shell/scripts/validate-native-core-chain.js`
+
+目标：清除登录页最后一处 H5 遗留文案；避免成长卡重复显示“私教”；把本周私教排课计入“我的”教学统计，并用静态守卫锁定这些产品化细节。
+
 ## 人工验收与最终边界
 
 - 最终必须生成新的 Git 外 preview 二维码并更新 `NATIVE_REAL_DEVICE_TEST_CHECKLIST.md`。

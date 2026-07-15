@@ -39,6 +39,17 @@ const getFixedSlotCount = (danceClass) => {
     : 0;
 };
 
+const isInCurrentWeek = (dateKey) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey || ""))) return false;
+  const now = new Date();
+  const weekday = now.getDay() || 7;
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - weekday + 1);
+  monday.setHours(0, 0, 0, 0);
+  const nextMonday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 7);
+  const date = new Date(`${dateKey}T12:00:00`);
+  return !Number.isNaN(date.getTime()) && date >= monday && date < nextMonday;
+};
+
 Page({
   data: {
     loading: true,
@@ -104,10 +115,13 @@ Page({
     }
     this.setData({ statsLoading: true, statsError: "" });
     try {
-      const { data: classesData } = await teacherRequest({
-        path: `/Teacher/DanceClasses/${encodeURIComponent(teacherId)}`
-      });
+      const [classResponse, privateResponse] = await Promise.all([
+        teacherRequest({ path: `/Teacher/DanceClasses/${encodeURIComponent(teacherId)}` }),
+        teacherRequest({ path: `/Teacher/PrivateLessonSchedules/${encodeURIComponent(teacherId)}` })
+      ]);
+      const classesData = classResponse.data;
       const danceClasses = Array.isArray(classesData) ? classesData : [];
+      const privateSchedules = Array.isArray(privateResponse.data?.data) ? privateResponse.data.data : [];
       const studentGroups = await Promise.all(danceClasses.map(async (danceClass) => {
         const classId = getEntityId(danceClass);
         if (!classId) return [];
@@ -116,13 +130,14 @@ Page({
       }));
       const studentIds = new Set(studentGroups.flat().map(getEntityId).filter(Boolean));
       const fixedLessonCount = danceClasses.reduce((total, danceClass) => total + getFixedSlotCount(danceClass), 0);
+      const privateLessonCount = privateSchedules.filter((schedule) => isInCurrentWeek(schedule?.lessonDate)).length;
       this.setData({
         statsLoading: false,
         statsError: "",
         stats: {
           classCount: danceClasses.length,
           studentCount: studentIds.size,
-          weeklyLessonCount: fixedLessonCount
+          weeklyLessonCount: fixedLessonCount + privateLessonCount
         }
       });
     } catch (error) {

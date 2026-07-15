@@ -62,6 +62,8 @@ const packageIgnoreKeys = new Set(packageIgnoreEntries.map((entry) => `${entry?.
 
 check("native-only markup", !/<web-view\b/i.test(allSource));
 check("historical shell name absent from runtime source", !/miniprogram-webview-shell/.test(runtimeSource));
+check("login copy presents native teacher product", homeWxml.includes("本人班级课、私教课与学生成长记录")
+  && !/H5|web-view/.test(homeWxml));
 const urls = [...allSource.matchAll(/https?:\/\/[^\s"'`]+/g)].map((match) => match[0]);
 check("staging API base URL is exact", urls.length === 1 && urls[0] === stagingApiBaseUrl, urls.join(", "));
 check("candidate runtime has no local host fallback", !/(?:127\.0\.0\.1|localhost)(?::\d+)?/.test(runtimeSource));
@@ -77,6 +79,8 @@ check("private report binds owned schedule without class progress write", privat
 check("growth reads private reports and reopens their schedule only", growthSource.includes("/Teacher/PrivateLessonReports/")
   && growthSource.includes("card?.privateLesson && card.scheduleId")
   && growthSource.includes("/pages/private-lessons/index?scheduleId="));
+check("profile weekly count includes dated private schedules", read("pages/profile/index.js").includes("fixedLessonCount + privateLessonCount")
+  && read("pages/profile/index.js").includes("/Teacher/PrivateLessonSchedules/"));
 check("retired progress routes absent", !/\/ProgressCreate|\/Progress\/Student\//.test(allSource));
 check("pages use unified request layer", !/\bwx\.request\s*\(/.test(pageJavaScript));
 check("unified request layer adds staging API path prefix", teacherRequestSource.includes('const API_PATH_PREFIX = "/api"')

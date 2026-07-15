@@ -222,7 +222,7 @@ const buildPrivateRecordCards = (reports) => {
         classId: getEntityId(report?.danceClass),
         studentName,
         initial: studentName.slice(0, 1),
-        className: `私教 · ${report?.className || "单学员课程"}`,
+        className: report?.className || "单学员课程",
         cardStyle: "background-color: #fff3e8; border-color: #efc59f;",
         dateText: report?.lessonDate ? `${Number(report.lessonDate.slice(5, 7))}月${Number(report.lessonDate.slice(8, 10))}日` : formatRecordDate(report),
         lessonDate: report?.lessonDate || "",
