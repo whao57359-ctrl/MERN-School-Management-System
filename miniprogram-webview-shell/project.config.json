@@ -1,5 +1,5 @@
 {
-  "description": "Disposable web-view shell spike for teacher H5 validation.",
+  "description": "Dance teacher native Mini Program staging candidate.",
   "packOptions": {
     "ignore": [
       {
@@ -27,6 +27,6 @@
   "compileType": "miniprogram",
   "libVersion": "latest",
   "appid": "wx98ca394b60483908",
-  "projectname": "miniprogram-webview-shell",
+  "projectname": "dance-teacher-native-staging",
   "condition": {}
 }

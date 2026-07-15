@@ -1,73 +1,38 @@
-# P1-MP-02C Web-view Shell Spike
+# 老师端原生小程序 staging 候选
 
-This directory is a disposable spike for validating whether the existing teacher-side H5 can be hosted inside a WeChat Mini Program `web-view` container. It does not define the final Mini Program project structure.
+本目录是儿童拉丁舞课后成长反馈系统的老师端原生小程序候选，不再承载旧 `web-view` 壳实验。
 
-## Scope
-
-This spike only creates a minimal one-page shell:
+## 当前产品主链
 
 ```text
-pages/webview/index -> web-view -> teacher H5 login page
+登录
+-> 周历 / 月历课表（班级课 + 私教课）
+-> 班级课：课堂记录 -> 独立学员清单 -> 单学员点评 -> 成长记录
+-> 私教课：本人排课 -> 单学员私教记录 -> 成长记录
+-> 我的班级 / 学生成长 / 我的
 ```
 
-It does not:
-
-- publish a Mini Program;
-- perform ICP filing or domain filing work;
-- add payment;
-- migrate Admin;
-- add a parent side;
-- rewrite the teacher H5;
-- change backend API, routes, schema, model, env files, or database structure;
-- include AppSecret, token, password, or any real secret.
+班级课堂内容与单学员点评分层保存；私教记录绑定本人私教排课，不写入普通班级课次。
 
 ## Staging API
 
-The native teacher candidate uses this staging API base URL:
+运行时只使用以下 staging origin，由统一请求层追加 `/api/...`：
 
 ```text
 https://dance-2026-staging.vip.cpolar.cn
 ```
 
-The base URL intentionally has no `/api` suffix or endpoint path. Runtime requests append their existing `/api/...` paths through the centralized teacher request client.
+该地址不是生产环境，不得用于正式发布或微信审核。真机测试前需要在小程序后台配置完全一致的 HTTPS request 合法域名，并人工确认 AppID。代码和文档不得保存 AppSecret、Token、密码或真实测试账号。
 
-This cpolar address is staging-only. It is not a production domain and must not be used for WeChat review or formal release.
+## 最小验证
 
-Before real-device testing, add the exact HTTPS origin to the Mini Program request-domain configuration and confirm the AppID manually. Disabling domain validation is development-only and is not acceptance evidence.
-
-## Developer Tools Verification
-
-1. Import `miniprogram-webview-shell/` in WeChat Developer Tools.
-2. Use a test AppID or development test configuration.
-3. Do not enter or commit AppSecret.
-4. During development debugging only, temporarily disable domain, web-view, TLS, and HTTPS certificate checks.
-5. Confirm whether the `web-view` loads the teacher login page.
-6. Run the minimum teacher chain:
+在仓库根目录运行：
 
 ```text
-登录 -> 今日/本周课程 -> 班级详情 -> 学生列表 -> TrainingRecord -> 提交 -> AI 家长文案 -> 复制文案 -> 返回
+node miniprogram-webview-shell/scripts/validate-native-pages.js
+node miniprogram-webview-shell/scripts/validate-native-core-chain.js
+node miniprogram-webview-shell/scripts/test-native-slider-draft.js
+node miniprogram-webview-shell/scripts/test-native-private-lesson.js
 ```
 
-## Result Status
-
-Use one of these statuses for each verification item:
-
-- `Pass`
-- `Fail`
-- `Blocked`
-- `Not tested`
-
-## Blocker Categories
-
-Classify failures as one of:
-
-- 容器问题
-- 域名问题
-- 登录态问题
-- 复制问题
-- 输入体验问题
-- H5 本身问题
-
-## Result Notes
-
-Do not mark this spike as production-ready based only on Developer Tools with domain checks disabled. Record the actual device, Developer Tools setting, H5 URL, account role, failing step, browser/container behavior, and screenshot number when applicable.
+微信开发者工具编译和预览二维码只属于候选证据；最终移动端验收必须由用户使用真实手机完成。此目录的提交不等于 accepted tag、发布、生产部署或上线。

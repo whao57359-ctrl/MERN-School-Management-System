@@ -119,6 +119,20 @@
 
 目标：把本人私教报告作为明确标记的独立记录合并进成长页，回读动作、五维、观察、下次目标和家长摘要；私教记录只返回对应私教 schedule，普通班级成长记录继续按后端确认的 class lesson context 返回。
 
+## 已完成原生批次 9
+
+- `2aa1f79 feat: show private reports in native growth`：成长页合并本人私教报告，明确“私教”标记并回读动作、五维、观察、下次目标、家长摘要；私教只返回原 schedule，班级记录仍要求后端确认的课次上下文。原生页面 `PASS 9`、核心守卫 `PASS 56/56`。
+
+## 当前原生批次 10（5 文件）
+
+- `CURRENT-TASK.md`
+- `miniprogram-webview-shell/scripts/test-native-private-lesson.js`
+- `miniprogram-webview-shell/pages/webview/index.json`
+- `miniprogram-webview-shell/project.config.json`
+- `miniprogram-webview-shell/README.md`
+
+目标：新增私教 schedule/报告/五维零分/精确草稿隔离专项测试；清除旧 web-view spike 名称和说明，把项目元数据改为 staging 原生老师端候选，同时保留“不发布、不生产化、不写 secrets”的边界。
+
 ## 人工验收与最终边界
 
 - 最终必须生成新的 Git 外 preview 二维码并更新 `NATIVE_REAL_DEVICE_TEST_CHECKLIST.md`。
