@@ -2,6 +2,48 @@
 
 ## 任务身份
 
+- 任务编号：`MP-RB-04-BACKEND-PRIVATE-LESSON-MINIMUM-CONTRACT`
+- 人话任务名：为原生私教课补齐课堂内容快照、五维评分和幂等保存的最小后端契约
+- 当前状态：`IMPLEMENTING`
+- 目标状态：`WAITING_GPT_REVIEW`
+- Starting HEAD：`c924c77b2422c9133a5b6a6849782c8014bd8966`
+- Branch：`codex/p0-backend-authz-boundary`
+
+## 唯一目标
+
+只在现有 Teacher 私教排课/报告 JWT 路由、老师归属和学校隔离之上，为 `PrivateLessonReport` 增加可选的课堂内容快照与五维 0–100 评分，并把老师对同一本人私教排课的顺序重复创建收口为幂等更新；不新增路由、不另起 schema、不改变正式状态枚举、不开放跨老师或跨学校数据。
+
+## 本批允许修改
+
+- `CURRENT-TASK.md`
+- `backend/models/privateLessonReportSchema.js`
+- `backend/controllers/privateLessonReport-controller.js`
+- `backend/scripts/testPrivateLessonReportOwnership.js`
+
+## 禁止范围
+
+- 禁止修改其他 model、route、middleware、transition allowlist、StudentProgress、ClassSessionReport、前端、原生工作区、依赖或环境配置。
+- 禁止真实账号/真实数据写入，禁止连接其他项目数据库，禁止打印 Secret、Token、密码、Mongo URI 或公网 IP。
+- 禁止 `git add .`、`git add -A`、amend、rebase、reset、restore、stash、push、tag、审核或发布。
+
+## 已核验事实
+
+- Worktree 为 `codex/p0-backend-authz-boundary @ c924c77b2422c9133a5b6a6849782c8014bd8966`，启动时 clean、空 index。
+- 现有私教排课按 JWT Teacher 与 school 过滤；私教报告创建/更新通过本人 schedule 重新绑定可信 student、teacher、danceClass、school、lessonDate 和 lessonTime。
+- 现有 `PrivateLessonReport` 只有 `ratings.bodyControl/rhythm/detail` 的 1–5 分，无法保存本轮原生私教课堂内容和五维 0–100；本批只增加向后兼容的可选字段，不迁移历史数据。
+
+## 下一动作
+
+1. 已增加受限长度的 `lessonContent` 快照和五维 `scores`；均为向后兼容可选字段，不迁移历史数据。
+2. controller 已规范化课堂内容和 0–100 分值，并继续只从本人 schedule 建立可信 student、teacher、class、school、日期与时间；老师同一 schedule 的 POST 使用幂等 upsert。
+3. `node backend/scripts/testPrivateLessonReportOwnership.js`：`PASS`，覆盖伪造归属被覆盖、动作/列表清洗、越界/空/非法分数归一、同一 schedule 顺序重复提交只保留 1 条、无权 schedule `403`、非法 schedule `400`。
+4. 3 个相关 JavaScript `node --check PASS`；`git diff --check PASS`。
+5. 下一动作：只按上述 4 文件显式 staging 并创建独立 backend commit；随后回到原生 worktree 接入，不 push、不 tag。
+
+# 前序任务档案：P0-TEACHER-WEB-MINIMAL-RESTORE-CLOSEOUT-COMMIT-01
+
+## 任务身份
+
 - 任务编号：`P0-TEACHER-WEB-MINIMAL-RESTORE-CLOSEOUT-COMMIT-01`
 - 任务名称：老师旧网页最小恢复正式提交与冻结
 - 当前状态：`ACCEPTED`

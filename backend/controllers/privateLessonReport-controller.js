@@ -8,6 +8,58 @@ const normalizeText = (value) => (
     typeof value === "string" ? value.trim() : ""
 );
 
+const normalizeLimitedText = (value, limit) => normalizeText(value).slice(0, limit);
+
+const normalizeTextList = (value, limit = 20, itemLimit = 80) => [...new Set(
+    (Array.isArray(value) ? value : [])
+        .map((item) => normalizeLimitedText(item, itemLimit))
+        .filter(Boolean)
+)].slice(0, limit);
+
+const normalizeLessonActions = (value) => {
+    const seen = new Set();
+    return (Array.isArray(value) ? value : []).reduce((result, item) => {
+        const action = item && typeof item === "object" ? item : { name: item };
+        const normalized = {
+            actionId: normalizeLimitedText(action.actionId || action.id, 80),
+            name: normalizeLimitedText(action.name, 120),
+            danceType: normalizeLimitedText(action.danceType, 80),
+            category: normalizeLimitedText(action.category, 80),
+        };
+        if (!normalized.name) return result;
+        const key = [normalized.actionId, normalized.name, normalized.danceType, normalized.category].join("|");
+        if (seen.has(key) || result.length >= 30) return result;
+        seen.add(key);
+        result.push(normalized);
+        return result;
+    }, []);
+};
+
+const normalizeFiveDimensionScore = (value) => {
+    if (value === "" || value === null || value === undefined) return null;
+    const number = Number(value);
+    if (!Number.isFinite(number)) return null;
+    return Math.min(Math.max(Math.round(number), 0), 100);
+};
+
+const normalizeLessonContent = (value) => {
+    const content = value && typeof value === "object" ? value : {};
+    return {
+        danceTypes: normalizeTextList(content.danceTypes),
+        actions: normalizeLessonActions(content.actions),
+        trainingFocus: normalizeLimitedText(content.trainingFocus, 500),
+        fitnessItems: normalizeTextList(content.fitnessItems, 20, 120),
+    };
+};
+
+const normalizeFiveDimensionScores = (value) => {
+    const scores = value && typeof value === "object" ? value : {};
+    return ["physical", "flexibility", "coordination", "technique", "performance"].reduce((result, key) => ({
+        ...result,
+        [key]: normalizeFiveDimensionScore(scores[key]),
+    }), {});
+};
+
 const normalizeDate = (value) => {
     const text = normalizeText(value);
     return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : "";
@@ -55,6 +107,8 @@ const buildReportPayload = async (body, fallbackTeacherId = "") => {
         professionalObservation: normalizeText(body.professionalObservation),
         nextGoal: normalizeText(body.nextGoal),
         parentSummary: normalizeText(body.parentSummary),
+        lessonContent: normalizeLessonContent(body.lessonContent),
+        scores: normalizeFiveDimensionScores(body.scores),
         ratings: {
             bodyControl: normalizeRating(ratings.bodyControl),
             rhythm: normalizeRating(ratings.rhythm),
@@ -165,7 +219,13 @@ const createPrivateLessonReport = async (req, res) => {
         if (sendValidationError(res, payload)) return;
         if (jwtTeacherId && String(payload.teacher) !== String(jwtTeacherId)) return res.status(403).send({ message: "只能提交自己的私教成长报告" });
 
-        const report = await PrivateLessonReport.create(payload);
+        const report = jwtTeacherId
+            ? await PrivateLessonReport.findOneAndUpdate(
+                { schedule: ownedSchedule._id, teacher: jwtTeacherId, school: ownedSchedule.school },
+                payload,
+                { new: true, upsert: true, setDefaultsOnInsert: true, runValidators: true }
+            )
+            : await PrivateLessonReport.create(payload);
         await updateLinkedScheduleStatus(report);
         const populated = await PrivateLessonReport.findById(report._id)
             .populate("schedule", "lessonDate startTime endTime status")
@@ -194,7 +254,7 @@ const updatePrivateLessonReport = async (req, res) => {
         const report = await PrivateLessonReport.findByIdAndUpdate(
             req.params.id,
             payload,
-            { new: true }
+            { new: true, runValidators: true }
         )
             .populate("schedule", "lessonDate startTime endTime status")
             .populate("teacher", "name email")
