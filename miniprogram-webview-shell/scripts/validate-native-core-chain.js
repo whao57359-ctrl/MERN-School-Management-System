@@ -51,6 +51,10 @@ const growthWxml = read("pages/growth/index.wxml");
 const appConfig = JSON.parse(read("app.json"));
 const projectConfig = JSON.parse(read("project.config.json"));
 const stagingApiBaseUrl = "https://dance-2026-staging.vip.cpolar.cn";
+const packageIgnoreEntries = Array.isArray(projectConfig.packOptions?.ignore)
+  ? projectConfig.packOptions.ignore
+  : [];
+const packageIgnoreKeys = new Set(packageIgnoreEntries.map((entry) => `${entry?.type}:${entry?.value}`));
 
 check("native-only markup", !/<web-view\b/i.test(allSource));
 check("historical shell name absent from runtime source", !/miniprogram-webview-shell/.test(runtimeSource));
@@ -142,6 +146,11 @@ check("private project config excluded", !changedFiles.split(/\r?\n/)
 check("shared project config enforces real-device domain validation", projectConfig.compileType === "miniprogram"
   && typeof projectConfig.appid === "string" && projectConfig.appid.trim().length > 0
   && projectConfig.setting?.urlCheck === true);
+check("preview package excludes developer-only files", [
+  "folder:scripts",
+  "file:README.md",
+  "file:project.private.config.json"
+].every((key) => packageIgnoreKeys.has(key)));
 
 const storage = new Map();
 let nextResponse = { statusCode: 200, data: {} };

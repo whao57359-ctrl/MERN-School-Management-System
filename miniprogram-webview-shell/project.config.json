@@ -1,7 +1,20 @@
 {
   "description": "Disposable web-view shell spike for teacher H5 validation.",
   "packOptions": {
-    "ignore": []
+    "ignore": [
+      {
+        "type": "folder",
+        "value": "scripts"
+      },
+      {
+        "type": "file",
+        "value": "README.md"
+      },
+      {
+        "type": "file",
+        "value": "project.private.config.json"
+      }
+    ]
   },
   "setting": {
     "urlCheck": true,
