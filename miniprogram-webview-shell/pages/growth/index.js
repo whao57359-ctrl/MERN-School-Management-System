@@ -20,7 +20,7 @@ const getGrowthCardStyle = (identity) => {
 };
 
 const getRecordTimeValue = (record) => {
-  const raw = record?.date || record?.courseTime || record?.updatedAt || record?.createdAt;
+  const raw = record?.date || record?.courseTime || record?.lessonDate || record?.updatedAt || record?.createdAt;
   const value = raw ? new Date(raw).getTime() : 0;
   return Number.isNaN(value) ? 0 : value;
 };
@@ -197,6 +197,70 @@ const buildRecordCards = (records, danceClasses, classReports) => {
     });
 };
 
+const buildPrivateRecordCards = (reports) => {
+  const histories = new Map();
+  (Array.isArray(reports) ? reports : []).forEach((report) => {
+    const identity = getEntityId(report?.student) || report?.studentName || "";
+    if (identity) histories.set(identity, [...(histories.get(identity) || []), report]);
+  });
+  return (Array.isArray(reports) ? reports : [])
+    .slice()
+    .sort((left, right) => getRecordTimeValue(right) - getRecordTimeValue(left))
+    .map((report) => {
+      const studentId = getEntityId(report?.student);
+      const studentName = report?.studentName || "学生";
+      const identity = studentId || studentName;
+      const scheduleId = getEntityId(report?.schedule);
+      const lessonTimeText = report?.lessonTime || [report?.schedule?.startTime, report?.schedule?.endTime].filter(Boolean).join("-") || "时间待确认";
+      const lessonContent = report?.lessonContent || {};
+      return {
+        id: `private-${getEntityId(report) || `${identity}-${report?.lessonDate || "record"}`}`,
+        recordType: "private",
+        privateLesson: true,
+        scheduleId,
+        studentId,
+        classId: getEntityId(report?.danceClass),
+        studentName,
+        initial: studentName.slice(0, 1),
+        className: `私教 · ${report?.className || "单学员课程"}`,
+        cardStyle: "background-color: #fff3e8; border-color: #efc59f;",
+        dateText: report?.lessonDate ? `${Number(report.lessonDate.slice(5, 7))}月${Number(report.lessonDate.slice(8, 10))}日` : formatRecordDate(report),
+        lessonDate: report?.lessonDate || "",
+        startTime: String(lessonTimeText).slice(0, 5),
+        endTime: String(lessonTimeText).slice(6, 11),
+        lessonTimeText,
+        canReopenLesson: Boolean(scheduleId),
+        contextSourceText: scheduleId ? "本人私教排课已确认" : "私教排课来源待确认",
+        summary: report?.professionalObservation || report?.parentSummary || "已保存本节私教成长记录。",
+        nextLessonHint: report?.nextGoal || "",
+        attendanceText: "私教到课记录",
+        scoreRows: SCORE_FIELDS.map(([field, label]) => ({ field, label, value: report?.scores?.[field] ?? "未评分" })),
+        observation: report?.professionalObservation || "未填写私教观察",
+        visibleChange: report?.parentSummary || "",
+        currentBlocker: "",
+        nextLessonFocus: report?.nextGoal || "",
+        parentSupportSuggestion: "",
+        parentWechatCopy: report?.parentSummary || "",
+        inheritedSourceText: "本节私教课堂记录",
+        inheritedSummary: [
+          ...(lessonContent.danceTypes || []),
+          ...(lessonContent.actions || []).map((action) => action?.name),
+          ...(lessonContent.fitnessItems || []),
+          lessonContent.trainingFocus
+        ].filter(Boolean).join("、"),
+        trendRows: (histories.get(identity) || [])
+          .slice()
+          .sort((left, right) => getRecordTimeValue(left) - getRecordTimeValue(right))
+          .slice(-5)
+          .map((history) => ({
+            id: `private-trend-${getEntityId(history) || getRecordTimeValue(history)}`,
+            dateText: history?.lessonDate ? `${Number(history.lessonDate.slice(5, 7))}月${Number(history.lessonDate.slice(8, 10))}日` : formatRecordDate(history),
+            scores: SCORE_FIELDS.map(([field, label]) => ({ field, label, value: Number(history?.scores?.[field] || 0) }))
+          }))
+      };
+    });
+};
+
 Page({
   data: {
     loading: true,
@@ -224,11 +288,13 @@ Page({
   async loadGrowthRecords() {
     this.setData({ loading: true, error: "", errorCode: "" });
     try {
-      const [recordResponse, classResponse] = await Promise.all([
+      const [recordResponse, classResponse, privateResponse] = await Promise.all([
         teacherRequest({ path: "/Teacher/StudentProgress?page=1&limit=200" }),
-        teacherRequest({ path: ({ teacher }) => `/Teacher/DanceClasses/${encodeURIComponent(teacher.id)}` })
+        teacherRequest({ path: ({ teacher }) => `/Teacher/DanceClasses/${encodeURIComponent(teacher.id)}` }),
+        teacherRequest({ path: ({ teacher }) => `/Teacher/PrivateLessonReports/${encodeURIComponent(teacher.id)}` })
       ]);
       const records = Array.isArray(recordResponse.data?.records) ? recordResponse.data.records : [];
+      const privateReports = Array.isArray(privateResponse.data?.data) ? privateResponse.data.data : [];
       const danceClasses = Array.isArray(classResponse.data) ? classResponse.data : [];
       const reportDates = [...new Set(records
         .filter((record) => getEntityId(record?.classLessonRecordId))
@@ -240,7 +306,10 @@ Page({
       const classReports = reportResponses.flatMap((response) => (
         Array.isArray(response.data?.data) ? response.data.data : []
       ));
-      const recordCards = buildRecordCards(records, danceClasses, classReports);
+      const recordCards = [
+        ...buildRecordCards(records, danceClasses, classReports),
+        ...buildPrivateRecordCards(privateReports)
+      ].sort((left, right) => `${right.lessonDate} ${right.startTime}`.localeCompare(`${left.lessonDate} ${left.startTime}`));
       this.setData({ loading: false, recordCards }, () => this.applySearch());
     } catch (error) {
       const errorCode = error?.code || ERROR_CODES.SERVER_ERROR;
@@ -281,6 +350,10 @@ Page({
   reopenLesson(event) {
     const recordId = String(event.currentTarget.dataset.recordId || "");
     const card = this.data.recordCards.find((item) => item.id === recordId);
+    if (card?.privateLesson && card.scheduleId) {
+      wx.navigateTo({ url: `/pages/private-lessons/index?scheduleId=${encodeURIComponent(card.scheduleId)}` });
+      return;
+    }
     if (!card?.canReopenLesson || !card?.studentId || !card?.classId || !card?.lessonDate || !card?.startTime || !card?.endTime) {
       this.setData({ contextNotice: "该历史记录缺少后端确认的完整课次，不能恢复课程入口。" });
       return;

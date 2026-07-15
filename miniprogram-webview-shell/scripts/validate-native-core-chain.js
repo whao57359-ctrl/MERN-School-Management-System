@@ -74,6 +74,9 @@ check("private lesson routes stay in Teacher bearer layer", privateLessonSource.
 check("private report binds owned schedule without class progress write", privateLessonSource.includes("scheduleId: this.data.selectedSchedule.id")
   && !privateLessonSource.includes("/Teacher/StudentProgress")
   && privateLessonWxml.includes("不写入普通班级课次"));
+check("growth reads private reports and reopens their schedule only", growthSource.includes("/Teacher/PrivateLessonReports/")
+  && growthSource.includes("card?.privateLesson && card.scheduleId")
+  && growthSource.includes("/pages/private-lessons/index?scheduleId="));
 check("retired progress routes absent", !/\/ProgressCreate|\/Progress\/Student\//.test(allSource));
 check("pages use unified request layer", !/\bwx\.request\s*\(/.test(pageJavaScript));
 check("unified request layer adds staging API path prefix", teacherRequestSource.includes('const API_PATH_PREFIX = "/api"')
@@ -116,7 +119,8 @@ check("student feedback separates teaching memory fields", [
   "visibleChange", "currentBlocker", "nextLessonFocus", "parentSupportSuggestion"
 ].every((field) => trainingSource.includes(field) && trainingWxml.includes(field)));
 check("class content source is explicit", trainingWxml.includes("来源：本节课班级共性记录")
-  && growthWxml.includes("继承的班级内容 · {{item.inheritedSourceText}}"));
+  && growthSource.includes("来自本节课班级共性记录")
+  && growthWxml.includes("'继承的班级内容'"));
 check("teaching memory fields require server readback", trainingSource.includes("matching.growthFeedback?.observedChange")
   && trainingSource.includes("matching.internalAdviceCard?.currentBlocker")
   && trainingSource.includes("matching.internalAdviceCard?.nextLessonFocus")
@@ -144,7 +148,8 @@ check("required native pages registered", [
   "pages/webview/index",
   "pages/class-detail/index",
   "pages/training-record/index",
-  "pages/growth/index"
+  "pages/growth/index",
+  "pages/private-lessons/index"
 ].every((page) => appConfig.pages.includes(page)));
 check("no embedded credentials", !/Bearer\s+[A-Za-z0-9._-]{16,}|JWT_SECRET\s*[:=]\s*["'][^"']+|AUTHZ_SANDBOX_TEST_PASSWORD|password\s*:\s*["'][^"']+["']/.test(allSource));
 check("no guaranteed teaching claims", !/下节课一定学会|彻底解决|保证完成/.test(runtimeSource));

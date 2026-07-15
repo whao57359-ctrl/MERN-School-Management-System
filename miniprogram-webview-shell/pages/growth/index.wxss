@@ -138,6 +138,17 @@ page {
   margin-top: 0;
 }
 
+.private-badge {
+  display: inline-block;
+  margin-right: 10rpx;
+  padding: 3rpx 10rpx;
+  border-radius: 999rpx;
+  background: #f7d8ba;
+  color: #9b4d13;
+  font-size: 20rpx;
+  font-weight: 800;
+}
+
 .summary {
   margin-top: 24rpx;
   color: #475467;

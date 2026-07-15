@@ -52,7 +52,7 @@
         <view class="avatar">{{item.initial}}</view>
         <view class="student-block">
           <view class="student-name">{{item.studentName}}</view>
-          <view class="class-name">{{item.className}}</view>
+          <view class="class-name"><text wx:if="{{item.privateLesson}}" class="private-badge">私教</text>{{item.className}}</view>
         </view>
         <view class="date-text">{{item.dateText}} {{item.lessonTimeText}}</view>
       </view>
@@ -68,7 +68,7 @@
           <text class="detail-value">{{item.contextSourceText}}</text>
         </view>
         <view class="detail-row">
-          <text class="detail-label">出勤状态</text>
+          <text class="detail-label">{{item.privateLesson ? '记录类型' : '出勤状态'}}</text>
           <text class="detail-value">{{item.attendanceText}}</text>
         </view>
         <view class="detail-label score-title">五维评分</view>
@@ -87,7 +87,7 @@
           <view class="observation-text">{{item.visibleChange}}</view>
         </view>
         <view wx:if="{{item.inheritedSummary}}" class="detail-block">
-          <view class="detail-label">继承的班级内容 · {{item.inheritedSourceText}}</view>
+          <view class="detail-label">{{item.privateLesson ? '私教课堂内容' : '继承的班级内容'}} · {{item.inheritedSourceText}}</view>
           <view class="observation-text">{{item.inheritedSummary}}</view>
         </view>
         <view wx:if="{{item.currentBlocker}}" class="detail-block">
@@ -113,7 +113,7 @@
           </view>
         </view>
         <button class="image-button" data-record-id="{{item.id}}" catchtap="generateGrowthImage">生成成长图片</button>
-        <button class="image-button" data-record-id="{{item.id}}" disabled="{{!item.canReopenLesson}}" catchtap="reopenLesson">重新进入这节课</button>
+        <button class="image-button" data-record-id="{{item.id}}" disabled="{{!item.canReopenLesson}}" catchtap="reopenLesson">{{item.privateLesson ? '返回这节私教课' : '重新进入这节课'}}</button>
       </view>
     </view>
   </view>

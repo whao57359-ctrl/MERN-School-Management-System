@@ -105,6 +105,20 @@
 
 目标：只在私教页静态守卫通过后注册正式页面；把本人私教排课合并进首页周/月日历和当天课程卡，并让“我的”页私教入口进入真实页面。班级课与私教课继续保持不同进入路径和写入边界。
 
+## 已完成原生批次 8
+
+- `dcaaa9a feat: connect private lessons to native home`：私教页正式注册；首页周历、月历、当天课程卡合并本人私教排课；“我的”私教入口不再显示占位提示。原生页面 `PASS 9`、核心守卫 `PASS 55/55`。
+
+## 当前原生批次 9（5 文件）
+
+- `CURRENT-TASK.md`
+- `miniprogram-webview-shell/pages/growth/index.js`
+- `miniprogram-webview-shell/pages/growth/index.wxml`
+- `miniprogram-webview-shell/pages/growth/index.wxss`
+- `miniprogram-webview-shell/scripts/validate-native-core-chain.js`
+
+目标：把本人私教报告作为明确标记的独立记录合并进成长页，回读动作、五维、观察、下次目标和家长摘要；私教记录只返回对应私教 schedule，普通班级成长记录继续按后端确认的 class lesson context 返回。
+
 ## 人工验收与最终边界
 
 - 最终必须生成新的 Git 外 preview 二维码并更新 `NATIVE_REAL_DEVICE_TEST_CHECKLIST.md`。
