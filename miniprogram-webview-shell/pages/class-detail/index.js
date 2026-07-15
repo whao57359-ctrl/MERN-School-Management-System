@@ -5,6 +5,14 @@ const {
   teacherRequest
 } = require("../../utils/teacher-request");
 const { buildPreclassMemory } = require("../../utils/preclass-memory");
+const {
+  BRANCHES,
+  LATIN_DANCES,
+  getCategories,
+  getItems,
+  buildSelectionFromRecord,
+  buildLessonContentPayload
+} = require("../../utils/lesson-content");
 const CLASS_COLOR_PRESETS = ["#9fc9e4", "#f6d9cf", "#cfeadf", "#f7efd9", "#e6deee", "#dceff2"];
 const STUDENT_COLOR_PRESETS = ["#7fb7d9", "#e99a87", "#7fc39d", "#dbbb62", "#ad8dca", "#62b5bd"];
 const GENDER_OPTIONS = [
@@ -47,13 +55,6 @@ const buildCourseTime = ({ lessonDate, startTime } = {}) => (
     : ""
 );
 
-const splitTextList = (value, limit = 20) => [...new Set(
-  String(value || "")
-    .split(/[，,、\n]/)
-    .map((item) => item.trim())
-    .filter(Boolean)
-)].slice(0, limit);
-
 const buildClassRecordForm = (record = {}) => ({
   danceTypesText: (Array.isArray(record.danceTypes) ? record.danceTypes : []).join("、"),
   actionsText: (Array.isArray(record.actions) ? record.actions : [])
@@ -80,6 +81,11 @@ const createEmptyStudentForm = () => ({
 const findOptionIndex = (options, value) => {
   const index = options.findIndex((option) => option.value === value);
   return index >= 0 ? index : 0;
+};
+
+const markSelectedCourseItems = (items, selectedItems) => {
+  const selectedIds = new Set((Array.isArray(selectedItems) ? selectedItems : []).map((item) => item.id));
+  return (Array.isArray(items) ? items : []).map((item) => ({ ...item, selected: selectedIds.has(item.id) }));
 };
 
 const getStablePresetColor = (value, palette) => {
@@ -176,6 +182,14 @@ Page({
     classRecordContextConflict: false,
     classLessonRecordId: "",
     classRecordForm: createEmptyClassRecordForm(),
+    contentBranches: BRANCHES,
+    selectedContentBranch: "latin",
+    danceOptions: LATIN_DANCES,
+    selectedDance: LATIN_DANCES[0],
+    categoryOptions: getCategories("latin"),
+    selectedCategory: getCategories("latin")[0],
+    visibleCourseItems: markSelectedCourseItems(getItems("latin", LATIN_DANCES[0], getCategories("latin")[0]), []),
+    selectedCourseItems: [],
     classRecordSaving: false,
     classRecordError: "",
     classRecordSuccess: "",
@@ -289,12 +303,15 @@ Page({
       const record = reports.find((item) => getEntityId(item?.danceClass) === String(classId));
       const lessonKey = buildLessonKey(this.data.lessonContext);
       const hasLessonConflict = Boolean(record?.lessonKey && record.lessonKey !== lessonKey);
+      const selectedCourseItems = record && !hasLessonConflict ? buildSelectionFromRecord(record) : [];
       this.setData({
         classRecordLoading: false,
         classRecordLoaded: Boolean(record) && !hasLessonConflict,
         classRecordContextConflict: hasLessonConflict,
         classLessonRecordId: record && !hasLessonConflict ? getEntityId(record) : "",
         classRecordForm: record && !hasLessonConflict ? buildClassRecordForm(record) : createEmptyClassRecordForm(),
+        selectedCourseItems,
+        visibleCourseItems: markSelectedCourseItems(this.data.visibleCourseItems, selectedCourseItems),
         classRecordError: hasLessonConflict
           ? "该班级当天已有另一个课次记录，当前课次不能覆盖它。"
           : ""
@@ -321,6 +338,69 @@ Page({
     });
   },
 
+  selectContentBranch(event) {
+    if (this.data.classRecordSaving) return;
+    const branch = String(event.currentTarget.dataset.branch || "");
+    if (!BRANCHES.some((item) => item.key === branch)) return;
+    const categoryOptions = getCategories(branch);
+    const selectedCategory = categoryOptions[0];
+    this.setData({
+      selectedContentBranch: branch,
+      categoryOptions,
+      selectedCategory,
+      visibleCourseItems: markSelectedCourseItems(getItems(branch, this.data.selectedDance, selectedCategory), this.data.selectedCourseItems),
+      classRecordError: "",
+      classRecordSuccess: ""
+    });
+  },
+
+  selectDance(event) {
+    if (this.data.classRecordSaving) return;
+    const dance = String(event.currentTarget.dataset.dance || "");
+    if (!LATIN_DANCES.includes(dance)) return;
+    this.setData({
+      selectedDance: dance,
+      visibleCourseItems: markSelectedCourseItems(getItems(this.data.selectedContentBranch, dance, this.data.selectedCategory), this.data.selectedCourseItems)
+    });
+  },
+
+  selectContentCategory(event) {
+    if (this.data.classRecordSaving) return;
+    const category = String(event.currentTarget.dataset.category || "");
+    if (!this.data.categoryOptions.includes(category)) return;
+    this.setData({
+      selectedCategory: category,
+      visibleCourseItems: markSelectedCourseItems(getItems(this.data.selectedContentBranch, this.data.selectedDance, category), this.data.selectedCourseItems)
+    });
+  },
+
+  toggleCourseItem(event) {
+    if (this.data.classRecordSaving) return;
+    const itemId = String(event.currentTarget.dataset.itemId || "");
+    const existing = this.data.selectedCourseItems.find((item) => item.id === itemId);
+    const source = this.data.visibleCourseItems.find((item) => item.id === itemId);
+    if (!existing && !source) return;
+    const selectedCourseItems = existing
+      ? this.data.selectedCourseItems.filter((item) => item.id !== itemId)
+      : [...this.data.selectedCourseItems, source];
+    this.setData({
+      selectedCourseItems,
+      visibleCourseItems: markSelectedCourseItems(this.data.visibleCourseItems, selectedCourseItems),
+      classRecordError: "",
+      classRecordSuccess: ""
+    });
+  },
+
+  removeCourseItem(event) {
+    if (this.data.classRecordSaving) return;
+    const itemId = String(event.currentTarget.dataset.itemId || "");
+    const selectedCourseItems = this.data.selectedCourseItems.filter((item) => item.id !== itemId);
+    this.setData({
+      selectedCourseItems,
+      visibleCourseItems: markSelectedCourseItems(this.data.visibleCourseItems, selectedCourseItems)
+    });
+  },
+
   async submitClassRecord() {
     if (this.data.classRecordSaving || !this.data.danceClass || !this.data.classId) return;
     if (this.data.classRecordContextConflict) {
@@ -332,12 +412,10 @@ Page({
       return;
     }
     const form = this.data.classRecordForm;
-    const danceTypes = splitTextList(form.danceTypesText);
-    const actions = splitTextList(form.actionsText, 30).map((name) => ({ name }));
-    const fitnessItems = splitTextList(form.fitnessItemsText);
+    const { danceTypes, actions, fitnessItems } = buildLessonContentPayload(this.data.selectedCourseItems);
     const classObservationText = String(form.classObservationText || "").trim();
     const classGroupCopy = String(form.classGroupCopy || "").trim();
-    if (danceTypes.length === 0 && actions.length === 0 && !classObservationText && !classGroupCopy) {
+    if (actions.length === 0 && !classObservationText && !classGroupCopy) {
       this.setData({ classRecordError: "请至少填写舞种、训练项目、班级观察或班级群文案中的一项。" });
       return;
     }
@@ -361,11 +439,14 @@ Page({
     try {
       const { data } = await teacherRequest({ path: "/Teacher/ClassSessionReport", method: "PUT", data: payload });
       const savedRecord = data?.data || {};
+      const selectedCourseItems = buildSelectionFromRecord(savedRecord);
       this.setData({
         classRecordSaving: false,
         classRecordLoaded: true,
         classLessonRecordId: getEntityId(savedRecord),
         classRecordForm: buildClassRecordForm(savedRecord),
+        selectedCourseItems,
+        visibleCourseItems: markSelectedCourseItems(this.data.visibleCourseItems, selectedCourseItems),
         classRecordSuccess: "本节课班级记录已保存。"
       });
       await this.loadLessonProgressStatus();
@@ -395,6 +476,22 @@ Page({
       data: text,
       success: () => this.setData({ copyStatus: "班级群文案已复制，可粘贴到微信。" }),
       fail: () => this.setData({ copyStatus: "复制失败，请长按文案手动复制。" })
+    });
+  },
+
+  openStudentReviewList() {
+    if (!this.data.classRecordLoaded || !this.data.classLessonRecordId || !this.data.lessonContext) {
+      this.setData({ classRecordError: "请先保存本节课班级记录。" });
+      return;
+    }
+    const query = {
+      classId: this.data.classId,
+      lessonDate: this.data.lessonContext.lessonDate,
+      startTime: this.data.lessonContext.startTime,
+      endTime: this.data.lessonContext.endTime
+    };
+    wx.navigateTo({
+      url: `/pages/student-review-list/index?${Object.entries(query).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join("&")}`
     });
   },
 

@@ -44,6 +44,8 @@ const homeSource = read("pages/webview/index.js");
 const homeWxml = read("pages/webview/index.wxml");
 const classSource = read("pages/class-detail/index.js");
 const classWxml = read("pages/class-detail/index.wxml");
+const studentReviewSource = read("pages/student-review-list/index.js");
+const studentReviewWxml = read("pages/student-review-list/index.wxml");
 const trainingSource = read("pages/training-record/index.js");
 const trainingWxml = read("pages/training-record/index.wxml");
 const growthSource = read("pages/growth/index.js");
@@ -92,10 +94,11 @@ check("selected end time persisted in class lesson record", classSource.includes
   && classSource.includes('path: "/Teacher/ClassSessionReport"'));
 check("same-day lesson conflict cannot overwrite class record", classSource.includes("classRecordContextConflict: hasLessonConflict")
   && /submitClassRecord[\s\S]*this\.data\.classRecordContextConflict[\s\S]*不能覆盖/.test(classSource));
-check("class student evaluation status is server-backed", classSource.includes("loadLessonProgressStatus")
-  && classSource.includes("/Teacher/StudentProgress?page=1&limit=200")
-  && classSource.includes("classLessonRecordId")
-  && classWxml.includes("evaluationStatusText"));
+check("independent student review status is server-backed", classSource.includes("/pages/student-review-list/index")
+  && classWxml.includes("下一步：点评学员")
+  && studentReviewSource.includes("/Teacher/DanceClass/${encodeURIComponent(this.data.classId)}/StudentProgress")
+  && studentReviewSource.includes("classLessonRecordId")
+  && studentReviewWxml.includes("{{item.statusText}}"));
 check("feedback binds backend lesson context", trainingSource.includes("ensureClassLessonContextRecord")
   && trainingSource.includes("classLessonRecordId")
   && trainingSource.includes("contextRecord?.lessonKey !== lessonKey")

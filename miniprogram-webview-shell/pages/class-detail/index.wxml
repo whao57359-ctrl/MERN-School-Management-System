@@ -72,27 +72,7 @@
         </view>
         <view wx:else class="preclass-state muted">该班级在当前课程之前暂无历史记录。</view>
 
-        <view class="preclass-student-list">
-          <view wx:for="{{preclassStudentMemories}}" wx:key="studentId" class="preclass-student-card">
-            <view class="preclass-student-head">
-              <view class="preclass-student-name">{{item.studentName}}</view>
-              <view wx:if="{{item.state === 'ready'}}" class="memory-date">{{item.dateText}}</view>
-            </view>
-            <view wx:if="{{item.state === 'ready'}}">
-              <view class="memory-block compact">
-                <view class="memory-label">上次个人观察</view>
-                <view class="memory-value">{{item.observation}}</view>
-              </view>
-              <view class="memory-block compact">
-                <view class="memory-label">下节课教学提醒</view>
-                <view class="memory-value focus">{{item.nextLessonFocus}}</view>
-              </view>
-            </view>
-            <view wx:elif="{{item.state === 'ambiguous'}}" class="memory-empty">暂时无法确定关联课次，不展示猜测内容。</view>
-            <view wx:else class="memory-empty">该学生暂无历史记录。</view>
-            <button class="start-lesson-button" data-student-id="{{item.studentId}}" bindtap="openTrainingRecord">开始本节课点评</button>
-          </view>
-        </view>
+        <view class="preclass-next-note">学生个人教学记忆将在保存班级记录后，进入独立学员列表逐一查看和点评。</view>
       </view>
     </view>
 
@@ -113,15 +93,33 @@
         </view>
         <view wx:if="{{classRecordSuccess}}" class="save-notice success">{{classRecordSuccess}}</view>
 
+        <view class="content-picker">
+          <view class="field-label">本节课堂内容</view>
+          <view class="content-tabs">
+            <button wx:for="{{contentBranches}}" wx:key="key" class="content-tab {{selectedContentBranch === item.key ? 'selected' : ''}}" data-branch="{{item.key}}" bindtap="selectContentBranch">{{item.label}}</button>
+          </view>
+          <scroll-view wx:if="{{selectedContentBranch === 'latin'}}" scroll-x enhanced class="content-scroll">
+            <view class="content-scroll-row">
+              <button wx:for="{{danceOptions}}" wx:key="*this" class="content-filter {{selectedDance === item ? 'selected' : ''}}" data-dance="{{item}}" bindtap="selectDance">{{item}}</button>
+            </view>
+          </scroll-view>
+          <scroll-view scroll-x enhanced class="content-scroll">
+            <view class="content-scroll-row">
+              <button wx:for="{{categoryOptions}}" wx:key="*this" class="content-filter {{selectedCategory === item ? 'selected' : ''}}" data-category="{{item}}" bindtap="selectContentCategory">{{item}}</button>
+            </view>
+          </scroll-view>
+          <view class="content-items">
+            <button wx:for="{{visibleCourseItems}}" wx:key="id" class="content-item {{item.selected ? 'selected' : ''}}" data-item-id="{{item.id}}" bindtap="toggleCourseItem">{{item.name}}</button>
+          </view>
+          <view wx:if="{{selectedCourseItems.length}}" class="selected-content">
+            <view class="selected-content-title">已选择 {{selectedCourseItems.length}} 项</view>
+            <view class="selected-content-list">
+              <button wx:for="{{selectedCourseItems}}" wx:key="id" class="selected-chip" data-item-id="{{item.id}}" bindtap="removeCourseItem">{{item.name}} ×</button>
+            </view>
+          </view>
+        </view>
+
         <view class="record-grid">
-          <label class="record-field">
-            <text class="field-label">舞种</text>
-            <input class="field-control" data-field="danceTypesText" value="{{classRecordForm.danceTypesText}}" maxlength="200" placeholder="例如：恰恰、伦巴" disabled="{{classRecordSaving}}" bindinput="updateClassRecordField" />
-          </label>
-          <label class="record-field">
-            <text class="field-label">动作 / 训练项目</text>
-            <input class="field-control" data-field="actionsText" value="{{classRecordForm.actionsText}}" maxlength="500" placeholder="例如：古巴断步、前进锁步" disabled="{{classRecordSaving}}" bindinput="updateClassRecordField" />
-          </label>
           <label class="record-field">
             <text class="field-label">训练重点</text>
             <input class="field-control" data-field="trainingFocus" value="{{classRecordForm.trainingFocus}}" maxlength="500" placeholder="本节课主要训练目标" disabled="{{classRecordSaving}}" bindinput="updateClassRecordField" />
@@ -129,10 +127,6 @@
           <label class="record-field">
             <text class="field-label">音乐速度</text>
             <input class="field-control" data-field="musicSpeed" value="{{classRecordForm.musicSpeed}}" maxlength="120" placeholder="例如：慢速、正常速度" disabled="{{classRecordSaving}}" bindinput="updateClassRecordField" />
-          </label>
-          <label class="record-field">
-            <text class="field-label">体能项目</text>
-            <input class="field-control" data-field="fitnessItemsText" value="{{classRecordForm.fitnessItemsText}}" maxlength="300" placeholder="例如：核心、平衡" disabled="{{classRecordSaving}}" bindinput="updateClassRecordField" />
           </label>
         </view>
 
@@ -154,10 +148,17 @@
           </button>
         </view>
         <view class="record-scope-note">保存只作用于当前班级当天记录；不包含任何学生个人评价。</view>
+        <view wx:if="{{classRecordLoaded}}" class="review-next-card">
+          <view>
+            <view class="review-next-title">班级记录已就绪</view>
+            <view class="review-next-copy">进入独立学员列表，逐一完成个人课后评价。</view>
+          </view>
+          <button class="next-review-button" bindtap="openStudentReviewList">下一步：点评学员</button>
+        </view>
       </view>
     </view>
 
-    <view class="student-section">
+    <view wx:if="{{!hasLessonContext}}" class="student-section">
       <view class="student-heading">
         <view>
           <view class="panel-title">学生</view>
@@ -237,15 +238,13 @@
           </view>
           <view class="student-actions">
             <view class="student-status {{item.isPaused ? 'paused' : ''}}">{{item.statusText}}</view>
-            <view wx:if="{{hasLessonContext}}" class="evaluation-status {{item.evaluationCompleted ? 'completed' : ''}}">{{item.evaluationStatusText}}</view>
-            <button class="training-record-button" data-student-id="{{item.id}}" disabled="{{!hasLessonContext}}" bindtap="openTrainingRecord">{{hasLessonContext ? '课后评价' : '请先选课'}}</button>
             <button class="edit-student-button" data-student-id="{{item.id}}" bindtap="openEditStudent">编辑</button>
           </view>
         </view>
       </view>
     </view>
 
-    <view class="hint">这里只管理当前老师负责班级中的学生；点击“课后评价”进入基础记录页，学生详情与删除尚未开放。</view>
+    <view class="hint">从课表进入具体课次时，先保存班级记录，再进入独立学员列表点评；从“班级”主导航进入时只管理班级和学生资料。</view>
     <button class="back-button" bindtap="goBack">返回老师首页</button>
   </view>
 </view>
