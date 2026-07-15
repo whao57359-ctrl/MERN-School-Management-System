@@ -7,16 +7,17 @@
 - 环境：`STAGING_REAL_DEVICE`
 - 候选类型：微信开发者工具 preview；不是体验版、审核版或正式版
 - 建议候选版本标识：`0.3.0-rc.1`（仅记录，未上传）
-- 固定候选代码 commit：`473cccfb236af7310f12c62f024f85530a9916d3`
-- preview 来源 HEAD：`6f89ed0579c3be0aad58105e59a8ddebca905196`（相对候选代码仅新增验收文档，不改变小程序运行时代码）
+- 固定候选代码 commit：`dd56d859e70c509d026099d79f67a6478e36d611`
+- 关键网络修复 commit：`473cccfb236af7310f12c62f024f85530a9916d3`
+- preview 来源 HEAD：`dd56d859e70c509d026099d79f67a6478e36d611`
 - API Base URL：`https://dance-2026-staging.vip.cpolar.cn`
 - request 合法域名：`https://dance-2026-staging.vip.cpolar.cn`
-- preview 生成时间：`2026-07-15 11:51:18 +0800`
-- 二维码：`/Users/wanghao/.codex/artifacts/dance-school/native-preview-20260715-115045-6f89ed0579c3/preview-6f89ed0579c3.png`
-- 二维码 SHA-256：`b3feba81563ce5cb7a556e4e590410fd3cc2f05eb1952d91110b3dd48a17ab06`
+- preview 生成时间：`2026-07-15 11:54:03 +0800`
+- 二维码：`/Users/wanghao/.codex/artifacts/dance-school/native-preview-20260715-115400-dd56d859e70c/preview-dd56d859e70c.png`
+- 二维码 SHA-256：`92587c50c48603ebb8954bfbce8971c19b97dd1c52d11a24ae92d9227c266654`
 - 测试账号安全文件：`/Users/wanghao/.codex/secrets/dance-school-staging/real-device-test.env`（本机权限 `600`；不要复制到聊天、截图或仓库）
 
-preview 二维码的可用期由微信平台控制。如果手机提示二维码失效，应基于同一候选运行时代码重新执行 preview；不得改扫此前 `9b923a7` 或 `473cccf` 产物目录中的旧二维码。
+preview 二维码的可用期由微信平台控制。如果手机提示二维码失效，应基于同一候选运行时代码重新执行 preview；不得改扫此前产物目录中的旧二维码。
 
 ## 自动验证已完成
 
@@ -25,7 +26,7 @@ preview 二维码的可用期由微信平台控制。如果手机提示二维码
 - 最终公网边界：Nginx 只监听服务器 loopback，UFW 不再放行 `80/tcp`，公网 IP 临时 HTTP 已关闭；手机候选入口只使用 cpolar 保留域名 HTTPS。
 - Mac 独立性：舞蹈项目旧隧道已停止，公网健康检查仍通过；其他项目 cpolar 和本机 `5001 / 8080 / 27017` 未触碰。
 - 微信开发者工具：服务端口开启、CLI 已登录、正常域名校验开启、compile 完成、CLI preview 成功；代码包 `186587 bytes`。
-- 静态守卫：页面 `7/7`、核心链 `52/52`、草稿回归 `26/26`、JavaScript 语法和 JSON 解析通过。
+- 静态守卫：页面 `7/7`、核心链 `53/53`、草稿回归 `26/26`、JavaScript 语法和 JSON 解析通过；preview 打包配置明确排除开发测试脚本、README 和私有 DevTools 配置。
 - 公网 API：登录、Bearer Profile、周课程、班级学生、成长记录、班级共性记录均为 `200`；`401 / 403 / 410 / 503` 安全分支已实际验证。
 - 公网写入链：真实 HTTPS 下完成一次 synthetic 班级共性记录、学生评价保存、成长记录回读和班级课次回读，全部为 `200`；写入使用历史测试课次，不占用手机验收要填写的当前课程。
 - synthetic 数据：主老师有 2 个课程班；主测试班有 3 名虚拟学生，2 名有不同历史提醒、1 名无历史；另有其他老师、其他学校和隔离班级。
