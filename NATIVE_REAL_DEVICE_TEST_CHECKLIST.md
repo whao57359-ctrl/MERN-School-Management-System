@@ -25,8 +25,11 @@ preview 二维码的可用期由微信平台控制。如果手机提示二维码
 - 微信开发者工具：服务端口开启、CLI 已登录、正常域名校验开启、compile 完成、CLI preview 成功；代码包 `186587 bytes`。
 - 静态守卫：页面 `7/7`、核心链 `52/52`、草稿回归 `26/26`、JavaScript 语法和 JSON 解析通过。
 - 公网 API：登录、Bearer Profile、周课程、班级学生、成长记录、班级共性记录均为 `200`；`401 / 403 / 410 / 503` 安全分支已实际验证。
+- 公网写入链：真实 HTTPS 下完成一次 synthetic 班级共性记录、学生评价保存、成长记录回读和班级课次回读，全部为 `200`；写入使用历史测试课次，不占用手机验收要填写的当前课程。
 - synthetic 数据：主老师有 2 个课程班；主测试班有 3 名虚拟学生，2 名有不同历史提醒、1 名无历史；另有其他老师、其他学校和隔离班级。
 - 客户端不包含 AppSecret；测试密码、Token、Mongo URI、JWT Secret、SSH 私钥和二维码均未进入 Git。
+
+非敏感运行日志位置：Nginx 请求证据在服务器 `/var/log/nginx/access.log`；API 与隧道状态分别通过 `journalctl -u dance-school-staging-api.service` 和 `journalctl -u dance-school-staging-cpolar.service` 查看。查看时不得复制 Authorization、连接串或完整敏感请求体。
 
 ## 手机验收步骤
 
@@ -58,6 +61,8 @@ preview 二维码的可用期由微信平台控制。如果手机提示二维码
 26. 退出登录，确认回到登录页；重新打开后 Token 与课次上下文已清理。
 27. 记录最终结论：`验收通过`，或注明失败步骤、页面、可见错误和发生时间；不要附带密码、Token 或真实学生信息。
 
+测试失败时请保留：失败步骤编号、手机型号与系统版本、微信版本、Wi-Fi 或移动网络类型、发生时间、可见错误原文，以及不包含密码、Token、测试账号文件或真实数据的页面截图。不要只回复“打不开”。
+
 ## 已知限制与边界
 
 - DevTools Debugger 历史记录仍显示一条旧 `timeout` 和两条非阻塞提示；本次 Problems 为 `0`，CLI preview 退出成功。手机若出现 timeout，应记录具体步骤与时间，不得用历史记录替代实机结果。
@@ -72,6 +77,15 @@ preview 二维码的可用期由微信平台控制。如果手机提示二维码
 - 停止整套 staging：依次停止并禁用 `dance-school-staging-cpolar`、`dance-school-staging-api`、`nginx`、`mongod`。操作前先确认没有正在进行的手机验收。
 - 真正停止服务器持续计费：在阿里云轻量应用服务器控制台对该 staging 服务器执行到期不续费或退订。仅关机或停止 systemd 服务通常不会停止套餐计费。
 - 删除 synthetic 数据、服务器或 Secret 属于不可逆动作，本任务未执行；需要时必须另行授权并先备份/确认范围。
+
+## 数据恢复、重置与清理
+
+- 当前候选快照：服务器 `/var/backups/dance-school-staging/real-device-rc-20260715.archive.gz`，权限 `600 root:root`；已通过 `mongorestore --dryRun`，不得下载到聊天或仓库。
+- 只读检查：`sudo dance-school-staging-data status`。当前结果为 backup、API、MongoDB、cpolar 全部正常。
+- guarded reset/reseed：先确认没有正在进行的手机测试，再执行 `sudo env DANCE_STAGING_DATA_CONFIRM=restore-real-device-rc-20260715 dance-school-staging-data restore-rc`。该操作会把 staging 专库恢复为本候选 synthetic 场景，并受数据库名与确认值门禁保护。
+- 验收数据恢复：与 guarded reset/reseed 使用同一 `restore-rc` 命令；恢复后必须重新验证 HTTPS `/api/health`、登录和主测试班数据。
+- 测试后清理：仅在用户完成验收并另行授权后执行 `sudo env DANCE_STAGING_DATA_CONFIRM=drop-staging-synthetic-data dance-school-staging-data cleanup`。它只允许删除项目专用 `dance_school_staging`，当前未执行。
+- restore 与 cleanup 都会短暂停止 staging API 并在操作后恢复；不得在用户手机测试期间执行，也不得用于生产或其他项目数据库。
 
 ## 人工门禁
 

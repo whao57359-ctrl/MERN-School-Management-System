@@ -78,6 +78,8 @@
 - staging synthetic 数据只存在于项目专用 `dance_school_staging`：2 个学校、2 个老师、3 个课程班、4 个虚拟学生；主测试班有 3 名学生，其中 2 名拥有彼此不同的历史提醒，1 名无历史。另有其他老师、其他学校和隔离班级用于权限验证。
 - 测试密码仅位于本机 `600` 权限文件 `/Users/wanghao/.codex/secrets/dance-school-staging/real-device-test.env` 和服务器 `640 root:danceapp` Secret；密码与 Token 未打印、未写入 Git。手机验收时由用户在本机安全文件读取，不在聊天回传。
 - 公网核心链只读审计通过：health `200`、Teacher 登录 `200 + Token`、Profile `200`、课程 `200`、学生 `200`、成长记录 `200`、班级记录 `200`；无 Token `401`、错误 Token `401`、跨老师 `403`、跨学校 `403`、退役接口 `410`、迁移接口 `503`。Token 仅在进程内使用且未打印。
+- 公网核心链写入补证通过：经真实 HTTPS 依次完成 synthetic 班级共性记录 `PUT`、学生评价 `POST`、成长记录回读和班级课次回读，均为 HTTP `200`；回读确认学生评价关联服务器保存的 `classLessonRecordId`，测试账号、密码与 Token 均未打印。该补证使用 `2026-07-13` 的历史 synthetic 课次，不占用用户待验收的当前课程。
+- 已生成手机候选数据 root-only 快照 `/var/backups/dance-school-staging/real-device-rc-20260715.archive.gz`，权限 `600`，`mongorestore --dryRun` 验证通过；服务器 `/usr/local/sbin/dance-school-staging-data` 权限 `750 root:root`，提供带精确确认值的 `status / restore-rc / cleanup`，本轮只执行 `status`，未执行恢复或清理，手机验收数据继续保留。
 - 最终公网探针：TLS 校验 `0`、HTTP `200`、响应精确为 `{"status":"ok","environment":"staging"}`；阿里云 API、Nginx、MongoDB、cpolar 均为 active，cpolar enabled 且 `Restart=on-failure`，协议 `http`、目标 `127.0.0.1:80`。服务器 Nginx 于 `2026-07-15 11:38:16 +0800` 记录 `GET /api/health` 200。
 - Mac 舞蹈项目旧 cpolar PID `24747` 已停止；其他项目 cpolar PID `84839` 未触碰。受保护本机 `5001 / 8080 / 27017` 仍由原 PID `23460 / 23561 / 1519` 监听；公网入口不依赖 Mac。
 - 手机验收清单见 `NATIVE_REAL_DEVICE_TEST_CHECKLIST.md`。当前只等待用户使用真实手机扫码完成业务与生命周期验收；compile、preview、接口探测和自动守卫均不替代该人工证据。
