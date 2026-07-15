@@ -2,12 +2,15 @@
 
 ## MP-RB-04-BACKEND-PRIVATE-ROUTE-GATE
 
-- 状态：`IMPLEMENTING`
+- 状态：`WAITING_GPT_REVIEW`
 - 唯一目标：在 Teacher JWT、本人老师/学校/学生/schedule 所有权校验已经通过后，只把 8 条老师私教 schedule/report 路由从 `BLOCKED_TRANSITION` 升级为 `SECURED_CORE`，继续保持 `LessonSnapshots` 与其他未确认路由 fail-closed。
 - 允许修改：`CURRENT-TASK.md`、`backend/security/transitionPublicApiPolicy.js`、`backend/scripts/testTransitionPublicApiGate.js`、`backend/scripts/smokeClassroomMainlineGuard.js`
 - 禁止修改：其他路由、controller、schema、前端、环境文件、依赖、生产配置。
 - 已完成前置：`dee03b8 feat: extend private lesson report contract` 已通过本人 schedule、五维/动作快照和幂等报告专项测试；staging 首轮真实探针只命中 transition `503`，未创建临时数据。
-- 下一动作：更新 policy 与两个守卫，运行最小静态/transition 验证，显式提交；再独立部署 staging 候选并执行真实私教 CRUD 探针。
+- 完成提交：`cdb9c95 feat: secure teacher private lesson routes`；仅将 8 条 Teacher 私教 schedule/report 路由升级为 `SECURED_CORE`，`LessonSnapshots` 与其余未确认入口继续 fail-closed。
+- 验证：静态 policy 测试通过，课堂主链守卫 `47/47 PASS`，私教 ownership 专项通过；最终路由矩阵为 `PUBLIC_AUTH 3 / SECURED_CORE 23 / RETIRED_410 21 / BLOCKED_TRANSITION 80`，共 127 条。
+- staging：候选已部署为 `cdb9c95-private-routes`，保留 `dee03b8-private-lesson` 回滚点；公网/本机 health 通过，真实 synthetic 私教排课与报告 CRUD、动作、五维含零分、幂等更新和最终清理均通过。
+- 下一动作：等待 GPT Review；不继续开放其他路由，不改 `LessonSnapshots`，不 push、不 tag、不发布。
 
 # 前置任务档案：MP-RB-04-BACKEND-PRIVATE-LESSON-MINIMUM-CONTRACT
 
@@ -15,7 +18,7 @@
 
 - 任务编号：`MP-RB-04-BACKEND-PRIVATE-LESSON-MINIMUM-CONTRACT`
 - 人话任务名：为原生私教课补齐课堂内容快照、五维评分和幂等保存的最小后端契约
-- 当前状态：`IMPLEMENTING`
+- 当前状态：`WAITING_GPT_REVIEW`
 - 目标状态：`WAITING_GPT_REVIEW`
 - Starting HEAD：`c924c77b2422c9133a5b6a6849782c8014bd8966`
 - Branch：`codex/p0-backend-authz-boundary`
@@ -49,7 +52,7 @@
 2. controller 已规范化课堂内容和 0–100 分值，并继续只从本人 schedule 建立可信 student、teacher、class、school、日期与时间；老师同一 schedule 的 POST 使用幂等 upsert。
 3. `node backend/scripts/testPrivateLessonReportOwnership.js`：`PASS`，覆盖伪造归属被覆盖、动作/列表清洗、越界/空/非法分数归一、同一 schedule 顺序重复提交只保留 1 条、无权 schedule `403`、非法 schedule `400`。
 4. 3 个相关 JavaScript `node --check PASS`；`git diff --check PASS`。
-5. 下一动作：只按上述 4 文件显式 staging 并创建独立 backend commit；随后回到原生 worktree 接入，不 push、不 tag。
+5. 已显式提交为 `dee03b8 feat: extend private lesson report contract`；随后只在独立门禁任务中完成 8 条私教路由迁移。当前等待 GPT Review，不 push、不 tag。
 
 # 前序任务档案：P0-TEACHER-WEB-MINIMAL-RESTORE-CLOSEOUT-COMMIT-01
 
