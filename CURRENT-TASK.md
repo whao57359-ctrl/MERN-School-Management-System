@@ -6,14 +6,14 @@
 - 人话任务名：把已验收原生老师端推进到真实手机可扫码测试的 staging 候选版
 - 当前状态：`IMPLEMENTING`
 - 目标状态：`WAITING_MANUAL_TEST`
-- 基础设施子状态：`STAGING_CPOLAR_DOMAIN_BLOCKED / NEXT=USER_DECISION`
+- 基础设施子状态：`STAGING_CPOLAR_SINGLE_REGISTRATION_BLOCKED / NEXT=USER_DECISION`
 - Resolved Starting HEAD：`480a3dc44187c0e1eaa92fe1785444c0016b00e5`
 - Branch：`codex/native-miniprogram-rebuild`
 - 当前日期：`2026-07-15`
 
 ## 唯一目标
 
-在不接触生产数据、不复用其他项目云环境、不降低安全边界的前提下，把专用测试域名 `https://dance-2026.vip.staging.cpolar.cn` 的 cpolar 隧道固定运行在阿里云杭州 staging 服务器，并指向服务器 Nginx `http://127.0.0.1:80`；只有 HTTPS `/api/health`、服务器归属和 Mac 独立性均验证通过，才把原生小程序 staging API Base URL 切换到该无路径 origin。AppID、preview 二维码、手机实机验收、审核与发布继续作为后续人工门禁。
+在不接触生产数据、不复用其他项目云环境、不降低安全边界的前提下，把控制台实际保留的专用测试域名 `https://dance-2026-staging.vip.cpolar.cn` 的 cpolar 隧道固定运行在阿里云杭州 staging 服务器，并指向服务器 Nginx `http://127.0.0.1:80`；只有 HTTPS `/api/health`、服务器归属和 Mac 独立性均验证通过，才把原生小程序 staging API Base URL 切换到该无路径 origin。AppID、preview 二维码、手机实机验收、审核与发布继续作为后续人工门禁。
 
 ## 当前批次允许修改与操作
 
@@ -38,7 +38,7 @@
 
 - 用户已确认阿里云轻量应用服务器购买完成：华东 1（杭州）、Ubuntu 24.04、2 vCPU / 2 GiB / 40 GiB ESSD、运行中、到期 `2027-07-15`。
 - 公网 IPv4 已分配，但只允许从阿里云控制台或本机安全配置读取，不进入任务文档或聊天。
-- 当前域名和 AppID 均未确认。
+- 用户已确认 staging 域名改用 `https://dance-2026-staging.vip.cpolar.cn` 并授权把该舞蹈项目隧道迁移到阿里云；AppID 仍未确认。
 - Native worktree 启动时为 `codex/native-miniprogram-rebuild @ 480a3dc44187`，clean、空 index。
 - 安全部署源为 `codex/p0-backend-authz-boundary @ c924c77b2422`，clean、空 index。
 - 历史主工作区保持 `codex/phase-2-parent-safe-api @ ad23a392aa6f` 的既有 10 项 unstaged dirty，空 index，不得整理。
@@ -64,7 +64,9 @@
 3. cpolar 控制台实际保留二级子域名为 `dance-2026` 和 `dance-2026-staging`；当前在线新地址为 `https://dance-2026-staging.vip.cpolar.cn`，不是用户本轮给出的精确地址。
 4. 为防止无效配置自动重试，阿里云 `dance-school-staging-cpolar.service` 与 vendor `cpolar.service` 均已停止并 disabled；原 API、Nginx、MongoDB 保持 active，本机 Nginx `/api/health` 继续返回 staging 健康 JSON。
 5. 因公网 HTTPS 硬门禁未通过，小程序 Base URL、README 和专项 validator 均不得修改；Mac cpolar 独立性关停验证、微信合法域名、AppID、preview 二维码、审核和发布均未进入。
-6. 下一人工决策：确认是否改用账号已保留且可由当前套餐绑定的 `https://dance-2026-staging.vip.cpolar.cn`。未经用户明确确认，不得擅自替换域名或继续代码修改。
+6. 用户已确认改用 `https://dance-2026-staging.vip.cpolar.cn`。阿里云 cpolar 已通过账号认证，专用 systemd service 为 `active / enabled / Restart=on-failure`，配置 target 为 `127.0.0.1:80`；但 cpolar 拒绝同一保留域名并发注册，返回 `The tunnel https://dance-2026-staging.vip.cpolar.cn is already registered.`。
+7. 连接探针已证明 Mac PID `24747` 是该舞蹈 staging 域名对应进程，流量实际进入本机 `8081`；Mac PID `84839` 属于另一 cpolar 进程，不在允许停止范围。受保护 `5001 / 8080 / 27017` PID 保持 `23460 / 23561 / 1519`。
+8. 由于同域名无法在 Mac 与阿里云同时在线，“服务器同域名先验证成功、再停 Mac”无法由当前 cpolar 平台实现。下一人工决策只能是授权原子切换：只停止 Mac PID `24747`，立即重启阿里云专用 cpolar，随后连续验证 TLS、HTTP 200、staging JSON 和服务器 Nginx 日志；失败则不触碰其他 cpolar 或受保护服务，并回报回滚状态。
 
 ## 验收与状态边界
 
