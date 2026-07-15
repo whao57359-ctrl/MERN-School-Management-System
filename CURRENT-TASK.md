@@ -74,7 +74,7 @@
 - 正常域名校验已启用：`project.config.json` 的 `setting.urlCheck=true`；AppID 已由用户确认，微信公众平台 request 合法域名已由用户保存为 staging origin。
 - 小程序统一请求层使用无路径 Base URL `https://dance-2026-staging.vip.cpolar.cn`，并由请求层统一添加 `/api` 前缀；公网空载 `POST /api/TeacherLogin` 实际命中后端而非 Nginx 404。
 - 微信开发者工具 Stable `2.01.2510290` 的服务端口已开启，CLI 登录检查通过；正常 compile 已执行，问题面板为 `0`。Debugger 仍保留一条历史 `timeout` 和两条非阻塞提示，未出现在本次 CLI preview 的阻塞错误中。
-- 固定候选代码 commit 为 `473cccfb236af7310f12c62f024f85530a9916d3`；CLI preview 于 `2026-07-15 11:29:26 +0800` 成功，代码包 `186587 bytes`，二维码保存在 Git 外：`/Users/wanghao/.codex/artifacts/dance-school/native-preview-20260715-112924-473cccfb236a/preview-473cccfb236a.png`，SHA-256 为 `94ed9aff03312c6eac28050011c11395261c20d468cdc1f521f0ff06f22f2264`。旧 commit `9b923a7` 的二维码已废弃，不得用于验收。
+- 固定候选运行时代码 commit 为 `473cccfb236af7310f12c62f024f85530a9916d3`；基础设施收口和补证后，在 docs-only HEAD `6f89ed0579c3be0aad58105e59a8ddebca905196` 重新执行 CLI image preview，于 `2026-07-15 11:51:18 +0800` 成功，代码包仍为 `186587 bytes`。当前二维码保存在 Git 外：`/Users/wanghao/.codex/artifacts/dance-school/native-preview-20260715-115045-6f89ed0579c3/preview-6f89ed0579c3.png`，SHA-256 为 `b3feba81563ce5cb7a556e4e590410fd3cc2f05eb1952d91110b3dd48a17ab06`。此前 `9b923a7` 和 `473cccf` 的二维码均已被本次新 preview 替代，不得用于验收。
 - staging synthetic 数据只存在于项目专用 `dance_school_staging`：2 个学校、2 个老师、3 个课程班、4 个虚拟学生；主测试班有 3 名学生，其中 2 名拥有彼此不同的历史提醒，1 名无历史。另有其他老师、其他学校和隔离班级用于权限验证。
 - 测试密码仅位于本机 `600` 权限文件 `/Users/wanghao/.codex/secrets/dance-school-staging/real-device-test.env` 和服务器 `640 root:danceapp` Secret；密码与 Token 未打印、未写入 Git。手机验收时由用户在本机安全文件读取，不在聊天回传。
 - 公网核心链只读审计通过：health `200`、Teacher 登录 `200 + Token`、Profile `200`、课程 `200`、学生 `200`、成长记录 `200`、班级记录 `200`；无 Token `401`、错误 Token `401`、跨老师 `403`、跨学校 `403`、退役接口 `410`、迁移接口 `503`。Token 仅在进程内使用且未打印。

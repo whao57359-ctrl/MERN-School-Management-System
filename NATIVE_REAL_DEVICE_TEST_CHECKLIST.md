@@ -8,14 +8,15 @@
 - 候选类型：微信开发者工具 preview；不是体验版、审核版或正式版
 - 建议候选版本标识：`0.3.0-rc.1`（仅记录，未上传）
 - 固定候选代码 commit：`473cccfb236af7310f12c62f024f85530a9916d3`
+- preview 来源 HEAD：`6f89ed0579c3be0aad58105e59a8ddebca905196`（相对候选代码仅新增验收文档，不改变小程序运行时代码）
 - API Base URL：`https://dance-2026-staging.vip.cpolar.cn`
 - request 合法域名：`https://dance-2026-staging.vip.cpolar.cn`
-- preview 生成时间：`2026-07-15 11:29:26 +0800`
-- 二维码：`/Users/wanghao/.codex/artifacts/dance-school/native-preview-20260715-112924-473cccfb236a/preview-473cccfb236a.png`
-- 二维码 SHA-256：`94ed9aff03312c6eac28050011c11395261c20d468cdc1f521f0ff06f22f2264`
+- preview 生成时间：`2026-07-15 11:51:18 +0800`
+- 二维码：`/Users/wanghao/.codex/artifacts/dance-school/native-preview-20260715-115045-6f89ed0579c3/preview-6f89ed0579c3.png`
+- 二维码 SHA-256：`b3feba81563ce5cb7a556e4e590410fd3cc2f05eb1952d91110b3dd48a17ab06`
 - 测试账号安全文件：`/Users/wanghao/.codex/secrets/dance-school-staging/real-device-test.env`（本机权限 `600`；不要复制到聊天、截图或仓库）
 
-preview 二维码的可用期由微信平台控制。如果手机提示二维码失效，应基于同一候选 commit 重新执行 preview，不得改扫旧 commit `9b923a7` 的二维码。
+preview 二维码的可用期由微信平台控制。如果手机提示二维码失效，应基于同一候选运行时代码重新执行 preview；不得改扫此前 `9b923a7` 或 `473cccf` 产物目录中的旧二维码。
 
 ## 自动验证已完成
 
