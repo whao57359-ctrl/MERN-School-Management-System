@@ -6,31 +6,33 @@
 - 人话任务名：把已验收原生老师端推进到真实手机可扫码测试的 staging 候选版
 - 当前状态：`IMPLEMENTING`
 - 目标状态：`WAITING_MANUAL_TEST`
-- 基础设施子状态：`STAGING_HTTP_API_READY / NEXT=DOMAIN_AND_APPID_USER_DECISION`
+- 基础设施子状态：`STAGING_CPOLAR_DOMAIN_BLOCKED / NEXT=USER_DECISION`
 - Resolved Starting HEAD：`480a3dc44187c0e1eaa92fe1785444c0016b00e5`
 - Branch：`codex/native-miniprogram-rebuild`
 - 当前日期：`2026-07-15`
 
 ## 唯一目标
 
-在不接触生产数据、不复用其他项目云环境、不降低安全边界的前提下，先把阿里云杭州轻量应用服务器建设成独立 synthetic-only staging 后端，完成服务器本机和公网 IP 临时 HTTP `/api/health` 验证；域名、HTTPS、微信 request 合法域名和 AppID 分别保留后续人工门禁。本任务最终目标仍是生成开发版 preview 二维码并停在用户手机实机验收，不提交微信审核、不正式发布。
+在不接触生产数据、不复用其他项目云环境、不降低安全边界的前提下，把专用测试域名 `https://dance-2026.vip.staging.cpolar.cn` 的 cpolar 隧道固定运行在阿里云杭州 staging 服务器，并指向服务器 Nginx `http://127.0.0.1:80`；只有 HTTPS `/api/health`、服务器归属和 Mac 独立性均验证通过，才把原生小程序 staging API Base URL 切换到该无路径 origin。AppID、preview 二维码、手机实机验收、审核与发布继续作为后续人工门禁。
 
 ## 当前批次允许修改与操作
 
-- 仓库内仅允许修改 `CURRENT-TASK.md`；服务器事实确认后如需新增部署文档、环境分层或验证脚本，必须先把精确文件加入本任务卡，每批只修改 2–5 个文件。
+- 仓库内仅允许修改 `CURRENT-TASK.md`、`miniprogram-webview-shell/utils/teacher-request.js`、`miniprogram-webview-shell/README.md`、`miniprogram-webview-shell/scripts/validate-native-core-chain.js`；每批只修改 2–5 个文件。
 - 允许只读使用安全后端工作树 `/Users/wanghao/Documents/舞蹈老师教务系统-backend-authz` 的已验收提交 `c924c77b2422c9133a5b6a6849782c8014bd8966` 作为部署源。
 - 允许通过本机安全 SSH 配置或阿里云远程连接操作已购买的杭州 staging 服务器。
 - 允许在服务器创建非 root 部署用户、SSH 公钥认证、swap、防火墙、Node、Nginx、独立 MongoDB、systemd 服务及 root-only Secret 文件。
 - 允许在域名未准备完成前，通过公网 IP 临时 HTTP 验证 `/api/health`。
+- 允许仅为本任务在阿里云服务器安装 cpolar、使用本机既有安全凭据完成认证、建立 systemd 开机恢复服务，并把唯一 tunnel target 设为 `http://127.0.0.1:80`。
 
 ## 禁止修改与保护边界
 
 - 禁止修改历史主工作区、安全后端工作树的 tracked 文件、Backend/API/schema/model 业务逻辑、React frontend、生产 DNS、生产数据和其他项目环境。
-- 禁止复用“进阶训练日志”CloudBase、其他项目数据库、本机 `27017` 或 cpolar。
+- 禁止复用“进阶训练日志”CloudBase、其他项目数据库或本机 `27017`；cpolar 仅允许使用本任务专用域名并且必须运行在阿里云服务器，不得依赖 Mac。
 - MongoDB `27017` 不得公网暴露；后端业务端口只监听服务器 `127.0.0.1`；公网仅保留实际需要的 `22/80/443`。
 - Secret、私钥、密码、公网 IP、JWT、Mongo URI、AppSecret 和 Token 不得写入仓库、commit、聊天、日志或截图。
 - 禁止 `git add .`、`git add -A`、push、accepted tag、amend、rebase、reset、stash、restore、force push、微信审核和正式发布。
 - 受保护本机 `5001 / 8080 / 27017` 不得停止、重启、替换或写入。
+- 禁止继续使用旧地址 `https://dance-2026.vip.cpolar.cn`；禁止把“不校验合法域名”当作正式审核或发布方案。
 
 ## 当前事实
 
@@ -57,12 +59,12 @@
 
 ## 当前执行阶段与下一动作
 
-1. 服务器 bootstrap、独立认证 MongoDB、安全后端、Nginx 临时 HTTP 入口和公网 `/api/health` 已完成并验证。
-2. 下一人工动作：用户确认一个已完成中国内地 ICP 备案或可用于杭州服务器备案的独立 staging API 域名，例如 `api-staging.<用户域名>`。
-3. 用户在 DNS 控制台添加 `A` 记录：主机记录使用所选 staging 子域名前缀，记录值选择本任务服务器公网 IPv4（从阿里云控制台或本机安全文件复制，不回传聊天），TTL 使用默认值或 `10 分钟`。
-4. 用户回复“域名 + DNS 已配置”后，Codex 才可验证 DNS、将 Nginx `server_name` 和后端 `CORS_ORIGIN` 切换到该域名、签发证书、启用 `443` 并验证 HTTPS `/api/health`。
-5. HTTPS 验证通过后，Codex 给出微信公众平台 request 合法域名的准确值；用户本人完成后台配置并回传结果。
-6. AppID 仍为独立硬门禁：在用户确认正式可用 AppID 前，不写入小程序 AppID、不生成开发版 preview 二维码、不提交审核或发布。
+1. cpolar `3.3.12` 已安装到阿里云服务器；专用 systemd unit 和 root-only 配置已创建，目标固定为 `http://127.0.0.1:80`，配置权限为 `640 root:cpolar-staging`。
+2. 精确 hostname `dance-2026.vip.staging.cpolar.cn` 启动失败：cpolar 返回账号当前套餐不允许 `hostname` 自定义域名；该地址公网为 cpolar `404 domain doesn't exist`，现有证书仅覆盖 `cpolar.cn / *.cpolar.cn`，无法覆盖该多级主机名。
+3. cpolar 控制台实际保留二级子域名为 `dance-2026` 和 `dance-2026-staging`；当前在线新地址为 `https://dance-2026-staging.vip.cpolar.cn`，不是用户本轮给出的精确地址。
+4. 为防止无效配置自动重试，阿里云 `dance-school-staging-cpolar.service` 与 vendor `cpolar.service` 均已停止并 disabled；原 API、Nginx、MongoDB 保持 active，本机 Nginx `/api/health` 继续返回 staging 健康 JSON。
+5. 因公网 HTTPS 硬门禁未通过，小程序 Base URL、README 和专项 validator 均不得修改；Mac cpolar 独立性关停验证、微信合法域名、AppID、preview 二维码、审核和发布均未进入。
+6. 下一人工决策：确认是否改用账号已保留且可由当前套餐绑定的 `https://dance-2026-staging.vip.cpolar.cn`。未经用户明确确认，不得擅自替换域名或继续代码修改。
 
 ## 验收与状态边界
 
