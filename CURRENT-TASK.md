@@ -6,7 +6,7 @@
 - 人话任务名：把已验收原生老师端推进到真实手机可扫码测试的 staging 候选版
 - 当前状态：`IMPLEMENTING`
 - 目标状态：`WAITING_MANUAL_TEST`
-- 基础设施子状态：`STAGING_SERVER_READY / NEXT=SERVER_BOOTSTRAP`
+- 基础设施子状态：`STAGING_HTTP_API_READY / NEXT=DOMAIN_AND_APPID_USER_DECISION`
 - Resolved Starting HEAD：`480a3dc44187c0e1eaa92fe1785444c0016b00e5`
 - Branch：`codex/native-miniprogram-rebuild`
 - 当前日期：`2026-07-15`
@@ -41,13 +41,28 @@
 - 安全部署源为 `codex/p0-backend-authz-boundary @ c924c77b2422`，clean、空 index。
 - 历史主工作区保持 `codex/phase-2-parent-safe-api @ ad23a392aa6f` 的既有 10 项 unstaged dirty，空 index，不得整理。
 
+## Staging bootstrap 实际结果（2026-07-15）
+
+- 已通过本机独立 Ed25519 私钥连接服务器；私钥和公网 IPv4 仅保存在本机 `~/.ssh` 的 `600` 权限文件中，未进入仓库、commit、聊天或服务器。
+- 已创建非 root 部署用户 `danceapp`，禁用 root 与密码 SSH 登录，仅允许 `admin / danceapp` 公钥登录；SSH 配置校验和重连均通过。
+- Ubuntu 系统包已更新；时区为 `Asia/Shanghai`；已配置并持久化 `2 GiB` swap，`vm.swappiness=10`；一次受控重启后无待重启、无失败 systemd 服务。
+- UFW 默认拒绝入站，仅允许 `22 / 80 / 443`；当前实际公网监听为 `22 / 80`，`443` 仅预留且尚未监听。
+- 已安装 Node.js `22.23.1`、npm `10.9.8`、MongoDB `8.0.26`、mongosh `2.9.2`、Nginx；未升级到 npm 提示的非必要新主版本。
+- 独立 MongoDB 使用专用数据库与应用账号，认证已启用，只监听 `127.0.0.1:27017`，WiredTiger cache 上限为 `0.5 GiB`；应用认证成功，未认证数据库枚举被拒绝。
+- 安全部署源固定为 `c924c77b2422`；部署 artifact 为 93 个 tracked 文件，不含真实 `.env`、本地环境文件、`node_modules` 或 Git 元数据；服务器 release 位于 `/opt/dance-school-staging/releases/c924c77`。
+- staging API 由 `danceapp` 通过 systemd 运行并开机启用，只监听 `127.0.0.1:5103`；Nginx 在公网 `80` 反向代理 `/api/`，MongoDB 与 API 业务端口均未公网监听。
+- 服务器直连 `http://127.0.0.1:5103/health`、Nginx 本机 `http://127.0.0.1/api/health`、真实公网 IP 临时 HTTP `/api/health` 均返回 HTTP `200` 与 `{"status":"ok","environment":"staging"}`。
+- `ssh / nginx / mongod / dance-school-staging-api` 均为 active；MongoDB 与 API 均 enabled；Nginx 配置校验、`dpkg --audit`、最终 systemd failed 检查均通过。
+- 最终内存约 `1.6 GiB`，可用约 `1.0 GiB`；swap 使用 `0 B / 2.0 GiB`。当前未创建额外云数据库、负载均衡、CDN 或证书计费资源；持续计费仍只有用户已购买的轻量应用服务器及其套餐外可能产生的流量。
+
 ## 当前执行阶段与下一动作
 
-1. 完成 Git、仓库部署要求、环境变量和端口只读门禁。
-2. 从本机安全 SSH 配置发现服务器连接入口；若不存在可用公钥入口，停在阿里云控制台的人类 SSH 公钥配置步骤。
-3. 连接成功后分阶段完成部署用户、SSH、安全组/主机防火墙、swap、时区、系统更新和运行时安装，每阶段执行最小验证。
-4. 部署独立认证 MongoDB 与安全后端，配置开机恢复并验证本机 `/api/health`。
-5. 通过公网 IP 临时 HTTP 验证 `/api/health`，随后回传域名 A 记录值并停在域名、微信合法域名和 AppID 用户决策点。
+1. 服务器 bootstrap、独立认证 MongoDB、安全后端、Nginx 临时 HTTP 入口和公网 `/api/health` 已完成并验证。
+2. 下一人工动作：用户确认一个已完成中国内地 ICP 备案或可用于杭州服务器备案的独立 staging API 域名，例如 `api-staging.<用户域名>`。
+3. 用户在 DNS 控制台添加 `A` 记录：主机记录使用所选 staging 子域名前缀，记录值选择本任务服务器公网 IPv4（从阿里云控制台或本机安全文件复制，不回传聊天），TTL 使用默认值或 `10 分钟`。
+4. 用户回复“域名 + DNS 已配置”后，Codex 才可验证 DNS、将 Nginx `server_name` 和后端 `CORS_ORIGIN` 切换到该域名、签发证书、启用 `443` 并验证 HTTPS `/api/health`。
+5. HTTPS 验证通过后，Codex 给出微信公众平台 request 合法域名的准确值；用户本人完成后台配置并回传结果。
+6. AppID 仍为独立硬门禁：在用户确认正式可用 AppID 前，不写入小程序 AppID、不生成开发版 preview 二维码、不提交审核或发布。
 
 ## 验收与状态边界
 
