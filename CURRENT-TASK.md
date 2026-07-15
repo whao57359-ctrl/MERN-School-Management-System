@@ -4,9 +4,9 @@
 
 - 任务编号：`P0-MP-NATIVE-REAL-DEVICE-RELEASE-CANDIDATE-AUTONOMOUS-01`
 - 人话任务名：把已验收原生老师端推进到真实手机可扫码测试的 staging 候选版
-- 当前状态：`IMPLEMENTING`
+- 当前状态：`WAITING_MANUAL_TEST`
 - 目标状态：`WAITING_MANUAL_TEST`
-- 基础设施子状态：`WECHAT_APPID_AND_REQUEST_DOMAIN_CONFIRMED / NEXT=DEVTOOLS_PREVIEW`
+- 基础设施子状态：`READY_FOR_USER_REAL_DEVICE_TEST / NEXT=USER_PHONE_ACCEPTANCE`
 - Resolved Starting HEAD：`480a3dc44187c0e1eaa92fe1785444c0016b00e5`
 - Branch：`codex/native-miniprogram-rebuild`
 - 当前日期：`2026-07-15`
@@ -17,7 +17,7 @@
 
 ## 当前批次允许修改与操作
 
-- 仓库内仅允许修改 `CURRENT-TASK.md`、`miniprogram-webview-shell/project.config.json`、`miniprogram-webview-shell/utils/teacher-request.js`、`miniprogram-webview-shell/README.md`、`miniprogram-webview-shell/scripts/validate-native-core-chain.js`；每批只修改 2–5 个文件。
+- 仓库内仅允许修改 `CURRENT-TASK.md`、`NATIVE_REAL_DEVICE_TEST_CHECKLIST.md`、`miniprogram-webview-shell/project.config.json`、`miniprogram-webview-shell/utils/teacher-request.js`、`miniprogram-webview-shell/README.md`、`miniprogram-webview-shell/scripts/validate-native-core-chain.js`；每批只修改 2–5 个文件。
 - 允许只读使用安全后端工作树 `/Users/wanghao/Documents/舞蹈老师教务系统-backend-authz` 的已验收提交 `c924c77b2422c9133a5b6a6849782c8014bd8966` 作为部署源。
 - 允许通过本机安全 SSH 配置或阿里云远程连接操作已购买的杭州 staging 服务器。
 - 允许在服务器创建非 root 部署用户、SSH 公钥认证、swap、防火墙、Node、Nginx、独立 MongoDB、systemd 服务及 root-only Secret 文件。
@@ -69,11 +69,25 @@
 8. 修改后静态/构建相关校验：原生页面 `PASS 7 pages`、核心链守卫 `PASS 49/49`、草稿回归 `PASS 26/26`、全部 JavaScript 语法 `PASS`、10 个非私有 JSON 解析 `PASS`；候选目录约 `364 KiB`，运行时代码仅包含上述 staging HTTPS origin，不含 localhost、旧域名或受保护端口 fallback。
 9. 用户截图已证明微信公众平台 request 合法域名精确保存为 `https://dance-2026-staging.vip.cpolar.cn`，随后用户明确确认当前 AppID 可用于本项目开发版测试。本批允许把 `project.config.json` 的 `setting.urlCheck` 改为 `true`，执行真实 DevTools compile/preview，并把二维码保存到 Git 外；仍禁止上传体验版、提交审核、发布、accepted tag 或 push。
 
+## 实机候选就绪证据（2026-07-15）
+
+- 正常域名校验已启用：`project.config.json` 的 `setting.urlCheck=true`；AppID 已由用户确认，微信公众平台 request 合法域名已由用户保存为 staging origin。
+- 小程序统一请求层使用无路径 Base URL `https://dance-2026-staging.vip.cpolar.cn`，并由请求层统一添加 `/api` 前缀；公网空载 `POST /api/TeacherLogin` 实际命中后端而非 Nginx 404。
+- 微信开发者工具 Stable `2.01.2510290` 的服务端口已开启，CLI 登录检查通过；正常 compile 已执行，问题面板为 `0`。Debugger 仍保留一条历史 `timeout` 和两条非阻塞提示，未出现在本次 CLI preview 的阻塞错误中。
+- 固定候选代码 commit 为 `473cccfb236af7310f12c62f024f85530a9916d3`；CLI preview 于 `2026-07-15 11:29:26 +0800` 成功，代码包 `186587 bytes`，二维码保存在 Git 外：`/Users/wanghao/.codex/artifacts/dance-school/native-preview-20260715-112924-473cccfb236a/preview-473cccfb236a.png`，SHA-256 为 `94ed9aff03312c6eac28050011c11395261c20d468cdc1f521f0ff06f22f2264`。旧 commit `9b923a7` 的二维码已废弃，不得用于验收。
+- staging synthetic 数据只存在于项目专用 `dance_school_staging`：2 个学校、2 个老师、3 个课程班、4 个虚拟学生；主测试班有 3 名学生，其中 2 名拥有彼此不同的历史提醒，1 名无历史。另有其他老师、其他学校和隔离班级用于权限验证。
+- 测试密码仅位于本机 `600` 权限文件 `/Users/wanghao/.codex/secrets/dance-school-staging/real-device-test.env` 和服务器 `640 root:danceapp` Secret；密码与 Token 未打印、未写入 Git。手机验收时由用户在本机安全文件读取，不在聊天回传。
+- 公网核心链只读审计通过：health `200`、Teacher 登录 `200 + Token`、Profile `200`、课程 `200`、学生 `200`、成长记录 `200`、班级记录 `200`；无 Token `401`、错误 Token `401`、跨老师 `403`、跨学校 `403`、退役接口 `410`、迁移接口 `503`。Token 仅在进程内使用且未打印。
+- 最终公网探针：TLS 校验 `0`、HTTP `200`、响应精确为 `{"status":"ok","environment":"staging"}`；阿里云 API、Nginx、MongoDB、cpolar 均为 active，cpolar enabled 且 `Restart=on-failure`，协议 `http`、目标 `127.0.0.1:80`。服务器 Nginx 于 `2026-07-15 11:38:16 +0800` 记录 `GET /api/health` 200。
+- Mac 舞蹈项目旧 cpolar PID `24747` 已停止；其他项目 cpolar PID `84839` 未触碰。受保护本机 `5001 / 8080 / 27017` 仍由原 PID `23460 / 23561 / 1519` 监听；公网入口不依赖 Mac。
+- 手机验收清单见 `NATIVE_REAL_DEVICE_TEST_CHECKLIST.md`。当前只等待用户使用真实手机扫码完成业务与生命周期验收；compile、preview、接口探测和自动守卫均不替代该人工证据。
+
 ## 验收与状态边界
 
 - 服务器 bootstrap、构建或公网健康检查不等于手机实机验收。
 - 只有用户完成真实微信扫码业务验收后，任务才可进入 `ACCEPTED`。
-- 当前不得写成 `READY_FOR_USER_REAL_DEVICE_TEST`，除非 staging、HTTPS、微信合法域名、DevTools compile 和 preview 二维码均有实际证据。
+- staging、HTTPS、微信合法域名、DevTools compile、preview 二维码和 synthetic 核心 API 均已有实际证据，因此基础设施子状态可写为 `READY_FOR_USER_REAL_DEVICE_TEST`；任务状态仍必须保持 `WAITING_MANUAL_TEST`。
+- 下一动作：用户扫描固定候选二维码，按 `NATIVE_REAL_DEVICE_TEST_CHECKLIST.md` 完成手机人工验收并回传通过或具体失败点。本轮不得继续进入审核、发布、accepted tag、push 或生产切换。
 
 # 已验收任务档案：P1-MP-NATIVE-PRECLASS-TEACHING-MEMORY-RETURN-AUTONOMOUS-01
 
