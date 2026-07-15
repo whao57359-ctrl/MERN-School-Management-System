@@ -115,7 +115,7 @@ const main = async () => {
     if (definitions.length !== 126) throw new Error(`expected 126 mounted business routes, received ${definitions.length}`);
 
     const stats = getTransitionPolicyStatistics();
-    if (TRANSITION_PUBLIC_API_POLICY.length !== 127 || stats.PUBLIC_AUTH !== 3 || stats.SECURED_CORE !== 14 || stats.RETIRED_410 !== 21 || stats.BLOCKED_TRANSITION !== 89) {
+    if (TRANSITION_PUBLIC_API_POLICY.length !== 127 || stats.PUBLIC_AUTH !== 3 || stats.SECURED_CORE !== 23 || stats.RETIRED_410 !== 21 || stats.BLOCKED_TRANSITION !== 80) {
         throw new Error(`unexpected transition policy statistics: ${JSON.stringify(stats)}`);
     }
 
@@ -152,6 +152,18 @@ const main = async () => {
 
     await expectStatus('approved dynamic teacher class route', 200, () => request('GET', `/Teacher/DanceClasses/${teacherA._id}`, { token: teacherLogin.token }));
     await expectStatus('approved dynamic teacher detail route', 200, () => request('GET', `/Teacher/${teacherA._id}`, { token: teacherLogin.token }));
+    const privateTeacherRoutes = [
+        ['GET', `/Teacher/PrivateLessonReports/${teacherA._id}`],
+        ['GET', `/Teacher/PrivateLessonSchedules/${teacherA._id}`],
+        ['POST', '/Teacher/PrivateLessonSchedule'], ['PUT', `/Teacher/PrivateLessonSchedule/${classA._id}`], ['DELETE', `/Teacher/PrivateLessonSchedule/${classA._id}`],
+        ['POST', '/Teacher/PrivateLessonReport'], ['PUT', `/Teacher/PrivateLessonReport/${classA._id}`], ['DELETE', `/Teacher/PrivateLessonReport/${classA._id}`],
+    ];
+    if (!privateTeacherRoutes.every(([method, route]) => findTransitionPublicApiPolicy(method, route)?.status === TRANSITION_PUBLIC_API_STATUSES.SECURED_CORE)) {
+        throw new Error('teacher private lesson routes are not fully classified as secured core');
+    }
+    if (findTransitionPublicApiPolicy('GET', '/Teacher/LessonSnapshots')?.status !== TRANSITION_PUBLIC_API_STATUSES.BLOCKED_TRANSITION) {
+        throw new Error('LessonSnapshots must remain blocked transition');
+    }
     await expectStatus('plural retired teacher route stays distinct', 410, () => request('GET', `/Teachers/${teacherA._id}`, { token: teacherLogin.token }));
     await expectStatus('method mismatch is blocked', 503, () => request('PUT', `/Teacher/${teacherA._id}`, { token: adminLogin.token, body: { name: 'ignored' } }));
     await expectStatus('unlisted path is default denied', 503, () => request('GET', `/Teacher/${teacherA._id}/extra`, { token: teacherLogin.token }));

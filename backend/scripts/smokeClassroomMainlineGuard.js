@@ -172,12 +172,12 @@ checks.push(() => {
     && home.includes("openClassEntry(primaryTodayTaskEntry)")
     && home.includes("openTrainingEntry(primaryTodayTaskEntry)");
   return {
-    label: "teacher homepage keeps optional transition features blocked without breaking core flow",
+    label: "teacher homepage keeps snapshots blocked while native private routes are secured",
     pass: lessonSnapshots?.status === TRANSITION_PUBLIC_API_STATUSES.BLOCKED_TRANSITION
-      && privateLessons?.status === TRANSITION_PUBLIC_API_STATUSES.BLOCKED_TRANSITION
+      && privateLessons?.status === TRANSITION_PUBLIC_API_STATUSES.SECURED_CORE
       && optionalRequestsRemoved
       && coreFlowPresent,
-    detail: "LessonSnapshots and PrivateLessonSchedules stay BLOCKED_TRANSITION, optional requests stay off the homepage, and the course/class/student/feedback entry chain remains present",
+    detail: "LessonSnapshots stays BLOCKED_TRANSITION, private routes are SECURED_CORE for the native candidate, legacy H5 optional requests stay off its homepage, and the established class flow remains present",
   };
 });
 addIncludesCheck(

@@ -1,5 +1,16 @@
 # 当前唯一任务
 
+## MP-RB-04-BACKEND-PRIVATE-ROUTE-GATE
+
+- 状态：`IMPLEMENTING`
+- 唯一目标：在 Teacher JWT、本人老师/学校/学生/schedule 所有权校验已经通过后，只把 8 条老师私教 schedule/report 路由从 `BLOCKED_TRANSITION` 升级为 `SECURED_CORE`，继续保持 `LessonSnapshots` 与其他未确认路由 fail-closed。
+- 允许修改：`CURRENT-TASK.md`、`backend/security/transitionPublicApiPolicy.js`、`backend/scripts/testTransitionPublicApiGate.js`、`backend/scripts/smokeClassroomMainlineGuard.js`
+- 禁止修改：其他路由、controller、schema、前端、环境文件、依赖、生产配置。
+- 已完成前置：`dee03b8 feat: extend private lesson report contract` 已通过本人 schedule、五维/动作快照和幂等报告专项测试；staging 首轮真实探针只命中 transition `503`，未创建临时数据。
+- 下一动作：更新 policy 与两个守卫，运行最小静态/transition 验证，显式提交；再独立部署 staging 候选并执行真实私教 CRUD 探针。
+
+# 前置任务档案：MP-RB-04-BACKEND-PRIVATE-LESSON-MINIMUM-CONTRACT
+
 ## 任务身份
 
 - 任务编号：`MP-RB-04-BACKEND-PRIVATE-LESSON-MINIMUM-CONTRACT`
