@@ -1,0 +1,31 @@
+<view class="page-shell">
+  <view class="page-header">
+    <view class="eyebrow">班级课次 · 学员点评</view>
+    <view class="title">{{className || '点评学员'}}</view>
+    <view class="subtitle">{{lessonDate}} · {{lessonTimeText}}</view>
+  </view>
+
+  <view wx:if="{{loading}}" class="state-card muted">正在同步学员完成状态…</view>
+  <view wx:elif="{{error}}" class="state-card error-card">
+    <view>{{error}}</view>
+    <button class="retry-button" bindtap="retryLoad">重试</button>
+  </view>
+  <block wx:else>
+    <view class="progress-card">
+      <view class="progress-item"><text class="progress-value">{{completedCount}}</text><text>已点评</text></view>
+      <view class="progress-divider"></view>
+      <view class="progress-item"><text class="progress-value pending">{{pendingCount}}</text><text>未点评</text></view>
+    </view>
+    <view wx:if="{{studentCards.length === 0}}" class="state-card muted">该班级暂无学员。</view>
+    <view wx:else class="student-list">
+      <view wx:for="{{studentCards}}" wx:key="id" class="student-card" hover-class="student-card-active" data-student-id="{{item.id}}" bindtap="openStudentReview">
+        <view class="avatar" style="background-color: {{item.avatarColor}};">{{item.initial}}</view>
+        <view class="student-main">
+          <view class="student-name">{{item.name}}</view>
+          <view class="student-hint">点击进入本节课个人评价</view>
+        </view>
+        <view class="status {{item.completed ? 'completed' : ''}}">{{item.statusText}}</view>
+      </view>
+    </view>
+  </block>
+</view>

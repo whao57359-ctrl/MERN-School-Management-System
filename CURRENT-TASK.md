@@ -54,15 +54,20 @@
 - Commit：`89dce6e style: restore native class card hierarchy`
 - 结果：班级主 Tab 重复“课表”入口已删除；班级卡片已有稳定浅色底、边框层级与点击态；原生页面 `PASS 7`、核心守卫 `PASS 53/53`。
 
-## 当前原生批次 3（5 文件）
+## 已完成原生批次 3
+
+- Commit：`a60dca1 style: unify native tab page hierarchy`
+- 结果：成长与个人主 Tab 重复“课表”入口已删除；成长卡已有稳定浅色底、边框层级与点击态；原生页面 `PASS 7`、核心守卫 `PASS 53/53`。
+
+## 当前原生批次 4（5 文件）
 
 - `CURRENT-TASK.md`
-- `miniprogram-webview-shell/pages/growth/index.js`
-- `miniprogram-webview-shell/pages/growth/index.wxml`
-- `miniprogram-webview-shell/pages/growth/index.wxss`
-- `miniprogram-webview-shell/pages/profile/index.wxml`
+- `miniprogram-webview-shell/app.json`
+- `miniprogram-webview-shell/pages/student-review-list/index.js`
+- `miniprogram-webview-shell/pages/student-review-list/index.wxml`
+- `miniprogram-webview-shell/pages/student-review-list/index.wxss`
 
-目标：删除成长和个人主 Tab 右上重复“课表”入口；为成长记录卡增加按学生稳定映射的浅色底、边框层级和点击态。个人页私教按钮本批仍不接线，待私教真实页面创建后再接，避免临时断链。
+目标：新增班级记录保存后的独立学员选择页，显示班级、课次日期、已点评/未点评人数和每名学员状态；返回页面时从后端刷新完成状态；直接进入时必须核对本节班级记录已保存。此批只创建页面，不提前改班级详情入口。
 
 ## 人工验收与最终边界
 

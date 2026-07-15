@@ -5,6 +5,7 @@
     "pages/growth/index",
     "pages/profile/index",
     "pages/class-detail/index",
+    "pages/student-review-list/index",
     "pages/training-record/index",
     "pages/feedback/index"
   ],
