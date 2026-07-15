@@ -4,7 +4,7 @@
 
 - 任务编号：`MP-RB-04-NATIVE-PRODUCT-COMPLETION-PRIVATE-LESSON`
 - 人话任务名：修正首轮真机问题，把原生小程序完善到可人工验收，并实装私教课完整闭环
-- 当前状态：`IMPLEMENTING`
+- 当前状态：`WAITING_MANUAL_TEST`
 - 目标状态：`WAITING_MANUAL_TEST`
 - Starting HEAD：`92d154a5de5d8fd5b994b8743be9216edcc63fb7`
 - Branch：`codex/native-miniprogram-rebuild`
@@ -146,6 +146,24 @@
 - `miniprogram-webview-shell/scripts/validate-native-core-chain.js`
 
 目标：清除登录页最后一处 H5 遗留文案；避免成长卡重复显示“私教”；把本周私教排课计入“我的”教学统计，并用静态守卫锁定这些产品化细节。
+
+## 已完成原生批次 11
+
+- `4fe64c2 fix: finish native teacher product details`：登录页 H5 遗留文案已清理；成长卡不再重复显示“私教”；“我的”本周教学统计已计入本人私教排课；原生页面 `PASS 9`、核心守卫 `PASS 58/58`。
+
+## 最终自动与 staging 证据
+
+- Native 专项：五维滑杆/精确草稿 `PASS`，私教 schedule/报告/动作/五维零分/班级进度隔离 `PASS`，草稿重新生成 `26/26 PASS`；全部 JavaScript `node --check PASS`，运行时 JSON 解析 `PASS 10`。
+- Backend 候选：`dee03b8` 补齐可选课堂内容、五维 0–100 与同一 schedule 幂等报告；`cdb9c95` 只把 8 条 Teacher 私教 schedule/report 路由升为 `SECURED_CORE`，`LessonSnapshots` 继续 fail-closed。静态 policy、课堂主链 `47/47` 和 ownership 专项均通过。
+- Staging 运行候选：`cdb9c95-private-routes`；API、Nginx、MongoDB、cpolar 均为 active，公网与本机 health 均返回 `status=ok / environment=staging`。
+- 真实 staging 私教探针：使用受保护 synthetic 测试账号完成排课创建、报告动作/五维（含零分）保存、回读、幂等更新、删除；最终复查无 `NATIVE_PRIVATE_SMOKE_` 临时数据残留。
+- 微信开发者工具：正确原生项目重新打开，登录卡在 iPhone 12/13 模拟器视口内无横向溢出；Problems `0`。CLI preview 基于代码 commit `4fe64c2fb7f9` 成功，包大小 `247964 bytes`。
+- 新 preview 二维码：`/Users/wanghao/.codex/visualizations/2026/07/15/019f6402-be0b-7bd3-ac3e-80bcab58ff7d/native-preview-20260715-131028-4fe64c2fb7f9/preview-4fe64c2fb7f9.png`；SHA-256 `cb1fd0380cf6500b24616c79c8a179eb96e4b71e6f1e29da1a39bf7a3060051d`。
+- 历史主工作区仍为 `ad23a392aa6f`，保留原有 10 项 unstaged 与空 index，本轮未触碰。
+
+## 明确下一动作
+
+用户按 `NATIVE_REAL_DEVICE_TEST_CHECKLIST.md` 扫描本候选二维码完成真实手机验收。当前只允许保持 `WAITING_MANUAL_TEST / READY_FOR_USER_REAL_DEVICE_TEST`；收到用户明确“验收通过”前，不得写 `ACCEPTED`、创建 accepted tag、上传体验版、审核、正式发布或 push。
 
 ## 人工验收与最终边界
 
