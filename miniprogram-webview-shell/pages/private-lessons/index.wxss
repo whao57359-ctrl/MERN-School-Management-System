@@ -1,0 +1,46 @@
+page { min-height: 100%; background: #f6f8fb; color: #1f2937; }
+.page-shell { min-height: 100vh; box-sizing: border-box; padding: 40rpx 32rpx calc(72rpx + env(safe-area-inset-bottom)); }
+.page-header, .card-top, .card-actions, .score-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18rpx; }
+.eyebrow, .private-badge { color: #237f9e; font-size: 23rpx; font-weight: 800; }
+.title { margin-top: 12rpx; font-size: 42rpx; font-weight: 900; }
+.subtitle, .muted, .meta, .save-hint { margin-top: 8rpx; color: #667085; font-size: 23rpx; line-height: 1.55; }
+.add-button, .primary-button { margin: 0; border-radius: 18rpx; background: #237f9e; color: #fff; font-weight: 800; }
+.add-button { width: auto; padding: 0 24rpx; font-size: 23rpx; }
+.notice { margin: 22rpx 0; padding: 20rpx; border-radius: 18rpx; background: #edf7fb; color: #237f9e; font-size: 24rpx; line-height: 1.55; }
+.state-card, .card, .schedule-card { box-sizing: border-box; width: 100%; margin-top: 24rpx; padding: 28rpx; border: 2rpx solid #dfe7ee; border-radius: 28rpx; background: #fff; box-shadow: 0 12rpx 34rpx rgba(31,52,78,.06); }
+.schedule-list { display: flex; flex-direction: column; gap: 20rpx; }
+.schedule-card { margin-top: 0; background: #fff6eb; border-color: #ecd6b5; transition: opacity 120ms ease, transform 120ms ease; }
+.card-active { opacity: .82; transform: scale(.99); }
+.student-name { margin-top: 8rpx; font-size: 32rpx; font-weight: 900; }
+.status { flex: none; padding: 9rpx 15rpx; border-radius: 999rpx; background: rgba(255,255,255,.72); color: #9a5c1e; font-size: 21rpx; font-weight: 800; }
+.card-actions { justify-content: flex-end; margin-top: 18rpx; }
+.card-actions button { width: auto; min-width: 130rpx; margin: 0; padding: 0 18rpx; border-radius: 999rpx; background: #fff; color: #775937; font-size: 22rpx; }
+.card-actions .danger { color: #b42318; }
+.section-title { font-size: 29rpx; font-weight: 900; }
+.sub-title { margin-top: 28rpx; }
+.field-control, .textarea { box-sizing: border-box; width: 100%; margin-top: 18rpx; padding: 20rpx; border: 2rpx solid #d9e3e9; border-radius: 18rpx; background: #fff; font-size: 25rpx; }
+.textarea { min-height: 150rpx; }
+.time-grid, .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14rpx; }
+.primary-button { width: 100%; margin-top: 24rpx; }
+.secondary-button, .text-button { width: 100%; margin-top: 16rpx; border-radius: 18rpx; background: #f2f5f7; color: #475467; font-size: 24rpx; }
+.error-card { color: #b42318; }
+.detail-card { background: #fff6eb; border-color: #ecd6b5; }
+.detail-grid { margin-top: 24rpx; }
+.detail-grid view { padding: 18rpx; border-radius: 18rpx; background: rgba(255,255,255,.72); }
+.detail-grid text { display: block; color: #80694e; font-size: 21rpx; }
+.detail-value { display: block; margin-top: 8rpx; color: #3d3429; font-size: 24rpx; font-weight: 600; }
+.schedule-note, .memory-copy { margin-top: 20rpx; padding: 20rpx; border-radius: 18rpx; background: rgba(255,255,255,.72); color: #544a3d; font-size: 24rpx; line-height: 1.6; }
+.memory-card { background: #f1f8f4; border-color: #cfe4d8; }
+.next-goal { margin-top: 12rpx; color: #2e6e50; }
+.content-tabs, .content-items { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 18rpx; }
+.content-scroll { width: 100%; margin-top: 16rpx; white-space: nowrap; }
+.content-row { display: inline-flex; gap: 12rpx; padding-right: 18rpx; }
+.content-items { max-height: 300rpx; overflow-y: auto; }
+.content-tab, .content-filter, .content-item { width: auto; min-height: 62rpx; margin: 0; padding: 0 18rpx; border: 2rpx solid #d7e3e8; border-radius: 999rpx; background: #fff; color: #475467; font-size: 22rpx; line-height: 58rpx; }
+.content-tab.selected, .content-filter.selected { background: #e7f5f9; border-color: #78b8cc; color: #176b87; font-weight: 800; }
+.content-item.selected { background: #237f9e; border-color: #237f9e; color: #fff; font-weight: 800; }
+.selected-summary { margin-top: 18rpx; padding: 16rpx; border-radius: 16rpx; background: #edf7fb; color: #237f9e; font-size: 23rpx; line-height: 1.55; }
+.score-row { padding: 18rpx 0 10rpx; border-bottom: 1rpx solid #e8edf1; }
+.score-head { align-items: center; color: #344054; font-size: 25rpx; }
+.score-value { color: #237f9e; font-weight: 700; }
+button::after { border: 0; }

@@ -76,6 +76,21 @@
 
 下一批已限定为 5 文件：`class-detail/index.wxss`、`training-record/index.js`、`training-record/index.wxml`、`training-record/index.wxss`、新的滑杆/草稿专项脚本；目标为动作区移动样式、保存按钮不出界、五维滑杆和本地草稿恢复。
 
+## 已完成原生批次 5 与 6
+
+- `48f9b24 feat: enforce class record before student reviews`：课堂动作按钮与正式顺序；独立学员页守卫替代旧重复入口守卫。
+- `fa792c1 feat: add native score sliders and drafts`：动作区移动样式、保存按钮不出界、五维滑杆、精确课次本地草稿；专项 `PASS`，原生页面 `PASS 8`、核心守卫 `PASS 53/53`。
+
+## 当前原生批次 7（5 文件）
+
+- `CURRENT-TASK.md`
+- `miniprogram-webview-shell/pages/private-lessons/index.js`
+- `miniprogram-webview-shell/pages/private-lessons/index.wxml`
+- `miniprogram-webview-shell/pages/private-lessons/index.wxss`
+- `miniprogram-webview-shell/scripts/validate-native-core-chain.js`
+
+目标：创建老师端私教排课列表、本人班级学生排课 CRUD、单学员私教详情、上次私教提醒、课堂内容按钮、五维滑杆、观察/目标/家长反馈、精确 schedule 草稿和报告保存/编辑；同步守卫 JWT 路由、本人 schedule 和私教/班级隔离。本批不注册页面、不接主导航，避免未验证页面成为正式入口。
+
 ## 人工验收与最终边界
 
 - 最终必须生成新的 Git 外 preview 二维码并更新 `NATIVE_REAL_DEVICE_TEST_CHECKLIST.md`。

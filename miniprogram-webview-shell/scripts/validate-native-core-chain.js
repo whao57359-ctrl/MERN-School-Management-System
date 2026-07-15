@@ -50,6 +50,8 @@ const trainingSource = read("pages/training-record/index.js");
 const trainingWxml = read("pages/training-record/index.wxml");
 const growthSource = read("pages/growth/index.js");
 const growthWxml = read("pages/growth/index.wxml");
+const privateLessonSource = read("pages/private-lessons/index.js");
+const privateLessonWxml = read("pages/private-lessons/index.wxml");
 const appConfig = JSON.parse(read("app.json"));
 const projectConfig = JSON.parse(read("project.config.json"));
 const stagingApiBaseUrl = "https://dance-2026-staging.vip.cpolar.cn";
@@ -64,7 +66,14 @@ const urls = [...allSource.matchAll(/https?:\/\/[^\s"'`]+/g)].map((match) => mat
 check("staging API base URL is exact", urls.length === 1 && urls[0] === stagingApiBaseUrl, urls.join(", "));
 check("candidate runtime has no local host fallback", !/(?:127\.0\.0\.1|localhost)(?::\d+)?/.test(runtimeSource));
 check("protected services absent", !/127\.0\.0\.1:(?:5001|27017)|localhost:(?:5001|27017)/.test(allSource));
-check("blocked teacher routes absent", !/LessonSnapshots|PrivateLessonSchedules/.test(allSource));
+check("blocked lesson snapshot route absent", !/LessonSnapshots/.test(allSource));
+check("private lesson routes stay in Teacher bearer layer", privateLessonSource.includes("teacherRequest")
+  && privateLessonSource.includes("/Teacher/PrivateLessonSchedules/")
+  && privateLessonSource.includes("/Teacher/PrivateLessonReports/")
+  && /["'`]\/Teacher\/PrivateLessonReport["'`]/.test(privateLessonSource));
+check("private report binds owned schedule without class progress write", privateLessonSource.includes("scheduleId: this.data.selectedSchedule.id")
+  && !privateLessonSource.includes("/Teacher/StudentProgress")
+  && privateLessonWxml.includes("不写入普通班级课次"));
 check("retired progress routes absent", !/\/ProgressCreate|\/Progress\/Student\//.test(allSource));
 check("pages use unified request layer", !/\bwx\.request\s*\(/.test(pageJavaScript));
 check("unified request layer adds staging API path prefix", teacherRequestSource.includes('const API_PATH_PREFIX = "/api"')

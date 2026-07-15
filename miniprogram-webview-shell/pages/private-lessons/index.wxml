@@ -1,0 +1,57 @@
+<view class="page-shell">
+  <view class="page-header">
+    <view><view class="eyebrow">老师端 · 私教</view><view class="title">私教课</view><view class="subtitle">本人排课、单学员课堂记录与成长回读。</view></view>
+    <button wx:if="{{!selectedSchedule && !showScheduleForm}}" class="add-button" bindtap="openCreateSchedule">新增排课</button>
+  </view>
+  <view wx:if="{{notice}}" class="notice">{{notice}}</view>
+  <view wx:if="{{loading}}" class="state-card muted">正在同步本人私教数据…</view>
+  <view wx:elif="{{error}}" class="state-card error-card"><view>{{error}}</view><button class="secondary-button" bindtap="retryLoad">重试</button></view>
+
+  <view wx:if="{{showScheduleForm}}" class="card form-card">
+    <view class="section-title">{{editingScheduleId ? '编辑私教排课' : '新增私教排课'}}</view>
+    <picker range="{{students}}" range-key="name" value="{{studentIndex}}" bindchange="chooseStudent"><view class="field-control">{{scheduleForm.studentName ? scheduleForm.studentName + ' · ' + scheduleForm.className : '选择本人班级学生 *'}}</view></picker>
+    <picker mode="date" value="{{scheduleForm.lessonDate}}" data-field="lessonDate" bindchange="updateScheduleField"><view class="field-control">日期：{{scheduleForm.lessonDate}}</view></picker>
+    <view class="time-grid"><picker mode="time" value="{{scheduleForm.startTime}}" data-field="startTime" bindchange="updateScheduleField"><view class="field-control">开始：{{scheduleForm.startTime || '选择'}}</view></picker><picker mode="time" value="{{scheduleForm.endTime}}" data-field="endTime" bindchange="updateScheduleField"><view class="field-control">结束：{{scheduleForm.endTime || '选择'}}</view></picker></view>
+    <textarea class="textarea" data-field="note" value="{{scheduleForm.note}}" maxlength="300" placeholder="地点或教学备注（选填）" bindinput="updateScheduleField" />
+    <button class="primary-button" loading="{{scheduleSaving}}" disabled="{{scheduleSaving}}" bindtap="saveSchedule">{{editingScheduleId ? '保存排课修改' : '创建私教排课'}}</button>
+    <button class="secondary-button" disabled="{{scheduleSaving}}" bindtap="closeScheduleForm">取消</button>
+  </view>
+
+  <view wx:if="{{!loading && !error && !selectedSchedule && !showScheduleForm}}">
+    <view wx:if="{{schedules.length === 0}}" class="state-card muted">暂无本人私教排课，可点击“新增排课”。</view>
+    <view wx:else class="schedule-list">
+      <view wx:for="{{schedules}}" wx:key="id" class="schedule-card" hover-class="card-active" data-schedule-id="{{item.id}}" bindtap="openSchedule">
+        <view class="card-top"><view><view class="private-badge">私教</view><view class="student-name">{{item.studentName}}</view></view><view class="status">{{item.statusLabel}}</view></view>
+        <view class="meta">{{item.lessonDate}} · {{item.startTime}}-{{item.endTime}}</view>
+        <view class="meta">{{item.locationName}} · {{item.className}}</view>
+        <view class="card-actions"><button data-schedule-id="{{item.id}}" catchtap="openEditSchedule">编辑排课</button><button class="danger" data-schedule-id="{{item.id}}" catchtap="deleteSchedule">删除</button></view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{selectedSchedule && !showScheduleForm}}">
+    <view class="card detail-card">
+      <view class="card-top"><view><view class="private-badge">私教课详情</view><view class="student-name">{{selectedSchedule.studentName}}</view></view><view class="status">{{selectedSchedule.statusLabel}}</view></view>
+      <view class="detail-grid"><view><text>日期</text><text class="detail-value">{{selectedSchedule.lessonDate}}</text></view><view><text>时间</text><text class="detail-value">{{selectedSchedule.startTime}}-{{selectedSchedule.endTime}}</text></view><view><text>校区</text><text class="detail-value">{{selectedSchedule.locationName}}</text></view><view><text>来源班级</text><text class="detail-value">{{selectedSchedule.className}}</text></view></view>
+      <view wx:if="{{selectedSchedule.note}}" class="schedule-note">教学提醒：{{selectedSchedule.note}}</view>
+      <button class="text-button" bindtap="closeScheduleDetail">返回私教列表</button>
+    </view>
+    <view class="card memory-card"><view class="section-title">上一次私教提醒</view><view wx:if="{{previousReport}}" class="memory-copy"><view>{{previousReport.professionalObservation || '上次未填写专业观察'}}</view><view wx:if="{{previousReport.nextGoal}}" class="next-goal">上次目标：{{previousReport.nextGoal}}</view></view><view wx:else class="muted">该学生暂无更早的私教记录。</view></view>
+    <view class="card form-card">
+      <view class="section-title">本节动作与训练内容</view>
+      <view class="content-tabs"><button wx:for="{{contentBranches}}" wx:key="key" class="content-tab {{selectedContentBranch === item.key ? 'selected' : ''}}" data-branch="{{item.key}}" bindtap="selectContentBranch">{{item.label}}</button></view>
+      <scroll-view wx:if="{{selectedContentBranch === 'latin'}}" scroll-x class="content-scroll"><view class="content-row"><button wx:for="{{danceOptions}}" wx:key="*this" class="content-filter {{selectedDance === item ? 'selected' : ''}}" data-dance="{{item}}" bindtap="selectDance">{{item}}</button></view></scroll-view>
+      <scroll-view scroll-x class="content-scroll"><view class="content-row"><button wx:for="{{categoryOptions}}" wx:key="*this" class="content-filter {{selectedCategory === item ? 'selected' : ''}}" data-category="{{item}}" bindtap="selectContentCategory">{{item}}</button></view></scroll-view>
+      <view class="content-items"><button wx:for="{{visibleCourseItems}}" wx:key="id" class="content-item {{item.selected ? 'selected' : ''}}" data-item-id="{{item.id}}" bindtap="toggleCourseItem">{{item.name}}</button></view>
+      <view wx:if="{{selectedCourseItems.length}}" class="selected-summary">已选择：<text wx:for="{{selectedCourseItems}}" wx:key="id">{{item.name}}{{index === selectedCourseItems.length - 1 ? '' : '、'}}</text></view>
+      <input class="field-control" data-field="trainingFocus" value="{{reportForm.trainingFocus}}" maxlength="500" placeholder="本节私教训练重点" bindinput="updateReportField" />
+      <view class="section-title sub-title">五维评分</view>
+      <view wx:for="{{scoreFields}}" wx:key="key" class="score-row"><view class="score-head"><text>{{item.label}}</text><text class="score-value">{{reportForm.scores[item.key] === '' ? '未评分' : reportForm.scores[item.key]}}</text></view><slider data-key="{{item.key}}" min="0" max="100" step="1" value="{{reportForm.scores[item.key] || 0}}" block-size="24" activeColor="#237f9e" bindchanging="updateScore" bindchange="updateScore" /></view>
+      <textarea class="textarea" data-field="professionalObservation" value="{{reportForm.professionalObservation}}" maxlength="1000" placeholder="本节专业观察 *" bindinput="updateReportField" />
+      <textarea class="textarea" data-field="nextGoal" value="{{reportForm.nextGoal}}" maxlength="500" placeholder="下次私教目标" bindinput="updateReportField" />
+      <textarea class="textarea" data-field="parentSummary" value="{{reportForm.parentSummary}}" maxlength="1000" placeholder="给家长的成长反馈" bindinput="updateReportField" />
+      <button class="primary-button" loading="{{reportSaving}}" disabled="{{reportSaving}}" bindtap="saveReport">{{selectedSchedule.hasReport ? '更新私教记录' : '保存私教记录'}}</button>
+      <view class="save-hint">保存到当前私教排课和当前学生，不写入普通班级课次。</view>
+    </view>
+  </view>
+</view>
