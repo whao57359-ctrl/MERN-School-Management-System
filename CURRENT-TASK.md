@@ -2,6 +2,67 @@
 
 ## 任务身份
 
+- 任务编号：`MP-RB-04-NATIVE-PRODUCT-COMPLETION-PRIVATE-LESSON`
+- 人话任务名：修正首轮真机问题，把原生小程序完善到可人工验收，并实装私教课完整闭环
+- 当前状态：`IMPLEMENTING`
+- 目标状态：`WAITING_MANUAL_TEST`
+- Starting HEAD：`92d154a5de5d8fd5b994b8743be9216edcc63fb7`
+- Branch：`codex/native-miniprogram-rebuild`
+- 当前日期：`2026-07-15`
+
+## 唯一目标
+
+在保持已验证数据绑定、草稿、回读、防重复、安全权限与 staging HTTPS 链不回归的前提下，一次完成首轮真机反馈中的 11 项产品修正、班级课次正确录入顺序、五维滑杆、课堂动作选择、统一顶部导航、日历展开收起、卡片视觉与移动端适配，并优先复用现有网页端和后端正式业务事实接入私教课老师端最小真实闭环；完成自动守卫、真实 staging、微信 compile/preview、候选扫描和二维码后，只停在 `WAITING_MANUAL_TEST`。
+
+## 当前 Phase 0 门禁与允许操作
+
+- 本阶段只读审计原生 7 个页面、相关组件与验证脚本；只读审计网页端、后端和历史文档中的动作选择、私教排课/审核/报告、API、权限和存储契约。
+- 本阶段仓库内只允许修改本文件，用于建立和收紧后续每批 2–5 个文件的明确清单。
+- 原生业务写入仅允许发生在 `/Users/wanghao/Documents/舞蹈老师教务系统-native-rebuild`。
+- 后端如确有极小必要缺口，只允许在 `/Users/wanghao/Documents/舞蹈老师教务系统-backend-authz` 另立 2–5 文件批次，并独立验证、独立 commit；Phase 0 不修改后端。
+- 历史主工作区 `/Users/wanghao/Documents/舞蹈老师教务系统` 保持只读，保留既有 10 项 unstaged 与空 index。
+
+## 禁止修改与保护边界
+
+- 禁止推翻已验证的数据链，禁止重新设计后端权限、另起重复 API/schema、复用其他项目 CloudBase/数据库或降低老师与学校隔离。
+- 禁止修改历史主工作区；禁止触碰受保护本机 `5001 / 8080 / 27017`；禁止恢复 Mac cpolar、旧域名、localhost 或 synthetic Base URL。
+- 禁止提交 `project.private.config.json`、二维码、Secret、Token、密码、私钥、Mongo URI、AppSecret、公网 IP 或 SSH 配置。
+- 禁止 `git add .`、`git add -A`、amend、rebase、reset、restore、stash、force push、push、accepted tag、微信审核和正式发布。
+- 编译、接口探测、自动守卫、preview 和用户真机验收互不替代；只有用户明确验收通过才可进入 `ACCEPTED`。
+
+## 已完成门禁事实
+
+- Native worktree：`codex/native-miniprogram-rebuild @ 92d154a5de5d8fd5b994b8743be9216edcc63fb7`，clean、空 index。
+- 安全后端 worktree：`codex/p0-backend-authz-boundary @ c924c77b2422c9133a5b6a6849782c8014bd8966`，clean、空 index。
+- 历史主工作区：`codex/phase-2-parent-safe-api @ ad23a392aa6f`，原有 10 项 unstaged、空 index，本轮未触碰。
+- 用户本轮目标文本已经构成实现、验证、分批 commit 与生成 preview 的明确授权；不授权 push、tag、审核或发布。
+
+## 当前执行阶段与下一动作
+
+1. Phase 0 只读审计已完成：当前原生为 7 页；首页只合并固定班课且周历不能展开；班级页在班级记录前和记录后各有学员点评入口；学员五维仍为手写数字；个人页私教入口仍是“安全迁移中”占位。
+2. 网页端正式课堂内容事实为拉丁舞（恰恰、伦巴、桑巴、斗牛、牛仔）／舞蹈基础（含节奏感、协调性、身体控制等）／`素质训练` 三分支；现有班级记录 API 已支持 `danceTypes / actions / trainingFocus / fitnessItems`，无需复制知识库或新增动作 schema。
+3. 现有后端私教排课/报告 CRUD、JWT Teacher、本人 schedule、school 隔离已存在；但私教报告只有 3 个 1–5 评分且无课堂内容快照。本轮先在安全后端 worktree 执行独立 4 文件最小契约批次，增加可选课堂内容、五维 0–100 与同一排课幂等保存；不新增路由。
+4. 后端批次验证并 commit 后，原生按每批 2–5 文件依次进入：首页日历/统一导航；独立学员选择；班级动作与正确顺序；学员五维滑杆/草稿；私教详情与报告；课表/成长/个人私教接入；自动守卫与预览。
+
+## 当前原生批次 1（4 文件）
+
+- `CURRENT-TASK.md`
+- `miniprogram-webview-shell/pages/webview/index.js`
+- `miniprogram-webview-shell/pages/webview/index.wxml`
+- `miniprogram-webview-shell/pages/webview/index.wxss`
+
+目标：删除首页无功能的左上自定义胶囊，改为稳定标题区；日历默认显示所选日期所在周，支持展开 6 周月历、前后月切换、选日和收回后定位所选周；不改变现有班级课日期/时间绑定。本批不接私教数据，私教课表合并留在私教页面存在后的独立批次。
+
+## 人工验收与最终边界
+
+- 最终必须生成新的 Git 外 preview 二维码并更新 `NATIVE_REAL_DEVICE_TEST_CHECKLIST.md`。
+- 最终状态只能写 `READY_FOR_USER_REAL_DEVICE_TEST / WAITING_MANUAL_TEST`。
+- 不得自行写 `USER_REAL_DEVICE_ACCEPTED = YES`、`ACCEPTED_TAG = YES` 或 `PUBLIC_RELEASED = YES`。
+
+# 前序任务档案：P0-MP-NATIVE-REAL-DEVICE-RELEASE-CANDIDATE-AUTONOMOUS-01
+
+## 任务身份
+
 - 任务编号：`P0-MP-NATIVE-REAL-DEVICE-RELEASE-CANDIDATE-AUTONOMOUS-01`
 - 人话任务名：把已验收原生老师端推进到真实手机可扫码测试的 staging 候选版
 - 当前状态：`WAITING_MANUAL_TEST`

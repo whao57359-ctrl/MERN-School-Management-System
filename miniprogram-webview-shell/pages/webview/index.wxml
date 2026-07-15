@@ -23,13 +23,41 @@
   <view wx:else class="schedule-card">
     <view class="schedule-header">
       <view>
-        <view class="page-label">课表</view>
+        <view class="page-title">我的课表</view>
         <view class="schedule-section-meta">{{monthLabel}} · {{weekLabel}}</view>
       </view>
       <view class="teacher-avatar">{{teacherInitial}}</view>
     </view>
     <view class="week-calendar">
-      <view class="week-row">
+      <view class="calendar-toolbar">
+        <view class="calendar-toolbar-title">{{calendarExpanded ? '月历' : '本周'}}</view>
+        <button class="calendar-toggle" bindtap="toggleCalendar">{{calendarExpanded ? '收起月历' : '展开月历'}}</button>
+      </view>
+      <view wx:if="{{calendarExpanded}}" class="month-calendar">
+        <view class="month-nav">
+          <button class="month-nav-button" data-offset="-1" bindtap="changeCalendarMonth">上月</button>
+          <view class="month-nav-title">{{monthLabel}}</view>
+          <button class="month-nav-button" data-offset="1" bindtap="changeCalendarMonth">下月</button>
+        </view>
+        <view class="month-weekdays">
+          <text wx:for="{{monthWeekdayLabels}}" wx:key="*this">{{item}}</text>
+        </view>
+        <view class="month-grid">
+          <button
+            wx:for="{{monthCalendarDays}}"
+            wx:key="dateKey"
+            class="month-date-button {{item.isSelected ? 'selected' : ''}} {{item.isToday ? 'today' : ''}} {{item.isCurrentMonth ? '' : 'outside'}}"
+            data-date-key="{{item.dateKey}}"
+            bindtap="selectScheduleDate"
+          >
+            <view class="date-number">{{item.dateNumber}}</view>
+            <view class="date-markers">
+              <view wx:for="{{item.lessonMarkers}}" wx:for-item="marker" wx:key="key" class="date-marker" style="background-color: {{marker.classColor}};"></view>
+            </view>
+          </button>
+        </view>
+      </view>
+      <view wx:else class="week-row">
         <button
           wx:for="{{calendarDays}}"
           wx:key="dateKey"

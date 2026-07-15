@@ -78,8 +78,8 @@ const buildWeekCalendar = (danceClasses, selectedDate = new Date()) => {
   const today = new Date();
   const todayKey = toDateKey(today);
   const selectedKey = toDateKey(selectedDate);
-  const weekdayNumber = today.getDay() || 7;
-  const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - weekdayNumber + 1);
+  const weekdayNumber = selectedDate.getDay() || 7;
+  const monday = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate() - weekdayNumber + 1);
 
   return Array.from({ length: 7 }, (_, index) => {
     const date = new Date(monday);
@@ -93,6 +93,34 @@ const buildWeekCalendar = (danceClasses, selectedDate = new Date()) => {
       dateNumber: date.getDate(),
       isToday: dateKey === todayKey,
       isSelected: dateKey === selectedKey,
+      lessonMarkers: buildPlannedLessons(danceClasses, weekday, dateKey).map((lesson) => ({
+        key: lesson.scheduleKey,
+        classColor: lesson.classColor
+      }))
+    };
+  });
+};
+
+const buildMonthCalendar = (danceClasses, selectedDate = new Date()) => {
+  const todayKey = toDateKey(new Date());
+  const selectedKey = toDateKey(selectedDate);
+  const firstDay = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1);
+  const firstWeekday = firstDay.getDay() || 7;
+  const gridStart = new Date(firstDay.getFullYear(), firstDay.getMonth(), 2 - firstWeekday);
+
+  return Array.from({ length: 42 }, (_, index) => {
+    const date = new Date(gridStart);
+    date.setDate(gridStart.getDate() + index);
+    const dateKey = toDateKey(date);
+    const weekday = WEEKDAY_LABELS[date.getDay()];
+    return {
+      dateKey,
+      weekday,
+      weekdayShort: weekday.replace("周", ""),
+      dateNumber: date.getDate(),
+      isToday: dateKey === todayKey,
+      isSelected: dateKey === selectedKey,
+      isCurrentMonth: date.getMonth() === selectedDate.getMonth(),
       lessonMarkers: buildPlannedLessons(danceClasses, weekday, dateKey).map((lesson) => ({
         key: lesson.scheduleKey,
         classColor: lesson.classColor
@@ -115,6 +143,7 @@ const buildSelectedSchedule = (danceClasses, selectedDate = new Date()) => {
     weekLabel: `第${weekOfMonth}周`,
     selectedIsToday,
     calendarDays: buildWeekCalendar(danceClasses, selectedDate),
+    monthCalendarDays: buildMonthCalendar(danceClasses, selectedDate),
     selectedLessons: buildPlannedLessons(danceClasses, WEEKDAY_LABELS[selectedDate.getDay()], selectedDateKey)
   };
 };
@@ -129,7 +158,10 @@ Page({
     teacher: null,
     teacherInitial: "师",
     danceClasses: [],
+    monthWeekdayLabels: ["一", "二", "三", "四", "五", "六", "日"],
     calendarDays: buildWeekCalendar([]),
+    monthCalendarDays: buildMonthCalendar([]),
+    calendarExpanded: false,
     selectedDateKey: toDateKey(new Date()),
     selectedDateLabel: `${new Date().getMonth() + 1}月${new Date().getDate()}日`,
     monthLabel: `${new Date().getFullYear()}年${new Date().getMonth() + 1}月`,
@@ -303,6 +335,22 @@ Page({
     this.setData(buildSelectedSchedule(this.data.danceClasses, selectedDate));
   },
 
+  toggleCalendar() {
+    this.setData({ calendarExpanded: !this.data.calendarExpanded });
+  },
+
+  changeCalendarMonth(event) {
+    const offset = Number(event.currentTarget.dataset.offset || 0);
+    if (![-1, 1].includes(offset)) return;
+    const selectedDate = new Date(`${this.data.selectedDateKey}T12:00:00`);
+    if (Number.isNaN(selectedDate.getTime())) return;
+    const currentDay = selectedDate.getDate();
+    const target = new Date(selectedDate.getFullYear(), selectedDate.getMonth() + offset, 1);
+    const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+    target.setDate(Math.min(currentDay, lastDay));
+    this.setData(buildSelectedSchedule(this.data.danceClasses, target));
+  },
+
   openLesson(event) {
     const scheduleKey = String(event.currentTarget.dataset.scheduleKey || "");
     const lesson = this.data.selectedLessons.find((item) => item.scheduleKey === scheduleKey);
@@ -329,6 +377,8 @@ Page({
       teacherInitial: "师",
       danceClasses: [],
       calendarDays: buildWeekCalendar([]),
+      monthCalendarDays: buildMonthCalendar([]),
+      calendarExpanded: false,
       selectedDateKey: toDateKey(new Date()),
       selectedDateLabel: `${new Date().getMonth() + 1}月${new Date().getDate()}日`,
       monthLabel: `${new Date().getFullYear()}年${new Date().getMonth() + 1}月`,
