@@ -2,6 +2,63 @@
 
 ## 任务身份
 
+- 任务编号：`P0-MP-NATIVE-REAL-DEVICE-RELEASE-CANDIDATE-AUTONOMOUS-01`
+- 人话任务名：把已验收原生老师端推进到真实手机可扫码测试的 staging 候选版
+- 当前状态：`IMPLEMENTING`
+- 目标状态：`WAITING_MANUAL_TEST`
+- 基础设施子状态：`STAGING_SERVER_READY / NEXT=SERVER_BOOTSTRAP`
+- Resolved Starting HEAD：`480a3dc44187c0e1eaa92fe1785444c0016b00e5`
+- Branch：`codex/native-miniprogram-rebuild`
+- 当前日期：`2026-07-15`
+
+## 唯一目标
+
+在不接触生产数据、不复用其他项目云环境、不降低安全边界的前提下，先把阿里云杭州轻量应用服务器建设成独立 synthetic-only staging 后端，完成服务器本机和公网 IP 临时 HTTP `/api/health` 验证；域名、HTTPS、微信 request 合法域名和 AppID 分别保留后续人工门禁。本任务最终目标仍是生成开发版 preview 二维码并停在用户手机实机验收，不提交微信审核、不正式发布。
+
+## 当前批次允许修改与操作
+
+- 仓库内仅允许修改 `CURRENT-TASK.md`；服务器事实确认后如需新增部署文档、环境分层或验证脚本，必须先把精确文件加入本任务卡，每批只修改 2–5 个文件。
+- 允许只读使用安全后端工作树 `/Users/wanghao/Documents/舞蹈老师教务系统-backend-authz` 的已验收提交 `c924c77b2422c9133a5b6a6849782c8014bd8966` 作为部署源。
+- 允许通过本机安全 SSH 配置或阿里云远程连接操作已购买的杭州 staging 服务器。
+- 允许在服务器创建非 root 部署用户、SSH 公钥认证、swap、防火墙、Node、Nginx、独立 MongoDB、systemd 服务及 root-only Secret 文件。
+- 允许在域名未准备完成前，通过公网 IP 临时 HTTP 验证 `/api/health`。
+
+## 禁止修改与保护边界
+
+- 禁止修改历史主工作区、安全后端工作树的 tracked 文件、Backend/API/schema/model 业务逻辑、React frontend、生产 DNS、生产数据和其他项目环境。
+- 禁止复用“进阶训练日志”CloudBase、其他项目数据库、本机 `27017` 或 cpolar。
+- MongoDB `27017` 不得公网暴露；后端业务端口只监听服务器 `127.0.0.1`；公网仅保留实际需要的 `22/80/443`。
+- Secret、私钥、密码、公网 IP、JWT、Mongo URI、AppSecret 和 Token 不得写入仓库、commit、聊天、日志或截图。
+- 禁止 `git add .`、`git add -A`、push、accepted tag、amend、rebase、reset、stash、restore、force push、微信审核和正式发布。
+- 受保护本机 `5001 / 8080 / 27017` 不得停止、重启、替换或写入。
+
+## 当前事实
+
+- 用户已确认阿里云轻量应用服务器购买完成：华东 1（杭州）、Ubuntu 24.04、2 vCPU / 2 GiB / 40 GiB ESSD、运行中、到期 `2027-07-15`。
+- 公网 IPv4 已分配，但只允许从阿里云控制台或本机安全配置读取，不进入任务文档或聊天。
+- 当前域名和 AppID 均未确认。
+- Native worktree 启动时为 `codex/native-miniprogram-rebuild @ 480a3dc44187`，clean、空 index。
+- 安全部署源为 `codex/p0-backend-authz-boundary @ c924c77b2422`，clean、空 index。
+- 历史主工作区保持 `codex/phase-2-parent-safe-api @ ad23a392aa6f` 的既有 10 项 unstaged dirty，空 index，不得整理。
+
+## 当前执行阶段与下一动作
+
+1. 完成 Git、仓库部署要求、环境变量和端口只读门禁。
+2. 从本机安全 SSH 配置发现服务器连接入口；若不存在可用公钥入口，停在阿里云控制台的人类 SSH 公钥配置步骤。
+3. 连接成功后分阶段完成部署用户、SSH、安全组/主机防火墙、swap、时区、系统更新和运行时安装，每阶段执行最小验证。
+4. 部署独立认证 MongoDB 与安全后端，配置开机恢复并验证本机 `/api/health`。
+5. 通过公网 IP 临时 HTTP 验证 `/api/health`，随后回传域名 A 记录值并停在域名、微信合法域名和 AppID 用户决策点。
+
+## 验收与状态边界
+
+- 服务器 bootstrap、构建或公网健康检查不等于手机实机验收。
+- 只有用户完成真实微信扫码业务验收后，任务才可进入 `ACCEPTED`。
+- 当前不得写成 `READY_FOR_USER_REAL_DEVICE_TEST`，除非 staging、HTTPS、微信合法域名、DevTools compile 和 preview 二维码均有实际证据。
+
+# 已验收任务档案：P1-MP-NATIVE-PRECLASS-TEACHING-MEMORY-RETURN-AUTONOMOUS-01
+
+## 任务身份
+
 - 任务编号：`P1-MP-NATIVE-PRECLASS-TEACHING-MEMORY-RETURN-AUTONOMOUS-01`
 - 人话任务名：把上一节课沉淀的教学记忆安全送回下一节明确课程
 - 当前状态：`USER_ACCEPTED`
