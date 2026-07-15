@@ -44,14 +44,21 @@
 3. 现有后端私教排课/报告 CRUD、JWT Teacher、本人 schedule、school 隔离已存在；但私教报告只有 3 个 1–5 评分且无课堂内容快照。本轮先在安全后端 worktree 执行独立 4 文件最小契约批次，增加可选课堂内容、五维 0–100 与同一排课幂等保存；不新增路由。
 4. 后端批次验证并 commit 后，原生按每批 2–5 文件依次进入：首页日历/统一导航；独立学员选择；班级动作与正确顺序；学员五维滑杆/草稿；私教详情与报告；课表/成长/个人私教接入；自动守卫与预览。
 
-## 当前原生批次 1（4 文件）
+## 已完成原生批次 1
+
+- Commit：`2d8c6c0 feat: add expandable native schedule calendar`
+- 结果：首页无功能胶囊已删除；周历按所选日期定位；6 周月历可展开/收起、切换前后月并选日；原生页面 `PASS 7`、核心守卫 `PASS 53/53`。
+
+## 当前原生批次 2（4 文件）
 
 - `CURRENT-TASK.md`
-- `miniprogram-webview-shell/pages/webview/index.js`
-- `miniprogram-webview-shell/pages/webview/index.wxml`
-- `miniprogram-webview-shell/pages/webview/index.wxss`
+- `miniprogram-webview-shell/pages/classes/index.js`
+- `miniprogram-webview-shell/pages/classes/index.wxml`
+- `miniprogram-webview-shell/pages/classes/index.wxss`
 
-目标：删除首页无功能的左上自定义胶囊，改为稳定标题区；日历默认显示所选日期所在周，支持展开 6 周月历、前后月切换、选日和收回后定位所选周；不改变现有班级课日期/时间绑定。本批不接私教数据，私教课表合并留在私教页面存在后的独立批次。
+目标：删除班级主 Tab 右上重复“课表”入口；为班级卡片增加稳定的浅色底、边框层级和点击态，同时保持新增班级/排课/删除的现有业务入口不变。
+
+下一批已限定为成长卡片与个人页顶部统一，文件清单将在本批验证后写回任务卡；不得提前混入。
 
 ## 人工验收与最终边界
 

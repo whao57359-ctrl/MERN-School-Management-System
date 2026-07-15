@@ -7,7 +7,6 @@
     </view>
     <view class="header-actions">
       <button wx:if="{{!showCreateForm}}" class="add-class-button" bindtap="openCreateForm">添加班级</button>
-      <button class="home-button" bindtap="goTeacherHome">课表</button>
     </view>
   </view>
 
@@ -132,12 +131,14 @@
       wx:for="{{classCards}}"
       wx:key="id"
       class="class-card"
+      style="{{item.cardStyle}}"
       data-class-id="{{item.id}}"
       bindtap="openClass"
+      hover-class="class-card-active"
     >
       <view class="card-topline">
         <text class="class-name">{{item.name}}</text>
-        <text class="detail-label">查看详情</text>
+        <text class="detail-label" style="color: {{item.accentColor}};">查看详情</text>
       </view>
       <view class="meta-row">
         <text>{{item.danceStyle}}</text>
