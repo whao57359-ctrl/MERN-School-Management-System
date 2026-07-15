@@ -49,6 +49,7 @@ const trainingWxml = read("pages/training-record/index.wxml");
 const growthSource = read("pages/growth/index.js");
 const growthWxml = read("pages/growth/index.wxml");
 const appConfig = JSON.parse(read("app.json"));
+const projectConfig = JSON.parse(read("project.config.json"));
 const stagingApiBaseUrl = "https://dance-2026-staging.vip.cpolar.cn";
 
 check("native-only markup", !/<web-view\b/i.test(allSource));
@@ -134,9 +135,11 @@ const changedFiles = [
   execFileSync("git", ["-C", repoRoot, "diff", "--name-only", "dc2f496d841d1bf498f813ed4ff01ca6050fac0c", "--"], { encoding: "utf8" }),
   execFileSync("git", ["-C", repoRoot, "diff", "--name-only", "--"], { encoding: "utf8" })
 ].join("\n");
-check("private project config excluded", !changedFiles.split(/\r?\n/).some((name) => (
-  name.endsWith("project.private.config.json") || name.endsWith("project.config.json")
-)));
+check("private project config excluded", !changedFiles.split(/\r?\n/)
+  .some((name) => name.endsWith("project.private.config.json")));
+check("shared project config enforces real-device domain validation", projectConfig.compileType === "miniprogram"
+  && typeof projectConfig.appid === "string" && projectConfig.appid.trim().length > 0
+  && projectConfig.setting?.urlCheck === true);
 
 const storage = new Map();
 let nextResponse = { statusCode: 200, data: {} };

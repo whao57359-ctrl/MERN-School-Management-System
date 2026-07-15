@@ -6,7 +6,7 @@
 - 人话任务名：把已验收原生老师端推进到真实手机可扫码测试的 staging 候选版
 - 当前状态：`IMPLEMENTING`
 - 目标状态：`WAITING_MANUAL_TEST`
-- 基础设施子状态：`STAGING_CPOLAR_HTTPS_VERIFIED / NEXT=APPID_AND_WECHAT_DOMAIN`
+- 基础设施子状态：`WECHAT_APPID_AND_REQUEST_DOMAIN_CONFIRMED / NEXT=DEVTOOLS_PREVIEW`
 - Resolved Starting HEAD：`480a3dc44187c0e1eaa92fe1785444c0016b00e5`
 - Branch：`codex/native-miniprogram-rebuild`
 - 当前日期：`2026-07-15`
@@ -17,7 +17,7 @@
 
 ## 当前批次允许修改与操作
 
-- 仓库内仅允许修改 `CURRENT-TASK.md`、`miniprogram-webview-shell/utils/teacher-request.js`、`miniprogram-webview-shell/README.md`、`miniprogram-webview-shell/scripts/validate-native-core-chain.js`；每批只修改 2–5 个文件。
+- 仓库内仅允许修改 `CURRENT-TASK.md`、`miniprogram-webview-shell/project.config.json`、`miniprogram-webview-shell/utils/teacher-request.js`、`miniprogram-webview-shell/README.md`、`miniprogram-webview-shell/scripts/validate-native-core-chain.js`；每批只修改 2–5 个文件。
 - 允许只读使用安全后端工作树 `/Users/wanghao/Documents/舞蹈老师教务系统-backend-authz` 的已验收提交 `c924c77b2422c9133a5b6a6849782c8014bd8966` 作为部署源。
 - 允许通过本机安全 SSH 配置或阿里云远程连接操作已购买的杭州 staging 服务器。
 - 允许在服务器创建非 root 部署用户、SSH 公钥认证、swap、防火墙、Node、Nginx、独立 MongoDB、systemd 服务及 root-only Secret 文件。
@@ -38,7 +38,7 @@
 
 - 用户已确认阿里云轻量应用服务器购买完成：华东 1（杭州）、Ubuntu 24.04、2 vCPU / 2 GiB / 40 GiB ESSD、运行中、到期 `2027-07-15`。
 - 公网 IPv4 已分配，但只允许从阿里云控制台或本机安全配置读取，不进入任务文档或聊天。
-- 用户已确认 staging 域名改用 `https://dance-2026-staging.vip.cpolar.cn` 并授权把该舞蹈项目隧道迁移到阿里云；AppID 仍未确认。
+- 用户已确认 staging 域名改用 `https://dance-2026-staging.vip.cpolar.cn` 并授权把该舞蹈项目隧道迁移到阿里云；`2026-07-15` 用户进一步明确确认当前 `project.config.json` 中的 AppID 可用于本项目开发版测试，并授权启用正常域名校验与 compile/preview。
 - Native worktree 启动时为 `codex/native-miniprogram-rebuild @ 480a3dc44187`，clean、空 index。
 - 安全部署源为 `codex/p0-backend-authz-boundary @ c924c77b2422`，clean、空 index。
 - 历史主工作区保持 `codex/phase-2-parent-safe-api @ ad23a392aa6f` 的既有 10 项 unstaged dirty，空 index，不得整理。
@@ -67,7 +67,7 @@
 6. 旧 Mac 会话退出后域名曾短暂回到 cpolar `404`；重启阿里云专用 service 后，于 `11:07:09 +0800` 重新建立隧道，随后独立公网探针再次得到 TLS 校验 `0`、HTTP `200` 和精确 staging JSON，服务器 Nginx 于 `11:07:10 +0800` 记录对应请求。最终入口不再依赖 Mac。
 7. 原生小程序集中 Base URL 已切换为无路径 origin `https://dance-2026-staging.vip.cpolar.cn`；README 与核心链 validator 同步禁止旧域名和 localhost fallback。
 8. 修改后静态/构建相关校验：原生页面 `PASS 7 pages`、核心链守卫 `PASS 49/49`、草稿回归 `PASS 26/26`、全部 JavaScript 语法 `PASS`、10 个非私有 JSON 解析 `PASS`；候选目录约 `364 KiB`，运行时代码仅包含上述 staging HTTPS origin，不含 localhost、旧域名或受保护端口 fallback。
-9. `project.config.json` 中已有一个尚未经用户确认的 AppID，且当前 `urlCheck=false`；本批未修改 DevTools 配置、未生成 preview、未提交审核或发布。下一人工门禁：用户确认 AppID，并在微信公众平台把 `https://dance-2026-staging.vip.cpolar.cn` 配置为 request 合法域名；完成后才允许启用正常域名校验、执行真实 DevTools compile/preview 并进入手机实机验收。
+9. 用户截图已证明微信公众平台 request 合法域名精确保存为 `https://dance-2026-staging.vip.cpolar.cn`，随后用户明确确认当前 AppID 可用于本项目开发版测试。本批允许把 `project.config.json` 的 `setting.urlCheck` 改为 `true`，执行真实 DevTools compile/preview，并把二维码保存到 Git 外；仍禁止上传体验版、提交审核、发布、accepted tag 或 push。
 
 ## 验收与状态边界
 
