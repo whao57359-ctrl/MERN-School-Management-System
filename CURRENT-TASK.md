@@ -6,7 +6,7 @@
 - 人话任务名：把已验收原生老师端推进到真实手机可扫码测试的 staging 候选版
 - 当前状态：`IMPLEMENTING`
 - 目标状态：`WAITING_MANUAL_TEST`
-- 基础设施子状态：`STAGING_CPOLAR_SINGLE_REGISTRATION_BLOCKED / NEXT=USER_DECISION`
+- 基础设施子状态：`STAGING_CPOLAR_HTTPS_VERIFIED / NEXT=APPID_AND_WECHAT_DOMAIN`
 - Resolved Starting HEAD：`480a3dc44187c0e1eaa92fe1785444c0016b00e5`
 - Branch：`codex/native-miniprogram-rebuild`
 - 当前日期：`2026-07-15`
@@ -61,12 +61,13 @@
 
 1. cpolar `3.3.12` 已安装到阿里云服务器；专用 systemd unit 和 root-only 配置已创建，目标固定为 `http://127.0.0.1:80`，配置权限为 `640 root:cpolar-staging`。
 2. 精确 hostname `dance-2026.vip.staging.cpolar.cn` 启动失败：cpolar 返回账号当前套餐不允许 `hostname` 自定义域名；该地址公网为 cpolar `404 domain doesn't exist`，现有证书仅覆盖 `cpolar.cn / *.cpolar.cn`，无法覆盖该多级主机名。
-3. cpolar 控制台实际保留二级子域名为 `dance-2026` 和 `dance-2026-staging`；当前在线新地址为 `https://dance-2026-staging.vip.cpolar.cn`，不是用户本轮给出的精确地址。
-4. 为防止无效配置自动重试，阿里云 `dance-school-staging-cpolar.service` 与 vendor `cpolar.service` 均已停止并 disabled；原 API、Nginx、MongoDB 保持 active，本机 Nginx `/api/health` 继续返回 staging 健康 JSON。
-5. 因公网 HTTPS 硬门禁未通过，小程序 Base URL、README 和专项 validator 均不得修改；Mac cpolar 独立性关停验证、微信合法域名、AppID、preview 二维码、审核和发布均未进入。
-6. 用户已确认改用 `https://dance-2026-staging.vip.cpolar.cn`。阿里云 cpolar 已通过账号认证，专用 systemd service 为 `active / enabled / Restart=on-failure`，配置 target 为 `127.0.0.1:80`；但 cpolar 拒绝同一保留域名并发注册，返回 `The tunnel https://dance-2026-staging.vip.cpolar.cn is already registered.`。
-7. 连接探针已证明 Mac PID `24747` 是该舞蹈 staging 域名对应进程，流量实际进入本机 `8081`；Mac PID `84839` 属于另一 cpolar 进程，不在允许停止范围。受保护 `5001 / 8080 / 27017` PID 保持 `23460 / 23561 / 1519`。
-8. 由于同域名无法在 Mac 与阿里云同时在线，“服务器同域名先验证成功、再停 Mac”无法由当前 cpolar 平台实现。下一人工决策只能是授权原子切换：只停止 Mac PID `24747`，立即重启阿里云专用 cpolar，随后连续验证 TLS、HTTP 200、staging JSON 和服务器 Nginx 日志；失败则不触碰其他 cpolar 或受保护服务，并回报回滚状态。
+3. 用户确认使用控制台实际保留域名 `https://dance-2026-staging.vip.cpolar.cn`。阿里云 cpolar 已通过账号认证，专用 systemd service 为 `active / enabled / Restart=on-failure`，唯一 target 为 `http://127.0.0.1:80`。
+4. 在 Mac 舞蹈 cpolar PID `24747` 仍运行时，阿里云隧道于 `2026-07-15 11:06:07 +0800` 建立；公网探针 TLS 校验为 `0`、HTTP `200`、响应精确为 `{"status":"ok","environment":"staging"}`，服务器 Nginx 于 `11:06:31 +0800` 记录对应 `GET /api/health`。
+5. 首次服务器归属验证通过后，仅向 Mac PID `24747` 发送 `TERM` 并确认退出；另一 cpolar PID `84839` 未停止，受保护 `5001 / 8080 / 27017` 继续由原 PID `23460 / 23561 / 1519` 监听。
+6. 旧 Mac 会话退出后域名曾短暂回到 cpolar `404`；重启阿里云专用 service 后，于 `11:07:09 +0800` 重新建立隧道，随后独立公网探针再次得到 TLS 校验 `0`、HTTP `200` 和精确 staging JSON，服务器 Nginx 于 `11:07:10 +0800` 记录对应请求。最终入口不再依赖 Mac。
+7. 原生小程序集中 Base URL 已切换为无路径 origin `https://dance-2026-staging.vip.cpolar.cn`；README 与核心链 validator 同步禁止旧域名和 localhost fallback。
+8. 修改后静态/构建相关校验：原生页面 `PASS 7 pages`、核心链守卫 `PASS 49/49`、草稿回归 `PASS 26/26`、全部 JavaScript 语法 `PASS`、10 个非私有 JSON 解析 `PASS`；候选目录约 `364 KiB`，运行时代码仅包含上述 staging HTTPS origin，不含 localhost、旧域名或受保护端口 fallback。
+9. `project.config.json` 中已有一个尚未经用户确认的 AppID，且当前 `urlCheck=false`；本批未修改 DevTools 配置、未生成 preview、未提交审核或发布。下一人工门禁：用户确认 AppID，并在微信公众平台把 `https://dance-2026-staging.vip.cpolar.cn` 配置为 request 合法域名；完成后才允许启用正常域名校验、执行真实 DevTools compile/preview 并进入手机实机验收。
 
 ## 验收与状态边界
 

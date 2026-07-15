@@ -49,11 +49,13 @@ const trainingWxml = read("pages/training-record/index.wxml");
 const growthSource = read("pages/growth/index.js");
 const growthWxml = read("pages/growth/index.wxml");
 const appConfig = JSON.parse(read("app.json"));
+const stagingApiBaseUrl = "https://dance-2026-staging.vip.cpolar.cn";
 
 check("native-only markup", !/<web-view\b/i.test(allSource));
 check("historical shell name absent from runtime source", !/miniprogram-webview-shell/.test(runtimeSource));
 const urls = [...allSource.matchAll(/https?:\/\/[^\s"'`]+/g)].map((match) => match[0]);
-check("local synthetic URL only", urls.every((url) => url.startsWith("http://127.0.0.1:5102")), urls.join(", "));
+check("staging API base URL is exact", urls.length === 1 && urls[0] === stagingApiBaseUrl, urls.join(", "));
+check("candidate runtime has no local host fallback", !/(?:127\.0\.0\.1|localhost)(?::\d+)?/.test(runtimeSource));
 check("protected services absent", !/127\.0\.0\.1:(?:5001|27017)|localhost:(?:5001|27017)/.test(allSource));
 check("blocked teacher routes absent", !/LessonSnapshots|PrivateLessonSchedules/.test(allSource));
 check("retired progress routes absent", !/\/ProgressCreate|\/Progress\/Student\//.test(allSource));

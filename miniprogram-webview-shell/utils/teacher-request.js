@@ -1,4 +1,4 @@
-const API_BASE_URL = "http://127.0.0.1:5102";
+const API_BASE_URL = "https://dance-2026-staging.vip.cpolar.cn";
 const SESSION_KEY = "teacherNativeSession";
 const LESSON_CONTEXT_KEY = "teacherNativeLessonContext";
 
@@ -154,7 +154,7 @@ const request = ({ path, method = "GET", data, timeout = 8000, session = null } 
       },
       fail: () => reject(createRequestError(
         ERROR_CODES.NETWORK_ERROR,
-        "连接失败，请确认 synthetic 后端已启动。"
+        "连接 staging 服务失败，请检查网络后重试。"
       ))
     });
   });

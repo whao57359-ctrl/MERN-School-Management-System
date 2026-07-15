@@ -21,19 +21,19 @@ It does not:
 - change backend API, routes, schema, model, env files, or database structure;
 - include AppSecret, token, password, or any real secret.
 
-## H5 URL
+## Staging API
 
-The current HTTPS preflight URL is:
+The native teacher candidate uses this staging API base URL:
 
 ```text
-https://dance-2026.vip.cpolar.cn/Teacherlogin
+https://dance-2026-staging.vip.cpolar.cn
 ```
 
-The cpolar address is suitable for current web-view preflight. Its tunnel stability and WeChat business-domain acceptance still need real-device verification before production or trial release.
+The base URL intentionally has no `/api` suffix or endpoint path. Runtime requests append their existing `/api/...` paths through the centralized teacher request client.
 
-For production or trial release, the H5 URL must be replaced with a stable HTTPS address, and the Mini Program must pass business domain configuration, domain verification file requirements, and login-state verification.
+This cpolar address is staging-only. It is not a production domain and must not be used for WeChat review or formal release.
 
-If the Mini Program native layer sends requests directly, the backend API domain must also be configured as a valid request domain. The current preferred path is to keep the H5 using same-origin `/api`, reducing request-domain and CORS risk.
+Before real-device testing, add the exact HTTPS origin to the Mini Program request-domain configuration and confirm the AppID manually. Disabling domain validation is development-only and is not acceptance evidence.
 
 ## Developer Tools Verification
 
