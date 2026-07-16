@@ -2,6 +2,7 @@ const API_BASE_URL = "https://dance-2026-staging.vip.cpolar.cn";
 const API_PATH_PREFIX = "/api";
 const SESSION_KEY = "teacherNativeSession";
 const LESSON_CONTEXT_KEY = "teacherNativeLessonContext";
+let unauthorizedRedirectLocked = false;
 
 const ERROR_CODES = Object.freeze({
   INVALID_REQUEST: "INVALID_REQUEST",
@@ -53,6 +54,7 @@ const saveTeacherSession = (session) => {
   const normalized = normalizeSession(session);
   if (!normalized) throw new Error("老师登录信息或校区信息不完整。");
   wx.setStorageSync(SESSION_KEY, normalized);
+  unauthorizedRedirectLocked = false;
   return normalized;
 };
 
@@ -113,11 +115,24 @@ const resolvePath = (path, session) => {
   return resolved;
 };
 
-const handleUnauthorized = () => {
+const handleUnauthorized = (failedSession = null) => {
+  const currentSession = getTeacherSession();
+  const failedToken = String(failedSession?.token || "");
+  if ((failedToken && currentSession?.token && currentSession.token !== failedToken)
+    || (!failedToken && currentSession?.token)) {
+    return false;
+  }
+  if (unauthorizedRedirectLocked) return false;
+  unauthorizedRedirectLocked = true;
   clearTeacherSession();
   if (typeof wx.reLaunch === "function") {
     wx.reLaunch({ url: "/pages/webview/index" });
   }
+  return true;
+};
+
+const resetTeacherRequestStateForTest = () => {
+  unauthorizedRedirectLocked = false;
 };
 
 const request = ({ path, method = "GET", data, timeout = 8000, session = null } = {}) => {
@@ -150,7 +165,7 @@ const request = ({ path, method = "GET", data, timeout = 8000, session = null } 
           503: [ERROR_CODES.MIGRATING, "该功能正在安全迁移中。"]
         };
         const [code, message] = byStatus[statusCode] || [ERROR_CODES.SERVER_ERROR, "老师端服务暂时无法使用，请稍后重试。"];
-        if (statusCode === 401 && session) handleUnauthorized();
+        if (statusCode === 401 && session) handleUnauthorized(session);
         reject(createRequestError(code, responseData?.message || message, statusCode, responseData));
       },
       fail: () => reject(createRequestError(
@@ -166,7 +181,7 @@ const publicRequest = (options = {}) => request({ ...options, session: null });
 const teacherRequest = (options = {}) => {
   const session = getTeacherSession();
   if (!session) {
-    handleUnauthorized();
+    handleUnauthorized(null);
     return Promise.reject(createRequestError(
       ERROR_CODES.SESSION_EXPIRED,
       "登录状态已失效，请重新登录。",
@@ -190,6 +205,7 @@ module.exports = {
   getMatchingLessonContext,
   saveLessonContext,
   clearLessonContext,
+  resetTeacherRequestStateForTest,
   publicRequest,
   teacherRequest
 };

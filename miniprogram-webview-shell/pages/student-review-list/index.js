@@ -6,6 +6,7 @@ const {
   teacherRequest
 } = require("../../utils/teacher-request");
 const { getCardPalette, getCardStyle } = require("../../utils/card-preferences");
+const { buildTeacherGuidance } = require("../../utils/teacher-guidance");
 
 const getEntityId = (value) => String(value?._id || value?.id || value || "");
 const buildLessonKey = ({ classId, lessonDate, startTime, endTime } = {}) => (
@@ -35,7 +36,8 @@ Page({
     error: "",
     studentCards: [],
     completedCount: 0,
-    pendingCount: 0
+    pendingCount: 0,
+    guidanceText: ""
   },
 
   onLoad(options) {
@@ -112,10 +114,11 @@ Page({
         className: classResponse.data?.danceClassName || classReport.className || "未命名班级",
         studentCards,
         completedCount,
-        pendingCount: studentCards.length - completedCount
+        pendingCount: studentCards.length - completedCount,
+        guidanceText: buildTeacherGuidance({ page: "review-list", count: studentCards.length })
       });
     } catch (error) {
-      this.setData({ loading: false, error: errorMessage(error, "学员点评状态暂时无法读取，请稍后重试。") });
+      this.setData({ loading: false, error: errorMessage(error, "学员点评状态暂时无法读取，请稍后重试。"), guidanceText: "" });
     }
   },
 

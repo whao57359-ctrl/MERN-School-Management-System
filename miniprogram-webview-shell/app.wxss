@@ -1,3 +1,5 @@
+@import "./styles/design-tokens.wxss";
+
 page {
   --orpheus-brand-primary: #258da8;
   --orpheus-brand-primary-dark: #1f748b;

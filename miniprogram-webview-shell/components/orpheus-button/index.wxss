@@ -1,0 +1,175 @@
+.orpheus-button-host {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.orpheus-button-host.is-block {
+  display: flex;
+  width: 100%;
+}
+
+button.orpheus-button {
+  position: relative;
+  display: flex;
+  min-width: var(--touch-min-height);
+  min-height: var(--touch-min-height);
+  max-width: 100%;
+  margin: 0;
+  padding: var(--inner-gap) var(--item-gap);
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 1rpx solid transparent;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-family-body);
+  font-size: var(--font-body);
+  font-weight: var(--font-weight-body-large);
+  line-height: var(--line-height-body);
+  text-align: center;
+  transition-duration: var(--motion-fast);
+  transition-property: opacity, transform, background-color, border-color;
+}
+
+.is-block button.orpheus-button {
+  width: 100%;
+}
+
+button.orpheus-button::after {
+  border: 0;
+}
+
+.orpheus-button__content {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: var(--tight-gap);
+}
+
+.orpheus-button__content.is-hidden-for-loading {
+  visibility: hidden;
+}
+
+.orpheus-button__loading-mark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--icon-size-24);
+  height: var(--icon-size-24);
+  box-sizing: border-box;
+  border: var(--icon-stroke) solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--radius-pill);
+  transform: translate(-50%, -50%);
+}
+
+.orpheus-button__icon {
+  display: inline-flex;
+  width: var(--icon-size-24);
+  height: var(--icon-size-24);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: currentColor;
+}
+
+.orpheus-button__label,
+.orpheus-button__slot {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.btn-primary,
+.btn-failure {
+  background: var(--button-primary-bg);
+  color: var(--button-primary-text);
+}
+
+.btn-secondary {
+  border-color: var(--border);
+  background: var(--button-secondary-bg);
+  color: var(--button-secondary-text);
+}
+
+.btn-danger {
+  background: var(--button-danger-bg);
+  color: var(--button-danger-text);
+}
+
+.btn-text {
+  border-color: transparent;
+  background: transparent;
+  color: var(--button-text-only-text);
+}
+
+.btn-success-state {
+  background: var(--success);
+  color: var(--text-on-dark);
+}
+
+.btn-icon {
+  min-width: var(--touch-min-height);
+  width: var(--touch-min-height);
+  padding: 0;
+  border-color: transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.orpheus-button--pressed,
+button.orpheus-button:active {
+  opacity: 0.85;
+  transform: translateY(2rpx);
+}
+
+button.orpheus-button[disabled],
+button.orpheus-button.is-loading {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+button.orpheus-button.btn-primary[disabled],
+button.orpheus-button.btn-failure[disabled] {
+  background: var(--button-primary-bg);
+  color: var(--button-primary-text);
+}
+
+button.orpheus-button.btn-secondary[disabled] {
+  border-color: var(--border);
+  background: var(--button-secondary-bg);
+  color: var(--button-secondary-text);
+}
+
+button.orpheus-button.btn-danger[disabled] {
+  background: var(--button-danger-bg);
+  color: var(--button-danger-text);
+}
+
+button.orpheus-button.btn-text[disabled] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--button-text-only-text);
+}
+
+button.orpheus-button.btn-success-state[disabled] {
+  background: var(--success);
+  color: var(--text-on-dark);
+}
+
+button.orpheus-button.btn-icon[disabled] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.orpheus-button {
+    transition-duration: var(--motion-reduced);
+  }
+}

@@ -39,6 +39,9 @@ const homeWxss = read("pages/webview/index.wxss");
 const trainingJs = read("pages/training-record/index.js");
 const trainingWxml = read("pages/training-record/index.wxml");
 const trainingWxss = read("pages/training-record/index.wxss");
+const appConfig = JSON.parse(read("app.json"));
+const tabbarItems = appConfig.tabBar?.list || [];
+const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 const requirements = [
   ["all business eyebrows use the accepted Orpheus teacher label", wxmlPages.every((file) => read(file).includes('<view class="eyebrow page-eyebrow">Orpheus·教师端</view>'))],
@@ -56,7 +59,17 @@ const requirements = [
   ["classes page exposes private scheduling next to class creation", classesWxml.includes('class="private-schedule-button"') && classesJs.includes('/pages/private-lessons/index') && /\.header-actions[\s\S]*flex-direction:\s*row;/.test(classesWxss)],
   ["class create surface is stable and cancel is explicit", classesWxml.includes('<view wx:if="{{showCreateForm}}" class="create-form"') && classesWxml.includes("取消添加") && classesWxml.includes('bindtap="submitCreateClass"') && /\.create-form[\s\S]*width:\s*100%;[\s\S]*overflow:\s*hidden;/.test(classesWxss) && /\.form-close[\s\S]*min-height:\s*var\(--orpheus-touch-min\);/.test(classesWxss)],
   ["class record buttons are horizontal and next action right aligned", /\.record-actions[\s\S]*flex-direction:\s*row;/.test(classWxss) && /\.next-review-button[\s\S]*margin:\s*0 0 0 auto;/.test(classWxss)],
-  ["new five-dimension scores default centered", [trainingJs, read("pages/private-lessons/index.js")].every((source) => /physical:\s*50[\s\S]*performance:\s*50/.test(source))],
+  ["new five-dimension scores stay unconfirmed until touched", [trainingJs, read("pages/private-lessons/index.js")].every((source) => /physical:\s*""[\s\S]*performance:\s*""/.test(source)) && trainingJs.includes("buildScoreEvidenceForSubmit") && read("pages/private-lessons/index.js").includes("scoreEvidence")],
+  ["week calendar shows full weekday labels and non-color state text", homeJs.includes("weekdayShort: weekday") && homeWxml.includes('class="date-state-text"') && /\.week-row \.date-button[\s\S]*border:\s*1rpx solid var\(--orpheus-border\);/.test(homeWxss)],
+  ["week calendar uses a non-overflowing seven-column grid", /\.week-row\s*\{[\s\S]*display:\s*grid;[\s\S]*grid-template-columns:\s*repeat\(7, minmax\(0, 1fr\)\);[\s\S]*gap:\s*4rpx;/.test(homeWxss) && /\.week-row \.date-button\s*\{[\s\S]*width:\s*100%;[\s\S]*flex:\s*none;/.test(homeWxss)],
+  ["week calendar keeps visible borders after today and selected cascade", /\.week-row \.date-button\.today[\s\S]*border-color:\s*var\(--orpheus-brand-primary\);/.test(homeWxss) && /\.week-row \.date-button\.selected[\s\S]*border-color:\s*var\(--orpheus-brand-primary-dark\);/.test(homeWxss)],
+  ["four tab items use distinct normal and selected PNG icons", tabbarItems.length === 4 && tabbarItems.every((item) => {
+    if (!item.iconPath || !item.selectedIconPath || item.iconPath === item.selectedIconPath) return false;
+    return [item.iconPath, item.selectedIconPath].every((iconPath) => {
+      const bytes = fs.readFileSync(path.join(root, iconPath));
+      return bytes.subarray(0, pngSignature.length).equals(pngSignature);
+    });
+  })],
   ["previous teaching memory cannot overflow", /grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 1fr\)/.test(trainingWxss) && trainingWxss.includes("overflow-wrap: anywhere;") && trainingWxss.includes("overflow: hidden;")],
   ["after-class action buttons share centered geometry", trainingWxss.includes(".continue-review-button") && /\.draft-button,[\s\S]*align-items:\s*center;[\s\S]*justify-content:\s*center;/.test(trainingWxss)],
   ["verified save returns to class workflow", !trainingWxml.includes("查看成长回读") && trainingWxml.includes("继续点评本班学员") && trainingWxml.includes("回到班级") && trainingWxml.includes("重试成长回读") && trainingJs.includes("retryReadBack") && trainingJs.includes("/pages/student-review-list/index?") && trainingJs.includes("/pages/class-detail/index?")]

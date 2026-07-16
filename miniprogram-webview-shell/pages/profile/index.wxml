@@ -7,6 +7,8 @@
     </view>
   </view>
 
+  <view wx:if="{{guidanceText && !loading && !error && !statsError}}" class="state-card muted">{{guidanceText}}</view>
+
   <view wx:if="{{loading}}" class="state-card muted">正在读取老师资料…</view>
 
   <view wx:elif="{{error}}" class="state-card notice">

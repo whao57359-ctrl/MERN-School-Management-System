@@ -1,0 +1,42 @@
+.orpheus-action-bar__spacer {
+  width: 100%;
+  height: calc(var(--touch-min-height) + var(--item-gap) + var(--item-gap) + var(--safe-area-bottom) + var(--action-bar-offset, 0px));
+}
+
+.orpheus-action-bar {
+  position: fixed;
+  z-index: 50;
+  right: 0;
+  left: 0;
+  box-sizing: border-box;
+  padding: var(--item-gap) calc(var(--page-padding-h) + var(--safe-area-right)) calc(var(--item-gap) + var(--safe-area-bottom)) calc(var(--page-padding-h) + var(--safe-area-left));
+  border-top: 1rpx solid var(--divider);
+  background: var(--surface);
+  box-shadow: var(--shadow-elevated);
+  transition-duration: var(--motion-normal);
+  transition-property: bottom;
+}
+
+.orpheus-action-bar__content {
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  align-items: stretch;
+  box-sizing: border-box;
+  gap: var(--inner-gap);
+}
+
+.orpheus-action-bar__action {
+  min-width: 0;
+  flex: 1;
+}
+
+.orpheus-action-bar.is-single .orpheus-action-bar__action--primary {
+  flex-basis: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orpheus-action-bar {
+    transition-duration: var(--motion-reduced);
+  }
+}

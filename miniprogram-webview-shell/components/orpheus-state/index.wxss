@@ -1,0 +1,131 @@
+.orpheus-state {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  box-sizing: border-box;
+  gap: var(--item-gap);
+  color: var(--text-primary);
+}
+
+.orpheus-state.is-card {
+  padding: var(--card-padding);
+  border: 1rpx solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.orpheus-state.is-inline {
+  padding: var(--inner-gap) 0;
+  background: transparent;
+}
+
+.orpheus-state__icon {
+  position: relative;
+  display: flex;
+  width: var(--touch-min-height);
+  height: var(--touch-min-height);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+  background: var(--info-bg);
+  color: var(--info);
+}
+
+.state-empty .orpheus-state__icon {
+  background: var(--surface-secondary);
+  color: var(--text-tertiary);
+}
+
+.state-error .orpheus-state__icon {
+  background: var(--error-bg);
+  color: var(--error);
+}
+
+.state-success .orpheus-state__icon {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.orpheus-state__icon-mark,
+.orpheus-state__loading-mark {
+  position: relative;
+  width: var(--icon-size-28);
+  height: var(--icon-size-28);
+  box-sizing: border-box;
+}
+
+.state-empty .orpheus-state__icon-mark {
+  border: var(--icon-stroke) dashed currentColor;
+  border-radius: var(--radius-sm);
+}
+
+.state-error .orpheus-state__icon-mark::before,
+.state-error .orpheus-state__icon-mark::after {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: var(--icon-stroke);
+  background: currentColor;
+  content: "";
+}
+
+.state-error .orpheus-state__icon-mark::before { transform: rotate(45deg); }
+.state-error .orpheus-state__icon-mark::after { transform: rotate(-45deg); }
+
+.state-success .orpheus-state__icon-mark {
+  width: var(--icon-size-24);
+  height: var(--icon-size-20);
+  border-bottom: var(--icon-stroke) solid currentColor;
+  border-left: var(--icon-stroke) solid currentColor;
+  transform: rotate(-45deg) translateY(-2rpx);
+}
+
+.state-info .orpheus-state__icon-mark::before,
+.state-info .orpheus-state__icon-mark::after {
+  position: absolute;
+  left: 50%;
+  width: var(--icon-stroke);
+  border-radius: var(--radius-pill);
+  background: currentColor;
+  content: "";
+}
+
+.state-info .orpheus-state__icon-mark::before { top: 0; height: var(--icon-stroke); }
+.state-info .orpheus-state__icon-mark::after { top: var(--tight-gap); height: var(--inner-gap); }
+
+.orpheus-state__loading-mark {
+  border: var(--icon-stroke) solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--radius-pill);
+}
+
+.orpheus-state__content {
+  min-width: 0;
+  flex: 1;
+}
+
+.orpheus-state__title {
+  color: var(--text-primary);
+  font-size: var(--font-h2);
+  font-weight: var(--font-weight-h2);
+  line-height: var(--line-height-h2);
+}
+
+.orpheus-state__body {
+  margin-top: var(--tight-gap);
+  color: var(--text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-height-caption);
+}
+
+.orpheus-state orpheus-button {
+  display: block;
+  margin-top: var(--item-gap);
+}
+
+.orpheus-state.is-loading {
+  opacity: 0.8;
+}

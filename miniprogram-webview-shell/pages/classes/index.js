@@ -10,9 +10,25 @@ const {
   resetCardPreference,
   saveCardPreference
 } = require("../../utils/card-preferences");
+const { buildTeacherGuidance } = require("../../utils/teacher-guidance");
 const DANCE_STYLE_OPTIONS = ["拉丁舞", "芭蕾", "街舞", "中国舞", "爵士舞", "其他"];
 const LEVEL_OPTIONS = ["初级", "中级", "高级"];
 const WEEKDAY_OPTIONS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+
+const navigateOnce = (page, method, url) => {
+  if (page._navigationLocked || typeof wx[method] !== "function") return false;
+  page._navigationLocked = true;
+  try {
+    wx[method]({
+      url,
+      fail: () => { page._navigationLocked = false; }
+    });
+  } catch (error) {
+    page._navigationLocked = false;
+    throw error;
+  }
+  return true;
+};
 
 const createEmptyClassForm = () => ({
   danceClassName: "",
@@ -125,7 +141,8 @@ Page({
     deleteConfirmName: "",
     deleteSaving: false,
     deleteError: "",
-    deleteSuccess: ""
+    deleteSuccess: "",
+    guidanceText: ""
   },
 
   onLoad() {
@@ -133,32 +150,84 @@ Page({
   },
 
   onShow() {
+    if (this._lateHideRecoveryTimer) clearTimeout(this._lateHideRecoveryTimer);
+    this._destroyed = false;
+    this._pageVisible = true;
+    this._navigationLocked = false;
     this.loadClasses();
   },
 
-  async loadClasses() {
-    if (this.data.loading && this.data.classCards.length > 0) return;
-    this.setData({ loading: true, error: "", errorCode: "" });
+  onHide() {
+    this._pageVisible = false;
+    this._classesLoadGeneration = (this._classesLoadGeneration || 0) + 1;
+    if (this._lateHideRecoveryTimer) clearTimeout(this._lateHideRecoveryTimer);
+    this._lateHideRecoveryTimer = setTimeout(() => {
+      const pages = typeof getCurrentPages === "function" ? getCurrentPages() : [];
+      const currentPage = pages[pages.length - 1];
+      if (this._destroyed || this._pageVisible || currentPage?.route !== "pages/classes/index") return;
+      this._pageVisible = true;
+      this._navigationLocked = false;
+      this.loadClasses();
+    }, 120);
+  },
 
-    try {
-      const { data } = await teacherRequest({
-        path: ({ teacher }) => `/Teacher/DanceClasses/${encodeURIComponent(teacher.id)}`
-      });
-      const danceClasses = Array.isArray(data) ? data : [];
-      const session = getTeacherSession();
-      this.setData({
-        loading: false,
-        classCards: danceClasses.map((item) => buildClassCard(item, session?.teacher?.id)).filter((item) => item.id)
-      });
-    } catch (error) {
-      const errorCode = error?.code || ERROR_CODES.SERVER_ERROR;
-      const message = {
-        [ERROR_CODES.SESSION_EXPIRED]: "登录状态已失效，请返回老师首页重新登录。",
-        [ERROR_CODES.FORBIDDEN]: "当前老师无权读取班级。",
-        [ERROR_CODES.NETWORK_ERROR]: "班级暂时无法读取，请检查网络后重试。"
-      }[errorCode] || "班级暂时无法读取，请稍后重试。";
-      this.setData({ loading: false, classCards: [], error: message, errorCode });
+  onUnload() {
+    if (this._lateHideRecoveryTimer) clearTimeout(this._lateHideRecoveryTimer);
+    this._destroyed = true;
+    this._pageVisible = false;
+    this._classesLoadGeneration = (this._classesLoadGeneration || 0) + 1;
+    this._classesReloadAfterPending = false;
+  },
+
+  async loadClasses({ force = false } = {}) {
+    if (this._classesLoadPromise) {
+      if (force || this._classesActiveGeneration !== this._classesLoadGeneration) {
+        this._classesReloadAfterPending = true;
+      }
+      if (force) {
+        return this._classesLoadPromise.then(() => this._classesLoadPromise || this.loadClasses());
+      }
+      return this._classesLoadPromise;
     }
+    const generation = (this._classesLoadGeneration || 0) + 1;
+    this._classesLoadGeneration = generation;
+    this._classesActiveGeneration = generation;
+    this._classesReloadAfterPending = false;
+    this.setData({ loading: true, error: "", errorCode: "" });
+    const load = (async () => {
+      try {
+        const { data } = await teacherRequest({
+          path: ({ teacher }) => `/Teacher/DanceClasses/${encodeURIComponent(teacher.id)}`
+        });
+        if (this._destroyed || !this._pageVisible || generation !== this._classesLoadGeneration) return;
+        const danceClasses = Array.isArray(data) ? data : [];
+        const session = getTeacherSession();
+        this.setData({
+          loading: false,
+          classCards: danceClasses.map((item) => buildClassCard(item, session?.teacher?.id)).filter((item) => item.id),
+          guidanceText: buildTeacherGuidance({ page: "classes", count: danceClasses.length })
+        });
+      } catch (error) {
+        if (this._destroyed || !this._pageVisible || generation !== this._classesLoadGeneration) return;
+        const errorCode = error?.code || ERROR_CODES.SERVER_ERROR;
+        const message = {
+          [ERROR_CODES.SESSION_EXPIRED]: "登录状态已失效，请返回老师首页重新登录。",
+          [ERROR_CODES.FORBIDDEN]: "当前老师无权读取班级。",
+          [ERROR_CODES.NETWORK_ERROR]: "班级暂时无法读取，请检查网络后重试。"
+        }[errorCode] || "班级暂时无法读取，请稍后重试。";
+        this.setData({ loading: false, classCards: [], error: message, errorCode, guidanceText: "" });
+      }
+    })();
+    const pending = load.finally(() => {
+      if (this._classesLoadPromise !== pending) return;
+      const shouldReload = this._classesReloadAfterPending && this._pageVisible && !this._destroyed;
+      this._classesLoadPromise = null;
+      this._classesActiveGeneration = 0;
+      this._classesReloadAfterPending = false;
+      if (shouldReload) this.loadClasses();
+    });
+    this._classesLoadPromise = pending;
+    return this._classesLoadPromise;
   },
 
   retryLoad() {
@@ -300,7 +369,7 @@ Page({
         createSaving: false,
         createSuccess: `已创建班级“${danceClassName}”。`
       });
-      await this.loadClasses();
+      await this.loadClasses({ force: true });
     } catch (error) {
       const serverMessage = typeof error?.payload?.message === "string" ? error.payload.message : "";
       const message = {
@@ -424,7 +493,7 @@ Page({
         scheduleSaving: false,
         scheduleSuccess: `已更新班级“${className}”的固定排课。`
       });
-      await this.loadClasses();
+      await this.loadClasses({ force: true });
     } catch (error) {
       const serverMessage = typeof error?.payload?.message === "string" ? error.payload.message : "";
       const message = {
@@ -499,7 +568,7 @@ Page({
         deleteSaving: false,
         deleteSuccess: `已删除空班级“${className}”。`
       });
-      await this.loadClasses();
+      await this.loadClasses({ force: true });
     } catch (error) {
       const serverMessage = typeof error?.payload?.message === "string" ? error.payload.message : "";
       const message = error?.statusCode === 409
@@ -516,16 +585,14 @@ Page({
   openClass(event) {
     const classId = event.currentTarget.dataset.classId;
     if (!classId) return;
-    wx.navigateTo({
-      url: `/pages/class-detail/index?classId=${encodeURIComponent(classId)}`
-    });
+    navigateOnce(this, "navigateTo", `/pages/class-detail/index?classId=${encodeURIComponent(classId)}`);
   },
 
   goPrivateLessons() {
-    wx.navigateTo({ url: "/pages/private-lessons/index" });
+    navigateOnce(this, "navigateTo", "/pages/private-lessons/index");
   },
 
   goTeacherHome() {
-    wx.switchTab({ url: "/pages/webview/index" });
+    navigateOnce(this, "switchTab", "/pages/webview/index");
   }
 });

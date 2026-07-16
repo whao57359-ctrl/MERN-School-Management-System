@@ -42,8 +42,8 @@
         <view class="calendar-toggle-slot">
           <button class="calendar-toggle" aria-label="{{calendarExpanded ? '收起月历' : '展开月历'}}" bindtap="toggleCalendar">
             <view class="calendar-icon" aria-hidden="true">
-              <view class="calendar-icon-rings"><text></text><text></text></view>
-              <view class="calendar-icon-grid"><text></text><text></text><text></text><text></text></view>
+              <view class="calendar-icon-rings"><text class="calendar-icon-ring"></text><text class="calendar-icon-ring"></text></view>
+              <view class="calendar-icon-grid"><text class="calendar-icon-dot"></text><text class="calendar-icon-dot"></text><text class="calendar-icon-dot"></text><text class="calendar-icon-dot"></text></view>
             </view>
           </button>
         </view>
@@ -85,11 +85,13 @@
           wx:for="{{calendarDays}}"
           wx:key="dateKey"
           class="date-button {{item.isSelected ? 'selected' : ''}} {{item.isToday ? 'today' : ''}}"
+          aria-label="{{item.weekday}}、{{item.dateNumber}}日{{item.isToday ? '、今天' : ''}}{{item.isSelected ? '、已选中' : ''}}"
           data-date-key="{{item.dateKey}}"
           bindtap="selectScheduleDate"
         >
           <view class="weekday">{{item.weekdayShort}}</view>
           <view class="date-number-row"><view class="date-number">{{item.dateNumber}}</view></view>
+          <view class="date-state-text">{{item.isToday ? (item.isSelected ? '今·选' : '今') : (item.isSelected ? '选' : '')}}</view>
           <view class="date-markers">
             <view
               wx:for="{{item.lessonMarkers}}"
@@ -112,6 +114,7 @@
         <view class="type-count private-count"><view class="legend-marker private-marker"></view><text>私教 {{selectedPrivateLessonCount}}</text></view>
       </view>
     </view>
+    <view wx:if="{{guidanceText && !loadingSchedule && !scheduleError}}" class="notice">{{guidanceText}}</view>
     <view class="schedule-section-heading">
       <view class="schedule-section-title">{{selectedIsToday ? '今天' : selectedDateLabel}} {{selectedLessons.length}} 节课</view>
       <view class="schedule-section-meta">班级课与私教课</view>

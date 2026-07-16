@@ -10,6 +10,13 @@ const {
   validateDraftFacts
 } = require("../../utils/parent-draft");
 const { COLORS } = require("../../utils/orpheus-ui");
+const { buildTeacherGuidance } = require("../../utils/teacher-guidance");
+const {
+  STATUS_OPTIONS,
+  buildActionAssessments,
+  buildAssessmentPayload,
+  buildGuidedSummary
+} = require("../../utils/guided-evaluation");
 
 const ATTENDANCE_OPTIONS = [
   { label: "出勤", value: "present" },
@@ -32,14 +39,6 @@ const EMPTY_SCORES = Object.freeze({
   coordination: "",
   technique: "",
   performance: ""
-});
-
-const CENTERED_SCORES = Object.freeze({
-  physical: 50,
-  flexibility: 50,
-  coordination: 50,
-  technique: 50,
-  performance: 50
 });
 
 const EVALUATION_DRAFT_PREFIX = "nativeTeacherEvaluationDraft:v1";
@@ -104,6 +103,19 @@ const buildScoresForSubmit = (scores, attendance) => Object.fromEntries(
   SCORE_FIELDS.map(({ key }) => [key, isExcusedAttendance(attendance) ? 0 : (normalizeScore(scores[key]) ?? 0)])
 );
 
+const buildScoreEvidenceForSubmit = (scores, attendance) => ({
+  version: "v1",
+  presence: Object.fromEntries(SCORE_FIELDS.map(({ key }) => [
+    key,
+    !isExcusedAttendance(attendance) && normalizeScore(scores[key]) !== null
+  ]))
+});
+
+const buildScoresForDisplay = (record = {}) => Object.fromEntries(SCORE_FIELDS.map(({ key }) => [
+  key,
+  record?.scoreEvidence?.presence?.[key] === true ? (record?.scores?.[key] ?? "") : ""
+]));
+
 const getEvaluationDraftKey = ({ classId, studentId, lessonDate, startTime, endTime } = {}) => {
   if (!classId || !studentId || !lessonDate || !startTime || !endTime) return "";
   return [EVALUATION_DRAFT_PREFIX, classId, studentId, lessonDate, startTime, endTime].join(":");
@@ -130,7 +142,10 @@ const readEvaluationDraft = (context) => {
       currentBlocker: String(draft.currentBlocker || "").slice(0, 300),
       nextLessonFocus: String(draft.nextLessonFocus || "").slice(0, 300),
       parentSupportSuggestion: String(draft.parentSupportSuggestion || "").slice(0, 300),
-      parentWechatCopy: String(draft.parentWechatCopy || "").slice(0, 2000)
+      parentWechatCopy: String(draft.parentWechatCopy || "").slice(0, 2000),
+      actionAssessments: Array.isArray(draft.actionAssessments) ? draft.actionAssessments : [],
+      showAllActions: draft.showAllActions === true,
+      showTextDetails: draft.showTextDetails === true
     };
   } catch (error) {
     return null;
@@ -165,7 +180,14 @@ Page({
     attendanceIndex: 0,
     attendance: "present",
     scoreFields: SCORE_FIELDS,
-    scores: { ...CENTERED_SCORES },
+    actionStatusOptions: STATUS_OPTIONS,
+    actionAssessments: [],
+    visibleActionAssessments: [],
+    hiddenActionCount: 0,
+    showAllActions: false,
+    showTextDetails: false,
+    guidedSummary: null,
+    scores: { ...EMPTY_SCORES },
     teacherObservationText: "",
     visibleChange: "",
     currentBlocker: "",
@@ -184,7 +206,8 @@ Page({
     saveError: "",
     saveSuccess: "",
     savedRecordId: "",
-    readBackVerified: false
+    readBackVerified: false,
+    guidanceText: ""
   },
 
   onLoad(options) {
@@ -246,6 +269,8 @@ Page({
         return;
       }
 
+      const lessonKey = buildLessonKey(this.data);
+      const scheduleText = buildLessonScheduleText(this.data);
       let classLessonRecord = null;
       try {
         const session = getTeacherSession();
@@ -253,7 +278,13 @@ Page({
           path: `/Teacher/ClassSessionReports/${encodeURIComponent(session.teacher.id)}?reportDate=${encodeURIComponent(this.data.lessonDate)}`
         });
         const reports = Array.isArray(recordResponse.data?.data) ? recordResponse.data.data : [];
-        classLessonRecord = reports.find((item) => getEntityId(item?.danceClass) === classId) || null;
+        const classReports = reports.filter((item) => getEntityId(item?.danceClass) === classId);
+        classLessonRecord = classReports.find((item) => item?.lessonKey === lessonKey)
+          || classReports.find((item) => (
+            (!item?.lessonKey || String(item.lessonKey).startsWith("legacy-v1|"))
+            && item?.scheduleText === scheduleText
+          ))
+          || null;
       } catch (error) {
         if (error?.code === ERROR_CODES.SESSION_EXPIRED || error?.code === ERROR_CODES.FORBIDDEN) throw error;
       }
@@ -266,27 +297,42 @@ Page({
       const existingRecord = progressRecords.find((record) => (
         String(record.student?.id || "") === studentId
         && String(record.classId || "") === classId
-        && Date.parse(record.courseTime || "") === Date.parse(courseTime)
+        && (record.lessonKey === lessonKey || (
+          !record.lessonKey && Date.parse(record.courseTime || "") === Date.parse(courseTime)
+        ))
       ));
       const attendance = existingRecord?.attendanceStatus || "present";
       const attendanceIndex = Math.max(ATTENDANCE_OPTIONS.findIndex((item) => item.value === attendance), 0);
-      const lessonKey = buildLessonKey(this.data);
-      const classLessonContextConflict = classLessonRecord?.lessonKey && classLessonRecord.lessonKey !== lessonKey
-        ? "该班级当天已有另一个课次记录，不能覆盖或混用课程上下文。"
-        : "";
-      const exactClassLessonRecord = classLessonContextConflict ? null : classLessonRecord;
+      const classLessonContextConflict = "";
+      const exactClassLessonRecord = classLessonRecord;
       const exactClassLessonRecordId = getEntityId(exactClassLessonRecord);
       const existingContextVerified = Boolean(existingRecord
         && exactClassLessonRecordId
         && getEntityId(existingRecord.classLessonRecordId) === exactClassLessonRecordId
-        && exactClassLessonRecord?.lessonKey === lessonKey);
+        && existingRecord.lessonKey === lessonKey
+        && (exactClassLessonRecord?.lessonKey === lessonKey || exactClassLessonRecord?.scheduleText === scheduleText));
       const localDraft = existingRecord ? null : readEvaluationDraft({ ...this.data, classId, studentId });
+      const lessonActions = existingRecord?.inheritedLessonContent?.actions
+        || exactClassLessonRecord?.actions
+        || [];
+      const actionAssessments = buildActionAssessments(
+        lessonActions,
+        existingRecord?.actionAssessments || localDraft?.actionAssessments || []
+      );
+      const showAllActions = existingRecord ? false : localDraft?.showAllActions === true;
+      const guidedSummary = buildGuidedSummary({ studentName: student.name, assessments: actionAssessments });
 
       this.setData({
         danceClass,
         student,
         classLessonRecord: exactClassLessonRecord,
         classLessonContextConflict,
+        actionAssessments,
+        visibleActionAssessments: showAllActions ? actionAssessments : actionAssessments.slice(0, 7),
+        hiddenActionCount: Math.max(actionAssessments.length - 7, 0),
+        showAllActions,
+        showTextDetails: existingRecord ? true : localDraft?.showTextDetails === true,
+        guidedSummary,
         classLessonSummary: exactClassLessonRecord
           ? `${(exactClassLessonRecord.danceTypes || []).join("、") || "未填写舞种"} · ${exactClassLessonRecord.trainingFocus || "未填写训练重点"}`
           : "本节课未填写班级共性记录，可直接保存学生个人评价。",
@@ -296,7 +342,7 @@ Page({
         ...(existingRecord ? {
           attendance,
           attendanceIndex,
-          scores: { ...EMPTY_SCORES, ...(existingRecord.scores || {}) },
+          scores: buildScoresForDisplay(existingRecord),
           teacherObservationText: existingRecord.teacherObservationText || existingRecord.teacherComment || "",
           visibleChange: existingRecord.growthFeedback?.observedChange || "",
           currentBlocker: existingRecord.internalAdviceCard?.currentBlocker || "",
@@ -309,11 +355,14 @@ Page({
           savedRecordId: String(existingRecord.id || ""),
           readBackVerified: existingContextVerified,
           saveSuccess: existingContextVerified ? "已加载并核对这节课已有的学生评价。" : "",
+          guidanceText: buildTeacherGuidance({ page: "training-record", completed: existingContextVerified }),
           saveError: existingContextVerified ? "" : "已有评价缺少可核对的完整后端课次上下文，请勿重复保存。"
         } : localDraft ? {
           ...localDraft,
           saveSuccess: "已恢复这名学员在本节课的本地草稿。"
-        } : {})
+        } : {
+          guidanceText: buildTeacherGuidance({ page: "training-record", completed: false })
+        })
       });
       if (existingRecord) this.clearEvaluationDraft();
     } catch (error) {
@@ -340,7 +389,7 @@ Page({
         ? { ...EMPTY_SCORES }
         : (SCORE_FIELDS.some(({ key }) => normalizeScore(this.data.scores[key]) !== null)
           ? this.data.scores
-          : { ...CENTERED_SCORES }),
+          : { ...EMPTY_SCORES }),
       saveError: ""
     }, () => this.persistEvaluationDraft());
   },
@@ -353,6 +402,79 @@ Page({
     if (!Number.isFinite(rawValue)) return;
     const numericValue = Math.min(100, Math.max(0, Math.round(rawValue)));
     this.setData({ [`scores.${key}`]: numericValue, saveError: "" }, () => this.persistEvaluationDraft());
+  },
+
+  setActionAssessments(actionAssessments) {
+    const guidedSummary = buildGuidedSummary({
+      studentName: this.data.student?.name || "孩子",
+      assessments: actionAssessments
+    });
+    this.setData({
+      actionAssessments,
+      visibleActionAssessments: this.data.showAllActions ? actionAssessments : actionAssessments.slice(0, 7),
+      hiddenActionCount: Math.max(actionAssessments.length - 7, 0),
+      guidedSummary,
+      saveError: ""
+    }, () => this.persistEvaluationDraft());
+  },
+
+  selectActionStatus(event) {
+    if (this.data.saving || this.data.saved) return;
+    const actionKey = String(event.currentTarget.dataset.actionKey || "");
+    const status = String(event.currentTarget.dataset.status || "");
+    if (!STATUS_OPTIONS.some((item) => item.value === status)) return;
+    this.setActionAssessments(this.data.actionAssessments.map((item) => (
+      item.actionKey === actionKey ? { ...item, status } : item
+    )));
+  },
+
+  toggleActionFlag(event) {
+    if (this.data.saving || this.data.saved) return;
+    const actionKey = String(event.currentTarget.dataset.actionKey || "");
+    const field = String(event.currentTarget.dataset.field || "");
+    if (!['hasIssue', 'needsReview'].includes(field)) return;
+    this.setActionAssessments(this.data.actionAssessments.map((item) => (
+      item.actionKey === actionKey ? { ...item, [field]: !item[field] } : item
+    )));
+  },
+
+  toggleAllActions() {
+    const showAllActions = !this.data.showAllActions;
+    this.setData({
+      showAllActions,
+      visibleActionAssessments: showAllActions ? this.data.actionAssessments : this.data.actionAssessments.slice(0, 7)
+    }, () => this.persistEvaluationDraft());
+  },
+
+  toggleTextDetails() {
+    this.setData({ showTextDetails: !this.data.showTextDetails }, () => this.persistEvaluationDraft());
+  },
+
+  getEffectiveFacts() {
+    const guided = isExcusedAttendance(this.data.attendance) ? null : buildGuidedSummary({
+      studentName: this.data.student?.name || "孩子",
+      assessments: this.data.actionAssessments
+    });
+    const guidedFacts = guided || {};
+    return {
+      teacherObservationText: this.data.teacherObservationText.trim() || guidedFacts.teacherObservationText || "",
+      visibleChange: this.data.visibleChange.trim() || guidedFacts.visibleChange || "",
+      currentBlocker: this.data.currentBlocker.trim() || guidedFacts.currentBlocker || "",
+      nextLessonFocus: this.data.nextLessonFocus.trim() || guidedFacts.nextLessonFocus || "",
+      parentSupportSuggestion: this.data.parentSupportSuggestion.trim() || guidedFacts.parentSupportSuggestion || "",
+      parentWechatCopy: this.data.parentWechatCopy.trim() || guidedFacts.parentWechatCopy || ""
+    };
+  },
+
+  applyGuidedSummary() {
+    if (this.data.saving || this.data.saved || isExcusedAttendance(this.data.attendance) || !this.data.guidedSummary) return;
+    const facts = this.getEffectiveFacts();
+    this.setData({
+      ...facts,
+      showTextDetails: true,
+      parentDraftSource: "guided",
+      parentDraftNotice: "已按点选事实生成草稿；老师可以继续修改。"
+    }, () => this.persistEvaluationDraft());
   },
 
   updateObservation(event) {
@@ -383,6 +505,9 @@ Page({
         nextLessonFocus: this.data.nextLessonFocus,
         parentSupportSuggestion: this.data.parentSupportSuggestion,
         parentWechatCopy: this.data.parentWechatCopy,
+        actionAssessments: this.data.actionAssessments,
+        showAllActions: this.data.showAllActions,
+        showTextDetails: this.data.showTextDetails,
         updatedAt: Date.now()
       });
     } catch (error) {
@@ -402,12 +527,13 @@ Page({
 
   async generateParentDraft() {
     if (this.data.parentDraftLoading || this.data.saving) return;
+    const effectiveFacts = this.getEffectiveFacts();
     const draftFacts = {
       studentName: this.data.student?.name || "孩子",
       trainingContent: getClassRecordSummary(this.data.classLessonRecord),
-      observation: this.data.visibleChange.trim() || this.data.teacherObservationText.trim(),
-      nextGoal: this.data.nextLessonFocus.trim(),
-      parentSupport: this.data.parentSupportSuggestion.trim()
+      observation: effectiveFacts.visibleChange || effectiveFacts.teacherObservationText,
+      nextGoal: effectiveFacts.nextLessonFocus,
+      parentSupport: effectiveFacts.parentSupportSuggestion
     };
     const validationMessage = validateDraftFacts(draftFacts);
     if (validationMessage) {
@@ -430,7 +556,7 @@ Page({
           attendanceStatus: this.data.attendance,
           trainingContent: draftFacts.trainingContent,
           observedChange: draftFacts.observation,
-          completion: this.data.currentBlocker.trim(),
+          completion: effectiveFacts.currentBlocker,
           nextGoal: draftFacts.nextGoal,
           parentSupport: draftFacts.parentSupport,
           generationAngle: generationIndex % 2 === 0
@@ -502,18 +628,20 @@ Page({
     });
   },
 
-  validateForm() {
+  validateForm(facts = this.getEffectiveFacts()) {
     if (!this.data.danceClass || !this.data.student) return "班级或学生信息尚未准备好。";
     if (!this.data.lessonDate || !this.data.startTime || !this.data.endTime) return "课程日期或时间不完整。";
     if (this.data.classLessonContextConflict) return this.data.classLessonContextConflict;
-    if (!this.data.teacherObservationText.trim()) return "请填写这个学生的个人观察。";
-    if (!isExcusedAttendance(this.data.attendance) && !this.data.visibleChange.trim()) return "请填写这个学生本节课的可见变化。";
-    if (!isExcusedAttendance(this.data.attendance) && !this.data.currentBlocker.trim()) return "请填写这个学生当前的主要卡点。";
-    if (!this.data.nextLessonFocus.trim()) return "请确认下节课重点。";
-    if (!this.data.parentSupportSuggestion.trim()) return "请填写家长配合建议。";
     if (!isExcusedAttendance(this.data.attendance)) {
       const hasScore = SCORE_FIELDS.some(({ key }) => normalizeScore(this.data.scores[key]) !== null);
       if (!hasScore) return "出勤或迟到时，请至少填写一项五维评分。";
+      const assessmentPayload = buildAssessmentPayload(this.data.actionAssessments);
+      if (this.data.actionAssessments.length && !assessmentPayload.length) {
+        return "请先点选至少一个本节动作的掌握状态，再按需标记卡点或下节复习。";
+      }
+      if (!this.data.actionAssessments.length && !facts.teacherObservationText) {
+        return "本节课没有动作清单，请补充一句学生个人观察。";
+      }
     }
     return "";
   },
@@ -564,7 +692,8 @@ Page({
 
   async submitRecord() {
     if (this.data.saving || this.data.saved) return;
-    const validationMessage = this.validateForm();
+    const effectiveFacts = this.getEffectiveFacts();
+    const validationMessage = this.validateForm(effectiveFacts);
     if (validationMessage) {
       this.setData({ saveError: validationMessage });
       return;
@@ -575,7 +704,7 @@ Page({
       this.setData({ saveError: "课程日期或开始时间格式无效。" });
       return;
     }
-    this.setData({ saving: true, saveError: "", saveSuccess: "" });
+    this.setData({ ...effectiveFacts, saving: true, saveError: "", saveSuccess: "" });
     let classLessonRecord = null;
     try {
       classLessonRecord = await this.ensureClassLessonContextRecord();
@@ -593,25 +722,31 @@ Page({
       studentName: this.data.student?.name || "",
       className: this.data.danceClass?.danceClassName || "",
       classLessonRecordId,
+      lessonKey: buildLessonKey(this.data),
       courseTime,
       attendance: { status: this.data.attendance },
       scores: buildScoresForSubmit(this.data.scores, this.data.attendance),
+      scoreEvidence: buildScoreEvidenceForSubmit(this.data.scores, this.data.attendance),
       actions: [],
+      actionAssessments: isExcusedAttendance(this.data.attendance)
+        ? []
+        : buildAssessmentPayload(this.data.actionAssessments),
       teacherComment: "",
-      teacherObservationText: this.data.teacherObservationText.trim(),
+      teacherObservationText: effectiveFacts.teacherObservationText,
       internalAdviceCard: {
-        lessonObservation: this.data.visibleChange.trim(),
-        currentBlocker: this.data.currentBlocker.trim(),
-        nextLessonFocus: this.data.nextLessonFocus.trim(),
-        parentSupportSuggestion: this.data.parentSupportSuggestion.trim()
+        lessonObservation: effectiveFacts.visibleChange,
+        currentBlocker: effectiveFacts.currentBlocker,
+        nextLessonFocus: effectiveFacts.nextLessonFocus,
+        parentSupportSuggestion: effectiveFacts.parentSupportSuggestion,
+        status: "confirmed"
       },
-      parentWechatCopy: this.data.parentWechatCopy.trim(),
+      parentWechatCopy: effectiveFacts.parentWechatCopy,
       growthFeedback: {
         trainingContent: getClassRecordSummary(classLessonRecord),
-        observedChange: this.data.visibleChange.trim(),
-        nextGoal: this.data.nextLessonFocus.trim(),
-        parentSupport: this.data.parentSupportSuggestion.trim(),
-        parentMessage: this.data.parentWechatCopy.trim()
+        observedChange: effectiveFacts.visibleChange,
+        nextGoal: effectiveFacts.nextLessonFocus,
+        parentSupport: effectiveFacts.parentSupportSuggestion,
+        parentMessage: effectiveFacts.parentWechatCopy
       },
       saveStatus: "saved"
     };
@@ -666,6 +801,7 @@ Page({
         String(record.id || "") === savedRecordId
         && String(record.student?.id || "") === this.data.studentId
         && String(record.classId || "") === this.data.classId
+        && record.lessonKey === buildLessonKey(this.data)
         && Date.parse(record.courseTime || "") === Date.parse(courseTime)
       ));
       const classLessonRecordId = getEntityId(matching?.classLessonRecordId);
@@ -673,14 +809,53 @@ Page({
       const scheduleText = buildLessonScheduleText(this.data);
       const reports = Array.isArray(classRecordResponse.data?.data) ? classRecordResponse.data.data : [];
       const contextRecord = reports.find((record) => getEntityId(record) === classLessonRecordId);
+      const expectedAssessments = (isExcusedAttendance(this.data.attendance)
+        ? []
+        : buildAssessmentPayload(this.data.actionAssessments))
+        .slice()
+        .sort((left, right) => left.actionKey.localeCompare(right.actionKey));
+      const returnedAssessments = (Array.isArray(matching?.actionAssessments) ? matching.actionAssessments : [])
+        .map(({ actionKey, status, hasIssue, needsReview, note }) => ({
+          actionKey,
+          status,
+          hasIssue,
+          needsReview,
+          note: note || ""
+        }))
+        .sort((left, right) => String(left.actionKey).localeCompare(String(right.actionKey)));
+      const expectedScoreEvidence = buildScoreEvidenceForSubmit(this.data.scores, this.data.attendance).presence;
+      const expectedScores = buildScoresForSubmit(this.data.scores, this.data.attendance);
+      const returnedScoreEvidence = matching?.scoreEvidence?.presence || {};
+      const returnedAttendance = matching?.attendanceStatus || matching?.attendance?.status || "";
+      const actionReadBackMatches = JSON.stringify(returnedAssessments) === JSON.stringify(expectedAssessments);
+      const scoreEvidenceMatches = SCORE_FIELDS.every(({ key }) => (
+        returnedScoreEvidence[key] === expectedScoreEvidence[key]
+      ));
+      const scoreValuesMatch = SCORE_FIELDS.every(({ key }) => (
+        expectedScoreEvidence[key] !== true
+        || normalizeScore(matching?.scores?.[key]) === normalizeScore(expectedScores[key])
+      ));
       if (!matching
         || !classLessonRecordId
         || contextRecord?.lessonKey !== lessonKey
         || contextRecord?.scheduleText !== scheduleText
+        || !actionReadBackMatches
+        || !scoreEvidenceMatches
+        || !scoreValuesMatch
+        || String(matching?.teacher?.id || "") !== String(session?.teacher?.id || "")
+        || returnedAttendance !== this.data.attendance
+        || matching.teacherObservationText !== this.data.teacherObservationText.trim()
+        || matching.parentWechatCopy !== this.data.parentWechatCopy.trim()
         || matching.growthFeedback?.observedChange !== this.data.visibleChange.trim()
+        || matching.growthFeedback?.nextGoal !== this.data.nextLessonFocus.trim()
+        || matching.growthFeedback?.parentSupport !== this.data.parentSupportSuggestion.trim()
+        || matching.growthFeedback?.parentMessage !== this.data.parentWechatCopy.trim()
         || matching.internalAdviceCard?.currentBlocker !== this.data.currentBlocker.trim()
         || matching.internalAdviceCard?.nextLessonFocus !== this.data.nextLessonFocus.trim()
-        || matching.internalAdviceCard?.parentSupportSuggestion !== this.data.parentSupportSuggestion.trim()) {
+        || matching.internalAdviceCard?.parentSupportSuggestion !== this.data.parentSupportSuggestion.trim()
+        || matching.internalAdviceCard?.status !== "confirmed"
+        || matching.internalAdviceCard?.source !== "rule_based"
+        || Number.isNaN(Date.parse(matching.internalAdviceCard?.confirmedAt || ""))) {
         throw new Error("保存成功，但未能从后端回读同一完整课程上下文。");
       }
       this.setData({
@@ -688,7 +863,8 @@ Page({
         saved: true,
         savedRecordId,
         readBackVerified: true,
-        saveSuccess: "学生个人反馈已保存，并已从安全接口回读确认。"
+        saveSuccess: "学生个人反馈已保存，并已从安全接口回读确认。",
+        guidanceText: buildTeacherGuidance({ page: "training-record", completed: true })
       });
   },
 

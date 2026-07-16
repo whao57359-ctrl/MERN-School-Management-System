@@ -1,0 +1,22 @@
+<view
+  class="orpheus-state state-{{resolvedType}} is-{{resolvedMode}} {{loading ? 'is-loading' : ''}}"
+  aria-role="{{accessibilityRole}}"
+  aria-label="{{accessibilityLabel}}"
+>
+  <view wx:if="{{showIcon}}" class="orpheus-state__icon" aria-hidden="true">
+    <view wx:if="{{loading}}" class="orpheus-state__loading-mark"></view>
+    <view wx:else class="orpheus-state__icon-mark"></view>
+  </view>
+  <view class="orpheus-state__content">
+    <view class="orpheus-state__title">{{resolvedTitle}}</view>
+    <view wx:if="{{body}}" class="orpheus-state__body">{{body}}</view>
+    <orpheus-button
+      wx:if="{{actionLabel}}"
+      variant="{{actionVariant}}"
+      label="{{actionLabel}}"
+      disabled="{{loading}}"
+      aria-label="{{actionLabel}}"
+      bind:press="handleAction"
+    ></orpheus-button>
+  </view>
+</view>

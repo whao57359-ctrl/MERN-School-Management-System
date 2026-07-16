@@ -4,10 +4,65 @@ const assert = require("assert");
 const path = require("path");
 
 const storage = new Map();
+const calls = [];
+let savedRecord = null;
+const exactClassReport = {
+  _id: "class-report-a",
+  danceClass: "class-a",
+  lessonKey: "native-v1|class-a|2026-07-15|10:00|11:00",
+  scheduleText: "2026-07-15 10:00-11:00",
+  actions: [{ name: "时间步", danceType: "恰恰", category: "基本步" }],
+  danceTypes: ["恰恰"],
+  trainingFocus: "节奏与重心"
+};
 global.wx = {
   getStorageSync: (key) => storage.get(key),
   setStorageSync: (key, value) => storage.set(key, value),
   removeStorageSync: (key) => storage.delete(key)
+};
+const requestModulePath = require.resolve(path.join(__dirname, "..", "utils", "teacher-request.js"));
+require.cache[requestModulePath] = {
+  id: requestModulePath,
+  filename: requestModulePath,
+  loaded: true,
+  exports: {
+    ERROR_CODES: { SESSION_EXPIRED: "SESSION_EXPIRED", FORBIDDEN: "FORBIDDEN", NETWORK_ERROR: "NETWORK_ERROR" },
+    getTeacherSession: () => ({ token: "test-only", teacher: { id: "teacher-a", name: "测试老师" } }),
+    getMatchingLessonContext: () => null,
+    teacherRequest: async (options) => {
+      const requestPath = typeof options.path === "function"
+        ? options.path({ teacher: { id: "teacher-a" } })
+        : options.path;
+      calls.push({ ...options, path: requestPath });
+      if (requestPath === "/Teacher/StudentProgress" && options.method === "POST") {
+        savedRecord = {
+          id: "progress-a",
+          student: { id: "student-a", name: "小安" },
+          teacher: { id: "teacher-a", name: "测试老师" },
+          classId: "class-a",
+          lessonKey: options.data.lessonKey,
+          courseTime: options.data.courseTime,
+          classLessonRecordId: "class-report-a",
+          attendance: options.data.attendance,
+          scores: options.data.scores,
+          scoreEvidence: options.data.scoreEvidence,
+          actionAssessments: options.data.actionAssessments,
+          growthFeedback: options.data.growthFeedback,
+          teacherObservationText: options.data.teacherObservationText,
+          parentWechatCopy: options.data.parentWechatCopy,
+          internalAdviceCard: {
+            ...options.data.internalAdviceCard,
+            source: "rule_based",
+            confirmedAt: "2026-07-15T03:00:00.000Z"
+          }
+        };
+        return { data: savedRecord };
+      }
+      if (requestPath.startsWith("/Teacher/StudentProgress?")) return { data: { records: savedRecord ? [savedRecord] : [] } };
+      if (requestPath.startsWith("/Teacher/ClassSessionReports/teacher-a?")) return { data: { data: [exactClassReport] } };
+      throw new Error(`unexpected request: ${options.method || "GET"} ${requestPath}`);
+    }
+  }
 };
 let page = null;
 global.Page = (definition) => { page = definition; };
@@ -50,6 +105,7 @@ const makeContext = () => {
 };
 
 const first = makeContext();
+assert.deepStrictEqual(first.data.scores, { physical: "", flexibility: "", coordination: "", technique: "", performance: "" }, "new class evaluation must begin unscored even though sliders render at the visual midpoint");
 first.updateScore({ currentTarget: { dataset: { key: "physical" } }, detail: { value: 120 } });
 assert.strictEqual(first.data.scores.physical, 100, "slider score must clamp to 100");
 first.updateScore({ currentTarget: { dataset: { key: "flexibility" } }, detail: { value: 0 } });
@@ -66,4 +122,49 @@ assert.strictEqual(first.data.scores.physical, 100, "saved evaluation must remai
 first.clearEvaluationDraft();
 assert.strictEqual(storage.size, 0, "server save should clear only the matching local draft");
 
-console.log("Native slider and evaluation draft checks passed.");
+const savedContext = makeContext();
+savedContext.setData({
+  danceClass: { _id: "class-a", danceClassName: "恰恰 A 班" },
+  student: { _id: "student-a", name: "小安" },
+  classLessonRecord: exactClassReport,
+  scores: { physical: 0, flexibility: 50, coordination: "", technique: "", performance: "" },
+  actionAssessments: [{
+    actionKey: "snapshot-v1|%E6%81%B0%E6%81%B0|%E5%9F%BA%E6%9C%AC%E6%AD%A5|%E6%97%B6%E9%97%B4%E6%AD%A5",
+    name: "时间步",
+    danceType: "恰恰",
+    category: "基本步",
+    status: "learning",
+    hasIssue: true,
+    needsReview: true,
+    note: ""
+  }]
+});
+
+(async () => {
+  await savedContext.submitRecord();
+  const saveCall = calls.find((call) => call.path === "/Teacher/StudentProgress" && call.method === "POST");
+  assert(saveCall, "guided class evaluation should use the secured progress endpoint");
+  assert.strictEqual(saveCall.data.lessonKey, exactClassReport.lessonKey, "payload must bind the exact lesson key");
+  assert.strictEqual(saveCall.data.scoreEvidence.presence.physical, true, "explicit zero must carry score evidence");
+  assert.strictEqual(saveCall.data.scores.physical, 0, "explicit zero must remain zero in the payload");
+  assert.strictEqual(saveCall.data.scoreEvidence.presence.flexibility, true, "explicit midpoint 50 must carry score evidence");
+  assert.strictEqual(saveCall.data.scores.flexibility, 50, "explicit midpoint must remain 50 in the payload");
+  assert.strictEqual(saveCall.data.scoreEvidence.presence.coordination, false, "untouched visual midpoint must remain missing");
+  assert.strictEqual(saveCall.data.scores.coordination, 0, "class schema compatibility may store zero only when evidence stays false");
+  assert.strictEqual(saveCall.data.actionAssessments.length, 1, "structured action assessment should be submitted");
+  assert.strictEqual(saveCall.data.internalAdviceCard.status, "confirmed", "teacher save must confirm the next-lesson decision");
+  assert.strictEqual(savedContext.data.readBackVerified, true, "saved record must be read back with matching lesson and evidence");
+  savedRecord.scores.flexibility = 51;
+  await assert.rejects(
+    () => savedContext.verifySavedRecord("progress-a", savedRecord.courseTime),
+    /同一完整课程上下文/,
+    "readback must reject a server score that differs from the teacher-confirmed value"
+  );
+  savedRecord.scores.flexibility = 50;
+  await savedContext.submitRecord();
+  assert.strictEqual(calls.filter((call) => call.path === "/Teacher/StudentProgress" && call.method === "POST").length, 1, "saved page should block a duplicate client submit");
+  console.log("Native slider, lesson-bound draft and guided readback checks passed.");
+})().catch((error) => {
+  console.error(error.stack || error.message || error);
+  process.exitCode = 1;
+});

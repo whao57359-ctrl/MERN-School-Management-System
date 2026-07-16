@@ -10,8 +10,24 @@ const {
   teacherRequest
 } = require("../../utils/teacher-request");
 const { getCardPalette } = require("../../utils/card-preferences");
+const { buildTeacherGuidance } = require("../../utils/teacher-guidance");
 const WEEKDAY_LABELS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 const PRIVATE_STATUS_LABELS = { scheduled: "已排课", report_pending: "待填写记录", review_pending: "待审核", approved: "已确认" };
+
+const navigateOnce = (page, method, url) => {
+  if (page._navigationLocked || typeof wx[method] !== "function") return false;
+  page._navigationLocked = true;
+  try {
+    wx[method]({
+      url,
+      fail: () => { page._navigationLocked = false; }
+    });
+  } catch (error) {
+    page._navigationLocked = false;
+    throw error;
+  }
+  return true;
+};
 
 const readableError = (payload) => {
   const message = payload?.message;
@@ -128,7 +144,7 @@ const buildWeekCalendar = (danceClasses, privateSchedules, selectedDate = new Da
     return {
       dateKey,
       weekday,
-      weekdayShort: weekday.replace("周", ""),
+      weekdayShort: weekday,
       dateNumber: date.getDate(),
       isToday: dateKey === todayKey,
       isSelected: dateKey === selectedKey,
@@ -223,10 +239,14 @@ Page({
     monthClassLessonCount: 0,
     monthPrivateLessonCount: 0,
     loadingSchedule: false,
-    scheduleError: ""
+    scheduleError: "",
+    guidanceText: ""
   },
 
   async onLoad() {
+    this._destroyed = false;
+    this._pageVisible = true;
+    this._navigationLocked = false;
     wx.setNavigationBarTitle({ title: "老师端" });
     const session = getTeacherSession();
     if (session) {
@@ -238,9 +258,45 @@ Page({
   },
 
   async onShow() {
+    if (this._lateHideRecoveryTimer) clearTimeout(this._lateHideRecoveryTimer);
+    this._destroyed = false;
+    this._pageVisible = true;
+    this._navigationLocked = false;
     const session = getTeacherSession();
-    if (!session?.teacher?.id || !this.data.teacher || this.data.submitting || this.data.loadingSchedule) return;
+    if (!session?.teacher?.id || this.data.submitting) return;
+    if (!this.data.teacher) {
+      await this.restoreSession();
+      return;
+    }
     await this.loadPlannedLessons();
+  },
+
+  onHide() {
+    this._pageVisible = false;
+    this._scheduleLoadGeneration = (this._scheduleLoadGeneration || 0) + 1;
+    this._restoreGeneration = (this._restoreGeneration || 0) + 1;
+    if (this._lateHideRecoveryTimer) clearTimeout(this._lateHideRecoveryTimer);
+    this._lateHideRecoveryTimer = setTimeout(() => {
+      const pages = typeof getCurrentPages === "function" ? getCurrentPages() : [];
+      const currentPage = pages[pages.length - 1];
+      if (this._destroyed || this._pageVisible || currentPage?.route !== "pages/webview/index") return;
+      this._pageVisible = true;
+      this._navigationLocked = false;
+      const session = getTeacherSession();
+      if (!session?.teacher?.id) return;
+      if (!this.data.teacher) this.restoreSession();
+      else this.loadPlannedLessons();
+    }, 120);
+  },
+
+  onUnload() {
+    if (this._lateHideRecoveryTimer) clearTimeout(this._lateHideRecoveryTimer);
+    this._destroyed = true;
+    this._pageVisible = false;
+    this._scheduleLoadGeneration = (this._scheduleLoadGeneration || 0) + 1;
+    this._restoreGeneration = (this._restoreGeneration || 0) + 1;
+    this._scheduleReloadAfterPending = false;
+    this._restoreReloadAfterPending = false;
   },
 
   onFieldInput(event) {
@@ -268,6 +324,7 @@ Page({
       method: "POST",
       data: { email: account.trim(), password }
     }).then(async ({ data }) => {
+        if (this._destroyed || !this._pageVisible) return;
         if (data?.role !== "Teacher" || !data?.token) {
           this.setData({ submitting: false, error: readableError(data) });
           return;
@@ -280,6 +337,7 @@ Page({
         }
         saveTeacherSession({ token: data.token, teacher, school });
         const profileResponse = await teacherRequest({ path: "/Teacher/Profile" });
+        if (this._destroyed || !this._pageVisible) return;
         const profileTeacher = normalizeTeacher(profileResponse.data);
         const profileSchool = normalizeSchool(profileResponse.data?.school);
         const session = saveTeacherSession({ token: data.token, teacher: profileTeacher, school: profileSchool });
@@ -297,6 +355,7 @@ Page({
         });
         this.loadPlannedLessons();
     }).catch((error) => {
+      if (this._destroyed || !this._pageVisible) return;
       clearTeacherSession();
       this.setData({
         submitting: false,
@@ -308,8 +367,20 @@ Page({
   },
 
   async restoreSession() {
-    try {
+    if (this._restorePromise) {
+      if (this._restoreActiveGeneration !== this._restoreGeneration) {
+        this._restoreReloadAfterPending = true;
+      }
+      return this._restorePromise;
+    }
+    const restoreGeneration = (this._restoreGeneration || 0) + 1;
+    this._restoreGeneration = restoreGeneration;
+    this._restoreActiveGeneration = restoreGeneration;
+    this._restoreReloadAfterPending = false;
+    const restore = (async () => {
+      try {
       const { data } = await teacherRequest({ path: "/Teacher/Profile" });
+      if (this._destroyed || !this._pageVisible || restoreGeneration !== this._restoreGeneration) return;
       const previous = getTeacherSession();
       const session = saveTeacherSession({
         token: previous.token,
@@ -323,7 +394,8 @@ Page({
         error: ""
       });
       await this.loadPlannedLessons();
-    } catch (error) {
+      } catch (error) {
+      if (this._destroyed || !this._pageVisible || restoreGeneration !== this._restoreGeneration) return;
       clearTeacherSession();
       wx.hideTabBar({ animation: false });
       this.setData({
@@ -332,18 +404,41 @@ Page({
           ? "连接服务失败，请稍后重新登录。"
           : "登录状态已失效，请重新登录。"
       });
-    }
+      }
+    })();
+    const pending = restore.finally(() => {
+      if (this._restorePromise !== pending) return;
+      const shouldReload = this._restoreReloadAfterPending && this._pageVisible && !this._destroyed;
+      this._restorePromise = null;
+      this._restoreActiveGeneration = 0;
+      this._restoreReloadAfterPending = false;
+      if (shouldReload) this.restoreSession();
+    });
+    this._restorePromise = pending;
+    return this._restorePromise;
   },
 
   async loadPlannedLessons() {
+    if (this._scheduleLoadPromise) {
+      if (this._scheduleActiveGeneration !== this._scheduleLoadGeneration) {
+        this._scheduleReloadAfterPending = true;
+      }
+      return this._scheduleLoadPromise;
+    }
+    const generation = (this._scheduleLoadGeneration || 0) + 1;
+    this._scheduleLoadGeneration = generation;
+    this._scheduleActiveGeneration = generation;
+    this._scheduleReloadAfterPending = false;
     this.setData({ loadingSchedule: true, scheduleError: "" });
-    try {
+    const load = (async () => {
+      try {
       const [classResponse, privateResponse] = await Promise.all([
         teacherRequest({ path: ({ teacher }) => `/Teacher/DanceClasses/${encodeURIComponent(teacher.id)}` }),
         teacherRequest({ path: ({ teacher }) => `/Teacher/PrivateLessonSchedules/${encodeURIComponent(teacher.id)}` })
       ]);
       const danceClasses = Array.isArray(classResponse.data) ? classResponse.data : [];
       const privateSchedules = Array.isArray(privateResponse.data?.data) ? privateResponse.data.data : [];
+      if (this._destroyed || !this._pageVisible || generation !== this._scheduleLoadGeneration) return;
       if (Array.isArray(classResponse.data) || classResponse.data?.message === "暂无分配班级") {
         const session = getTeacherSession();
         const schedule = buildSelectedSchedule(danceClasses, privateSchedules, new Date(`${this.data.selectedDateKey}T12:00:00`), session?.teacher?.id);
@@ -351,6 +446,7 @@ Page({
           danceClasses,
           privateSchedules,
           ...schedule,
+          guidanceText: buildTeacherGuidance({ page: "schedule", count: schedule.selectedLessons.length }),
           loadingSchedule: false,
           scheduleError: ""
         });
@@ -361,9 +457,11 @@ Page({
         danceClasses: [],
         privateSchedules: [],
         selectedLessons: [],
-        scheduleError: "计划课程暂时无法读取，请稍后重试。"
+        scheduleError: "计划课程暂时无法读取，请稍后重试。",
+        guidanceText: ""
       });
-    } catch (error) {
+      } catch (error) {
+      if (this._destroyed || !this._pageVisible || generation !== this._scheduleLoadGeneration) return;
       if (error?.code === ERROR_CODES.SESSION_EXPIRED) {
         this.setData({
           teacher: null,
@@ -372,6 +470,7 @@ Page({
           privateSchedules: [],
           selectedLessons: [],
           scheduleError: "",
+          guidanceText: "",
           error: "登录状态已失效，请重新登录。"
         });
         return;
@@ -383,9 +482,21 @@ Page({
         selectedLessons: [],
         scheduleError: error?.code === ERROR_CODES.FORBIDDEN
           ? "当前老师无权读取课程。"
-          : "计划课程暂时无法读取，请稍后重试。"
+          : "计划课程暂时无法读取，请稍后重试。",
+        guidanceText: ""
       });
-    }
+      }
+    })();
+    const pending = load.finally(() => {
+      if (this._scheduleLoadPromise !== pending) return;
+      const shouldReload = this._scheduleReloadAfterPending && this._pageVisible && !this._destroyed;
+      this._scheduleLoadPromise = null;
+      this._scheduleActiveGeneration = 0;
+      this._scheduleReloadAfterPending = false;
+      if (shouldReload) this.loadPlannedLessons();
+    });
+    this._scheduleLoadPromise = pending;
+    return this._scheduleLoadPromise;
   },
 
   retryPlannedTodayLessons() {
@@ -397,7 +508,11 @@ Page({
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey || "")) return;
     const selectedDate = new Date(`${dateKey}T12:00:00`);
     if (Number.isNaN(selectedDate.getTime())) return;
-    this.setData(buildSelectedSchedule(this.data.danceClasses, this.data.privateSchedules, selectedDate, this.data.teacher?.id));
+    const schedule = buildSelectedSchedule(this.data.danceClasses, this.data.privateSchedules, selectedDate, this.data.teacher?.id);
+    this.setData({
+      ...schedule,
+      guidanceText: buildTeacherGuidance({ page: "schedule", count: schedule.selectedLessons.length })
+    });
   },
 
   toggleCalendar() {
@@ -413,14 +528,18 @@ Page({
     const target = new Date(selectedDate.getFullYear(), selectedDate.getMonth() + offset, 1);
     const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
     target.setDate(Math.min(currentDay, lastDay));
-    this.setData(buildSelectedSchedule(this.data.danceClasses, this.data.privateSchedules, target, this.data.teacher?.id));
+    const schedule = buildSelectedSchedule(this.data.danceClasses, this.data.privateSchedules, target, this.data.teacher?.id);
+    this.setData({
+      ...schedule,
+      guidanceText: buildTeacherGuidance({ page: "schedule", count: schedule.selectedLessons.length })
+    });
   },
 
   openLesson(event) {
     const scheduleKey = String(event.currentTarget.dataset.scheduleKey || "");
     const lesson = this.data.selectedLessons.find((item) => item.scheduleKey === scheduleKey);
     if (lesson?.privateLesson && lesson.scheduleId) {
-      wx.navigateTo({ url: `/pages/private-lessons/index?scheduleId=${encodeURIComponent(lesson.scheduleId)}` });
+      navigateOnce(this, "navigateTo", `/pages/private-lessons/index?scheduleId=${encodeURIComponent(lesson.scheduleId)}`);
       return;
     }
     if (!lesson?.classId || !lesson?.lessonDate || !lesson?.startTime || !lesson?.endTime) {
@@ -432,7 +551,7 @@ Page({
       .filter((key) => lessonContext[key])
       .map((key) => `${key}=${encodeURIComponent(lessonContext[key])}`)
       .join("&");
-    wx.navigateTo({ url: `/pages/class-detail/index?${query}` });
+    navigateOnce(this, "navigateTo", `/pages/class-detail/index?${query}`);
   },
 
   handleLogout() {

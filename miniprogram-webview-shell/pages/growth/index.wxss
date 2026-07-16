@@ -449,6 +449,181 @@ page {
   color: var(--orpheus-brand-primary);
 }
 
+/* Evidence-first growth charts: text remains complete when color or canvas is unavailable. */
+.evidence-line,
+.chart-help,
+.analysis-basis,
+.analysis-disclaimer,
+.radar-data-row,
+.chart-empty {
+  color: var(--orpheus-text-secondary);
+  font-size: 22rpx;
+  line-height: 1.55;
+}
+
+.evidence-line {
+  margin-top: var(--orpheus-space-2);
+}
+
+.saved-assessment-list,
+.dimension-trend-list {
+  display: grid;
+  gap: var(--orpheus-space-2);
+  margin-top: var(--orpheus-space-2);
+}
+
+.saved-assessment-row,
+.dimension-trend-row {
+  display: grid;
+  min-width: 0;
+  align-items: center;
+  gap: 8rpx 12rpx;
+  padding: 16rpx;
+  border: 1rpx solid var(--orpheus-border);
+  border-radius: var(--orpheus-radius-small);
+  background: var(--orpheus-surface);
+}
+
+.saved-assessment-row {
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+}
+
+.saved-assessment-name,
+.dimension-name {
+  color: var(--orpheus-text-primary);
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.saved-assessment-state {
+  color: var(--orpheus-brand-primary-dark);
+  font-size: 22rpx;
+  line-height: 1.45;
+  text-align: right;
+}
+
+.analysis-card,
+.chart-section,
+.chart-empty {
+  margin-top: var(--orpheus-space-4);
+  padding: var(--orpheus-space-3);
+  border: 1rpx solid var(--orpheus-border);
+  border-radius: var(--orpheus-radius-medium);
+  background: var(--orpheus-background);
+}
+
+.analysis-title {
+  color: var(--orpheus-text-primary);
+  font-size: 27rpx;
+  font-weight: 600;
+}
+
+.analysis-suggestion {
+  margin-top: var(--orpheus-space-2);
+  color: var(--orpheus-text-primary);
+  font-size: 25rpx;
+  line-height: 1.65;
+}
+
+.analysis-basis,
+.analysis-disclaimer {
+  margin-top: 10rpx;
+}
+
+.analysis-disclaimer {
+  padding-top: 10rpx;
+  border-top: 1rpx solid var(--orpheus-border);
+}
+
+.dimension-trend-row {
+  grid-template-columns: 80rpx 86rpx minmax(0, 1fr);
+}
+
+.dimension-status {
+  padding: 5rpx 8rpx;
+  border: 1rpx solid var(--orpheus-border);
+  border-radius: 999rpx;
+  color: var(--orpheus-text-secondary);
+  font-size: 20rpx;
+  font-weight: 600;
+  text-align: center;
+}
+
+.dimension-status.improvement {
+  border-color: var(--orpheus-brand-primary);
+  color: var(--orpheus-brand-primary-dark);
+}
+
+.dimension-status.decline {
+  border-color: var(--orpheus-growth-coral);
+  color: var(--orpheus-danger);
+}
+
+.dimension-summary {
+  min-width: 0;
+  color: var(--orpheus-text-secondary);
+  font-size: 21rpx;
+  line-height: 1.45;
+}
+
+.chart-help {
+  margin-top: 8rpx;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx 18rpx;
+  margin-top: var(--orpheus-space-2);
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 7rpx;
+  color: var(--orpheus-text-secondary);
+  font-size: 20rpx;
+}
+
+.legend-node {
+  width: 20rpx;
+  height: 7rpx;
+  border-radius: 999rpx;
+  background: var(--orpheus-brand-primary);
+}
+
+.inline-trend-canvas,
+.inline-radar-canvas {
+  display: block;
+  width: 100%;
+  margin-top: var(--orpheus-space-2);
+  background: var(--orpheus-surface);
+}
+
+.inline-trend-canvas {
+  height: 380rpx;
+}
+
+.inline-radar-canvas {
+  height: 460rpx;
+}
+
+.radar-data-row {
+  margin-top: 8rpx;
+  text-align: center;
+}
+
+.trend-table-block {
+  padding: var(--orpheus-space-3);
+  border: 1rpx solid var(--orpheus-border);
+  border-radius: var(--orpheus-radius-medium);
+}
+
+.growth-canvas {
+  width: 690px;
+  height: 1200px;
+}
+
 .record-detail,
 .trend-row {
   border-color: var(--orpheus-border);

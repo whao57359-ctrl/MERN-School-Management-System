@@ -3,18 +3,480 @@
 const fs = require("fs");
 const path = require("path");
 
-const backendRoot = path.resolve(process.argv[2] || "");
+const scriptArguments = process.argv.slice(2);
+const stabilityOnly = scriptArguments.includes("--stability-only") || scriptArguments.includes("--local-guards");
+const baseUrlArgument = scriptArguments.find((value) => value.startsWith("--base-url="))?.slice("--base-url=".length) || "";
+const backendRootArgument = scriptArguments.find((value) => !value.startsWith("--")) || "";
+const backendRoot = path.resolve(backendRootArgument);
 const envPath = path.join(backendRoot, "backend/.env.authz.local");
-const baseUrl = "http://127.0.0.1:5102";
+const baseUrl = String(baseUrlArgument || "http://127.0.0.1:5102").replace(/\/$/, "");
 const selectedContext = {
   lessonDate: "2026-07-13",
   startTime: "10:00",
   endTime: "11:00"
 };
 
-if (!backendRoot || !fs.existsSync(envPath)) {
-  throw new Error("backend authz worktree with backend/.env.authz.local is required");
-}
+const testTeacherRequestRedirectLock = async () => {
+  const storage = new Map();
+  let relaunchCount = 0;
+  let sessionClearCount = 0;
+  let requestHandler = null;
+  global.wx = {
+    getStorageSync: (key) => storage.get(key),
+    setStorageSync: (key, value) => storage.set(key, value),
+    removeStorageSync: (key) => {
+      if (key === "teacherNativeSession") sessionClearCount += 1;
+      storage.delete(key);
+    },
+    reLaunch: () => { relaunchCount += 1; },
+    request: (options) => requestHandler(options)
+  };
+  delete require.cache[require.resolve("../utils/teacher-request")];
+  const requestModule = require("../utils/teacher-request");
+
+  requestHandler = () => { throw new Error("request should not start without a session"); };
+  requestModule.resetTeacherRequestStateForTest();
+  const missingSessionResults = await Promise.allSettled([
+    requestModule.teacherRequest({ path: "/Teacher/Profile" }),
+    requestModule.teacherRequest({ path: "/Teacher/Profile" })
+  ]);
+  if (missingSessionResults.some((result) => result.status !== "rejected" || result.reason?.code !== "SESSION_EXPIRED")) {
+    throw new Error("missing-session calls did not both reject with SESSION_EXPIRED");
+  }
+  if (relaunchCount !== 1) throw new Error(`missing-session redirects: expected 1, received ${relaunchCount}`);
+  if (sessionClearCount !== 1) throw new Error(`missing-session clears: expected 1, received ${sessionClearCount}`);
+
+  requestModule.saveTeacherSession({
+    token: "synthetic-token-a",
+    teacher: { id: "teacher-a", name: "Teacher A" },
+    school: { id: "school-a", name: "School A" }
+  });
+  const concurrentRequests = [];
+  requestHandler = (options) => concurrentRequests.push(options);
+  const concurrent401 = [1, 2, 3].map(() => requestModule.teacherRequest({ path: "/Teacher/Profile" }));
+  concurrentRequests.reverse().forEach(({ success }) => success({ statusCode: 401, data: { message: "expired" } }));
+  const concurrentResults = await Promise.allSettled(concurrent401);
+  if (concurrentResults.some((result) => result.status !== "rejected" || result.reason?.code !== "SESSION_EXPIRED")) {
+    throw new Error("concurrent 401 calls did not all reject with SESSION_EXPIRED");
+  }
+  if (relaunchCount !== 2) throw new Error(`concurrent-401 redirects: expected 2 total, received ${relaunchCount}`);
+  if (sessionClearCount !== 2) throw new Error(`concurrent-401 clears: expected 2 total, received ${sessionClearCount}`);
+
+  requestModule.saveTeacherSession({
+    token: "synthetic-token-b",
+    teacher: { id: "teacher-a", name: "Teacher A" },
+    school: { id: "school-a", name: "School A" }
+  });
+  requestHandler = ({ success }) => success({ statusCode: 404, data: { message: "missing" } });
+  const notFound = await requestModule.teacherRequest({ path: "/Teacher/Missing" }).catch((error) => error);
+  if (notFound?.code !== "SERVER_ERROR" || notFound?.statusCode !== 404) {
+    throw new Error("404 did not remain a SERVER_ERROR with statusCode 404");
+  }
+  if (!requestModule.getTeacherSession() || relaunchCount !== 2) throw new Error("404 unexpectedly cleared the teacher session");
+
+  requestHandler = ({ fail }) => fail({ errMsg: "request:fail timeout" });
+  const offline = await requestModule.teacherRequest({ path: "/Teacher/Profile" }).catch((error) => error);
+  if (offline?.code !== "NETWORK_ERROR" || offline?.statusCode !== 0) {
+    throw new Error("wx.request failure did not remain a NETWORK_ERROR");
+  }
+  if (!requestModule.getTeacherSession() || relaunchCount !== 2) throw new Error("network failure unexpectedly cleared the teacher session");
+
+  const delayed = [];
+  requestHandler = (options) => delayed.push(options);
+  const oldTokenRequest = requestModule.teacherRequest({ path: "/Teacher/Profile" });
+  requestModule.saveTeacherSession({
+    token: "synthetic-token-c",
+    teacher: { id: "teacher-c", name: "Teacher C" },
+    school: { id: "school-c", name: "School C" }
+  });
+  delayed[0].success({ statusCode: 401, data: { message: "old token expired" } });
+  const oldTokenResult = await oldTokenRequest.catch((error) => error);
+  if (oldTokenResult?.code !== "SESSION_EXPIRED"
+    || requestModule.getTeacherSession()?.token !== "synthetic-token-c"
+    || relaunchCount !== 2) {
+    throw new Error("late old-token 401 cleared or redirected the new session");
+  }
+
+  requestHandler = ({ success }) => success({ statusCode: 401, data: { message: "new token expired" } });
+  const newTokenResult = await requestModule.teacherRequest({ path: "/Teacher/Profile" }).catch((error) => error);
+  if (newTokenResult?.code !== "SESSION_EXPIRED" || requestModule.getTeacherSession() || relaunchCount !== 3) {
+    throw new Error("current-token 401 did not clear and redirect exactly once");
+  }
+};
+
+const testPageRequestGuards = () => {
+  const guardedPages = ["webview", "classes", "growth", "profile"];
+  guardedPages.forEach((pageName) => {
+    const source = fs.readFileSync(path.join(__dirname, `../pages/${pageName}/index.js`), "utf8");
+    if (!source.includes("onHide()") || !source.includes("onUnload()")) {
+      throw new Error(`${pageName} page does not cancel hidden-page work`);
+    }
+    if (!source.includes("LoadGeneration") || !source.includes("LoadPromise")
+      || !source.includes("ActiveGeneration") || !source.includes("ReloadAfterPending")) {
+      throw new Error(`${pageName} page does not suppress duplicate or stale requests`);
+    }
+    if (!(source.includes("Promise === pending") || source.includes("Promise !== pending")) || !source.includes("Promise = null")) {
+      throw new Error(`${pageName} page does not release its active request guard`);
+    }
+    const onHideBody = source.match(/onHide\(\) \{([\s\S]*?)\n  \},/)?.[1] || "";
+    if (onHideBody.includes("LoadPromise = null")) {
+      throw new Error(`${pageName} page drops an in-flight request when hidden`);
+    }
+    if (!source.includes("_destroyed") || !source.includes("_navigationLocked") || !source.includes("navigateOnce")
+      || !source.includes("_lateHideRecoveryTimer") || !source.includes("getCurrentPages")) {
+      throw new Error(`${pageName} page is missing destroyed-page or navigation protection`);
+    }
+  });
+  const homeSource = fs.readFileSync(path.join(__dirname, "../pages/webview/index.js"), "utf8");
+  if (!homeSource.includes("restoreGeneration") || !homeSource.includes("_restorePromise")
+    || !homeSource.includes("await this.restoreSession()")) {
+    throw new Error("home page does not guard or restart session restoration");
+  }
+  const profileSource = fs.readFileSync(path.join(__dirname, "../pages/profile/index.js"), "utf8");
+  if (!profileSource.includes("await this.loadStats(session, generation)")) {
+    throw new Error("profile statistics are not part of the profile single-flight request");
+  }
+  if (!profileSource.includes("_preferenceSavePromise")) {
+    throw new Error("profile preference save is not protected across tab switches");
+  }
+};
+
+const testPageNavigationLocks = () => {
+  const originalPage = global.Page;
+  const originalWx = global.wx;
+  const originalGetCurrentPages = global.getCurrentPages;
+  const navigationCalls = [];
+  const createWx = () => ({
+    getStorageSync: () => null,
+    navigateTo: (options) => navigationCalls.push({ method: "navigateTo", options }),
+    switchTab: (options) => navigationCalls.push({ method: "switchTab", options }),
+    reLaunch: (options) => navigationCalls.push({ method: "reLaunch", options })
+  });
+  const loadPage = (pageName) => {
+    let definition = null;
+    global.Page = (config) => { definition = config; };
+    global.wx = createWx();
+    const pagePath = path.join(__dirname, `../pages/${pageName}/index.js`);
+    delete require.cache[require.resolve(pagePath)];
+    require(pagePath);
+    if (!definition) throw new Error(`${pageName} page definition was not captured`);
+    return {
+      ...definition,
+      data: JSON.parse(JSON.stringify(definition.data || {})),
+      setData(patch) { Object.assign(this.data, patch); }
+    };
+  };
+
+  try {
+    let page = loadPage("classes");
+    navigationCalls.length = 0;
+    const classEvent = { currentTarget: { dataset: { classId: "class-a" } } };
+    page.openClass(classEvent);
+    page.goPrivateLessons();
+    if (navigationCalls.length !== 1) throw new Error("classes page did not share one navigation lock across entry points");
+    navigationCalls[0].options.fail();
+    page.goPrivateLessons();
+    if (navigationCalls.length !== 2) throw new Error("classes page did not unlock after navigation failure");
+
+    page = loadPage("growth");
+    navigationCalls.length = 0;
+    page.data.recordCards = [{ id: "record-a", privateLesson: true, scheduleId: "schedule-a" }];
+    const recordEvent = { currentTarget: { dataset: { recordId: "record-a" } } };
+    page.reopenLesson(recordEvent);
+    page.reopenLesson(recordEvent);
+    if (navigationCalls.length !== 1) throw new Error("growth page allowed duplicate lesson navigation");
+    navigationCalls[0].options.fail();
+    page.reopenLesson(recordEvent);
+    if (navigationCalls.length !== 2) throw new Error("growth page did not unlock after navigation failure");
+
+    page = loadPage("profile");
+    navigationCalls.length = 0;
+    page.goFeedback();
+    page.goFeedback();
+    if (navigationCalls.length !== 1) throw new Error("profile page allowed duplicate feedback navigation");
+    navigationCalls[0].options.fail();
+    page.goFeedback();
+    if (navigationCalls.length !== 2) throw new Error("profile page did not unlock after navigation failure");
+
+    page = loadPage("webview");
+    navigationCalls.length = 0;
+    page.data.selectedLessons = [{ scheduleKey: "private-a", privateLesson: true, scheduleId: "schedule-a" }];
+    const lessonEvent = { currentTarget: { dataset: { scheduleKey: "private-a" } } };
+    page.openLesson(lessonEvent);
+    page.openLesson(lessonEvent);
+    if (navigationCalls.length !== 1) throw new Error("schedule page allowed duplicate lesson navigation");
+    navigationCalls[0].options.fail();
+    page.openLesson(lessonEvent);
+    if (navigationCalls.length !== 2) throw new Error("schedule page did not unlock after navigation failure");
+  } finally {
+    global.Page = originalPage;
+    global.wx = originalWx;
+    if (originalGetCurrentPages) global.getCurrentPages = originalGetCurrentPages;
+    else delete global.getCurrentPages;
+  }
+};
+
+const testPageSingleFlightQueues = async () => {
+  const originalPage = global.Page;
+  const originalWx = global.wx;
+  const originalGetCurrentPages = global.getCurrentPages;
+  const requestModulePath = require.resolve("../utils/teacher-request");
+  const originalRequestModule = require.cache[requestModulePath];
+  const actualRequestModule = require(requestModulePath);
+  const unhandledRejections = [];
+  const collectUnhandledRejection = (error) => { unhandledRejections.push(error); };
+  process.on("unhandledRejection", collectUnhandledRejection);
+  const session = {
+    token: "synthetic-page-token",
+    teacher: { id: "teacher-page", name: "Page Teacher" },
+    school: { id: "school-page", name: "Page School" }
+  };
+  const deferred = () => {
+    let resolve;
+    let reject;
+    const promise = new Promise((resolvePromise, rejectPromise) => {
+      resolve = resolvePromise;
+      reject = rejectPromise;
+    });
+    return { promise, resolve, reject };
+  };
+  const flush = async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+  };
+  let requests = [];
+  const loadPage = (pageName) => {
+    requests = [];
+    const teacherRequest = (options) => {
+      const pending = deferred();
+      requests.push({ options, ...pending });
+      return pending.promise;
+    };
+    require.cache[requestModulePath] = {
+      id: requestModulePath,
+      filename: requestModulePath,
+      loaded: true,
+      exports: {
+        ...actualRequestModule,
+        getTeacherSession: () => session,
+        saveTeacherSession: (value) => value,
+        clearTeacherSession: () => {},
+        saveLessonContext: (value) => value,
+        publicRequest: teacherRequest,
+        teacherRequest
+      }
+    };
+    let definition = null;
+    global.Page = (config) => { definition = config; };
+    global.wx = {
+      getStorageSync: () => null,
+      setNavigationBarTitle: () => {},
+      showTabBar: () => {},
+      hideTabBar: () => {},
+      navigateTo: () => {},
+      switchTab: () => {},
+      reLaunch: () => {}
+    };
+    const pagePath = path.join(__dirname, `../pages/${pageName}/index.js`);
+    delete require.cache[require.resolve(pagePath)];
+    require(pagePath);
+    const page = {
+      ...definition,
+      route: `pages/${pageName}/index`,
+      data: JSON.parse(JSON.stringify(definition.data || {})),
+      setData(patch, callback) {
+        this._setDataCount = (this._setDataCount || 0) + 1;
+        Object.entries(patch || {}).forEach(([key, value]) => {
+          if (!key.includes(".")) {
+            this.data[key] = value;
+            return;
+          }
+          const parts = key.split(".");
+          let target = this.data;
+          parts.slice(0, -1).forEach((part) => {
+            target[part] = target[part] && typeof target[part] === "object" ? target[part] : {};
+            target = target[part];
+          });
+          target[parts.at(-1)] = value;
+        });
+        if (typeof callback === "function") callback.call(this);
+      }
+    };
+    return page;
+  };
+
+  try {
+    let page = loadPage("classes");
+    page.onShow();
+    for (let index = 0; index < 4; index += 1) page.onShow();
+    if (requests.length !== 1) throw new Error(`classes same-flight reads: expected 1, received ${requests.length}`);
+    page.onHide();
+    for (let index = 0; index < 5; index += 1) page.onShow();
+    if (requests.length !== 1) throw new Error("classes started a second read before the hidden read settled");
+    requests[0].resolve({ data: [{ _id: "old-class", danceClassName: "Old Class" }] });
+    await flush();
+    if (requests.length !== 2) throw new Error(`classes queued refreshes: expected 2 total, received ${requests.length}`);
+    if (page.data.classCards.some((item) => item.id === "old-class")) {
+      throw new Error("classes stale hidden response overwrote the visible page");
+    }
+    const classesOffline = new Error("offline");
+    classesOffline.code = "NETWORK_ERROR";
+    requests[1].reject(classesOffline);
+    await flush();
+    if (page.data.errorCode !== "NETWORK_ERROR" || !page.data.error) {
+      throw new Error("classes current visible network failure was swallowed");
+    }
+    global.getCurrentPages = () => [page];
+    page.onShow();
+    if (requests.length !== 3) throw new Error("classes late-hide recovery setup did not start one current read");
+    page.onHide();
+    await new Promise((resolve) => setTimeout(resolve, 180));
+    if (!page._pageVisible || requests.length !== 3) {
+      throw new Error("classes did not recover a late hide while remaining the current route");
+    }
+    requests[2].resolve({ data: [] });
+    await flush();
+    if (requests.length !== 4) throw new Error("classes late-hide recovery did not queue one replacement read");
+    requests[3].resolve({ data: [] });
+    await flush();
+    page.onShow();
+    if (requests.length !== 5) throw new Error("classes unload setup did not start one final read");
+    page.onUnload();
+    const classesSetDataCount = page._setDataCount || 0;
+    requests[4].resolve({ data: [{ _id: "unloaded-class", danceClassName: "Unloaded Class" }] });
+    await flush();
+    if ((page._setDataCount || 0) !== classesSetDataCount) {
+      throw new Error("classes page wrote state after unload");
+    }
+
+    page = loadPage("growth");
+    page.onShow();
+    for (let index = 0; index < 4; index += 1) page.onShow();
+    if (requests.length !== 3) throw new Error(`growth same-flight reads: expected 3, received ${requests.length}`);
+    page.onHide();
+    for (let index = 0; index < 5; index += 1) page.onShow();
+    if (requests.length !== 3) throw new Error("growth started a second batch before the hidden batch settled");
+    requests[0].resolve({ data: { records: [{ id: "old-growth", student: { id: "old-student", name: "Old Student" }, courseTime: "2026-01-01T10:00:00+08:00" }] } });
+    requests[1].resolve({ data: [{ _id: "old-class", danceClassName: "Old Class" }] });
+    requests[2].resolve({ data: { data: [{ _id: "old-private", student: "old-student", studentName: "Old Student", lessonDate: "2026-01-01", lessonTime: "10:00-11:00" }] } });
+    await flush();
+    if (requests.length !== 6) throw new Error(`growth queued refreshes: expected 6 total, received ${requests.length}`);
+    if (page.data.recordCards.some((item) => item.id === "old-growth" || item.id === "private-old-private")) {
+      throw new Error("growth stale hidden response overwrote the visible page");
+    }
+    page.onUnload();
+    const growthSetDataCount = page._setDataCount || 0;
+    requests[3].resolve({ data: { records: [] } });
+    requests[4].resolve({ data: [] });
+    requests[5].resolve({ data: { data: [] } });
+    await flush();
+    if ((page._setDataCount || 0) !== growthSetDataCount) {
+      throw new Error("growth page wrote state after unload");
+    }
+
+    page = loadPage("webview");
+    page.data.teacher = session.teacher;
+    page.onShow();
+    for (let index = 0; index < 4; index += 1) page.onShow();
+    if (requests.length !== 2) throw new Error(`schedule same-flight reads: expected 2, received ${requests.length}`);
+    page.onHide();
+    for (let index = 0; index < 5; index += 1) page.onShow();
+    if (requests.length !== 2) throw new Error("schedule started a second batch before the hidden batch settled");
+    requests[0].resolve({ data: [{ _id: "old-class", danceClassName: "Old Class" }] });
+    requests[1].resolve({ data: { data: [{ _id: "old-private" }] } });
+    await flush();
+    if (requests.length !== 4) throw new Error(`schedule queued refreshes: expected 4 total, received ${requests.length}`);
+    if (page.data.danceClasses.some((item) => item?._id === "old-class")
+      || page.data.privateSchedules.some((item) => item?._id === "old-private")) {
+      throw new Error("schedule stale hidden response overwrote the visible page");
+    }
+    requests[2].resolve({ data: [] });
+    requests[3].resolve({ data: { data: [] } });
+    await flush();
+    page.onShow();
+    if (requests.length !== 6) throw new Error("schedule unload setup did not start one final batch");
+    page.onUnload();
+    const scheduleSetDataCount = page._setDataCount || 0;
+    requests[4].resolve({ data: [{ _id: "unloaded-class" }] });
+    requests[5].resolve({ data: { data: [{ _id: "unloaded-private" }] } });
+    await flush();
+    if ((page._setDataCount || 0) !== scheduleSetDataCount) {
+      throw new Error("schedule page wrote state after unload");
+    }
+
+    page = loadPage("profile");
+    page.onShow();
+    for (let index = 0; index < 4; index += 1) page.onShow();
+    if (requests.length !== 1) throw new Error(`profile same-flight reads: expected 1, received ${requests.length}`);
+    page.onHide();
+    for (let index = 0; index < 5; index += 1) page.onShow();
+    if (requests.length !== 1) throw new Error("profile started a second read before the hidden read settled");
+    requests[0].resolve({ data: { name: "Old Profile" } });
+    await flush();
+    if (requests.length !== 2) throw new Error(`profile queued refreshes: expected 2 total, received ${requests.length}`);
+    if (page.data.profile?.name === "Old Profile") {
+      throw new Error("profile stale hidden response overwrote the visible page");
+    }
+    requests[1].resolve({ data: { name: "Current Profile" } });
+    await flush();
+    if (requests.length !== 4) throw new Error("profile statistics did not remain in the composite single-flight");
+    page.onShow();
+    if (requests.length !== 4) throw new Error("profile restarted while statistics were still pending");
+    requests[2].resolve({ data: [] });
+    requests[3].resolve({ data: { data: [] } });
+    await flush();
+    if (page.data.profile?.name !== "Current Profile") {
+      throw new Error("profile current response was not applied after the stale response was ignored");
+    }
+
+    const preferenceSave = page.updateParentCopyTone({ detail: { value: "1" } });
+    if (requests.filter((item) => item.options.path === "/Teacher/Profile/Preferences").length !== 1) {
+      throw new Error("profile preference save did not start exactly one PATCH");
+    }
+    page.onHide();
+    page.onShow();
+    page.updateParentCopyTone({ detail: { value: "2" } });
+    if (requests.filter((item) => item.options.path === "/Teacher/Profile/Preferences").length !== 1) {
+      throw new Error("profile tab switch allowed a duplicate preference PATCH");
+    }
+    requests[4].resolve({ data: { parentCopyTone: "professional" } });
+    await preferenceSave;
+    await flush();
+    if (page.data.preferenceSaving || page.data.toneIndex !== 1) {
+      throw new Error("profile preference save did not settle on the visible page");
+    }
+    requests[5].resolve({ data: { name: "Current Profile", parentCopyTone: "professional" } });
+    await flush();
+    if (requests.length !== 8) throw new Error("profile reload after preference save did not start its stats batch");
+    const profileReload = page._profileLoadPromise;
+    requests[6].resolve({ data: [] });
+    requests[7].resolve({ data: { data: [] } });
+    await profileReload;
+
+    page.onShow();
+    if (requests.length !== 9) throw new Error("profile unload setup did not start one final read");
+    page.onUnload();
+    const profileSetDataCount = page._setDataCount || 0;
+    requests[8].resolve({ data: { name: "Unloaded Profile" } });
+    await flush();
+    if ((page._setDataCount || 0) !== profileSetDataCount) {
+      throw new Error("profile page wrote state after unload");
+    }
+    await new Promise((resolve) => setImmediate(resolve));
+    if (unhandledRejections.length) {
+      throw new Error(`page guards left ${unhandledRejections.length} unhandled rejection(s)`);
+    }
+  } finally {
+    process.removeListener("unhandledRejection", collectUnhandledRejection);
+    global.Page = originalPage;
+    global.wx = originalWx;
+    if (originalGetCurrentPages) global.getCurrentPages = originalGetCurrentPages;
+    else delete global.getCurrentPages;
+    if (originalRequestModule) require.cache[requestModulePath] = originalRequestModule;
+    else delete require.cache[requestModulePath];
+  }
+};
 
 const parseEnv = (source) => Object.fromEntries(source
   .split(/\r?\n/)
@@ -28,9 +490,32 @@ const parseEnv = (source) => Object.fromEntries(source
     return [key, value];
   }));
 
-const localEnv = parseEnv(fs.readFileSync(envPath, "utf8"));
-const password = String(localEnv.AUTHZ_SANDBOX_TEST_PASSWORD || "");
-if (password.length < 16) throw new Error("synthetic password is unavailable");
+let password = "";
+let sandboxMongoUrl = "";
+
+const cleanupSyntheticLesson = async ({ studentId, teacherId, lessonKey }) => {
+  if (!sandboxMongoUrl || !backendRootArgument) throw new Error("synthetic cleanup database is unavailable");
+  const mongoose = require(path.join(backendRoot, "backend/node_modules/mongoose"));
+  const connection = await mongoose.createConnection(sandboxMongoUrl).asPromise();
+  try {
+    if (connection.name !== "dance-school-authz-sandbox") {
+      throw new Error("refusing cleanup outside dance-school-authz-sandbox");
+    }
+    const studentObjectId = new mongoose.Types.ObjectId(studentId);
+    const teacherObjectId = new mongoose.Types.ObjectId(teacherId);
+    await connection.collection("studentprogresses").deleteMany({
+      student: studentObjectId,
+      teacher: teacherObjectId,
+      lessonKey
+    });
+    await connection.collection("classsessionreports").deleteMany({
+      teacher: teacherObjectId,
+      lessonKey
+    });
+  } finally {
+    await connection.close();
+  }
+};
 
 const results = [];
 
@@ -88,6 +573,24 @@ const getOwnClass = async (login) => {
 };
 
 const main = async () => {
+  await testTeacherRequestRedirectLock();
+  testPageRequestGuards();
+  testPageNavigationLocks();
+  await testPageSingleFlightQueues();
+  if (stabilityOnly) {
+    console.log("Native request redirect, stale-token and page guard checks passed.");
+    return;
+  }
+  if (!backendRootArgument || !fs.existsSync(envPath)) {
+    throw new Error("backend authz worktree with backend/.env.authz.local is required");
+  }
+  const localEnv = parseEnv(fs.readFileSync(envPath, "utf8"));
+  password = String(localEnv.AUTHZ_SANDBOX_TEST_PASSWORD || "");
+  sandboxMongoUrl = String(localEnv.MONGO_URL || "");
+  if (password.length < 16) throw new Error("synthetic password is unavailable");
+  if (localEnv.NODE_ENV !== "authz-sandbox" || localEnv.AUTHZ_SANDBOX !== "true" || !sandboxMongoUrl) {
+    throw new Error("synthetic cleanup is not bound to the authz sandbox");
+  }
   const health = await expectStatus("synthetic health", 200, () => request("GET", "/health"));
   if (health.data?.environment !== "authz-sandbox") throw new Error("backend is not the authz sandbox");
 
@@ -152,10 +655,21 @@ const main = async () => {
   await expectStatus("blocked lesson snapshots", 503, () => request(
     "GET", "/Teacher/LessonSnapshots", { token: loginA.token }
   ));
-  await expectStatus("blocked private lesson schedules", 503, () => request(
+  const ownedPrivateSchedules = await expectStatus("owned private lesson schedules", 200, () => request(
     "GET", `/Teacher/PrivateLessonSchedules/${teacherAId}`, { token: loginA.token }
   ));
+  const crossPathPrivateSchedules = await expectStatus("cross-path private lesson schedules stay token-owned", 200, () => request(
+    "GET", `/Teacher/PrivateLessonSchedules/${teacherBId}`, { token: loginA.token }
+  ));
+  const ownedPrivateIds = (ownedPrivateSchedules.data?.data || []).map(entityId).sort();
+  const crossPathPrivateIds = (crossPathPrivateSchedules.data?.data || []).map(entityId).sort();
+  if (JSON.stringify(ownedPrivateIds) !== JSON.stringify(crossPathPrivateIds)
+    || (crossPathPrivateSchedules.data?.data || []).some((item) => entityId(item?.teacher) !== teacherAId)) {
+    throw new Error("private lesson list did not remain scoped to the token teacher");
+  }
 
+  const lessonKey = buildLessonKey(classAId);
+  await cleanupSyntheticLesson({ studentId, teacherId: teacherAId, lessonKey });
   const before = await expectStatus("progress read before save", 200, () => request(
     "GET", `/Teacher/StudentProgress?studentId=${studentId}&page=1&limit=50`, { token: loginA.token }
   ));
@@ -166,8 +680,21 @@ const main = async () => {
   const nextLessonFocus = `${marker}_NEXT_LESSON_FOCUS`;
   const parentSupportSuggestion = `${marker}_PARENT_SUPPORT`;
   const courseTime = `${selectedContext.lessonDate}T${selectedContext.startTime}:00+08:00`;
-  const lessonKey = buildLessonKey(classAId);
   const scheduleText = `${selectedContext.lessonDate} ${selectedContext.startTime}-${selectedContext.endTime}`;
+  await expectStatus("reject client-invented class lesson time", 400, () => request(
+    "PUT",
+    "/Teacher/ClassSessionReport",
+    {
+      token: loginA.token,
+      body: {
+        classId: classAId,
+        reportDate: selectedContext.lessonDate,
+        lessonKey: ["native-v1", classAId, selectedContext.lessonDate, "23:58", "23:59"].join("|"),
+        scheduleText: `${selectedContext.lessonDate} 23:58-23:59`,
+        classObservationText: `${marker}_INVALID_TIME`
+      }
+    }
+  ));
   const classContext = await expectStatus("save selected lesson backend context", 200, () => request(
     "PUT",
     "/Teacher/ClassSessionReport",
@@ -206,12 +733,17 @@ const main = async () => {
         courseTime,
         attendance: { status: "present" },
         scores: { physical: 71, flexibility: 72, coordination: 73, technique: 74, performance: 75 },
+        scoreEvidence: {
+          version: "v1",
+          presence: { physical: true, flexibility: true, coordination: true, technique: true, performance: true }
+        },
         teacherObservationText: marker,
         internalAdviceCard: {
           lessonObservation: visibleChange,
           currentBlocker,
           nextLessonFocus,
-          parentSupportSuggestion
+          parentSupportSuggestion,
+          status: "confirmed"
         },
         growthFeedback: {
           observedChange: visibleChange,
@@ -238,21 +770,39 @@ const main = async () => {
   ));
   const afterRecords = Array.isArray(after.data?.records) ? after.data.records : [];
   const matching = afterRecords.find((record) => record.teacherObservationText === marker);
-  if (afterRecords.length !== beforeRecords.length + 1) throw new Error("feedback save created an unexpected record count");
-  if (!matching
-    || matching.student?.id !== studentId
-    || matching.classId !== classAId
-    || matching.teacher?.id !== teacherAId
-    || entityId(matching.classLessonRecordId) !== classLessonRecordId
-    || Date.parse(matching.courseTime) !== Date.parse(courseTime)
-    || matching.inheritedLessonContent?.source !== "classLessonRecord"
-    || matching.inheritedLessonContent?.trainingFocus !== `${marker}_CLASS_FOCUS`
-    || matching.inheritedLessonContent?.classObservationText !== marker
-    || matching.growthFeedback?.observedChange !== visibleChange
-    || matching.internalAdviceCard?.currentBlocker !== currentBlocker
-    || matching.internalAdviceCard?.nextLessonFocus !== nextLessonFocus
-    || matching.internalAdviceCard?.parentSupportSuggestion !== parentSupportSuggestion) {
-    throw new Error("growth readback did not preserve the selected student, class, teacher, and lesson time");
+  if (![beforeRecords.length, beforeRecords.length + 1].includes(afterRecords.length)) {
+    throw new Error("feedback idempotent save created an unexpected record count");
+  }
+  const readbackChecks = {
+    matching: Boolean(matching),
+    student: matching?.student?.id === studentId,
+    danceClass: matching?.classId === classAId,
+    teacher: matching?.teacher?.id === teacherAId,
+    classLessonRecord: entityId(matching?.classLessonRecordId) === classLessonRecordId,
+    courseTime: Date.parse(matching?.courseTime) === Date.parse(courseTime),
+    inheritedSource: matching?.inheritedLessonContent?.source === "classLessonRecord",
+    trainingFocus: matching?.inheritedLessonContent?.trainingFocus === `${marker}_CLASS_FOCUS`,
+    classObservation: matching?.inheritedLessonContent?.classObservationText === marker,
+    growthFeedback: matching?.growthFeedback?.observedChange === visibleChange,
+    scoreSource: matching?.scoreEvidence?.source === "teacher_explicit",
+    scorePresence: ["physical", "flexibility", "coordination", "technique", "performance"]
+      .every((field) => matching?.scoreEvidence?.presence?.[field] === true),
+    scoreValue: JSON.stringify(matching?.scores) === JSON.stringify({
+      physical: 71,
+      flexibility: 72,
+      coordination: 73,
+      technique: 74,
+      performance: 75
+    }),
+    currentBlocker: matching?.internalAdviceCard?.currentBlocker === currentBlocker,
+    nextLessonFocus: matching?.internalAdviceCard?.nextLessonFocus === nextLessonFocus,
+    parentSupport: matching?.internalAdviceCard?.parentSupportSuggestion === parentSupportSuggestion,
+    adviceConfirmed: matching?.internalAdviceCard?.status === "confirmed"
+      && !Number.isNaN(Date.parse(matching?.internalAdviceCard?.confirmedAt || ""))
+  };
+  const failedReadbackChecks = Object.entries(readbackChecks).filter(([, passed]) => !passed).map(([key]) => key);
+  if (failedReadbackChecks.length) {
+    throw new Error(`growth readback failed checks: ${failedReadbackChecks.join(", ")}`);
   }
   const classContextReadBack = await expectStatus("lesson context readback after save", 200, () => request(
     "GET",
@@ -263,6 +813,105 @@ const main = async () => {
     .find((record) => entityId(record) === classLessonRecordId);
   if (matchingContext?.lessonKey !== lessonKey || matchingContext?.scheduleText !== scheduleText) {
     throw new Error("growth readback could not recover the selected lesson end time from backend data");
+  }
+  await cleanupSyntheticLesson({ studentId, teacherId: teacherAId, lessonKey });
+  const cleanupRead = await expectStatus("progress read after synthetic cleanup", 200, () => request(
+    "GET", `/Teacher/StudentProgress?studentId=${studentId}&page=1&limit=50`, { token: loginA.token }
+  ));
+  if ((cleanupRead.data?.records || []).some((record) => record.teacherObservationText === marker)) {
+    throw new Error("synthetic progress cleanup did not remove the current test record");
+  }
+
+  let privateScheduleId = "";
+  let privateReportId = "";
+  const privateMarker = `${marker}_PRIVATE`;
+  try {
+    const scheduleResponse = await expectStatus("create synthetic private lesson schedule", 201, () => request(
+      "POST",
+      "/Teacher/PrivateLessonSchedule",
+      {
+        token: loginA.token,
+        body: {
+          student: studentId,
+          studentName: student.name,
+          danceClass: classAId,
+          className: classA.danceClassName,
+          lessonDate: "2099-12-31",
+          startTime: "23:00",
+          endTime: "23:30",
+          note: privateMarker,
+          status: "scheduled"
+        }
+      }
+    ));
+    privateScheduleId = entityId(scheduleResponse.data?.data);
+    if (!privateScheduleId) throw new Error("synthetic private schedule did not return an id");
+    const privateAction = { name: "Synthetic Private Action", danceType: "latin", category: "basic" };
+    const privateActionKey = ["snapshot-v1", privateAction.danceType, privateAction.category, privateAction.name]
+      .map((part) => encodeURIComponent(part)).join("|");
+    const privatePayload = {
+      scheduleId: privateScheduleId,
+      professionalObservation: privateMarker,
+      nextGoal: `${privateMarker}_NEXT`,
+      parentSummary: `${privateMarker}_PARENT`,
+      lessonContent: {
+        danceTypes: ["latin"],
+        actions: [privateAction],
+        trainingFocus: `${privateMarker}_FOCUS`,
+        fitnessItems: []
+      },
+      actionAssessments: [{ actionKey: privateActionKey, status: "learning", hasIssue: true, needsReview: true }],
+      scores: { physical: 0, flexibility: 50, coordination: 73, technique: 74, performance: 75 },
+      scoreEvidence: {
+        version: "v1",
+        presence: { physical: true, flexibility: true, coordination: true, technique: true, performance: true }
+      }
+    };
+    const concurrentPrivateSaves = await Promise.all([
+      request("POST", "/Teacher/PrivateLessonReport", { token: loginA.token, body: privatePayload }),
+      request("POST", "/Teacher/PrivateLessonReport", { token: loginA.token, body: privatePayload })
+    ]);
+    concurrentPrivateSaves.forEach((response, index) => {
+      if (response.status !== 201) throw new Error(`concurrent private save ${index + 1}: expected 201, received ${response.status}`);
+      results.push({ name: `concurrent private save ${index + 1}`, status: response.status });
+    });
+    const privateReportIds = concurrentPrivateSaves.map((response) => entityId(response.data?.data));
+    if (!privateReportIds[0] || privateReportIds[0] !== privateReportIds[1]) {
+      throw new Error("concurrent private saves did not resolve to one report");
+    }
+    privateReportId = privateReportIds[0];
+    const privateReadback = await expectStatus("private report stable readback", 200, () => request(
+      "GET", `/Teacher/PrivateLessonReports/${teacherAId}`, { token: loginA.token }
+    ));
+    const persistedPrivate = (privateReadback.data?.data || []).find((report) => entityId(report) === privateReportId);
+    const privateChecks = {
+      schedule: entityId(persistedPrivate?.schedule) === privateScheduleId,
+      student: entityId(persistedPrivate?.student) === studentId,
+      teacher: entityId(persistedPrivate?.teacher) === teacherAId,
+      school: entityId(persistedPrivate?.school) === schoolAId,
+      observation: persistedPrivate?.professionalObservation === privateMarker,
+      parentCopy: persistedPrivate?.parentSummary === `${privateMarker}_PARENT`,
+      action: persistedPrivate?.actionAssessments?.[0]?.actionKey === privateActionKey
+        && persistedPrivate?.actionAssessments?.[0]?.status === "learning"
+        && persistedPrivate?.actionAssessments?.[0]?.needsReview === true,
+      scoreEvidence: persistedPrivate?.scoreEvidence?.version === "v1"
+        && persistedPrivate?.scoreEvidence?.source === "teacher_explicit"
+        && persistedPrivate?.scoreEvidence?.presence?.physical === true,
+      scoreValues: persistedPrivate?.scores?.physical === 0 && persistedPrivate?.scores?.flexibility === 50
+    };
+    const failedPrivateChecks = Object.entries(privateChecks).filter(([, passed]) => !passed).map(([key]) => key);
+    if (failedPrivateChecks.length) throw new Error(`private report readback failed checks: ${failedPrivateChecks.join(", ")}`);
+  } finally {
+    if (privateScheduleId && !privateReportId) {
+      const reports = await request("GET", `/Teacher/PrivateLessonReports/${teacherAId}`, { token: loginA.token });
+      privateReportId = entityId((reports.data?.data || []).find((report) => entityId(report?.schedule) === privateScheduleId));
+    }
+    if (privateReportId) await expectStatus("cleanup synthetic private report", 200, () => request(
+      "DELETE", `/Teacher/PrivateLessonReport/${privateReportId}`, { token: loginA.token }
+    ));
+    if (privateScheduleId) await expectStatus("cleanup synthetic private schedule", 200, () => request(
+      "DELETE", `/Teacher/PrivateLessonSchedule/${privateScheduleId}`, { token: loginA.token }
+    ));
   }
 
   console.log(JSON.stringify({

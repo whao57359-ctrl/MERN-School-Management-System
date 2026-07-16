@@ -544,3 +544,133 @@ page {
 .text-button {
   min-height: var(--orpheus-touch-min);
 }
+
+/* Guided evaluation: explicit labels and 88rpx targets keep point selection readable and accessible. */
+.guided-help,
+.no-action-note,
+.guided-summary-copy {
+  color: var(--orpheus-text-secondary);
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
+.guided-help {
+  margin-top: var(--orpheus-space-2);
+}
+
+.action-assessment-list {
+  display: grid;
+  gap: var(--orpheus-space-3);
+  margin-top: var(--orpheus-space-3);
+}
+
+.action-assessment-card {
+  padding: var(--orpheus-space-3);
+  border: 1rpx solid var(--orpheus-border);
+  border-radius: var(--orpheus-radius-medium);
+  background: var(--orpheus-surface);
+}
+
+.action-assessment-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--orpheus-space-2);
+}
+
+.action-assessment-name {
+  color: var(--orpheus-text-primary);
+  font-size: 28rpx;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.action-assessment-meta {
+  flex: none;
+  max-width: 46%;
+  color: var(--orpheus-text-muted);
+  font-size: 22rpx;
+  line-height: 1.45;
+  text-align: right;
+}
+
+.status-choice-grid,
+.action-flag-grid {
+  display: grid;
+  gap: var(--orpheus-space-2);
+  margin-top: var(--orpheus-space-2);
+}
+
+.status-choice-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.action-flag-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.status-choice,
+.action-flag,
+.section-toggle-button,
+.guided-draft-button {
+  display: flex;
+  min-height: var(--orpheus-touch-min);
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 10rpx 12rpx;
+  box-sizing: border-box;
+  border: 1rpx solid var(--orpheus-border);
+  border-radius: var(--orpheus-radius-medium);
+  background: var(--orpheus-surface);
+  color: var(--orpheus-text-primary);
+  font-size: 23rpx;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.status-choice::after,
+.action-flag::after,
+.section-toggle-button::after,
+.guided-draft-button::after {
+  border: 0;
+}
+
+.status-choice.selected,
+.action-flag.selected {
+  border-color: var(--orpheus-brand-primary);
+  background: var(--orpheus-brand-primary-soft);
+  color: var(--orpheus-brand-primary);
+}
+
+.section-toggle-button,
+.guided-draft-button {
+  width: 100%;
+  margin-top: var(--orpheus-space-3);
+  border-color: var(--orpheus-brand-primary);
+  color: var(--orpheus-brand-primary);
+}
+
+.guided-summary-card,
+.no-action-note,
+.optional-text-panel {
+  margin-top: var(--orpheus-space-3);
+  padding: var(--orpheus-space-3);
+  border: 1rpx solid var(--orpheus-border);
+  border-radius: var(--orpheus-radius-medium);
+  background: var(--orpheus-background);
+}
+
+.guided-summary-title {
+  color: var(--orpheus-text-primary);
+  font-size: 25rpx;
+  font-weight: 600;
+}
+
+.guided-summary-copy {
+  margin-top: 8rpx;
+}
+
+.optional-text-panel .section-block:first-child {
+  margin-top: 0;
+}

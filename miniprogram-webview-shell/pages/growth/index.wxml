@@ -3,9 +3,11 @@
     <view>
       <view class="eyebrow page-eyebrow">Orpheus·教师端</view>
       <view class="title">学生成长</view>
-      <view class="subtitle">查看已保存的学生最新课后记录。</view>
+      <view class="subtitle">只使用已保存的真实评分和动作评价；缺失值不会补成零分。</view>
     </view>
   </view>
+
+  <view wx:if="{{guidanceText && !loading && !error}}" class="state-card muted">{{guidanceText}}</view>
 
   <input
     class="search-input"
@@ -80,9 +82,10 @@
         <view class="score-grid">
           <view wx:for="{{item.scoreRows}}" wx:for-item="score" wx:key="field" class="score-item">
             <text>{{score.label}}</text>
-            <text class="score-value">{{score.value}}</text>
+            <text class="score-value">{{score.displayValue}}</text>
           </view>
         </view>
+        <view class="evidence-line">{{item.analysis.dataStatus}} · {{item.analysis.thresholdText}}</view>
         <view class="observation-block">
           <view class="detail-label">老师课后观察</view>
           <view class="observation-text">{{item.observation}}</view>
@@ -108,12 +111,53 @@
           <view class="detail-label">个人家长微信文案</view>
           <view class="observation-text">{{item.parentWechatCopy}}</view>
         </view>
-        <view wx:if="{{item.trendRows.length}}" class="detail-block">
-          <view class="detail-label">最近五次五维趋势</view>
+        <view wx:if="{{item.actionAssessments.length}}" class="detail-block">
+          <view class="detail-label">本节动作评价</view>
+          <view class="saved-assessment-list">
+            <view wx:for="{{item.actionAssessments}}" wx:for-item="assessment" wx:key="actionKey" class="saved-assessment-row">
+              <text class="saved-assessment-name">{{assessment.name}}</text>
+              <text class="saved-assessment-state">{{assessment.status === 'achieved' ? '可独立' : assessment.status === 'learning' ? '需提示' : '未完成'}}{{assessment.hasIssue ? ' · 有卡点' : ''}}{{assessment.needsReview ? ' · 下节复习' : ''}}</text>
+            </view>
+          </view>
+        </view>
+        <view class="analysis-card">
+          <view class="analysis-title">下节课规则提示</view>
+          <view class="analysis-suggestion">{{item.analysis.suggestion}}</view>
+          <view class="analysis-basis">依据：{{item.analysis.suggestionBasis}}</view>
+          <view class="analysis-disclaimer">{{item.analysis.disclaimer}}</view>
+        </view>
+        <view class="detail-block">
+          <view class="detail-label">五维变化说明</view>
+          <view class="dimension-trend-list">
+            <view wx:for="{{item.analysis.dimensionTrends}}" wx:for-item="dimension" wx:key="field" class="dimension-trend-row">
+              <text class="dimension-name">{{dimension.label}}</text>
+              <text class="dimension-status {{dimension.status}}">{{dimension.statusLabel}}</text>
+              <text class="dimension-summary">{{dimension.summary}}</text>
+            </view>
+          </view>
+        </view>
+        <view wx:if="{{item.trendHasValidScore}}" class="chart-section">
+          <view class="detail-label">最近五次记录评分折线</view>
+          <view class="chart-help">折线只连接相邻的有效分数；中间缺失会断开。</view>
+          <view class="chart-legend">
+            <view wx:for="{{item.scoreRows}}" wx:for-item="score" wx:key="field" class="legend-item"><text class="legend-node" style="{{score.legendStyle}}"></text><text>{{score.label}}</text></view>
+          </view>
+          <canvas canvas-id="growthTrendCanvas" class="inline-trend-canvas" aria-label="{{item.studentName}}最近五次记录评分折线图"></canvas>
+        </view>
+        <view wx:elif="{{item.analysis.scoreSampleCount}}" class="chart-empty">最近五次记录没有有效评分；缺失记录会如实保留，不向前挪用旧分数。</view>
+        <view wx:else class="chart-empty">暂无含有效评分的记录，暂不绘制折线。</view>
+        <view class="chart-section">
+          <view class="detail-label">本节有效维度图</view>
+          <view class="chart-help">只画本节有证据的维度；少于 3 项时明确显示数据不足。</view>
+          <canvas canvas-id="growthRadarCanvas" class="inline-radar-canvas" aria-label="{{item.studentName}}本节有效维度图"></canvas>
+          <view class="radar-data-row"><text wx:for="{{item.analysis.latestScores}}" wx:for-item="score" wx:key="field">{{score.label}} {{score.displayValue}}{{index === item.analysis.latestScores.length - 1 ? '' : ' · '}}</text></view>
+        </view>
+        <view wx:if="{{item.trendRows.length}}" class="detail-block trend-table-block">
+          <view class="detail-label">最近五次数据表</view>
           <view wx:for="{{item.trendRows}}" wx:for-item="trend" wx:key="id" class="trend-row">
             <text class="trend-date">{{trend.dateText}}</text>
             <view class="trend-scores">
-              <text wx:for="{{trend.scores}}" wx:for-item="score" wx:key="field" class="trend-score">{{score.label}} {{score.value}}</text>
+              <text wx:for="{{trend.scores}}" wx:for-item="score" wx:key="field" class="trend-score">{{score.label}} {{score.displayValue}}</text>
             </view>
           </view>
         </view>

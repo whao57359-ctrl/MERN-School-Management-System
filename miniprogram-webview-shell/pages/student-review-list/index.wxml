@@ -11,6 +11,7 @@
     <button class="retry-button" bindtap="retryLoad">重试</button>
   </view>
   <block wx:else>
+    <view wx:if="{{guidanceText}}" class="state-card muted">{{guidanceText}}</view>
     <view class="progress-card">
       <orpheus-progress-ring value="{{completedCount}}" total="{{studentCards.length}}" size="mini" label="学员点评完成度" />
       <view class="progress-copy">

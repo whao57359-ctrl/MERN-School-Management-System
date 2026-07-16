@@ -15,6 +15,7 @@
       <view class="class-name">{{danceClass.danceClassName}}</view>
       <view class="class-name">{{lessonDate}} · {{lessonTimeText}}</view>
       <view class="scope-note">{{classLessonRecord ? '可继承本节班级记录；' : ''}}老师填写并确认这个学生在当前课程中的真实表现。</view>
+      <view wx:if="{{guidanceText && !saveError}}" class="scope-note">{{guidanceText}}</view>
     </view>
 
     <view class="inherited-card">
@@ -59,6 +60,49 @@
         </view>
       </picker>
 
+      <view wx:if="{{actionAssessments.length && attendance !== 'absent' && attendance !== 'leave'}}" class="section-block action-evaluation-section">
+        <view class="section-title">本节动作表现</view>
+        <view class="guided-help">先点掌握状态，再按需标记卡点或下节复习。默认先显示 7 项，所有状态都用文字和勾选共同表达。</view>
+        <view class="action-assessment-list">
+          <view wx:for="{{visibleActionAssessments}}" wx:for-item="assessment" wx:key="actionKey" class="action-assessment-card">
+            <view class="action-assessment-heading">
+              <view class="action-assessment-name">{{assessment.name}}</view>
+              <view class="action-assessment-meta">{{assessment.danceType}}{{assessment.category ? ' · ' + assessment.category : ''}}</view>
+            </view>
+            <view class="status-choice-grid">
+              <button
+                wx:for="{{actionStatusOptions}}"
+                wx:for-item="statusOption"
+                wx:key="value"
+                class="status-choice {{assessment.status === statusOption.value ? 'selected' : ''}}"
+                data-action-key="{{assessment.actionKey}}"
+                data-status="{{statusOption.value}}"
+                disabled="{{saving || saved}}"
+                catchtap="selectActionStatus"
+                aria-label="{{assessment.name}}：{{statusOption.label}}"
+              >{{assessment.status === statusOption.value ? '✓ ' : ''}}{{statusOption.label}}</button>
+            </view>
+            <view class="action-flag-grid">
+              <button class="action-flag {{assessment.hasIssue ? 'selected' : ''}}" data-action-key="{{assessment.actionKey}}" data-field="hasIssue" disabled="{{saving || saved}}" catchtap="toggleActionFlag">{{assessment.hasIssue ? '✓ ' : ''}}有卡点</button>
+              <button class="action-flag {{assessment.needsReview ? 'selected' : ''}}" data-action-key="{{assessment.actionKey}}" data-field="needsReview" disabled="{{saving || saved}}" catchtap="toggleActionFlag">{{assessment.needsReview ? '✓ ' : ''}}下节复习</button>
+            </view>
+          </view>
+        </view>
+        <button wx:if="{{hiddenActionCount > 0 || showAllActions}}" class="section-toggle-button" disabled="{{saving || saved}}" bindtap="toggleAllActions">
+          {{showAllActions ? '收起动作' : '查看其余 ' + hiddenActionCount + ' 项'}}
+        </button>
+        <view wx:if="{{guidedSummary}}" class="guided-summary-card">
+          <view class="guided-summary-title">已点选 {{guidedSummary.evaluatedCount}} 项{{guidedSummary.reviewCount ? ' · 下节复习 ' + guidedSummary.reviewCount + ' 项' : ''}}</view>
+          <view class="guided-summary-copy">{{guidedSummary.visibleChange}}</view>
+          <view class="guided-summary-copy">{{guidedSummary.nextLessonFocus}}</view>
+          <button class="guided-draft-button" disabled="{{saving || saved}}" bindtap="applyGuidedSummary">用点选结果生成文字草稿</button>
+        </view>
+      </view>
+
+      <view wx:elif="{{attendance !== 'absent' && attendance !== 'leave'}}" class="section-block no-action-note">
+        本节班级记录未选择具体动作，可在“补充文字”中写一句个人观察。
+      </view>
+
       <view class="section-block">
         <view class="section-title">五维评分</view>
         <view wx:if="{{attendance === 'absent' || attendance === 'leave'}}" class="excused-note">
@@ -70,37 +114,45 @@
               <text class="score-label">{{item.label}}</text>
               <text class="score-value">{{scores[item.key] === '' ? '未评分' : scores[item.key]}}</text>
             </view>
-            <slider class="score-slider" data-key="{{item.key}}" min="0" max="100" step="1" value="{{scores[item.key]}}" block-size="24" activeColor="{{brandPrimary}}" backgroundColor="{{controlTrack}}" disabled="{{saving || saved}}" bindchanging="updateScore" bindchange="updateScore" />
+            <slider class="score-slider" data-key="{{item.key}}" min="0" max="100" step="1" value="{{scores[item.key] === '' ? 50 : scores[item.key]}}" block-size="24" activeColor="{{brandPrimary}}" backgroundColor="{{controlTrack}}" disabled="{{saving || saved}}" bindchanging="updateScore" bindchange="updateScore" aria-label="{{item.label}}：{{scores[item.key] === '' ? '未评分，滑动后确认' : scores[item.key] + '分'}}" />
           </view>
         </view>
       </view>
 
-      <label class="section-block">
-        <view class="section-title">学生个人观察 *</view>
-        <textarea class="observation-input" value="{{teacherObservationText}}" maxlength="500" placeholder="只补充这个孩子本节课的真实表现。" disabled="{{saving || saved}}" bindinput="updateObservation" />
-        <view class="counter">{{teacherObservationText.length}} / 500</view>
-      </label>
-
-      <label class="section-block">
-        <view class="section-title">本节课可见变化 *</view>
-        <textarea class="observation-input" data-field="visibleChange" value="{{visibleChange}}" maxlength="500" placeholder="例如：重心转换比上节课更稳定。" disabled="{{saving || saved}}" bindinput="updateTextField" />
-      </label>
-
-      <view class="section-block advice-grid">
-        <label>
-          <view class="section-title">当前卡点</view>
-          <textarea class="short-textarea" data-field="currentBlocker" value="{{currentBlocker}}" maxlength="300" placeholder="老师确认：现在主要卡在哪里" disabled="{{saving || saved}}" bindinput="updateTextField" />
-        </label>
-        <label>
-          <view class="section-title">下节课重点</view>
-          <textarea class="short-textarea" data-field="nextLessonFocus" value="{{nextLessonFocus}}" maxlength="300" placeholder="老师确认：下节课重点抓什么" disabled="{{saving || saved}}" bindinput="updateTextField" />
-        </label>
+      <view class="section-block">
+        <button class="section-toggle-button" bindtap="toggleTextDetails">
+          {{showTextDetails ? '收起补充文字' : '补充文字（选填）'}}
+        </button>
       </view>
 
-      <label class="section-block">
-        <view class="section-title">家长配合建议 *</view>
-        <textarea class="short-textarea" data-field="parentSupportSuggestion" value="{{parentSupportSuggestion}}" maxlength="300" placeholder="例如：每天用慢速音乐练习 5 分钟，观察重心是否稳定。" disabled="{{saving || saved}}" bindinput="updateTextField" />
-      </label>
+      <view wx:if="{{showTextDetails}}" class="optional-text-panel">
+        <label class="section-block">
+          <view class="section-title">学生个人观察（选填）</view>
+          <textarea class="observation-input" value="{{teacherObservationText}}" maxlength="500" placeholder="可修改点选生成的草稿，或补充现场观察。" disabled="{{saving || saved}}" bindinput="updateObservation" />
+          <view class="counter">{{teacherObservationText.length}} / 500</view>
+        </label>
+
+        <label class="section-block">
+          <view class="section-title">本节课可见变化（选填）</view>
+          <textarea class="observation-input" data-field="visibleChange" value="{{visibleChange}}" maxlength="500" placeholder="例如：重心转换比上节课更稳定。" disabled="{{saving || saved}}" bindinput="updateTextField" />
+        </label>
+
+        <view class="section-block advice-grid">
+          <label>
+            <view class="section-title">当前卡点（选填）</view>
+            <textarea class="short-textarea" data-field="currentBlocker" value="{{currentBlocker}}" maxlength="300" placeholder="老师确认：现在主要卡在哪里" disabled="{{saving || saved}}" bindinput="updateTextField" />
+          </label>
+          <label>
+            <view class="section-title">下节课重点（选填）</view>
+            <textarea class="short-textarea" data-field="nextLessonFocus" value="{{nextLessonFocus}}" maxlength="300" placeholder="老师确认：下节课重点抓什么" disabled="{{saving || saved}}" bindinput="updateTextField" />
+          </label>
+        </view>
+
+        <label class="section-block">
+          <view class="section-title">家长配合建议（选填）</view>
+          <textarea class="short-textarea" data-field="parentSupportSuggestion" value="{{parentSupportSuggestion}}" maxlength="300" placeholder="例如：用鼓励代替自行纠正动作，细节由老师在课堂指导。" disabled="{{saving || saved}}" bindinput="updateTextField" />
+        </label>
+      </view>
 
       <view class="section-block parent-copy-card">
         <view class="section-title">个人家长微信文案</view>

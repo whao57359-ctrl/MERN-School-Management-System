@@ -83,12 +83,36 @@
         </view>
       </view>
       <view class="selected-summary {{selectedCourseItems.length ? '' : 'empty'}}"><view class="selected-summary-title">已选择 {{selectedCourseItems.length}} 项</view><view wx:if="{{selectedCourseItems.length}}"><text wx:for="{{selectedCourseItems}}" wx:key="id">{{item.name}}{{index === selectedCourseItems.length - 1 ? '' : '、'}}</text></view><view wx:else class="selected-empty">还没有选择动作，请从上方第 3 步点选。</view></view>
+      <view wx:if="{{actionAssessments.length}}" class="private-assessment-section">
+        <view class="section-title sub-title">本节动作表现</view>
+        <view class="assessment-help">先点掌握状态，再按需标记卡点或下节复习；默认先显示 7 项。</view>
+        <view class="assessment-list">
+          <view wx:for="{{visibleActionAssessments}}" wx:for-item="assessment" wx:key="actionKey" class="assessment-card">
+            <view class="assessment-heading"><text class="assessment-name">{{assessment.name}}</text><text class="assessment-meta">{{assessment.danceType}}{{assessment.category ? ' · ' + assessment.category : ''}}</text></view>
+            <view class="assessment-status-grid">
+              <button wx:for="{{actionStatusOptions}}" wx:for-item="statusOption" wx:key="value" class="assessment-choice {{assessment.status === statusOption.value ? 'selected' : ''}}" data-action-key="{{assessment.actionKey}}" data-status="{{statusOption.value}}" disabled="{{reportSaving}}" catchtap="selectActionStatus">{{assessment.status === statusOption.value ? '✓ ' : ''}}{{statusOption.label}}</button>
+            </view>
+            <view class="assessment-flag-grid">
+              <button class="assessment-flag {{assessment.hasIssue ? 'selected' : ''}}" data-action-key="{{assessment.actionKey}}" data-field="hasIssue" disabled="{{reportSaving}}" catchtap="toggleActionFlag">{{assessment.hasIssue ? '✓ ' : ''}}有卡点</button>
+              <button class="assessment-flag {{assessment.needsReview ? 'selected' : ''}}" data-action-key="{{assessment.actionKey}}" data-field="needsReview" disabled="{{reportSaving}}" catchtap="toggleActionFlag">{{assessment.needsReview ? '✓ ' : ''}}下节复习</button>
+            </view>
+          </view>
+        </view>
+        <button wx:if="{{hiddenActionCount > 0 || showAllActions}}" class="assessment-more-button" disabled="{{reportSaving}}" bindtap="toggleAllActions">{{showAllActions ? '收起动作' : '查看其余 ' + hiddenActionCount + ' 项'}}</button>
+        <view wx:if="{{guidedSummary}}" class="assessment-summary">
+          <view class="assessment-summary-title">已点选 {{guidedSummary.evaluatedCount}} 项{{guidedSummary.reviewCount ? ' · 下节复习 ' + guidedSummary.reviewCount + ' 项' : ''}}</view>
+          <view class="assessment-summary-copy">{{guidedSummary.visibleChange}}</view>
+          <view class="assessment-summary-copy">{{guidedSummary.nextLessonFocus}}</view>
+          <button class="assessment-draft-button" disabled="{{reportSaving}}" bindtap="applyGuidedSummary">用点选结果生成文字草稿</button>
+        </view>
+      </view>
       <input class="field-control" data-field="trainingFocus" value="{{reportForm.trainingFocus}}" maxlength="500" placeholder="本节私教训练重点" bindinput="updateReportField" />
       <view class="section-title sub-title">五维评分</view>
-      <view wx:for="{{scoreFields}}" wx:key="key" class="score-row"><view class="score-head"><text>{{item.label}}</text><text class="score-value">{{reportForm.scores[item.key] === '' ? '未评分' : reportForm.scores[item.key]}}</text></view><slider data-key="{{item.key}}" min="0" max="100" step="1" value="{{reportForm.scores[item.key] || 0}}" block-size="24" activeColor="{{brandPrimary}}" bindchanging="updateScore" bindchange="updateScore" /></view>
-      <textarea class="textarea" data-field="professionalObservation" value="{{reportForm.professionalObservation}}" maxlength="1000" placeholder="本节专业观察 *" bindinput="updateReportField" />
-      <textarea class="textarea" data-field="nextGoal" value="{{reportForm.nextGoal}}" maxlength="500" placeholder="下次私教目标" bindinput="updateReportField" />
-      <textarea class="textarea" data-field="parentSummary" value="{{reportForm.parentSummary}}" maxlength="1000" placeholder="给家长的成长反馈" bindinput="updateReportField" />
+      <view wx:if="{{scoreEvidenceNotice}}" class="state-card muted">{{scoreEvidenceNotice}}</view>
+      <view wx:for="{{scoreFields}}" wx:key="key" class="score-row"><view class="score-head"><text>{{item.label}}</text><text class="score-value">{{legacyScoreLocked ? '证据不足' : (reportForm.scores[item.key] === '' ? '未评分' : reportForm.scores[item.key])}}</text></view><slider data-key="{{item.key}}" min="0" max="100" step="1" value="{{reportForm.scores[item.key] === '' ? 50 : reportForm.scores[item.key]}}" block-size="24" activeColor="{{brandPrimary}}" disabled="{{reportSaving || legacyScoreLocked}}" bindchanging="updateScore" bindchange="updateScore" aria-label="{{item.label}}：{{legacyScoreLocked ? '历史证据不足，不可覆盖' : (reportForm.scores[item.key] === '' ? '未评分，滑动后确认' : reportForm.scores[item.key] + '分')}}" /></view>
+      <textarea class="textarea" data-field="professionalObservation" value="{{reportForm.professionalObservation}}" maxlength="1000" placeholder="本节专业观察（点选动作后选填，可继续修改）" bindinput="updateReportField" />
+      <textarea class="textarea" data-field="nextGoal" value="{{reportForm.nextGoal}}" maxlength="500" placeholder="下次私教目标（选填）" bindinput="updateReportField" />
+      <textarea class="textarea" data-field="parentSummary" value="{{reportForm.parentSummary}}" maxlength="1000" placeholder="给家长的成长反馈（选填）" bindinput="updateReportField" />
       <button class="primary-button" loading="{{reportSaving}}" disabled="{{reportSaving}}" bindtap="saveReport">{{selectedSchedule.hasReport ? '更新私教记录' : '保存私教记录'}}</button>
       <view class="save-hint">保存到当前私教排课和当前学生，不写入普通班级课次。</view>
     </view>

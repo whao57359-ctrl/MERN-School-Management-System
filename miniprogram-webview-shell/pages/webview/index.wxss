@@ -1,9 +1,3 @@
-page {
-  min-height: 100%;
-  background: #f6f8fb;
-  color: #1f2937;
-}
-
 .page-shell {
   min-height: 100vh;
   box-sizing: border-box;
@@ -691,11 +685,6 @@ input {
 }
 
 /* ORPHEUS R6: schedule workspace hierarchy and semantic calendar states. */
-page {
-  background: var(--orpheus-background);
-  color: var(--orpheus-text-primary);
-}
-
 .page-shell {
   padding: var(--orpheus-space-4) var(--orpheus-space-3) calc(48rpx + env(safe-area-inset-bottom));
 }
@@ -754,6 +743,8 @@ page {
 }
 
 .week-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4rpx;
 }
 
@@ -763,6 +754,33 @@ page {
   background: var(--orpheus-surface);
   color: var(--orpheus-text-secondary);
   transition: background-color var(--orpheus-motion-fast), color var(--orpheus-motion-fast);
+}
+
+.week-row .date-button {
+  width: 100%;
+  min-width: 0;
+  flex: none;
+  border: 1rpx solid var(--orpheus-border);
+}
+
+.week-row .weekday {
+  overflow: visible;
+  font-size: 19rpx;
+  white-space: nowrap;
+}
+
+.date-state-text {
+  min-height: 22rpx;
+  margin-top: 2rpx;
+  color: var(--orpheus-text-secondary);
+  font-size: 15rpx;
+  font-weight: 700;
+  line-height: 22rpx;
+}
+
+.date-button.today .date-state-text,
+.date-button.selected .date-state-text {
+  color: var(--orpheus-brand-primary-dark);
 }
 
 .date-button.today,
@@ -778,6 +796,14 @@ page {
   background: var(--orpheus-brand-primary-soft);
   color: var(--orpheus-brand-primary-dark);
   box-shadow: none;
+}
+
+.week-row .date-button.today {
+  border-color: var(--orpheus-brand-primary);
+}
+
+.week-row .date-button.selected {
+  border-color: var(--orpheus-brand-primary-dark);
 }
 
 .month-date-state,
@@ -917,7 +943,7 @@ page {
   justify-content: space-between;
 }
 
-.calendar-icon-rings text {
+.calendar-icon-ring {
   width: 4rpx;
   height: 10rpx;
   border-radius: 999rpx;
@@ -933,7 +959,7 @@ page {
   row-gap: 6rpx;
 }
 
-.calendar-icon-grid text {
+.calendar-icon-dot {
   width: 6rpx;
   height: 6rpx;
   border-radius: 2rpx;

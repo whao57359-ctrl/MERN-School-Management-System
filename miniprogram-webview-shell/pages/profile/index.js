@@ -5,6 +5,7 @@ const {
   teacherRequest
 } = require("../../utils/teacher-request");
 const { COLORS } = require("../../utils/orpheus-ui");
+const { buildTeacherGuidance } = require("../../utils/teacher-guidance");
 
 const getDisplayName = (value, fallback) => {
   if (!value) return fallback;
@@ -51,6 +52,21 @@ const isInCurrentWeek = (dateKey) => {
   return !Number.isNaN(date.getTime()) && date >= monday && date < nextMonday;
 };
 
+const navigateOnce = (page, method, url) => {
+  if (page._navigationLocked || typeof wx[method] !== "function") return false;
+  page._navigationLocked = true;
+  try {
+    wx[method]({
+      url,
+      fail: () => { page._navigationLocked = false; }
+    });
+  } catch (error) {
+    page._navigationLocked = false;
+    throw error;
+  }
+  return true;
+};
+
 Page({
   data: {
     loading: true,
@@ -67,7 +83,8 @@ Page({
     ],
     toneIndex: 0,
     preferenceSaving: false,
-    preferenceNotice: ""
+    preferenceNotice: "",
+    guidanceText: ""
   },
 
   onLoad() {
@@ -75,40 +92,94 @@ Page({
   },
 
   onShow() {
+    if (this._lateHideRecoveryTimer) clearTimeout(this._lateHideRecoveryTimer);
+    this._destroyed = false;
+    this._pageVisible = true;
+    this._navigationLocked = false;
+    if (this.data.preferenceSaving && !this._preferenceSavePromise) {
+      this.setData({ preferenceSaving: false });
+    }
     this.loadProfile();
   },
 
+  onHide() {
+    this._pageVisible = false;
+    this._profileLoadGeneration = (this._profileLoadGeneration || 0) + 1;
+    if (this._lateHideRecoveryTimer) clearTimeout(this._lateHideRecoveryTimer);
+    this._lateHideRecoveryTimer = setTimeout(() => {
+      const pages = typeof getCurrentPages === "function" ? getCurrentPages() : [];
+      const currentPage = pages[pages.length - 1];
+      if (this._destroyed || this._pageVisible || currentPage?.route !== "pages/profile/index") return;
+      this._pageVisible = true;
+      this._navigationLocked = false;
+      this.loadProfile();
+    }, 120);
+  },
+
+  onUnload() {
+    if (this._lateHideRecoveryTimer) clearTimeout(this._lateHideRecoveryTimer);
+    this._destroyed = true;
+    this._pageVisible = false;
+    this._profileLoadGeneration = (this._profileLoadGeneration || 0) + 1;
+    this._profileReloadAfterPending = false;
+  },
+
   async loadProfile() {
+    if (this._profileLoadPromise) {
+      if (this._profileActiveGeneration !== this._profileLoadGeneration) {
+        this._profileReloadAfterPending = true;
+      }
+      return this._profileLoadPromise;
+    }
+    const generation = (this._profileLoadGeneration || 0) + 1;
+    this._profileLoadGeneration = generation;
+    this._profileActiveGeneration = generation;
+    this._profileReloadAfterPending = false;
     const session = getTeacherSession();
     if (!session) {
+      this._profileActiveGeneration = 0;
       this.setData({
         loading: false,
         profile: null,
         error: "登录状态已失效，请返回老师首页重新登录。",
         errorCode: ERROR_CODES.SESSION_EXPIRED
       });
-      return;
+      return null;
     }
 
     this.setData({ loading: true, error: "", errorCode: "" });
-    try {
+    const load = (async () => {
+      try {
       const { data } = await teacherRequest({ path: "/Teacher/Profile" });
+      if (this._destroyed || !this._pageVisible || generation !== this._profileLoadGeneration) return;
       const profile = buildProfile(data, session);
       const toneIndex = Math.max(this.data.toneOptions.findIndex((item) => item.value === profile.parentCopyTone), 0);
       this.setData({ loading: false, profile, toneIndex });
-      this.loadStats(session);
-    } catch (error) {
+      await this.loadStats(session, generation);
+      } catch (error) {
+      if (this._destroyed || !this._pageVisible || generation !== this._profileLoadGeneration) return;
       const errorCode = error?.code || ERROR_CODES.SERVER_ERROR;
       const message = {
         [ERROR_CODES.SESSION_EXPIRED]: "登录状态已失效，请返回老师首页重新登录。",
         [ERROR_CODES.FORBIDDEN]: "当前账号无权读取老师资料。",
         [ERROR_CODES.NETWORK_ERROR]: "老师资料暂时无法读取，请检查网络后重试。"
       }[errorCode] || "老师资料暂时无法读取，请稍后重试。";
-      this.setData({ loading: false, profile: null, error: message, errorCode });
-    }
+      this.setData({ loading: false, profile: null, error: message, errorCode, guidanceText: "" });
+      }
+    })();
+    const pending = load.finally(() => {
+      if (this._profileLoadPromise !== pending) return;
+      const shouldReload = this._profileReloadAfterPending && this._pageVisible && !this._destroyed;
+      this._profileLoadPromise = null;
+      this._profileActiveGeneration = 0;
+      this._profileReloadAfterPending = false;
+      if (shouldReload) this.loadProfile();
+    });
+    this._profileLoadPromise = pending;
+    return this._profileLoadPromise;
   },
 
-  async loadStats(session = getTeacherSession()) {
+  async loadStats(session = getTeacherSession(), generation = this._profileLoadGeneration) {
     const teacherId = getEntityId(session?.teacher);
     if (!teacherId) {
       this.setData({ statsLoading: false, stats: null, statsError: "登录状态已失效，暂时无法读取业务统计。" });
@@ -132,9 +203,11 @@ Page({
       const studentIds = new Set(studentGroups.flat().map(getEntityId).filter(Boolean));
       const fixedLessonCount = danceClasses.reduce((total, danceClass) => total + getFixedSlotCount(danceClass), 0);
       const privateLessonCount = privateSchedules.filter((schedule) => isInCurrentWeek(schedule?.lessonDate)).length;
+      if (this._destroyed || !this._pageVisible || generation !== this._profileLoadGeneration) return;
       this.setData({
         statsLoading: false,
         statsError: "",
+        guidanceText: buildTeacherGuidance({ page: "profile", count: danceClasses.length }),
         stats: {
           classCount: danceClasses.length,
           studentCount: studentIds.size,
@@ -142,12 +215,13 @@ Page({
         }
       });
     } catch (error) {
+      if (this._destroyed || !this._pageVisible || generation !== this._profileLoadGeneration) return;
       const message = {
         [ERROR_CODES.SESSION_EXPIRED]: "登录状态已失效，暂时无法读取业务统计。",
         [ERROR_CODES.FORBIDDEN]: "当前账号无权读取老师业务统计。",
         [ERROR_CODES.NETWORK_ERROR]: "业务统计暂时无法读取，请检查网络后重试。"
       }[error?.code] || "业务统计暂时无法读取，请稍后重试。";
-      this.setData({ statsLoading: false, stats: null, statsError: message });
+      this.setData({ statsLoading: false, stats: null, statsError: message, guidanceText: "" });
     }
   },
 
@@ -160,28 +234,43 @@ Page({
   },
 
   goTeacherHome() {
-    wx.reLaunch({ url: "/pages/webview/index" });
+    navigateOnce(this, "reLaunch", "/pages/webview/index");
   },
 
   goFeedback() {
-    wx.navigateTo({ url: "/pages/feedback/index" });
+    navigateOnce(this, "navigateTo", "/pages/feedback/index");
   },
 
   async updateParentCopyTone(event) {
-    if (this.data.preferenceSaving) return;
+    if (this.data.preferenceSaving || this._preferenceSavePromise) return this._preferenceSavePromise;
     const toneIndex = Number(event.detail.value || 0);
     const option = this.data.toneOptions[toneIndex];
     if (!option) return;
     this.setData({ preferenceSaving: true, preferenceNotice: "" });
-    try {
-      await teacherRequest({ path: "/Teacher/Profile/Preferences", method: "PATCH", data: { parentCopyTone: option.value } });
-      this.setData({ toneIndex, preferenceSaving: false, preferenceNotice: "家长文案风格已保存。", "profile.parentCopyTone": option.value });
-    } catch (error) {
-      this.setData({ preferenceSaving: false, preferenceNotice: error?.payload?.message || "文案风格暂时无法保存，请稍后重试。" });
-    }
+    const save = (async () => {
+      try {
+        await teacherRequest({ path: "/Teacher/Profile/Preferences", method: "PATCH", data: { parentCopyTone: option.value } });
+        if (this._destroyed || !this._pageVisible) return;
+        this.setData({ toneIndex, preferenceSaving: false, preferenceNotice: "家长文案风格已保存。", "profile.parentCopyTone": option.value });
+      } catch (error) {
+        if (this._destroyed || !this._pageVisible) return;
+        this.setData({ preferenceSaving: false, preferenceNotice: error?.payload?.message || "文案风格暂时无法保存，请稍后重试。" });
+      }
+    })();
+    const pending = save.finally(() => {
+      if (this._preferenceSavePromise !== pending) return;
+      this._preferenceSavePromise = null;
+      if (!this._destroyed && this._pageVisible && this.data.preferenceSaving) {
+        this.setData({ preferenceSaving: false });
+      }
+    });
+    this._preferenceSavePromise = pending;
+    return this._preferenceSavePromise;
   },
 
   handleLogout() {
+    if (this._logoutPromptOpen) return;
+    this._logoutPromptOpen = true;
     wx.showModal({
       title: "退出登录",
       content: "确认退出当前老师账号吗？",
@@ -190,8 +279,9 @@ Page({
       success: ({ confirm }) => {
         if (!confirm) return;
         clearTeacherSession();
-        wx.reLaunch({ url: "/pages/webview/index" });
-      }
+        navigateOnce(this, "reLaunch", "/pages/webview/index");
+      },
+      complete: () => { this._logoutPromptOpen = false; }
     });
   }
 });

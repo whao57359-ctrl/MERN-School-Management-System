@@ -1,0 +1,253 @@
+/* ORPHEUS Class Design System 1.0 shared, business-agnostic contracts. */
+
+.type-display { font-size: var(--font-display); font-weight: var(--font-weight-display); line-height: var(--line-height-display); }
+.type-h1 { font-size: var(--font-h1); font-weight: var(--font-weight-h1); line-height: var(--line-height-h1); }
+.type-h2 { font-size: var(--font-h2); font-weight: var(--font-weight-h2); line-height: var(--line-height-h2); }
+.type-body-large { font-size: var(--font-body-large); font-weight: var(--font-weight-body-large); line-height: var(--line-height-body-large); }
+.type-body { font-size: var(--font-body); font-weight: var(--font-weight-body); line-height: var(--line-height-body); }
+.type-body-small { font-size: var(--font-body-small); font-weight: var(--font-weight-body-small); line-height: var(--line-height-body-small); }
+.type-caption { font-size: var(--font-caption); font-weight: var(--font-weight-caption); line-height: var(--line-height-caption); }
+.type-meta { font-size: var(--font-meta); font-weight: var(--font-weight-meta); line-height: var(--line-height-meta); }
+.type-badge { font-size: var(--font-badge); font-weight: var(--font-weight-badge); line-height: var(--line-height-badge); }
+
+.card-default,
+.card-course,
+.card-secondary,
+.card-selected,
+.card-stat,
+.card-feedback-step {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1rpx solid var(--border);
+  color: var(--text-primary);
+}
+
+.card-default,
+.card-course,
+.card-selected,
+.card-feedback-step {
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.card-secondary,
+.card-stat {
+  border-radius: var(--radius-sm);
+}
+
+.card-secondary {
+  background: var(--surface-secondary);
+  box-shadow: none;
+}
+
+.card-stat {
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.card-selected {
+  border-color: var(--brand);
+  background: var(--selected-bg);
+}
+
+.card-default:active,
+.card-course:active,
+.card-selected:active,
+.card-stat:active,
+.card-feedback-step:active {
+  opacity: 0.9;
+}
+
+.card-disabled { opacity: 0.5; pointer-events: none; }
+
+.field-label {
+  display: block;
+  margin-bottom: var(--tight-gap);
+  color: var(--text-primary);
+  font-size: var(--font-body);
+  font-weight: var(--font-weight-body-large);
+  line-height: var(--line-height-body);
+}
+
+.field-input,
+.field-search,
+.field-textarea,
+.field-select,
+.field-student-select,
+.field-choice-single,
+.field-choice-multi,
+.slider-container {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1rpx solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-family: var(--font-family-body);
+  font-size: var(--font-body);
+  line-height: var(--line-height-body);
+  transition-duration: var(--motion-fast);
+  transition-property: border-color, background-color, opacity;
+}
+
+.field-input,
+.field-textarea,
+.field-select,
+.slider-container {
+  border-radius: var(--radius-md);
+}
+
+.field-search {
+  border-radius: var(--radius-pill);
+}
+
+.field-student-select {
+  min-height: var(--touch-min-height);
+  border-radius: var(--radius-md);
+}
+
+.field-choice-single,
+.field-choice-multi {
+  display: flex;
+  min-height: var(--touch-min-height);
+  padding: var(--inner-gap) var(--item-gap);
+  align-items: center;
+  box-sizing: border-box;
+  border-radius: var(--radius-md);
+}
+
+.field-input,
+.field-search,
+.field-select {
+  min-height: var(--touch-min-height);
+  padding: var(--inner-gap) var(--item-gap);
+}
+
+.field-textarea {
+  min-height: 220rpx;
+  padding: var(--item-gap);
+}
+
+.slider-container {
+  min-height: var(--touch-min-height);
+  padding: var(--inner-gap) var(--item-gap);
+}
+
+.field-input:focus,
+.field-search:focus,
+.field-textarea:focus,
+.field-select:focus,
+.field-student-select:focus,
+.field-choice-single:focus,
+.field-choice-multi:focus,
+.slider-container:focus,
+.focus-ring,
+.is-focused {
+  border-color: var(--focus-ring);
+}
+
+.field-error,
+.focus-ring-error {
+  border-color: var(--focus-ring-error);
+}
+
+.field-success { border-color: var(--success); }
+.field-selected { border-color: var(--brand); background: var(--selected-bg); }
+.field-choice-single.field-selected,
+.field-choice-multi.field-selected { color: var(--brand-dark); }
+
+.field-disabled,
+.field-input[disabled],
+.field-search[disabled],
+.field-textarea[disabled],
+.field-select[disabled] {
+  border-color: var(--border);
+  background: var(--surface-secondary);
+  color: var(--text-tertiary);
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.helper-default,
+.helper-error,
+.helper-success,
+.helper-count {
+  margin-top: var(--tight-gap);
+  font-size: var(--font-caption);
+  line-height: var(--line-height-caption);
+}
+
+.helper-default,
+.helper-count { color: var(--text-tertiary); }
+.helper-error { color: var(--error); }
+.helper-success { color: var(--success); }
+.helper-count { text-align: right; }
+
+.ds-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: currentColor;
+  stroke: currentColor;
+  stroke-width: var(--icon-stroke);
+}
+
+.ds-icon-20 { width: var(--icon-size-20); height: var(--icon-size-20); }
+.ds-icon-22 { width: var(--icon-size-22); height: var(--icon-size-22); }
+.ds-icon-24 { width: var(--icon-size-24); height: var(--icon-size-24); }
+.ds-icon-28 { width: var(--icon-size-28); height: var(--icon-size-28); }
+.ds-icon-32 { width: var(--icon-size-32); height: var(--icon-size-32); }
+.ds-icon-selected { color: var(--brand); }
+.ds-icon-disabled { color: var(--text-tertiary); opacity: 0.4; }
+
+.ds-icon-button {
+  display: inline-flex;
+  min-width: var(--touch-min-height);
+  min-height: var(--touch-min-height);
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-radius: var(--radius-pill);
+}
+
+.toast-success,
+.toast-error,
+.toast-info,
+.toast-copy-ok {
+  box-sizing: border-box;
+  max-width: calc(100vw - var(--page-padding-h) - var(--page-padding-h));
+  padding: var(--inner-gap) var(--item-gap);
+  border-radius: var(--radius-sm);
+  color: var(--text-on-dark);
+  font-size: var(--font-body);
+  line-height: var(--line-height-body);
+  box-shadow: var(--shadow-elevated);
+}
+
+.toast-success,
+.toast-copy-ok { background: var(--success); }
+.toast-error { background: var(--error); }
+.toast-info { background: var(--info); }
+
+.safe-area-top { padding-top: var(--safe-area-top); }
+.safe-area-bottom { padding-bottom: var(--safe-area-bottom); }
+.keyboard-safe { --keyboard-offset: 0px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .card-default,
+  .card-course,
+  .card-selected,
+  .card-stat,
+  .card-feedback-step,
+  .field-input,
+  .field-search,
+  .field-textarea,
+  .field-select,
+  .field-student-select,
+  .field-choice-single,
+  .field-choice-multi,
+  .slider-container {
+    transition-duration: var(--motion-reduced);
+  }
+}

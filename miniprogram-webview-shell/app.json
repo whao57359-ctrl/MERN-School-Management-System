@@ -24,19 +24,27 @@
     "list": [
       {
         "pagePath": "pages/webview/index",
-        "text": "课表"
+        "text": "课表",
+        "iconPath": "assets/tabbar/schedule.png",
+        "selectedIconPath": "assets/tabbar/schedule-selected.png"
       },
       {
         "pagePath": "pages/classes/index",
-        "text": "班级"
+        "text": "班级",
+        "iconPath": "assets/tabbar/classes.png",
+        "selectedIconPath": "assets/tabbar/classes-selected.png"
       },
       {
         "pagePath": "pages/growth/index",
-        "text": "成长"
+        "text": "成长",
+        "iconPath": "assets/tabbar/growth.png",
+        "selectedIconPath": "assets/tabbar/growth-selected.png"
       },
       {
         "pagePath": "pages/profile/index",
-        "text": "我的"
+        "text": "我的",
+        "iconPath": "assets/tabbar/profile.png",
+        "selectedIconPath": "assets/tabbar/profile-selected.png"
       }
     ]
   },

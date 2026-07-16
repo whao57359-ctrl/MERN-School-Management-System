@@ -11,6 +11,8 @@
     </view>
   </view>
 
+  <view wx:if="{{guidanceText && !loading && !error}}" class="state-card muted">{{guidanceText}}</view>
+
   <view wx:if="{{createSuccess}}" class="create-notice success">{{createSuccess}}</view>
   <view wx:if="{{scheduleSuccess}}" class="create-notice success">{{scheduleSuccess}}</view>
   <view wx:if="{{deleteSuccess}}" class="create-notice success">{{deleteSuccess}}</view>

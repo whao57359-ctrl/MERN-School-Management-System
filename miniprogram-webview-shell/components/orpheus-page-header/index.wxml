@@ -1,0 +1,42 @@
+<view
+  class="orpheus-page-header page-header-{{resolvedType}} {{safeTop ? 'is-safe-top' : ''}}"
+  style="{{headerGeometryStyle}}"
+  aria-role="heading"
+  aria-label="{{accessibilityLabel}}"
+>
+  <view class="orpheus-page-header__row">
+    <view class="orpheus-page-header__side orpheus-page-header__side--left">
+      <button
+        wx:if="{{canGoBack}}"
+        class="orpheus-page-header__action orpheus-page-header__back"
+        aria-label="{{backLabel}}"
+        bindtap="handleBack"
+      >
+        <view class="orpheus-page-header__back-icon" aria-hidden="true"></view>
+        <text>{{backLabel}}</text>
+      </button>
+      <button
+        wx:elif="{{leftActionLabel}}"
+        class="orpheus-page-header__action"
+        aria-label="{{leftActionLabel}}"
+        bindtap="handleLeftAction"
+      >{{leftActionLabel}}</button>
+      <slot wx:else name="left"></slot>
+    </view>
+
+    <view class="orpheus-page-header__center">
+      <view class="orpheus-page-header__title">{{title}}</view>
+      <view wx:if="{{subtitle}}" class="orpheus-page-header__subtitle">{{subtitle}}</view>
+    </view>
+
+    <view class="orpheus-page-header__side orpheus-page-header__side--right">
+      <button
+        wx:if="{{rightActionLabel}}"
+        class="orpheus-page-header__action"
+        aria-label="{{rightActionLabel}}"
+        bindtap="handleRightAction"
+      >{{rightActionLabel}}</button>
+      <slot wx:else name="right"></slot>
+    </view>
+  </view>
+</view>

@@ -7,6 +7,8 @@ const ROOT = path.resolve(__dirname, "..");
 const pageSource = fs.readFileSync(path.join(ROOT, "pages/training-record/index.js"), "utf8");
 const pageWxml = fs.readFileSync(path.join(ROOT, "pages/training-record/index.wxml"), "utf8");
 const draftUtils = require(path.join(ROOT, "utils/parent-draft.js"));
+const guidedEvaluationUtils = require(path.join(ROOT, "utils/guided-evaluation.js"));
+const teacherGuidanceUtils = require(path.join(ROOT, "utils/teacher-guidance.js"));
 
 const ERROR_CODES = {
   SESSION_EXPIRED: "SESSION_EXPIRED",
@@ -30,6 +32,8 @@ vm.runInNewContext(pageSource, {
       }
     };
     if (requestPath === "../../utils/parent-draft") return draftUtils;
+    if (requestPath === "../../utils/guided-evaluation") return guidedEvaluationUtils;
+    if (requestPath === "../../utils/teacher-guidance") return teacherGuidanceUtils;
     if (requestPath === "../../utils/orpheus-ui") return {
       COLORS: { brandPrimary: "#258DA8", border: "#DCE5E8" }
     };

@@ -1,0 +1,24 @@
+<view class="orpheus-button-host {{block ? 'is-block' : ''}} {{iconOnly ? 'is-icon-only' : ''}}">
+  <button
+    class="orpheus-button btn-{{resolvedVariant}} {{loading ? 'is-loading' : ''}}"
+    disabled="{{isDisabled}}"
+    form-type="{{formType}}"
+    open-type="{{openType}}"
+    hover-class="orpheus-button--pressed"
+    hover-start-time="0"
+    hover-stay-time="180"
+    aria-role="button"
+    aria-label="{{resolvedAriaLabel}}"
+    aria-busy="{{loading}}"
+    bindtap="handlePress"
+  >
+    <view class="orpheus-button__content {{loading ? 'is-hidden-for-loading' : ''}}">
+      <view wx:if="{{hasIcon || iconOnly}}" class="orpheus-button__icon" aria-hidden="true">
+        <slot name="icon"></slot>
+      </view>
+      <text wx:if="{{resolvedLabel}}" class="orpheus-button__label">{{resolvedLabel}}</text>
+      <view wx:elif="{{!iconOnly}}" class="orpheus-button__slot"><slot></slot></view>
+    </view>
+    <view wx:if="{{loading}}" class="orpheus-button__loading-mark" aria-hidden="true"></view>
+  </button>
+</view>

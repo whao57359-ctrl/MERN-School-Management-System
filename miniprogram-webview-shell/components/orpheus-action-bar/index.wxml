@@ -1,0 +1,37 @@
+<view
+  wx:if="{{reserveSpace}}"
+  class="orpheus-action-bar__spacer"
+  style="{{spacerStyle}}"
+  aria-hidden="true"
+></view>
+<view
+  class="orpheus-action-bar keyboard-safe {{secondaryLabel ? 'is-dual' : 'is-single'}}"
+  style="bottom: {{bottomOffsetPx}}px;"
+  aria-role="group"
+  aria-label="页面操作"
+>
+  <view class="orpheus-action-bar__content">
+    <view wx:if="{{secondaryLabel}}" class="orpheus-action-bar__action">
+      <orpheus-button
+        variant="{{secondaryVariant}}"
+        label="{{secondaryLabel}}"
+        disabled="{{secondaryDisabled}}"
+        loading="{{secondaryLoading}}"
+        block="{{true}}"
+        aria-label="{{secondaryLabel}}"
+        bind:press="handleSecondary"
+      ></orpheus-button>
+    </view>
+    <view class="orpheus-action-bar__action orpheus-action-bar__action--primary">
+      <orpheus-button
+        variant="{{primaryVariant}}"
+        label="{{primaryLabel}}"
+        loading="{{primaryLoading}}"
+        disabled="{{primaryDisabled}}"
+        block="{{true}}"
+        aria-label="{{primaryLabel}}"
+        bind:press="handlePrimary"
+      ></orpheus-button>
+    </view>
+  </view>
+</view>

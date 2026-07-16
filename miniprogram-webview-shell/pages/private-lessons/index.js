@@ -24,6 +24,13 @@ const {
   deleteCustomCourseAction
 } = require("../../utils/custom-course-actions");
 const { COLORS } = require("../../utils/orpheus-ui");
+const {
+  STATUS_OPTIONS,
+  buildActionAssessments,
+  buildAssessmentPayload,
+  buildGuidedSummary
+} = require("../../utils/guided-evaluation");
+const { getRecordTimeValue } = require("../../utils/growth-analysis");
 
 const SCORE_FIELDS = [
   { key: "physical", label: "素质训练" },
@@ -33,7 +40,6 @@ const SCORE_FIELDS = [
   { key: "performance", label: "表现力" }
 ];
 const EMPTY_SCORES = { physical: "", flexibility: "", coordination: "", technique: "", performance: "" };
-const CENTERED_SCORES = { physical: 50, flexibility: 50, coordination: 50, technique: 50, performance: 50 };
 const STATUS_LABELS = { scheduled: "已排课", report_pending: "待填写记录", review_pending: "待审核", approved: "已确认" };
 const DRAFT_PREFIX = "nativePrivateLessonDraft:v1";
 
@@ -46,7 +52,7 @@ const today = () => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 };
 const emptyScheduleForm = () => ({ student: "", studentName: "", danceClass: "", className: "", lessonDate: today(), startTime: "", endTime: "", note: "" });
-const emptyReportForm = () => ({ trainingFocus: "", professionalObservation: "", nextGoal: "", parentSummary: "", scores: { ...CENTERED_SCORES } });
+const emptyReportForm = () => ({ trainingFocus: "", professionalObservation: "", nextGoal: "", parentSummary: "", scores: { ...EMPTY_SCORES } });
 const normalizeScore = (value) => {
   if (value === "" || value === null || value === undefined) return null;
   const number = Number(value);
@@ -70,7 +76,8 @@ const getDraftKey = (scheduleId) => scheduleId ? `${DRAFT_PREFIX}:${scheduleId}`
 const messageFor = (error, fallback) => ({
   [ERROR_CODES.SESSION_EXPIRED]: "登录状态已失效，请返回课表重新登录。",
   [ERROR_CODES.FORBIDDEN]: "当前老师无权操作该私教记录。",
-  [ERROR_CODES.NETWORK_ERROR]: "网络连接失败，请检查后重试。"
+  [ERROR_CODES.NETWORK_ERROR]: "网络连接失败，请检查后重试。",
+  PRIVATE_READBACK_MISMATCH: "私教记录已保存，但安全回读未找到同一条完整记录；输入和草稿仍保留，请重试。"
 }[error?.code] || error?.payload?.message || fallback);
 
 const buildScheduleCard = (schedule, reports, teacherId) => {
@@ -102,9 +109,68 @@ const buildReportForm = (report) => report ? ({
   parentSummary: String(report?.parentSummary || ""),
   scores: Object.fromEntries(SCORE_FIELDS.map(({ key }) => {
     const value = normalizeScore(report?.scores?.[key]);
-    return [key, value === null ? "" : value];
+    const confirmed = report?.scoreEvidence?.version === "v1"
+      && report?.scoreEvidence?.presence?.[key] === true;
+    return [key, confirmed && value !== null ? value : ""];
   }))
 }) : emptyReportForm();
+
+const buildPrivateAssessments = (courseItems, stored = []) => buildActionAssessments(
+  buildLessonContentPayload(courseItems).actions,
+  stored
+);
+
+const assessmentPayloadMatches = (expected, returned) => {
+  const normalize = (items) => (Array.isArray(items) ? items : [])
+    .map(({ actionKey, status, hasIssue, needsReview, note }) => ({
+      actionKey,
+      status,
+      hasIssue: hasIssue === true,
+      needsReview: needsReview === true,
+      note: String(note || "")
+    }))
+    .sort((left, right) => String(left.actionKey).localeCompare(String(right.actionKey)));
+  return JSON.stringify(normalize(expected)) === JSON.stringify(normalize(returned));
+};
+
+const lessonContentMatches = (expected = {}, returned = {}) => {
+  const normalizeStrings = (items) => (Array.isArray(items) ? items : []).map((item) => String(item || "")).sort();
+  const normalizeActions = (items) => (Array.isArray(items) ? items : []).map((item) => ({
+    actionId: String(item?.actionId || item?.id || ""),
+    name: String(item?.name || ""),
+    danceType: String(item?.danceType || ""),
+    category: String(item?.category || "")
+  })).sort((left, right) => `${left.actionId}|${left.name}`.localeCompare(`${right.actionId}|${right.name}`));
+  return String(expected.trainingFocus || "") === String(returned.trainingFocus || "")
+    && JSON.stringify(normalizeStrings(expected.danceTypes)) === JSON.stringify(normalizeStrings(returned.danceTypes))
+    && JSON.stringify(normalizeStrings(expected.fitnessItems)) === JSON.stringify(normalizeStrings(returned.fitnessItems))
+    && JSON.stringify(normalizeActions(expected.actions)) === JSON.stringify(normalizeActions(returned.actions));
+};
+
+const savedPrivateReportMatches = ({ report, expectedId = "", schedule, payload, scores, legacyScoreLocked, teacherId }) => {
+  const scoreEvidenceMatches = legacyScoreLocked
+    ? report?.scoreEvidence?.source === "legacy_unknown"
+    : SCORE_FIELDS.every(({ key }) => (
+      report?.scoreEvidence?.version === "v1"
+      && report?.scoreEvidence?.source === "teacher_explicit"
+      && report?.scoreEvidence?.presence?.[key] === true
+      && normalizeScore(report?.scores?.[key]) === scores[key]
+    ));
+  return Boolean(getEntityId(report)
+    && (!expectedId || getEntityId(report) === expectedId)
+    && getEntityId(report?.schedule) === schedule.id
+    && (!teacherId || getEntityId(report?.teacher) === teacherId)
+    && (!schedule.studentId || getEntityId(report?.student) === schedule.studentId)
+    && (!schedule.classId || getEntityId(report?.danceClass) === schedule.classId)
+    && String(report?.lessonDate || "") === String(schedule.lessonDate || "")
+    && String(report?.lessonTime || "") === `${schedule.startTime}-${schedule.endTime}`
+    && String(report?.professionalObservation || "") === payload.professionalObservation
+    && String(report?.nextGoal || "") === payload.nextGoal
+    && String(report?.parentSummary || "") === payload.parentSummary
+    && lessonContentMatches(payload.lessonContent, report?.lessonContent)
+    && assessmentPayloadMatches(payload.actionAssessments, report?.actionAssessments)
+    && scoreEvidenceMatches);
+};
 
 Page({
   data: {
@@ -121,8 +187,16 @@ Page({
     selectedSchedule: null,
     previousReport: null,
     reportForm: emptyReportForm(),
+    scoreEvidenceNotice: "",
+    legacyScoreLocked: false,
     reportSaving: false,
     scoreFields: SCORE_FIELDS,
+    actionStatusOptions: STATUS_OPTIONS,
+    actionAssessments: [],
+    visibleActionAssessments: [],
+    hiddenActionCount: 0,
+    showAllActions: false,
+    guidedSummary: null,
     contentBranches: BRANCHES,
     selectedContentBranch: "latin",
     danceOptions: LATIN_DANCES,
@@ -159,7 +233,7 @@ Page({
     this.persistReportDraft();
   },
 
-  async loadData() {
+  async loadData({ throwOnError = false } = {}) {
     const session = getTeacherSession();
     if (!session?.teacher?.id) {
       this.setData({ loading: false, error: "登录状态已失效，请返回课表重新登录。" });
@@ -191,8 +265,11 @@ Page({
       const selected = schedules.find((item) => item.id === selectedId);
       if (selected) this.openScheduleByValue(selected);
       else if (selectedId) this.setData({ notice: "未找到本人对应的私教排课。" });
+      return { reports, schedules };
     } catch (error) {
       this.setData({ loading: false, error: messageFor(error, "私教数据暂时无法读取，请稍后重试。") });
+      if (throwOnError) throw error;
+      return null;
     }
   },
 
@@ -279,20 +356,39 @@ Page({
       actions: report.lessonContent?.actions || [],
       fitnessItems: report.lessonContent?.fitnessItems || []
     }) : [];
-    const selectedTime = Date.parse(`${selected.lessonDate}T${selected.startTime || "00:00"}:00+08:00`);
+    const selectedTime = getRecordTimeValue({
+      lessonDate: selected.lessonDate,
+      lessonTime: `${selected.startTime || "00:00"}-${selected.endTime || ""}`
+    });
     const previousReport = this.data.reports.filter((item) => (
       getEntityId(item?.student) === selected.studentId
       && getEntityId(item?.schedule) !== selected.id
-      && Date.parse(`${item.lessonDate}T${String(item.lessonTime || "00:00").slice(0, 5)}:00+08:00`) < selectedTime
-    )).sort((a, b) => String(b.lessonDate).localeCompare(String(a.lessonDate)))[0] || null;
+      && getRecordTimeValue(item) < selectedTime
+    )).sort((a, b) => getRecordTimeValue(b) - getRecordTimeValue(a))[0] || null;
     const draft = this.readReportDraft(selected.id);
     const reportForm = draft?.reportForm || buildReportForm(report);
+    const legacyScoreLocked = Boolean(report && report?.scoreEvidence?.source !== "teacher_explicit");
+    const scoreEvidenceNotice = legacyScoreLocked
+      ? "这条历史私教记录缺少可核对的评分证据，五维只读显示为“证据不足”，不进入成长图表或规则判断。更新文字与动作时不会覆盖历史分值。"
+      : "";
     const courseItems = draft?.selectedCourseItems || selectedCourseItems;
+    const actionAssessments = buildPrivateAssessments(
+      courseItems,
+      draft?.actionAssessments || report?.actionAssessments || []
+    );
+    const showAllActions = draft?.showAllActions === true;
     this.setData({
       selectedSchedule: selected,
       previousReport,
       reportForm,
+      scoreEvidenceNotice,
+      legacyScoreLocked,
       selectedCourseItems: courseItems,
+      actionAssessments,
+      visibleActionAssessments: showAllActions ? actionAssessments : actionAssessments.slice(0, 7),
+      hiddenActionCount: Math.max(actionAssessments.length - 7, 0),
+      showAllActions,
+      guidedSummary: buildGuidedSummary({ studentName: selected.studentName, assessments: actionAssessments }),
       visibleCourseItems: getVisibleCourseItems({
         branch: this.data.selectedContentBranch,
         dance: this.data.selectedDance,
@@ -310,7 +406,7 @@ Page({
 
   closeScheduleDetail() {
     if (this.data.reportSaving) return;
-    this.setData({ selectedSchedule: null, previousReport: null, reportForm: emptyReportForm(), selectedCourseItems: [], customActionOpen: false, customActionDraft: "", customActionDeleteMode: false, customActionError: "", notice: "" });
+    this.setData({ selectedSchedule: null, previousReport: null, reportForm: emptyReportForm(), scoreEvidenceNotice: "", legacyScoreLocked: false, selectedCourseItems: [], actionAssessments: [], visibleActionAssessments: [], hiddenActionCount: 0, showAllActions: false, guidedSummary: null, customActionOpen: false, customActionDraft: "", customActionDeleteMode: false, customActionError: "", notice: "" });
     this.requestedScheduleId = "";
   },
 
@@ -341,7 +437,9 @@ Page({
     const existing = this.data.selectedCourseItems.find((item) => item.id === id || (source && courseItemKey(item) === courseItemKey(source)));
     if (!existing && !source) return;
     const selectedCourseItems = existing ? this.data.selectedCourseItems.filter((item) => courseItemKey(item) !== courseItemKey(existing)) : [...this.data.selectedCourseItems, source];
-    this.setData({ selectedCourseItems, visibleCourseItems: markSelected(this.data.visibleCourseItems, selectedCourseItems), notice: "" }, () => this.persistReportDraft());
+    this.updatePrivateAssessments(selectedCourseItems, this.data.actionAssessments, {
+      visibleCourseItems: markSelected(this.data.visibleCourseItems, selectedCourseItems)
+    });
   },
   openCustomActionForm() {
     if (this.data.reportSaving) return;
@@ -385,7 +483,7 @@ Page({
       customActionDraft: "",
       customActionError: "",
       notice: ""
-    }, () => this.persistReportDraft());
+    }, () => this.updatePrivateAssessments(selectedCourseItems, this.data.actionAssessments));
   },
   toggleCustomActionDeleteMode() {
     if (this.data.reportSaving) return;
@@ -423,9 +521,60 @@ Page({
           visibleCourseItems: getVisibleCourseItems({ ...scope, selectedItems: selectedCourseItems }),
           customActionDeleteMode: false,
           notice: ""
-        }, () => this.persistReportDraft());
+        }, () => this.updatePrivateAssessments(selectedCourseItems, this.data.actionAssessments));
       }
     });
+  },
+  updatePrivateAssessments(selectedCourseItems, storedAssessments = [], extraData = {}) {
+    const actionAssessments = buildPrivateAssessments(selectedCourseItems, storedAssessments);
+    const guidedSummary = buildGuidedSummary({
+      studentName: this.data.selectedSchedule?.studentName || "学生",
+      assessments: actionAssessments
+    });
+    this.setData({
+      selectedCourseItems,
+      actionAssessments,
+      visibleActionAssessments: this.data.showAllActions ? actionAssessments : actionAssessments.slice(0, 7),
+      hiddenActionCount: Math.max(actionAssessments.length - 7, 0),
+      guidedSummary,
+      notice: "",
+      ...extraData
+    }, () => this.persistReportDraft());
+  },
+  selectActionStatus(event) {
+    if (this.data.reportSaving) return;
+    const actionKey = String(event.currentTarget.dataset.actionKey || "");
+    const status = String(event.currentTarget.dataset.status || "");
+    if (!STATUS_OPTIONS.some((item) => item.value === status)) return;
+    this.updatePrivateAssessments(this.data.selectedCourseItems, this.data.actionAssessments.map((item) => (
+      item.actionKey === actionKey ? { ...item, status } : item
+    )));
+  },
+  toggleActionFlag(event) {
+    if (this.data.reportSaving) return;
+    const actionKey = String(event.currentTarget.dataset.actionKey || "");
+    const field = String(event.currentTarget.dataset.field || "");
+    if (!["hasIssue", "needsReview"].includes(field)) return;
+    this.updatePrivateAssessments(this.data.selectedCourseItems, this.data.actionAssessments.map((item) => (
+      item.actionKey === actionKey ? { ...item, [field]: !item[field] } : item
+    )));
+  },
+  toggleAllActions() {
+    const showAllActions = !this.data.showAllActions;
+    this.setData({
+      showAllActions,
+      visibleActionAssessments: showAllActions ? this.data.actionAssessments : this.data.actionAssessments.slice(0, 7)
+    }, () => this.persistReportDraft());
+  },
+  applyGuidedSummary() {
+    if (this.data.reportSaving || !this.data.guidedSummary) return;
+    const summary = this.data.guidedSummary;
+    this.setData({
+      "reportForm.professionalObservation": this.data.reportForm.professionalObservation.trim() || summary.teacherObservationText,
+      "reportForm.nextGoal": this.data.reportForm.nextGoal.trim() || summary.nextLessonFocus,
+      "reportForm.parentSummary": this.data.reportForm.parentSummary.trim() || summary.parentWechatCopy,
+      notice: "已按点选事实生成私教文字草稿，老师可以继续修改。"
+    }, () => this.persistReportDraft());
   },
   updateReportField(event) {
     const field = String(event.currentTarget.dataset.field || "");
@@ -433,6 +582,7 @@ Page({
     this.setData({ [`reportForm.${field}`]: String(event.detail.value || ""), notice: "" }, () => this.persistReportDraft());
   },
   updateScore(event) {
+    if (this.data.legacyScoreLocked) return;
     const key = String(event.currentTarget.dataset.key || "");
     if (!SCORE_FIELDS.some((item) => item.key === key)) return;
     const score = normalizeScore(event.detail.value);
@@ -451,7 +601,9 @@ Page({
           const score = normalizeScore(draft.reportForm?.scores?.[scoreKey]);
           return [scoreKey, score === null ? "" : score];
         })) },
-        selectedCourseItems: Array.isArray(draft.selectedCourseItems) ? draft.selectedCourseItems.filter((item) => item?.id && item?.name).slice(0, 40) : []
+        selectedCourseItems: Array.isArray(draft.selectedCourseItems) ? draft.selectedCourseItems.filter((item) => item?.id && item?.name).slice(0, 40) : [],
+        actionAssessments: Array.isArray(draft.actionAssessments) ? draft.actionAssessments : [],
+        showAllActions: draft.showAllActions === true
       };
     } catch (error) { return null; }
   },
@@ -459,7 +611,7 @@ Page({
     const scheduleId = this.data.selectedSchedule?.id;
     const key = getDraftKey(scheduleId);
     if (!key || this.data.reportSaving) return;
-    try { wx.setStorageSync(key, { scheduleId, reportForm: this.data.reportForm, selectedCourseItems: this.data.selectedCourseItems, updatedAt: Date.now() }); } catch (error) { /* keep in-memory form */ }
+    try { wx.setStorageSync(key, { scheduleId, reportForm: this.data.reportForm, selectedCourseItems: this.data.selectedCourseItems, actionAssessments: this.data.actionAssessments, showAllActions: this.data.showAllActions, updatedAt: Date.now() }); } catch (error) { /* keep in-memory form */ }
   },
   clearReportDraft(scheduleId = this.data.selectedSchedule?.id) {
     const key = getDraftKey(scheduleId);
@@ -470,9 +622,11 @@ Page({
   async saveReport() {
     if (this.data.reportSaving || !this.data.selectedSchedule) return;
     const scores = Object.fromEntries(SCORE_FIELDS.map(({ key }) => [key, normalizeScore(this.data.reportForm.scores[key])]));
-    if (Object.values(scores).some((value) => value === null)) return this.setData({ notice: "请拖动并确认全部五维评分。" });
-    if (!this.data.reportForm.professionalObservation.trim()) return this.setData({ notice: "请填写本节私教课的专业观察。" });
+    if (!this.data.legacyScoreLocked && Object.values(scores).some((value) => value === null)) return this.setData({ notice: "请拖动并确认全部五维评分。" });
     const content = buildLessonContentPayload(this.data.selectedCourseItems);
+    const actionAssessments = buildAssessmentPayload(this.data.actionAssessments);
+    if (this.data.actionAssessments.length && !actionAssessments.length) return this.setData({ notice: "请先点选至少一个动作的掌握状态，再按需标记卡点或下节复习。" });
+    if (!this.data.actionAssessments.length && !this.data.reportForm.professionalObservation.trim()) return this.setData({ notice: "本节未选择动作，请补充一句专业观察。" });
     const existingReportId = getEntityId(this.data.selectedSchedule.report);
     const payload = {
       scheduleId: this.data.selectedSchedule.id,
@@ -481,22 +635,44 @@ Page({
       nextGoal: this.data.reportForm.nextGoal.trim(),
       parentSummary: this.data.reportForm.parentSummary.trim(),
       lessonContent: { ...content, trainingFocus: this.data.reportForm.trainingFocus.trim() },
-      scores,
-      ratings: {
-        bodyControl: Math.max(1, Math.min(5, Math.round(scores.physical / 25) || 1)),
-        rhythm: Math.max(1, Math.min(5, Math.round(scores.coordination / 25) || 1)),
-        detail: Math.max(1, Math.min(5, Math.round(scores.technique / 25) || 1))
-      },
+      actionAssessments,
+      ...(!this.data.legacyScoreLocked ? {
+        scores,
+        scoreEvidence: {
+          version: "v1",
+          presence: Object.fromEntries(SCORE_FIELDS.map(({ key }) => [key, true]))
+        }
+      } : {}),
+      ...(!this.data.legacyScoreLocked ? {
+        ratings: {
+          bodyControl: Math.max(1, Math.min(5, Math.round(scores.physical / 25) || 1)),
+          rhythm: Math.max(1, Math.min(5, Math.round(scores.coordination / 25) || 1)),
+          detail: Math.max(1, Math.min(5, Math.round(scores.technique / 25) || 1))
+        }
+      } : {}),
       status: "ready"
     };
     this.setData({ reportSaving: true, notice: "" });
     try {
-      await teacherRequest({ path: existingReportId ? `/Teacher/PrivateLessonReport/${encodeURIComponent(existingReportId)}` : "/Teacher/PrivateLessonReport", method: existingReportId ? "PUT" : "POST", data: payload });
-      const scheduleId = this.data.selectedSchedule.id;
+      const { data: saveResponse } = await teacherRequest({ path: existingReportId ? `/Teacher/PrivateLessonReport/${encodeURIComponent(existingReportId)}` : "/Teacher/PrivateLessonReport", method: existingReportId ? "PUT" : "POST", data: payload });
+      const returnedReport = saveResponse?.data;
+      const schedule = this.data.selectedSchedule;
+      const teacherId = getTeacherSession()?.teacher?.id || "";
+      if (!savedPrivateReportMatches({ report: returnedReport, schedule, payload, scores, legacyScoreLocked: this.data.legacyScoreLocked, teacherId })) {
+        throw new Error("私教记录已返回，但归属、课次、内容、动作评价或五维评分证据未通过核对。");
+      }
+      const returnedReportId = getEntityId(returnedReport);
+      const scheduleId = schedule.id;
       const successNotice = existingReportId ? "私教记录已更新并可从成长页回读。" : "私教记录已保存并可从成长页回读。";
+      const readback = await this.loadData({ throwOnError: true });
+      const persistedReport = readback?.reports?.find((report) => getEntityId(report) === returnedReportId);
+      if (!savedPrivateReportMatches({ report: persistedReport, expectedId: returnedReportId, schedule, payload, scores, legacyScoreLocked: this.data.legacyScoreLocked, teacherId })) {
+        const readbackError = new Error("private report readback mismatch");
+        readbackError.code = "PRIVATE_READBACK_MISMATCH";
+        throw readbackError;
+      }
       this.clearReportDraft(scheduleId);
       this.setData({ reportSaving: false });
-      await this.loadData();
       this.setData({ notice: successNotice });
     } catch (error) {
       this.setData({ reportSaving: false, notice: messageFor(error, "私教记录暂时无法保存，输入和草稿已保留。") });
