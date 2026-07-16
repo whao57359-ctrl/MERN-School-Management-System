@@ -10,12 +10,14 @@
 
   <view wx:else>
     <view class="summary-card">
-      <view class="eyebrow page-eyebrow">Orpheus·教师端</view>
+      <orpheus-guidance-orb
+        message="{{guidanceText}}"
+        fallback-message="慢一点观察，多一点耐心；只记录本节课的真实表现。"
+      />
       <view class="student-name">{{student.name}}</view>
       <view class="class-name">{{danceClass.danceClassName}}</view>
       <view class="class-name">{{lessonDate}} · {{lessonTimeText}}</view>
       <view class="scope-note">{{classLessonRecord ? '可继承本节班级记录；' : ''}}老师填写并确认这个学生在当前课程中的真实表现。</view>
-      <view wx:if="{{guidanceText && !saveError}}" class="scope-note">{{guidanceText}}</view>
     </view>
 
     <view class="inherited-card">

@@ -1,7 +1,7 @@
 <view class="page">
   <view class="header">
     <view>
-      <view class="eyebrow page-eyebrow">Orpheus·教师端</view>
+      <orpheus-guidance-orb fallback-message="把现场信息写清楚就很好；这里只整理文本，不会自动发送。" />
       <view class="title">问题反馈</view>
       <view class="subtitle">整理现场信息后复制给管理员。</view>
     </view>

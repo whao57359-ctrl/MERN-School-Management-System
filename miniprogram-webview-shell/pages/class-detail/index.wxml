@@ -9,7 +9,7 @@
 
   <view wx:else>
     <view class="detail-card" style="background-color: {{classCardBackground}}; border-color: {{classCardBorder}};">
-    <view class="eyebrow page-eyebrow">Orpheus·教师端</view>
+    <orpheus-guidance-orb fallback-message="先看清本班排课和本节上下文，再进入课堂记录。" />
     <view class="detail-title-row"><view class="title">{{danceClass.danceClassName}}<text class="class-type-label">班课</text></view></view>
     <view class="meta-row">
       <text>{{danceClass.danceStyle || '未设置舞种'}}</text>

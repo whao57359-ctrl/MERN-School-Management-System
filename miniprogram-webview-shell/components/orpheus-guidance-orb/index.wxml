@@ -1,0 +1,38 @@
+<view class="orpheus-guidance-orb {{expanded ? 'is-expanded' : ''}}">
+  <view class="orpheus-guidance-orb__brand" aria-label="ORPHEUS Class">
+    <text class="orpheus-guidance-orb__brand-text">ORPHEUS Class</text>
+  </view>
+
+  <button
+    class="orpheus-guidance-orb__logo-button"
+    disabled="{{!hasMessage}}"
+    hover-class="orpheus-guidance-orb__pressed"
+    hover-start-time="0"
+    hover-stay-time="180"
+    aria-role="button"
+    aria-label="{{logoAriaLabel}}"
+    aria-expanded="{{expanded}}"
+    bindtap="handleLogoTap"
+  >
+    <image
+      class="orpheus-guidance-orb__logo"
+      src="/assets/orpheus/A2_brand-teal_64.png"
+      mode="aspectFit"
+      aria-hidden="true"
+    />
+  </button>
+
+  <button
+    class="orpheus-guidance-orb__message"
+    disabled="{{!expanded}}"
+    hover-class="orpheus-guidance-orb__message-pressed"
+    hover-start-time="0"
+    hover-stay-time="180"
+    aria-role="button"
+    aria-label="{{messageAriaLabel}}"
+    aria-hidden="{{!expanded}}"
+    bindtap="handleMessageTap"
+  >
+    <text class="orpheus-guidance-orb__message-text">{{resolvedMessage}}</text>
+  </button>
+</view>

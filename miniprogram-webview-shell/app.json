@@ -50,6 +50,7 @@
   },
   "style": "v2",
   "usingComponents": {
+    "orpheus-guidance-orb": "/components/orpheus-guidance-orb/index",
     "orpheus-progress-ring": "/components/progress-ring/index"
   },
   "sitemapLocation": "sitemap.json"

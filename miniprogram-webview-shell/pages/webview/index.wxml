@@ -30,7 +30,10 @@
   <view wx:else class="schedule-card">
     <view class="schedule-header">
       <view class="schedule-header-copy">
-        <view class="eyebrow page-eyebrow">Orpheus·教师端</view>
+        <orpheus-guidance-orb
+          message="{{guidanceText}}"
+          fallback-message="先看清今天的课程节奏，再开始备课。"
+        />
         <view class="page-title">我的课表</view>
         <view class="schedule-section-meta">{{monthLabel}} · {{weekLabel}}</view>
       </view>
@@ -114,7 +117,6 @@
         <view class="type-count private-count"><view class="legend-marker private-marker"></view><text>私教 {{selectedPrivateLessonCount}}</text></view>
       </view>
     </view>
-    <view wx:if="{{guidanceText && !loadingSchedule && !scheduleError}}" class="notice">{{guidanceText}}</view>
     <view class="schedule-section-heading">
       <view class="schedule-section-title">{{selectedIsToday ? '今天' : selectedDateLabel}} {{selectedLessons.length}} 节课</view>
       <view class="schedule-section-meta">班级课与私教课</view>

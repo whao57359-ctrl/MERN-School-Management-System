@@ -1,7 +1,10 @@
 <view class="page-shell">
   <view class="page-header">
     <view>
-      <view class="eyebrow page-eyebrow">Orpheus·教师端</view>
+      <orpheus-guidance-orb
+        message="{{guidanceText}}"
+        fallback-message="熟悉每个班的节奏，会让备课更从容。"
+      />
       <view class="title">我的班级</view>
       <view class="subtitle">这里只展示当前老师已经关联的班级。</view>
     </view>
@@ -10,8 +13,6 @@
       <button wx:if="{{!showCreateForm && !showScheduleForm}}" class="private-schedule-button" bindtap="goPrivateLessons">私教排课</button>
     </view>
   </view>
-
-  <view wx:if="{{guidanceText && !loading && !error}}" class="state-card muted">{{guidanceText}}</view>
 
   <view wx:if="{{createSuccess}}" class="create-notice success">{{createSuccess}}</view>
   <view wx:if="{{scheduleSuccess}}" class="create-notice success">{{scheduleSuccess}}</view>

@@ -1,13 +1,14 @@
 <view class="page-shell">
   <view class="page-header">
     <view>
-      <view class="eyebrow page-eyebrow">Orpheus·教师端</view>
+      <orpheus-guidance-orb
+        message="{{guidanceText}}"
+        fallback-message="稳定记录、持续回看，会让教学更有把握。"
+      />
       <view class="title">我的</view>
       <view class="subtitle">账号资料与教学统计。</view>
     </view>
   </view>
-
-  <view wx:if="{{guidanceText && !loading && !error && !statsError}}" class="state-card muted">{{guidanceText}}</view>
 
   <view wx:if="{{loading}}" class="state-card muted">正在读取老师资料…</view>
 

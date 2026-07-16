@@ -1,13 +1,14 @@
 <view class="page-shell">
   <view class="page-header">
     <view>
-      <view class="eyebrow page-eyebrow">Orpheus·教师端</view>
+      <orpheus-guidance-orb
+        message="{{guidanceText}}"
+        fallback-message="每一条真实记录，都在帮助你更耐心地理解孩子。"
+      />
       <view class="title">学生成长</view>
       <view class="subtitle">只使用已保存的真实评分和动作评价；缺失值不会补成零分。</view>
     </view>
   </view>
-
-  <view wx:if="{{guidanceText && !loading && !error}}" class="state-card muted">{{guidanceText}}</view>
 
   <input
     class="search-input"

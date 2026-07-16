@@ -1,5 +1,381 @@
 # 当前唯一任务
 
+## P1-NATIVE-DS-11-ORPHEUS-GUIDANCE-ORB-01-R1
+
+- 人话任务名：ORPHEUS 品牌页眉与提示圆环真机无位移修复
+- 当前状态：`ACCEPTED`
+- 目标状态：`ACCEPTED`
+- Starting HEAD：`bddc3df8d493a8771b388d08e88830330a24be36`
+- Branch：`codex/native-miniprogram-rebuild`
+- 当前日期：`2026-07-17`
+- 授权来源：用户真机确认 R0 收起后出现大面积纵向空白，并明确要求以选定预览为唯一视觉目标，恢复左上 `ORPHEUS Class` 下划线页眉、缩小圆环置于页眉旁、气泡向右展开，完成检测后再交人工审阅。
+- 验收来源：用户于 `2026-07-17` 明确回复“手机验收通过”，授权完成 Git、Obsidian 与记忆收口。
+
+### 唯一目标
+
+保持 Design System 1.0 五份冻结文件和九页调用接口不变，在共享组件内恢复左上 `ORPHEUS Class` 下划线品牌页眉，把缩小后的官方圆环作为紧邻页眉的常驻提示按钮，并让提示从圆环右侧非阻断展开。展开、收起和异步文案更新不得改变组件固定占位高度或下方标题、日历、卡片的纵向坐标；其余自动展开、手动控制和文案真实性契约保持不变。
+
+### R1 真机失败证据与精确修复批
+
+- R0 自动验证和开发者工具检查不能替代真机：用户真机点击收起后，下方“我的课表”和日历整体被推至屏幕下方，形成大面积空白，因此 R0 的 `WAITING_MANUAL_TEST` 结论已被真机证据否决，不得继续视为可验收实现。
+- 已确认根因：气泡仍处于正常 flex 文档流，并在状态变化中同时动画 `width / max-width / margin / padding`，真机重新排版影响父级高度和正文起点。
+- R1 只允许修改本文件、Design System 1.1 说明、共享组件 `index.wxml` / `index.wxss` 和既有 Design System 守卫，共 5 个文件；组件 JS、九页 WXML、Design System 1.0、业务代码和 Backend 全部不改。
+- 修复方式：品牌页眉和圆环保留在固定高度正常流；气泡改为锚定圆环右侧的绝对定位视觉层，只过渡 `opacity / transform`，禁止任何会触发布局重排的尺寸、边距或内边距动画。
+
+### 本轮允许修改
+
+1. 本 `CURRENT-TASK.md`。
+2. `docs/design-system/DESIGN-SYSTEM-1.1-GUIDANCE-ORB.md`。
+3. `miniprogram-webview-shell/components/orpheus-guidance-orb/index.wxml`。
+4. `miniprogram-webview-shell/components/orpheus-guidance-orb/index.wxss`。
+5. `miniprogram-webview-shell/scripts/validate-design-system-foundation.js`，只增加 R1 固定宿主高度、视觉层和禁止布局动画守卫。
+
+### 分批边界
+
+- 批次 1：本文件与 Design System 1.1 说明，共 2 个文件。
+- 批次 2：共享组件 4 文件与 `app.json`，共 5 个文件。
+- 批次 3：课表、班级、成长、我的 4 个主导航 WXML。
+- 批次 4：班级详情、学员点评、学生反馈、私教课、问题反馈 5 个二级页 WXML。
+- 批次 5：Design System 守卫与本文件收口，共 2 个文件。
+
+### 视觉、交互与真实性规则
+
+- 只使用现有 `/assets/orpheus/A2_brand-teal_64.png`；Logo 本身不做动画。
+- `ORPHEUS Class` 左对齐常驻并保留下划线；可见 Logo 缩小为 `40rpx`，触控区仍至少 `88rpx`；图标按钮必须提供动态无障碍标签。
+- 提示正文左对齐，使用冻结 token、`24rpx` 及以上说明字号、弱阴影和非阻断柔和表面；不使用遮罩、模态框、角标、红点或 CSS 伪造图形。
+- 组件使用固定占位高度；提示以绝对定位从圆环右侧展开，只允许 `opacity / transform` 使用 `320ms ease`，`prefers-reduced-motion` 时降级为 `0ms`。
+- 登录态外的课表登录页保持现有完整品牌区，不重复出现提示圆环。
+- 现有 `guidanceText` 成功读取后作为动态文案；加载、失败或缺数据时只显示不含数量、身份、完成度推断的固定兜底。
+- 同一组件实例只自动展开一次；用户手动收起后，异步文案更新不得再次强制展开。组件不写本地存储。
+
+### 禁止范围
+
+- 禁止修改 Design System 1.0 五份冻结文件、现有官方 Logo 资产、页面 JS/WXSS/JSON、业务顺序、导航、表单、保存、读回或登录逻辑。
+- 禁止修改 Backend、API、schema、model、依赖、环境、staging、生产、正式数据、Secret、Token 或密码。
+- 禁止覆盖、清理、回滚、格式化或暂存既有 Native/Backend dirty 文件。
+- 禁止 stage、commit、tag、push、上传、审核、发布、reset、restore、stash 或 rewrite history。
+
+### 验收矩阵与下一动作
+
+1. 九个已登录教师页都显示同一官方提示圆环；登录页不重复显示。
+2. 首次进入自动展开一次；Logo/提示均可收起，Logo 可反复重开；异步文案更新不违背用户手动收起。
+3. 320/375/430 宽度无横向滚动、遮挡、裁切或主操作位移；正文左对齐，点击区和动态无障碍标签合规。
+4. 动态文案只来自现有真实 `guidanceText`；兜底不伪造数量或完成状态。
+5. JavaScript 语法、原生 9 页、Design System Foundation、核心原生链、相关组件交互守卫与 `git diff --check` 通过。
+6. 微信开发者工具正确 Native 项目普通编译，Problems 为 0；自动证据不替代用户真机验收。
+- 下一动作：本任务已完成真机验收与本地 accepted checkpoint；不自动进入下一任务，后续目标由用户另行确认。
+
+### R1 实现与质检证据（2026-07-17）
+
+- 左上恢复常驻 `ORPHEUS Class` 品牌页眉和品牌色下划线；官方圆环可见尺寸缩为 `40rpx`，实际按钮仍保持不小于 `88rpx × 88rpx`，九页既有调用接口与组件 JS 状态机均未修改。
+- 气泡现为圆环右侧的绝对定位视觉层，只过渡 `opacity / transform`。组件内部容器与自定义组件宿主同时固定为 `160rpx`，展开、收起和重新打开不再参与父级高度计算；气泡正文保持左对齐和响应式换行。
+- 自动验证：相关 JavaScript 语法通过；Design System Foundation `24/24`；原生页面完整性 `9` 页；核心原生链 `71/71`；精确五文件 `git diff --check` 通过。
+- 微信开发者工具正确 Native 项目普通编译完成，Problems 为 `0`。320、375、430 三档分别完成“首次展开 → 点击收起 → 点击圆环重开”；对标题与正文区域做图像对齐比较，三档最佳偏移均为 `dx=0 / dy=0`，证明状态切换没有改变“我的课表”、日历和课程卡片的纵向位置。
+- 375 宽度依次进入课表、班级、成长、我的四个主导航页，均确认存在同一 `ORPHEUS Class` 圆环页眉；九页完整接入由静态守卫逐页核对。长文案在 320 宽度正常多行换行，没有横向滚动；375/430 的右侧教师标记保持可见。
+- 既有 `test-native-orpheus-ui.js` 仍保留 Design System 1.0“业务页不得出现品牌图形”的旧 R6 断言，与本次已批准的 Design System 1.1 明确例外冲突；`test-native-teacher-guidance.js` 还会被工作区既有 training-record dirty 改动触发。两项均未伪造为通过，也未越过本轮五文件边界顺手修改；本轮新增 1.1 守卫和直接相关主链均已通过。
+- Design System 1.0 五份冻结文件、组件 JS、九页页面业务逻辑、Backend、API、schema、依赖、登录、保存/读回、staging 与生产均未修改。用户已经完成真机验收并明确 PASS；Git checkpoint 仅纳入本功能相关文件，push、上传、审核与发布仍不在本轮范围。
+
+### R0 实现证据（2026-07-17，已被真机失败推翻）
+
+- 新增全局 `orpheus-guidance-orb` 四文件组件并注册到 `app.json`：只使用现有官方 `A2_brand-teal_64.png`，当时可见 Logo `52rpx`、触控区 `88rpx`，正文 `24rpx` 左对齐，提示以 `320ms ease` 展开，减少动态效果降级为 `0ms`；没有 Logo 动画、存储、接口或业务耦合。
+- 组件同一实例只自动展开一次；提示或 Logo 可收起，Logo 可再次展开；用户手动收起后异步动态文案更新不强制重开。Logo 与提示的无障碍标签会随展开状态和实际文案更新。
+- 九个教师页均只接入一次：课表、班级、成长、我的、班级详情、学员点评、学生反馈、私教课、问题反馈。六个已有动态页继续只读复用 `guidanceText`；其余页面使用不含数量推断的固定兜底。原有重复大提示已删除，登录页完整品牌区保持不变。
+- `validate-design-system-foundation.js` 扩展到 `24/24`，覆盖官方资产、全局注册、88rpx 点击区、左对齐、展开/收起与异步状态、动态无障碍标签、减少动态效果和九页完整性。原生页面完整性 `9` 页、核心原生链 `71/71`、相关 JavaScript 语法和 `git diff --check` 全部通过。
+- 微信开发者工具正确 Native 项目普通编译完成，Debugger 在编译完成点为 `0 errors / 0 warnings`，Problems 为 `0`。后续逐页导航期间只有既有 DevTools 平台 timeout、域名校验关闭、HarmonyOS/getSystemInfo、旧 canvas 与热重载提示；没有新增组件选择器警告或业务源码栈。
+- 开发者工具巡检曾显示九页和三档宽度无明显异常，但用户真机收起后出现严重纵向位移；该项只能保留为 R0 自动/模拟证据，不能继续作为通过结论。
+- Design System 1.0 五份锁定文件、Backend、API、schema、依赖、登录、保存/读回、staging 与生产均未修改；未 stage、commit、tag、push、上传、审核或发布。最终结论只到 `WAITING_MANUAL_TEST`。
+
+---
+
+# 前置任务档案：P0-MP-NATIVE-STAGING-LOGIN-RECOVERY-01
+
+- 人话任务名：修复原生老师端测试账号与当前 staging 环境错配
+- 当前状态：`ACCEPTED`
+- 目标状态：`ACCEPTED`
+- Starting HEAD：`bddc3df8d493a8771b388d08e88830330a24be36`
+- Branch：`codex/native-miniprogram-rebuild`
+- 当前日期：`2026-07-16`
+- 授权来源：用户提供多组失败登录截图并明确要求“P0 修复这个问题”。
+- 验收来源：用户于 `2026-07-17` 明确确认已在正确 Native 小程序中成功进入老师端。
+
+### 唯一目标
+
+把当前原生小程序、固定公网 staging 与唯一私有 staging 测试凭据重新锁定为同一条可验证登录链；停止把本地 classroom 账号或临时 authz-sandbox 账号交给当前 staging 小程序。完成公网 `TeacherLogin`、`Teacher/Profile` 和正确微信开发者工具项目的验证后，停在用户人工审查门。
+
+### 已确认根因
+
+- Native `teacher-request.js` 固定请求 `https://dance-2026-staging.vip.cpolar.cn/api`，公网健康检查返回 `environment=staging`。
+- 截图中的账号至少来自三套不同环境：本地 classroom、临时 authz-sandbox、独立公网 staging；前两套凭据不能用于当前小程序。
+- 当前微信开发者工具进程打开的是旧主工作区 `miniprogram-webview-shell`，不是 `/Users/wanghao/Documents/舞蹈老师教务系统-native-rebuild/miniprogram-webview-shell`。
+- 本机私有 `real-device-test.env` 中的当前 staging 凭据已通过公网 `TeacherLogin=200` 与 `Teacher/Profile=200`，Backend 账号本身可用。
+
+### 本轮允许修改
+
+1. 本 `CURRENT-TASK.md`。
+2. `miniprogram-webview-shell/scripts/verify-staging-real-device-login.js`：只读取显式指定的本机 `600` 私有 env 文件，核对固定 staging health、TeacherLogin 与 Profile；不得输出账号、密码或 Token。
+
+### 允许运行时动作
+
+- 只读检查公网 staging health、登录与 Profile。
+- 通过既有 SSH 密钥只读核对 staging 服务与受保护数据工具状态；只有现有唯一凭据动态失败时才允许使用服务器既有受保护恢复工具，不允许临时直接改 MongoDB。
+- 重新打开正确 Native 项目并普通编译；使用唯一 staging 测试凭据验证登录。敏感值不得进入聊天、代码、Git、控制台历史或日志。
+
+### 禁止范围
+
+- 禁止生产、正式业务账号、真实学生数据、注册新账号、绕过登录、在代码中预填密码或降低鉴权。
+- 禁止修改 Backend 业务代码、API、schema、model、依赖、Design System 或 Guided Data 逻辑。
+- 禁止 stage、commit、tag、push、上传、审核或发布。
+
+### 验收矩阵与下一动作
+
+1. `teacher-request.js` 的固定 URL 与公网 `/api/health` 必须同时证明为 staging。
+2. 唯一私有 staging env 必须为 `600`，守卫只输出 PASS/FAIL，不输出敏感值。
+3. 公网 `TeacherLogin` 必须返回 Teacher token，随后 `/Teacher/Profile` 必须返回本人和校区。
+4. 微信开发者工具必须打开正确 Native worktree；普通编译后完成一次正常登录，不再尝试其他环境账号。
+5. 最终转 `WAITING_MANUAL_TEST`；只有用户明确 PASS 后才可写 `ACCEPTED`。
+- 下一动作：用户只使用已在本机“文本编辑”打开的 `real-device-test.env` 中 `STAGING_REAL_DEVICE_EMAIL` 与 `STAGING_REAL_DEVICE_PASSWORD` 两行，在已经打开的正确 Native 项目登录；回传登录结果，明确 PASS 前不得写 `ACCEPTED`。
+
+### P0 收口证据（2026-07-16）
+
+- 固定公网 `/api/health` 返回 `200 / environment=staging`；服务器受保护数据工具返回 `BACKUP=VALID API=active MONGO=active CPOLAR=active`。
+- 本机私有 `real-device-test.env` 权限为 `600`。新增守卫使用该文件完成 `STAGING_HEALTH / TEACHER_LOGIN / TEACHER_PROFILE / STAGING_LOGIN_BINDING` 四项 PASS，且明确 `secrets_output=none`。
+- 没有恢复数据库或重置密码：动态证据证明当前唯一 staging 凭据本身有效，不需要修改 staging 数据。
+- 微信开发者工具已纠正为 `/Users/wanghao/Documents/舞蹈老师教务系统-native-rebuild/miniprogram-webview-shell`，普通编译后 Problems 为 `0`。
+- Computer Use 直接写值与逐键事件都未触发小程序嵌入输入框的 `bindinput`，页面正确保留“请填写账号和密码”；未使用控制台注入、剪贴板或登录绕过，不能伪造 UI 登录 PASS。
+- 正确 `real-device-test.env` 已在本机“文本编辑”中打开。用户只需复制 `STAGING_REAL_DEVICE_EMAIL` 与 `STAGING_REAL_DEVICE_PASSWORD` 的值进行一次正常登录；其他本地 classroom 与 authz-sandbox 凭据均不适用于当前小程序。
+- 未修改 Backend 代码、数据库、生产或正式业务数据；未 stage、commit、tag、push、上传、审核或发布。
+
+---
+
+# 前置任务档案：P1-MP-NATIVE-ORPHEUS-COMPLIANCE-AUDIT-01
+
+## 当前执行任务：P1-MP-NATIVE-ORPHEUS-COMPLIANCE-AUDIT-01
+
+### 任务身份
+
+- 人话任务名：原生小程序 ORPHEUS 战略、Design System、Guided Data 与登录鉴权综合合规审计
+- 当前状态：`WAITING_MANUAL_TEST`
+- 目标状态：`WAITING_MANUAL_TEST`
+- Starting HEAD：`bddc3df8d493a8771b388d08e88830330a24be36`
+- Branch：`codex/native-miniprogram-rebuild`
+- 当前日期：`2026-07-16`
+- 授权来源：用户明确回复“P1-MP-NATIVE-TEACHER-GUIDED-DATA-01-R1 真机验收 PASS，并授权创建 P1-MP-NATIVE-ORPHEUS-COMPLIANCE-AUDIT-01 任务卡。给你一切授权，直到任务结束让我人工审查”。
+- 权限边界：授权本任务卡内的启动门禁、只读审计、有证据的最小修复、相关守卫、隔离环境与微信开发者工具验证；不授权 commit、tag、push、体验版上传、发布或正式 staging/生产变更。
+
+### 唯一目标
+
+以 Native 与 Backend 当前磁盘事实为准，按“启动门禁 → 登录/鉴权会话 → ORPHEUS/Design System/Guided Data 审计 → 有证据最小修复 → 自动化 → 微信开发者工具”顺序，证明原生老师端符合 Teacher Operating System 战略、Design System 1.0 冻结规则和 Guided Data R1 真实性契约。只修复审计证据已证明的 `FAIL` 或有明确证据的 `PARTIAL`，最终停在用户人工审查门。
+
+### 战略定位与事实边界
+
+- 所属阶段：Phase 1 / P0 主链可靠性、权限、数据真实性和工程治理；不进入 DS-02B、Phase 2 或 Phase 3。
+- 老师工作时刻：登录进入当日课表、查看班级与学生成长、完成课后真实记录与下一课上下文。
+- 输入事实：固定课表、真实课次、Teacher 身份、老师明确点选、历史记录与冻结设计规则；缺失不得补 `0` 或猜测。
+- 分层：课堂事实、老师观察、原因假设、系统候选建议和老师确认决定继续分开；不新增自动决策或家长外发。
+- 失败降级：登录失败、API 离线、权限失败、空数据和读回失败必须分开呈现；不隐藏错误，不用鼓励语伪装恢复。
+- 验收指标：事实可追溯、跨老师/校区拒绝、重复提交幂等、缺口保留、四页稳定巡检，且不破坏已验收 R1。
+
+### 分批允许修改
+
+1. 任务卡批：Native 与 Backend 的 `CURRENT-TASK.md`；归档前置 PASS 并建立本审计边界。
+2. 启动门禁批：Native 根 `AGENTS.md` 与本文件；只允许最小合并战略/Design System/验收必读清单，不改既有工程、安全或 Git 规则。
+3. 审计阶段默认只读。只有审计矩阵证明 `FAIL` 或有明确证据的 `PARTIAL` 时，才允许先在本文件追加“精确修复批”，每批列明 1–4 个既有实现/守卫文件后再修改。
+4. Backend 默认只读；若证据明确指向后端契约缺陷，先在两端任务卡写入精确路径、修复理由和回归范围，不得直接实施。
+5. 验收收口只允许修改本文件与最相关的 1–4 个既有守卫；任一批始终保持 2–5 个文件。
+
+### 当前已知合规缺口
+
+- `CAPABILITY_STATUS.md`、`DECISION_LOG.md`、`NEXT_90_DAYS.md` 未在相关 worktree 中找到；不伪造已读。
+- Native 根 `AGENTS.md` 原未完整列出白皮书、路线图、上述战略状态/决策文件、UI Design System 和当前验收记录的永久启动门禁；本任务已做最小合并，保留既有工程、安全、验收和 Git 规则。
+- Native/Backend 都没有可复用 `graphify-out/graph.json`；本任务不生成大量范围外图谱文件，改用只读源码追踪。
+
+### 审计确认的精确修复批
+
+- 批次 A（Teacher 偏好契约）：`miniprogram-webview-shell/pages/profile/index.js`、`miniprogram-webview-shell/scripts/test-native-core-api.js`。证据：Native 发送 `professional / warm_detailed`，Backend schema 与 controller 只接受 `warm / concise / encouraging`，导致两个可见选项必然返回 `400`；只把可见标签映射到既有后端枚举并补请求契约断言。
+- 批次 B（班课草稿安全读回）：`miniprogram-webview-shell/pages/training-record/index.js`、`miniprogram-webview-shell/scripts/test-native-slider-draft.js`。证据：当前代码在 POST 返回记录 ID 后、完整课次/归属/评分证据读回前清除草稿，并在发现未完成上下文核对的已有记录时清除草稿；只把清理动作后移到 `verifySavedRecord` 全量核对成功之后，并补失败保留、成功清除反例。
+- 批次 A/B 合并修改连同本任务卡共 5 个 Native 文件；Backend schema 与 controller 枚举本身已一致，后续 Backend 变更仅限批次 C/D 的门禁缺口。
+- 批次 C（Teacher 偏好过渡门禁）：Backend `CURRENT-TASK.md`、`backend/security/transitionPublicApiPolicy.js`、`backend/scripts/testTransitionPublicApiGate.js`，并由本任务卡同步记录。证据：隔离动态请求证明 `PATCH /Teacher/Profile/Preferences` 在真实路由、controller 与 schema 都已受 Teacher 鉴权和枚举约束，但因 transition policy 遗漏被误挡为 `503`；只将该精确路由归入 `SECURED_CORE`，补计数与动态 `200` 断言，不放开其他路由。
+- 批次 D（隔离启动 fail-closed）：Backend `CURRENT-TASK.md`、`backend/scripts/authzSandboxGuard.js`、`backend/scripts/smokeAuthzSandbox.js`，并由本任务卡同步记录。证据：标准 sandbox guard 启动若未显式附加 `TRANSITION_PUBLIC_API_GATE=true`，已分类阻断接口会被实际放行；只在 authz sandbox 强制现有门禁为 true、新建隔离 env 默认写入该值，并补缺失/false 拒绝测试，不改变正式 staging/生产启动语义。
+
+### 禁止范围
+
+- 禁止触碰生产、正式 staging、`27017`、真实业务数据、密码、Token、AppID、Secret 和任何冻结标签。
+- 禁止进入 DS-02B、Phase 2、Phase 3，禁止新增 Admin/家长端功能、AI 自动决策、自动外发、成长预测或登录绕过。
+- 禁止安装依赖、批量重构、顺手清理、`git add .`、stage、commit、tag、push、reset、restore、stash、体验版上传、审核或发布。
+
+### 验收矩阵与下一动作
+
+1. 输出启动检查报告，明确已读文件、MISSING、dirty 归属、写入权限和禁止范围。
+2. 代码证明登录表单、token 返回/存储、Teacher 身份读回、路由守卫和并发失效会话的实际路径。
+3. 按“规则 → 入口 → 页面状态 → 写入 → 服务端校验 → 读回 → 权限 → 失败 → 测试 → 实际页面”建立 PASS/PARTIAL/FAIL 矩阵。
+4. 只对有证据的 `FAIL/PARTIAL` 实施最小修复，跑直接专项与现有核心守卫。
+5. `AUTH_SESSION_READY` 后按“课表 → 班级 → 成长 → 我的”巡检开发者工具，分开记录 `LOGIN_UI_PASS` 与 token 引导。
+6. 完成后转 `WAITING_MANUAL_TEST`，用户审查前不写 `ACCEPTED`。
+- 下一动作：用户人工审查下述矩阵和改动，并在安全输入环境中完成正常登录与“课表 → 班级 → 成长 → 我的”四页复核；明确 PASS 前不得写 `ACCEPTED`、commit、tag、push、上传或发布。
+
+### 审计收口矩阵（2026-07-16）
+
+- 启动门禁：`PARTIAL`。Native `AGENTS.md` 已永久补入白皮书、路线图、能力/决策状态、Design System、当前任务与验收证据必读门禁；`CAPABILITY_STATUS.md`、`DECISION_LOG.md`、`NEXT_90_DAYS.md` 仍为 `MISSING`，不伪造内容。Native/Backend 均无 `graphify-out/graph.json`，因完整生成会产生大量范围外文件，本轮按 graphify skill 的安全回退使用源码与文档只读追踪。
+- ORPHEUS / Teacher Operating System：`PASS`。当前主链仍是 Phase 1 / P0 的本人老师、真实固定课表、明确点选、课堂事实与老师观察分层；未进入 DS-02B、Phase 2/3、自动决策、自动外发或成长预测。
+- 登录与会话代码：`PASS`。表单无绕过；登录必须返回 `Teacher + token`，随后读取 `/Teacher/Profile` 并以本人/校区身份重建会话；401 使用 token 感知的单次清理与单次 reLaunch，旧 token 的迟到 401 不能清除新会话。隔离 API 已证明正常登录、Profile、本人读取、无 token `401`、错角色/跨老师/跨学校 `403`、退役 `410`、迁移阻断 `503`。
+- 过渡期 API 门禁：`PASS（修复后）`。隔离矩阵保持 `127` 条、`PUBLIC_AUTH 3 / SECURED_CORE 24 / RETIRED_410 21 / BLOCKED_TRANSITION 79 / unclassified 0`；只新增既有 `PATCH /Teacher/Profile/Preferences` 的精确 secured 分类。Authz sandbox 现强制 `TRANSITION_PUBLIC_API_GATE=true`，缺失或 false 均拒绝启动；正式 staging/生产启动代码未改。
+- Teacher 偏好：`PASS（修复后）`。Native 可见标签现映射到 Backend 既有 `encouraging / concise / warm`；三值隔离动态 PATCH 均为 `200` 且逐项回显，测试后恢复原值。
+- Guided Data / 草稿 / 安全读回：`PASS（修复后）`。缺失评分仍不是 0，显式 0/50 有证据；flag-only 不推断掌握状态；历史无证据私教不进入成长分析；班课草稿只在本人、学生、班级、lessonKey、课程时间、课次上下文、评分证据、动作与老师确认字段完整回读一致后清理，POST 成功但读回失败继续保留草稿；私教同样保持读回后清理。
+- Design System Foundation：`PASS`。锁定 token、共享组件四文件契约、7 种按钮语义、状态/页头/固定操作栏与 reduced-motion 守卫 `21/21` 通过，四主导航结构与品牌/对象/状态颜色分层未被本轮改变。
+- Design System 页面级采用：`PARTIAL（不在本轮修复）`。冻结迁移图仍把完整页面级采用放在后续 pilot；当前页面样式仍保留未完全 token 化的硬编码颜色与低于冻结排版层级的历史值。该差距属于 DS-02B / DS 1.1，按边界未擅自改视觉、触控或对比度规则。
+- 微信开发者工具：`PARTIAL / LOGIN_UI_NOT_VERIFIED`。正确 Native 项目完成普通编译，Problems 为 `0`；第一次直接设值未触发 `bindinput`，第二次真实键入发生账号/密码丢字并被服务端明确拒绝，达到任务允许的表单尝试上限。无敏感信息的运行时引导代码虽执行，但因已输入密码同样缺字未得到 token；未把密码/token 放入剪贴板、日志或控制台。Debugger 最终 `4 errors / 4 warnings`：1 条既有 `WAServiceMainContext` 平台 timeout，3 条由本轮失败的控制台逐字引导产生的 SyntaxError；没有新的业务源码栈。因无安全会话，四主导航实际页面本轮没有伪造为已巡检。
+
+### 自动化与环境收口证据
+
+- Native：页面 `9`、核心链 `71/71`、R7 `23/23`、草稿重建 `26/26`、ORPHEUS `27/27`、课前记忆 `19/19`、Design System Foundation `21/21`，以及评分草稿、Guided Data、成长分析、私教、日历/配色、确定性鼓励语、自定义动作和请求并发/401 守卫全部通过；相关 JS 语法与 `git diff --check` 通过。
+- Backend：班课 ownership、学生课次契约、私教 ownership/evidence/legacy GET+PUT、Progress ownership、公共敏感读关闭、transition policy、guard 拒绝 smoke、相关 JS 语法与 `git diff --check` 通过。
+- 隔离纵向：`5102 / 27027` 完整登录、权限、固定课次、班课/私教并发幂等、评分证据、成长与课次上下文读回通过；测试新增 marker 均清理，最终合成数据计数回到 seed 基线。偏好三枚举逐项验证后恢复原值。
+- 环境回收：临时 `18081 -> 5102` 代理、`5102` Backend、`27027` MongoDB 已停止；专用 staging `/api/health` 回到 `502`。仅本轮前已存在的 `27017` 继续监听，未连接或修改；既有其他 cpolar 进程未停止或改配。
+- Git：Native 与 Backend HEAD 均未移动；未 stage、commit、tag、push、上传、审核或发布。当前交付只到 `WAITING_MANUAL_TEST`。
+
+---
+
+# 前置任务档案：P1-MP-NATIVE-TEACHER-GUIDED-DATA-01-R1
+
+## 前置执行任务：P1-MP-NATIVE-TEACHER-GUIDED-DATA-01-R1
+
+### 任务身份
+
+- 人话任务名：原生老师端真实评分、连续点击稳定性与可用完整版收口
+- 当前状态：`ACCEPTED`
+- 目标状态：`WAITING_MANUAL_TEST`
+- Starting HEAD：`cd4c2ae7eda74533fa48873f2b377d6df9115097`
+- Branch：`codex/native-miniprogram-rebuild`
+- 当前日期：`2026-07-16`
+- 授权来源：用户明确回复“确认按 P1-MP-NATIVE-TEACHER-GUIDED-DATA-01-R1 分批执行”。
+- 验收事实：用户于 `2026-07-16` 明确回复“P1-MP-NATIVE-TEACHER-GUIDED-DATA-01-R1 真机验收 PASS”；本档案据此记为 `ACCEPTED`，不产生 commit、tag、push、上传或发布授权。
+- 权限边界：允许本任务卡内原生实现、隔离后端契约修复、多 Agent 独立质检和微信开发者工具验证；不自动授权 commit、tag、push、体验版上传、发布、密码修改或真实业务数据写入。
+
+### 唯一目标
+
+在不重写已经成熟的班课、私教、点选评价、成长趋势、五维图、家长反馈和下节课建议主链的前提下，修正默认五维 50 分可能被当成真实数据的问题；消除连续切换四个主导航时的重复请求、过期回写、重复跳转和鉴权跳转风暴；恢复旧老师移动端四个导航图标；让周历以清晰七列边界显示“周一—周日”；按真实页面状态提供克制、确定性的老师鼓励语。最终在隔离 `5102 / 27027` 中完成自动回归和微信开发者工具连续点击验收，再停在用户真机验收门。
+
+### 分批允许修改
+
+1. 任务卡批：本文件与后端 worktree 的 `CURRENT-TASK.md`；只记录本次已确认范围。
+2. 班课评分真实性批：`pages/training-record/index.js`、`pages/training-record/index.wxml`、`scripts/test-native-slider-draft.js`、`scripts/test-native-draft-regeneration.js`。
+3. 私教评分真实性批：`pages/private-lessons/index.js`、`pages/private-lessons/index.wxml`、`scripts/test-native-private-lesson.js`、`utils/growth-analysis.js`、`scripts/test-native-growth-analysis.js`，按 2–5 文件小批执行。
+4. 统一请求稳定性批：`utils/teacher-request.js`、`scripts/test-native-core-api.js`；只增加单次失效会话跳转和可测试重置边界。
+5. 页面并发与导航批：`pages/webview/index.js`、`pages/classes/index.js`、`pages/growth/index.js`、`pages/profile/index.js`、`scripts/test-native-core-api.js`。
+6. 导航图标批：`assets/tabbar/` 下四个普通态与四个选中态 PNG，分两批生成；第二批可同时修改 `app.json`。
+7. 周历批：`pages/webview/index.wxml`、`pages/webview/index.wxss`、`scripts/test-native-r7-ui.js`。
+8. 鼓励语规则批：`utils/teacher-guidance.js`、`scripts/test-native-teacher-guidance.js`。
+9. 鼓励语接入批：课表/班级、成长/我的、点评列表/学生评价分别执行，每批仅修改对应两个页面的 `.js/.wxml` 共 4 个文件。
+10. 验收收口可修改本文件与最相关的 1–4 个既有守卫；每批始终保持 2–5 个文件。
+
+### 禁止范围与事实边界
+
+- 禁止修改账号密码、AppID、Secret、Token、环境文件、依赖、React frontend、生产、正式 staging 或真实业务数据。
+- 旧版四个图标只沿用“月历 / 班级 / 趋势 / 个人”的线框语义；不恢复 H5 技术实现，不新增第五个导航。
+- 页面鼓励语只能由真实页面状态选择；禁止随机数、每日轮换、虚构进度、评价老师好坏或承诺孩子必然进步。
+- 默认滑杆可视觉居中，但未经过老师显式触碰确认不得成为有效评分；真实 0 分与显式 50 分必须可区分、可回读。
+- 私教历史记录没有评分证据时保留记录展示，但不得进入成长折线、五维图或规则判断；不得迁移、覆盖或猜测历史数据。
+- API 离线、隧道失效、权限失败和空数据必须保持不同状态；不得用隐藏错误或吞掉失败伪造“0 红错”。
+- 禁止 stage、commit、tag、push、体验版上传、审核、发布、reset、restore、stash 或 rewrite history。
+
+### 验收矩阵与下一动作
+
+1. 班课与私教新评价未触碰任一五维时显示“未评分”，不能保存为默认 50；显式触碰 50 与真实 0 都带 `scoreEvidence` 并安全回读。
+2. 历史无证据私教评分只显示“证据不足”，不进入折线、五维图、趋势结论或下节课规则。
+3. 连续快速切换四个主导航时，同一页面不产生请求风暴；离开页面后的旧响应不得覆盖新页面状态；并发 401 只清理一次会话并只跳转一次登录页。
+4. API 或临时隧道不可用时页面显示明确可恢复错误；调试器不再被同一业务请求的重复 404/网络失败刷屏。
+5. 底部四项继续显示课表、班级、成长、我的文字，并恢复与旧老师端一致的线框语义图标及青蓝选中态。
+6. 周历显示“周一—周日”，七个日期格有清晰边界、足够触控区和非纯颜色的今天/选中状态；月历既有能力不回退。
+7. 课表、班级、成长、我的及学生记录入口按真实状态显示稳定鼓励语；错误态优先显示错误，不用鼓励语遮挡故障。
+8. 已成熟班课/私教点选、草稿、幂等保存、安全回读、成长折线、有效维度图、家长文案与下节课建议专项全部回归通过。
+9. 微信开发者工具普通编译、连续点击回归和 Problems 面板核对完成后，生成新的人工验收候选；不宣称手机验收通过。
+10. 下一动作：由用户在真机按正常节奏复核“课表 → 班级 → 成长 → 我的 → 课表”，重点确认成长页可达、数据真实且无影响使用的异常；用户明确通过前不得写 `ACCEPTED` 或启动后续任务。
+
+### R1 实现与交付证据（2026-07-16）
+
+- 班课与私教新记录改为显式评分证据：未触碰维度不再保存默认 50；显式 0 / 50 / 100 均可区分并回读。历史无证据私教分值保持只读 `legacy_unknown`，不进入成长图、趋势结论或下节课规则；文本更新也不覆盖历史 ratings。
+- 四主导航已增加页面请求单航班、可见性世代和过期响应抑制；统一请求层增加并发 401 单次清理/跳转及旧 Token 响应隔离。底部四项恢复 8 个 81×81 线框 PNG 图标；周历显示完整“周一—周日”、清晰格线及文字化今天/选中状态；鼓励语只由真实页面状态确定。
+- 本地自动证据：原生页面 `9/9`、核心链 `71/71`、R7 `23/23`、草稿重建 `26/26`，评分、私教、成长、日历/配色、确定性鼓励语、请求稳定性专项均通过；全部 JavaScript 语法、运行时 JSON 与 `git diff --check` 通过。独立后端 ownership/evidence/legacy GET+PUT 专项、相关语法与 `git diff --check` 同时通过。
+- 隔离 API 证据：`127.0.0.1:5102 / 27027` 的本机与临时公网完整纵向联调均通过 Teacher 登录、本人/跨老师/跨学校、`401 / 403 / 410 / 503`、课次保存、显式评分证据、成长回读、课次上下文回读及当前 marker 精确清理；未写生产、正式 staging 或真实业务数据。
+- 微信开发者工具已使用后端隔离环境中既有的当前测试凭据成功登录；本轮没有修改、重置或输出账号密码。本机安全凭据文件与隔离后端当前密码存在漂移，只记录为凭据漂移，不用改密码掩盖问题。
+- 正确项目普通编译后，按正常触控节奏依次切换“班级 → 成长 → 我的 → 课表”，四页路由、正文、状态鼓励语均正确出现且无加载残留；Debugger `0 errors / 5 warnings`、Problems `0`。5 条提示仅为 4 次自动热重载和 1 条成长页旧 canvas 2D 性能建议，不是业务请求或导航红错。
+- 极端自动化 24 连击未产生红错，但曾触发微信开发者工具原生 tabBar 的可见页与逻辑路由短暂不同步；普通编译或一次正常切换可恢复。应用层重复请求、过期回写、并发 401 与重复导航已有动态守卫，本任务不把开发者工具平台级极端连击错位伪写成已消除，最终仍由用户真机复核。
+- 完成度复审发现的旧历史卡片、同名无 ID 串联、私教 GET 失败草稿保留、班课课次可信上下文、班课/私教唯一索引和 flag-only 语义问题已完成最小修正与反例验证。独立后端 ownership / 迁移拒绝 / 索引并发 / transition gate / Teacher 会话稳定性回归均通过，后端任务同步停在 `WAITING_MANUAL_TEST`。
+- 历史 R1 preview 证据：`/Users/wanghao/.codex/visualizations/2026/07/16/019f6933-7dc5-7b70-974f-b2f243bed61e/native-r1-preview-20260716/preview.png`；代码包 `424977 bytes`，二维码 SHA-256 `8f33f8f621d9128949922b42bd0da87e5bb229a6976db0ba428053f88a4b6d98`。该二维码只证明当时成功生成，现已不可作为新的手机入口；专用域名也已按下一条回滚为 `502`。
+- 2026-07-16 收口回归：Native 页面 `9/9`、核心链 `71/71`、R7 `23/23`、草稿重建 `26/26`、ORPHEUS `27/27`、课前 `19/19`、Design System Foundation `21/21` 以及评分、私教、成长、日历、鼓励语、自定义课程动作专项全部通过；隔离核心 API 端到端回归通过，回收后班课报告、学生进度、私教排课和私教报告残留均为 `0`。
+- 微信开发者工具使用正确项目、既有隔离测试账号和正常登录流程完成四主导航巡检；普通编译基线为 `0 errors / 0 warnings / Problems 0`，班级、成长、我的、课表的路由和正文均正确。成长页在当前开发者工具版本中可稳定复现 1 条仅指向 `WAServiceMainContext` 的平台超时错误，同时存在旧 canvas 2D 性能提示；当次页面 API 均为 `200`、Problems 为 `0`、无业务源码栈。该平台层现象不冒充为已修复，留给用户真机核对。
+- 临时公网验收桥已回滚：本轮 cpolar、`18081 -> 5102` 代理、隔离后端 `5102` 和隔离 MongoDB `27027` 全部停止，专用 staging `/api/health` 回到 `502`；本机仅保留本轮前已存在的 `27017`，其他生产、正式 staging 与既有服务未改动。
+- Git：本轮未 stage、未 commit、未 tag、未 push、未上传体验版、未审核、未发布；当前 HEAD 为 `bddc3df8d493a8771b388d08e88830330a24be36`。
+- 当前交付状态：自动化和开发者工具候选证据已收口，任务转为 `WAITING_MANUAL_TEST`。下一动作只是用户真机复核并明确给出 PASS / FAIL；明确 PASS 前不得写 `ACCEPTED`，也不得创建或启动 `P1-MP-NATIVE-ORPHEUS-COMPLIANCE-AUDIT-01`。
+
+---
+
+# 前置任务档案：P1-MP-NATIVE-TEACHER-GUIDED-DATA-01
+
+## 前置执行任务：P1-MP-NATIVE-TEACHER-GUIDED-DATA-01
+
+### 任务身份
+
+- 人话任务名：老师点选式课堂记录到真实成长图表和下节课建议闭环
+- 当前状态：`FAILED`
+- 目标状态：`WAITING_MANUAL_TEST`
+- Starting HEAD：`cd4c2ae7eda74533fa48873f2b377d6df9115097`
+- Branch：`codex/native-miniprogram-rebuild`
+- 当前日期：`2026-07-16`
+- 授权来源：用户明确回复“允许，接受，给你一切所需权限”；允许本任务实现和验证，但不自动授权 commit、tag、push、体验版上传、发布或真实业务数据写入。
+- 临时运行授权：用户于 `2026-07-16` 明确确认允许临时接管 `dance-2026-staging`，只把隔离 `5102 / 27027` 接入真机验收；不得触碰生产或正式 staging 数据，验收后必须回滚临时隧道。该授权仍不包含 commit、tag、push、体验版上传或正式发布。
+- 前序任务：下方 R7-R2 已由用户真机 `PASS` 并独立收口为 `ACCEPTED`，本任务不改写其验收范围。
+
+### 唯一目标
+
+在现有原生班课和私教主链中，使用当前已经存在的课堂动作库，最多优先展示 7 项并保留“更多”，让老师通过点击记录每个动作的“未完成 / 需提示 / 可独立”、是否有卡点、是否下节复习；保存为结构化数据并严格绑定本人老师、学生、班级或私教排课、课次日期和时间。安全回读后，以真实五维评分和动作评价形成时间序列、页面内成长折线图、五维图、可解释规则提示、家长文案和下节课建议。不得发明固定七项基本功，不得用缺失值补零，不得把图表或规则建议写成专业诊断。
+
+### 分批允许修改
+
+1. 点选规则批：本文件、`miniprogram-webview-shell/utils/guided-evaluation.js`、`miniprogram-webview-shell/scripts/test-native-guided-evaluation.js`。
+2. 班课评价批：`pages/training-record/index.js`、`pages/training-record/index.wxml`、`pages/training-record/index.wxss`。
+3. 私教评价批：`pages/private-lessons/index.js`、`pages/private-lessons/index.wxml`、`pages/private-lessons/index.wxss`。
+4. 成长规则批：`utils/growth-analysis.js`、`scripts/test-native-growth-analysis.js`、`pages/growth/index.js`。
+5. 成长展示批：`pages/growth/index.wxml`、`pages/growth/index.wxss`；如专项测试需要更新，只允许同时修改 `scripts/test-native-growth-analysis.js`。
+6. 验收收口可回写本文件与最相关既有守卫；每批只修改 2–5 个文件。
+
+### 禁止范围与事实边界
+
+- 禁止修改 React frontend、backend worktree、API 地址、依赖、AppID、Secret、密码、真实账号或真实业务数据。
+- 当前动作库每个类别约 4–6 项，没有老师确认过的固定 7 项标准；只做“最多 7 项优先展示”，不得升级候选知识库内容。
+- 班课和私教历史记录缺少评分证据时只能显示数据不足；真实零分必须保留，图表不得补点、平滑或伪造趋势。
+- 规则只比较真实时间序列，并明确展示样本数和依据；家长文案与下节课建议必须由老师确认。
+- 禁止 stage、commit、tag、push、体验版上传、审核、发布、reset、restore、stash 或 rewrite history。
+
+### 验收矩阵与下一动作
+
+1. 班课老师可在当前课次动作中优先看到最多 7 项，点选掌握状态、卡点和复习；更多动作仍可展开，文字补充为可选。
+2. 保存 payload 带可信 `lessonKey`、显式评分存在性和动作评价快照；本地草稿、服务器回读、重复保存都绑定同一学生与同一课次。
+3. 私教动作评价绑定本人 schedule 和本节已选动作，重复保存继续幂等；班课数据不得写入私教，私教不得写入普通班课。
+4. 成长页按学生分别汇总班课和私教真实历史；折线与五维图只画有效分数，数据不足时明确说明。
+5. 规则提示能说明最近比较、提升/持平/回落、连续复习动作及样本数；只做老师决策辅助，不声称 AI 替代老师。
+6. 家长反馈和下节课建议可由点选事实生成并继续允许老师编辑、复制；自动测试通过后停在老师手机人工验收门。
+
+### 当前实现进度
+
+- 班课已完成最多 7 项优先展示、文字状态与卡点/复习标记、点选生成可编辑文字、显式评分证据、课次键提交及服务器回读核对。
+- 私教已完成本节已选动作内的点选评价、草稿恢复、排课绑定、保存响应核对和同一报告重复更新；班课与私教继续使用各自独立接口。
+- 成长页已完成评分证据过滤、缺失值断线、真实零分保留、最近两次 5 分阈值说明、连续复习动作优先提示、页面内折线/有效维度图与数据表；班课和私教历史分别计算。
+- 原生全部专项、JavaScript 语法、运行时 JSON 和 `git diff --check` 已通过：核心链 `71/71`、页面 `9/9`、ORPHEUS `27/27`、R7 `19/19`、课前记忆 `19/19`、草稿 `26/26`，以及点选、成长规则、私教、滑杆/安全回读、日历/配色和自定义动作专项。
+- 本机真实 `authz-sandbox` 核心 API 通过登录/权限、本人班级/学生、私教 token 归属、班级课次保存、学生评价保存和成长回读；没有把班课写入私教或把私教写入普通进度。
+- 临时 staging 域名现已只桥接隔离 `5102 / 27027`；公网 health 明确为 `environment=authz-sandbox`。公网 synthetic smoke 最终 `21` 项通过，覆盖班课与私教动作点选、真实零分/缺失值、幂等保存、老师隔离、安全回读和最终清理，四类 marker 残留均为 `0`；生产与正式 staging 数据均未触碰。
+- 微信开发者工具已对正确 `native-rebuild/miniprogram-webview-shell` 于约 `2026-07-16 01:02 +0800` 重新普通编译；编译后 Problems `0`、调试器 `0 errors / 0 warnings`。preview 成功后代码包 `381 KB`，显示将于 `01:27` 失效；preview 后调试器恢复既有 `1 error / 2 warnings`，未指向本轮项目源文件，不伪写为零。
+- `01:03` preview 在交付前完成逐项审计后已主动撤回：审计发现同一学生同一天有多节私教时，成长序列与上一节提醒只按日期排序，可能把较早课次当作最近一次。该二维码不得作为本任务验收证据。
+- 已在 `growth-analysis` 中把私教课按可信 `lessonDate + lessonTime/startTime` 排序，并让私教上一节提醒复用同一精确时间；新增同日 `09:00 / 18:30 / 20:00` 逆序输入回归，确认成长趋势最近值与上一节提醒都选择正确课次。点选、成长、私教、滑杆/回读、草稿 `26/26`、页面 `9/9`、核心链 `71/71` 与 `git diff --check` 已重跑通过。
+- 修正后已于约 `2026-07-16 01:15 +0800` 对正确项目重新普通编译：Problems `0`、编译后调试器 `0 errors / 3 warnings`。新 preview 成功，代码包 `381 KB`，显示将于 `01:40` 失效；preview 后调试器恢复既有 `1 error / 2 warnings`、Problems 仍为 `0`，未伪写为零。
+- 当前唯一有效 preview 截图：`/Users/wanghao/.codex/visualizations/2026/07/15/019f6669-765c-7373-8430-0973e2f51345/P1-MP-NATIVE-TEACHER-GUIDED-DATA-01-preview-20260716-0117.jpeg`；`96818 bytes`，SHA-256 `8af6a836975fed86fb3a971c45f290a3051cee9ed6469504f64845b2d39519b0`。修正后原生运行时代码指纹为 `0448bf6f0ccd2d75e8d1e7d2670469b1a7f979555efe36f5e5180078126cdb32`。
+- 测试账号只写入本机权限 `600` 的安全文件 `/Users/wanghao/.codex/secrets/dance-school-staging/guided-data-real-device-test.env` 并已在 TextEdit 打开；密码未进入聊天、命令参数、Git、日志或任务卡。
+- 失败证据：用户只在微信开发者工具完成基础测试并报告连续点击出现多条红错；后续独立审计确认临时 API/隧道已离线、页面缺少请求失效与跳转锁，并发现私教默认 50 分没有持久化评分证据却会被成长页当成真实评分。旧二维码已过期，不再作为验收入口；修复转入上方 R1。
+
+---
+
+# 前置任务档案：MP-RB-04-R7-R2-CALENDAR-REAL-DEVICE-REPAIR
+
 ## 当前执行任务：MP-RB-04-R7-R2-CALENDAR-REAL-DEVICE-REPAIR
 
 ### 任务身份

@@ -14,8 +14,28 @@ const COMPONENTS = [
   "orpheus-button",
   "orpheus-state",
   "orpheus-page-header",
-  "orpheus-action-bar"
+  "orpheus-action-bar",
+  "orpheus-guidance-orb"
 ];
+const GUIDANCE_ORB_PAGES = [
+  "webview",
+  "classes",
+  "growth",
+  "profile",
+  "class-detail",
+  "student-review-list",
+  "training-record",
+  "private-lessons",
+  "feedback"
+];
+const GUIDANCE_ORB_DYNAMIC_PAGES = new Set([
+  "webview",
+  "classes",
+  "growth",
+  "profile",
+  "student-review-list",
+  "training-record"
+]);
 const read = (relativePath) => fs.readFileSync(path.join(ROOT, relativePath), "utf8");
 const exists = (relativePath) => fs.existsSync(path.join(ROOT, relativePath));
 let passed = 0;
@@ -281,6 +301,140 @@ check("page header measures only real side occupancy for centered titles", () =>
     "--capsule-safe-right: 87px; --header-center-reserve: 95px;"
   );
   assert(390 - (2 * context.data.centerReservePx) >= 200);
+});
+
+check("guidance orb keeps the official asset, touch target, motion and accessibility contract", () => {
+  const appConfig = JSON.parse(read("app.json"));
+  const source = read("components/orpheus-guidance-orb/index.js");
+  const wxml = read("components/orpheus-guidance-orb/index.wxml");
+  const styles = read("components/orpheus-guidance-orb/index.wxss");
+
+  assert.strictEqual(
+    appConfig.usingComponents?.["orpheus-guidance-orb"],
+    "/components/orpheus-guidance-orb/index"
+  );
+  containsAll(source, [
+    "message,fallbackMessage,autoExpand",
+    "_didAutoExpand",
+    "_manuallyCollapsed",
+    "handleLogoTap",
+    "handleMessageTap",
+    "buildAriaLabel"
+  ]);
+  containsAll(wxml, [
+    "ORPHEUS Class",
+    "orpheus-guidance-orb__brand-text",
+    "/assets/orpheus/A2_brand-teal_64.png",
+    'aria-label="{{logoAriaLabel}}"',
+    'aria-expanded="{{expanded}}"',
+    'aria-label="{{messageAriaLabel}}"',
+    'bindtap="handleLogoTap"',
+    'bindtap="handleMessageTap"'
+  ]);
+  containsAll(styles, [
+    ":host",
+    "width: calc(100vw - 208rpx)",
+    "width: 100%",
+    "max-width: 100%",
+    "height: 160rpx",
+    "min-height: 160rpx",
+    "max-height: 160rpx",
+    "border-bottom: 4rpx solid var(--brand)",
+    "width: 40rpx",
+    "min-height: var(--touch-min-height)",
+    "position: absolute",
+    "left: 290rpx",
+    "right: 0",
+    "font-size: var(--font-caption)",
+    "text-align: left",
+    "transition-duration: var(--motion-normal)",
+    "transition-property: opacity, transform",
+    "transition-timing-function: ease",
+    "@media (prefers-reduced-motion: reduce)",
+    "transition-duration: var(--motion-reduced)",
+    "var(--surface-tertiary)",
+    "var(--text-secondary)",
+    "var(--border)",
+    "var(--radius-md)",
+    "var(--shadow-card)"
+  ]);
+  assert(
+    /:host\s*\{[^}]*height:\s*160rpx;[^}]*min-height:\s*160rpx;[^}]*max-height:\s*160rpx;/s.test(styles),
+    "guidance orb host must keep the same flow height in every visual state"
+  );
+  const transitionProperties = styles.match(/transition-property:\s*([^;]+);/g) || [];
+  assert(transitionProperties.length > 0, "guidance orb must declare an explicit transition property");
+  transitionProperties.forEach((declaration) => {
+    assert(
+      !/(?:width|height|margin|padding|border|left|right|top|bottom)/.test(declaration),
+      `layout-affecting guidance transition: ${declaration}`
+    );
+  });
+  assert(!/\.orpheus-guidance-orb\.is-expanded\s+\.orpheus-guidance-orb__message\s*\{[^}]*(?:width|height|margin|padding|left|right|top|bottom)\s*:/s.test(styles));
+  assert(!/@keyframes|animation\s*:/i.test(styles));
+});
+
+check("guidance orb auto-opens once, preserves manual collapse and accepts async copy", () => {
+  const definition = captureComponent("components/orpheus-guidance-orb/index.js");
+  const observe = definition.observers["message,fallbackMessage,autoExpand"];
+  const createContext = () => {
+    const context = {
+      data: {
+        resolvedMessage: "",
+        expanded: false,
+        hasMessage: false,
+        logoAriaLabel: "",
+        messageAriaLabel: ""
+      },
+      setData(update) { Object.assign(this.data, update); }
+    };
+    definition.lifetimes.created.call(context);
+    context.setExpanded = definition.methods.setExpanded.bind(context);
+    return context;
+  };
+
+  const autoContext = createContext();
+  observe.call(autoContext, "", "安全兜底文案", true);
+  assert.strictEqual(autoContext.data.expanded, true);
+  assert.strictEqual(autoContext.data.resolvedMessage, "安全兜底文案");
+  definition.methods.handleMessageTap.call(autoContext);
+  assert.strictEqual(autoContext.data.expanded, false);
+  assert.strictEqual(autoContext._manuallyCollapsed, true);
+
+  observe.call(autoContext, "真实动态文案", "安全兜底文案", true);
+  assert.strictEqual(autoContext.data.resolvedMessage, "真实动态文案");
+  assert.strictEqual(autoContext.data.expanded, false);
+  definition.methods.handleLogoTap.call(autoContext);
+  assert.strictEqual(autoContext.data.expanded, true);
+  definition.methods.handleLogoTap.call(autoContext);
+  assert.strictEqual(autoContext.data.expanded, false);
+
+  const manualContext = createContext();
+  observe.call(manualContext, "固定文案", "", false);
+  assert.strictEqual(manualContext.data.expanded, false);
+  definition.methods.handleLogoTap.call(manualContext);
+  assert.strictEqual(manualContext.data.expanded, true);
+});
+
+check("guidance orb is integrated once across all nine authenticated teacher pages", () => {
+  GUIDANCE_ORB_PAGES.forEach((page) => {
+    const source = read(`pages/${page}/index.wxml`);
+    const orbCount = (source.match(/<orpheus-guidance-orb\b/g) || []).length;
+    const guidanceTextCount = (source.match(/\{\{guidanceText\}\}/g) || []).length;
+
+    assert.strictEqual(orbCount, 1, `${page} must render exactly one guidance orb`);
+    assert(!source.includes("Orpheus·教师端"), `${page} keeps the legacy text marker`);
+    assert.strictEqual(
+      guidanceTextCount,
+      GUIDANCE_ORB_DYNAMIC_PAGES.has(page) ? 1 : 0,
+      `${page} has an invalid guidanceText rendering count`
+    );
+  });
+
+  const source = read("pages/webview/index.wxml");
+  const signedInStart = source.indexOf('<view wx:else class="schedule-card">');
+  const orbStart = source.indexOf("<orpheus-guidance-orb");
+  assert(signedInStart >= 0 && orbStart > signedInStart, "schedule orb must stay inside the signed-in branch");
 });
 
 check("fixed action bar protects content, safe area, TabBar and keyboard", () => {

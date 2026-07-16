@@ -1,6 +1,10 @@
 <view class="page-shell">
   <view class="page-header">
-    <view class="page-header-copy"><view class="eyebrow page-eyebrow">Orpheus·教师端</view><view class="title">私教课</view><view class="subtitle">本人排课、单学员课堂记录与成长回读。</view></view>
+    <view class="page-header-copy">
+      <orpheus-guidance-orb fallback-message="先确认本人的排课，再从一节真实记录开始。" />
+      <view class="title">私教课</view>
+      <view class="subtitle">本人排课、单学员课堂记录与成长回读。</view>
+    </view>
     <button wx:if="{{!selectedSchedule && !showScheduleForm}}" class="add-button private-primary-action" hover-class="primary-action-pressed" bindtap="openCreateSchedule">＋ 新增排课</button>
   </view>
   <view wx:if="{{notice}}" class="notice">{{notice}}</view>

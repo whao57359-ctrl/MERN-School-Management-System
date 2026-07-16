@@ -1,6 +1,9 @@
 <view class="page-shell">
   <view class="page-header">
-    <view class="eyebrow page-eyebrow">Orpheus·教师端</view>
+    <orpheus-guidance-orb
+      message="{{guidanceText}}"
+      fallback-message="先看见孩子这一节课的努力，再记录需要引导的地方。"
+    />
     <view class="title">{{className || '点评学员'}}</view>
     <view class="subtitle">{{lessonDate}} · {{lessonTimeText}}</view>
   </view>
@@ -11,7 +14,6 @@
     <button class="retry-button" bindtap="retryLoad">重试</button>
   </view>
   <block wx:else>
-    <view wx:if="{{guidanceText}}" class="state-card muted">{{guidanceText}}</view>
     <view class="progress-card">
       <orpheus-progress-ring value="{{completedCount}}" total="{{studentCards.length}}" size="mini" label="学员点评完成度" />
       <view class="progress-copy">
