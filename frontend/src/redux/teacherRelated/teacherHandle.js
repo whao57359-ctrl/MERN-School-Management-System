@@ -1,5 +1,6 @@
 import axios from 'axios';
 import API from '../../config/api';
+import { adminGet } from '../../config/adminApi';
 import {
     getRequest,
     getSuccess,
@@ -24,11 +25,12 @@ export const getAllTeachers = (id) => async (dispatch) => {
     }
 }
 
-export const getTeacherDetails = (id) => async (dispatch) => {
+export const getTeacherDetails = (id) => async (dispatch, getState) => {
     dispatch(getRequest());
 
     try {
-        const result = await axios.get(`${API}/Teacher/${id}`);
+        const token = getState().user.currentUser?.token;
+        const result = await adminGet(`/Teacher/${encodeURIComponent(id)}`, token);
         if (result.data) {
             dispatch(doneSuccess(result.data));
         }

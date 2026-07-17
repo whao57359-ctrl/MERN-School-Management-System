@@ -1,5 +1,6 @@
 import axios from 'axios';
 import API from '../../config/api';
+import { adminGet } from '../../config/adminApi';
 import {
     requestStart,
     getDanceClassesSuccess,
@@ -13,12 +14,10 @@ import {
 
 
 const getTeacherIdentityPayload = (teacher) => {
-    if (!teacher) return { teacherId: "", teacherEmail: "", teacherName: "" };
-    if (typeof teacher !== "object") return { teacherId: teacher, teacherEmail: "", teacherName: "" };
+    if (!teacher) return { teacherId: "" };
+    if (typeof teacher !== "object") return { teacherId: teacher };
     return {
         teacherId: teacher._id || teacher.id || "",
-        teacherEmail: teacher.email || teacher.username || "",
-        teacherName: teacher.name || teacher.teacherName || "",
     };
 };
 
@@ -36,10 +35,11 @@ export const getAllDanceClasses = (id) => async (dispatch) => {
     }
 };
 
-export const getAllDanceClassesAcrossSchools = () => async (dispatch) => {
+export const getAllDanceClassesAcrossSchools = () => async (dispatch, getState) => {
     dispatch(requestStart());
     try {
-        const result = await axios.get(`${API}/DanceClassListAll`);
+        const token = getState().user.currentUser?.token;
+        const result = await adminGet('/DanceClassListAll', token);
         if (result.data.message) {
             dispatch(getDeleteSuccess());
         } else {
@@ -54,17 +54,12 @@ export const getTeacherDanceClasses = (teacher) => async (dispatch) => {
     dispatch(requestStart());
     try {
         const teacherIdentity = getTeacherIdentityPayload(teacher);
-        const teacherKey = teacherIdentity.teacherId || teacherIdentity.teacherEmail || teacherIdentity.teacherName;
-        if (!teacherKey) {
-            dispatch(getDanceClassesSuccess([]));
-            return [];
+        const teacherKey = teacherIdentity.teacherId;
+        if (!teacherKey || !teacher?.token) {
+            throw new Error('登录状态已失效，请重新登录');
         }
         const result = await axios.get(`${API}/Teacher/DanceClasses/${encodeURIComponent(teacherKey)}`, {
-            params: {
-                teacherEmail: teacherIdentity.teacherEmail,
-                teacherName: teacherIdentity.teacherName,
-            },
-            ...(teacher?.token ? { headers: { Authorization: `Bearer ${teacher.token}` } } : {}),
+            headers: { Authorization: `Bearer ${teacher.token}` },
         });
         if (result.data.message) {
             dispatch(getDanceClassesSuccess([]));
@@ -83,9 +78,12 @@ export const getDanceClassStudents = (id) => async (dispatch, getState) => {
     dispatch(requestStart());
     try {
         const token = getState().user.currentUser?.token;
+        if (!token) {
+            throw new Error('登录状态已失效，请重新登录');
+        }
         const result = await axios.get(
             `${API}/DanceClass/Students/${id}`,
-            token ? { headers: { Authorization: `Bearer ${token}` } } : {}
+            { headers: { Authorization: `Bearer ${token}` } }
         );
         if (result.data.message) {
             dispatch(getDanceClassStudentsSuccess([]));
@@ -97,10 +95,11 @@ export const getDanceClassStudents = (id) => async (dispatch, getState) => {
     }
 };
 
-export const getDanceClassDetails = (id) => async (dispatch) => {
+export const getDanceClassDetails = (id) => async (dispatch, getState) => {
     dispatch(requestStart());
     try {
-        const result = await axios.get(`${API}/DanceClass/${id}`);
+        const token = getState().user.currentUser?.token;
+        const result = await adminGet(`/DanceClass/${encodeURIComponent(id)}`, token);
         dispatch(getDanceClassDetailsSuccess(result.data));
     } catch (error) {
         dispatch(requestFailed(error.message));
@@ -124,13 +123,18 @@ export const createDanceClassStudent = (id, data) => async (dispatch, getState) 
 export const createTeacherDanceClassStudent = (id, data) => async (dispatch, getState) => {
     dispatch(requestStart());
     try {
-        const teacherIdentity = getTeacherIdentityPayload(getState().user.currentUser);
-        const result = await axios.post(`${API}/Teacher/DanceClass/Students/${id}`, {
-            ...data,
-            teacherId: teacherIdentity.teacherId,
-            teacherEmail: teacherIdentity.teacherEmail,
-            teacherName: teacherIdentity.teacherName,
-        });
+        const token = getState().user.currentUser?.token;
+        if (!token) {
+            throw new Error('登录状态已失效，请重新登录');
+        }
+        const studentData = { ...data };
+        ['teacher', 'teacherId', 'teacherEmail', 'teacherName', 'adminID', 'userId']
+            .forEach((field) => delete studentData[field]);
+        const result = await axios.post(
+            `${API}/Teacher/DanceClass/Students/${id}`,
+            studentData,
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
         dispatch(done(result.data));
         return result.data;
     } catch (error) {

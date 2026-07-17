@@ -190,7 +190,10 @@ const danceClassList = async (req, res) => {
 
 const danceClassListAll = async (req, res) => {
     try {
-        const classes = await DanceClass.find({})
+        const schoolId = req.user?.school;
+        if (!schoolId) return res.status(403).send({ message: '当前管理员缺少校区归属' });
+        const classes = await DanceClass.find({ school: schoolId })
+            .select('danceClassName danceStyle level scheduleDays weeklyScheduleSlots startTime endTime school teacher')
             .populate("school", "schoolName")
             .populate("teacher", "name email school displayColor")
             .sort({ updatedAt: -1 });
@@ -206,16 +209,23 @@ const danceClassListAll = async (req, res) => {
 
 const getDanceClassDetail = async (req, res) => {
     try {
-        let danceClass = await DanceClass.findById(req.params.id);
+        const role = req.user?.role;
+        const tokenSchool = req.user?.school;
+        if (!tokenSchool || !['Admin', 'Teacher'].includes(role)) {
+            return res.status(403).send({ message: '无权访问该舞蹈班级' });
+        }
+        const query = { _id: req.params.id, school: tokenSchool };
+        if (role === 'Teacher') query.teacher = req.user.id;
+        let danceClass = await DanceClass.findOne(query)
+            .select('danceClassName danceStyle level scheduleDays weeklyScheduleSlots startTime endTime school teacher');
         if (danceClass) {
             danceClass = await danceClass.populate("school", "schoolName");
             danceClass = await danceClass.populate("teacher", "name email school displayColor");
-            res.send(danceClass);
-        } else {
-            res.send({ message: '未找到该班级' });
+            return res.send(danceClass);
         }
+        return res.status(403).send({ message: '无权访问该舞蹈班级' });
     } catch (err) {
-        res.status(500).json(err);
+        return res.status(500).json(err);
     }
 };
 
@@ -499,8 +509,15 @@ const teacherUpdateDanceClassSchedule = async (req, res) => {
 
 const teacherDanceClassList = async (req, res) => {
     try {
+        const authenticatedTeacherId = String(req.user?.id || req.user?._id || '');
+        if (!authenticatedTeacherId) {
+            return res.status(401).send({ message: '身份信息无效或已过期' });
+        }
+        if (String(req.params.teacherId || '') !== authenticatedTeacherId) {
+            return res.status(403).send({ message: '只能查看本人课程' });
+        }
         const teacherIds = await resolveTeacherIdentityIds({
-            id: req.user?.id || req.user?._id,
+            id: authenticatedTeacherId,
         });
         if (teacherIds.length === 0) {
             return res.status(400).send({ message: '缺少教师ID' });

@@ -48,7 +48,7 @@ const getTeacherIdentity = (teacher) => {
         id,
         email,
         name,
-        key: email || id || name,
+        key: id,
     };
 };
 
@@ -393,7 +393,6 @@ const TeacherHomePage = () => {
     const teacherID = teacherIdentity.id;
     const teacherKey = teacherIdentity.key;
     const teacherDisplayName = teacherIdentity.name || teacherIdentity.email || "当前老师";
-    const teacherEmail = teacherIdentity.email;
     const subjectID = getId(currentUser?.teachSubject);
     const todayReportDate = getTodayDateString();
     const teacherAuthConfig = useMemo(
@@ -421,13 +420,7 @@ const TeacherHomePage = () => {
         let isMounted = true;
         setTeacherClassFallbackLoading(true);
         setTeacherClassFallbackError("");
-        axios.get(`${API}/Teacher/DanceClasses/${encodeURIComponent(teacherKey)}`, {
-            ...teacherAuthConfig,
-            params: {
-                teacherEmail,
-                teacherName: teacherDisplayName,
-            },
-        }).then((result) => {
+        axios.get(`${API}/Teacher/DanceClasses/${encodeURIComponent(teacherKey)}`, teacherAuthConfig).then((result) => {
             if (!isMounted) return;
             setTeacherClassFallback(Array.isArray(result.data) ? result.data : []);
             setTeacherClassFallbackError("");
@@ -443,63 +436,20 @@ const TeacherHomePage = () => {
         return () => {
             isMounted = false;
         };
-    }, [teacherKey, teacherEmail, teacherDisplayName, teacherAuthConfig]);
+    }, [teacherKey, teacherAuthConfig]);
 
     useEffect(() => {
-        let isMounted = true;
-
-        const loadLessonSnapshots = async () => {
-            setLessonSnapshotLoading(true);
-            setLessonSnapshotError("");
-
-            try {
-                const result = await axios.get(`${API}/Teacher/LessonSnapshots`, teacherAuthConfig);
-                const payload = result.data || {};
-
-                if (!payload.success) {
-                    throw new Error("lesson_snapshot_unavailable");
-                }
-
-                if (!isMounted) return;
-                setTodayLessonSnapshots(Array.isArray(payload.data?.today) ? payload.data.today : []);
-            } catch (error) {
-                if (!isMounted) return;
-                setTodayLessonSnapshots([]);
-                setLessonSnapshotError("课程快照暂不可用，已显示本地班级入口");
-            } finally {
-                if (isMounted) {
-                    setLessonSnapshotLoading(false);
-                }
-            }
-        };
-
-        loadLessonSnapshots();
-
-        return () => {
-            isMounted = false;
-        };
-    }, [teacherAuthConfig]);
+        // 课程快照仍在过渡门禁的 BLOCKED_TRANSITION 范围内；核心课表只使用已授权的老师班级链。
+        setTodayLessonSnapshots([]);
+        setLessonSnapshotLoading(false);
+        setLessonSnapshotError("");
+    }, []);
 
     useEffect(() => {
-        if (!teacherID) {
-            setPrivateLessonSchedules([]);
-            return undefined;
-        }
-        let isMounted = true;
+        // 私教课仍在过渡门禁的 BLOCKED_TRANSITION 范围内，不向首页发请求或显示为核心链故障。
+        setPrivateLessonSchedules([]);
         setPrivateLessonError("");
-        axios.get(`${API}/Teacher/PrivateLessonSchedules/${encodeURIComponent(teacherID)}`, teacherAuthConfig)
-            .then((result) => {
-                if (!isMounted) return;
-                setPrivateLessonSchedules(Array.isArray(result.data?.data) ? result.data.data : []);
-            })
-            .catch(() => {
-                if (isMounted) {
-                    setPrivateLessonSchedules([]);
-                    setPrivateLessonError("私教课暂时无法同步，可点击重试。");
-                }
-            });
-        return () => { isMounted = false; };
-    }, [teacherID, teacherAuthConfig]);
+    }, []);
 
     useEffect(() => {
         if (!teacherID) {
@@ -513,7 +463,6 @@ const TeacherHomePage = () => {
         axios.get(`${API}/Teacher/ClassSessionReports/${teacherID}`, {
             ...teacherAuthConfig,
             params: {
-                teacherId: teacherID,
                 reportDate: todayReportDate,
             },
         }).then((result) => {
@@ -645,7 +594,11 @@ const TeacherHomePage = () => {
         [allScheduleEntries, selectedCalendarDay]
     );
 
-    const getSelectedDateParam = () => new URLSearchParams(window.location.search).get('date') || '';
+    const getSelectedDateParam = () => (
+        new URLSearchParams(window.location.search).get('date')
+        || getWeekDateStrings()[selectedCalendarDay]
+        || ''
+    );
 
     const openClassEntry = (entry) => {
         if (entry?.privateLesson) {

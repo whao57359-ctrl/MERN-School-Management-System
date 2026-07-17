@@ -44,14 +44,14 @@ const addRegexCheck = (label, relativePath, pattern) => {
 };
 
 addIncludesCheck(
-  "backend dance class list route",
+  "backend retired legacy dance class list route",
   "backend/routes/route.js",
-  "router.get('/DanceClassList/:id', danceClassList)"
+  "router.get('/DanceClassList/:id', quarantineLegacyDestructiveRoute)"
 );
 addIncludesCheck(
-  "backend dance class detail route",
+  "backend protected dance class detail route",
   "backend/routes/route.js",
-  "router.get('/DanceClass/:id', getDanceClassDetail)"
+  "router.get('/DanceClass/:id', authenticateToken, requireRole(\"Admin\", \"Teacher\"), getDanceClassDetail)"
 );
 addIncludesCheck(
   "backend dance class students route",
@@ -64,9 +64,9 @@ addIncludesCheck(
   "router.get('/Teacher/DanceClasses/:teacherId', authenticateToken, requireRole(\"Teacher\"), teacherDanceClassList)"
 );
 addIncludesCheck(
-  "backend safe campus delete route",
+  "backend retired campus delete route",
   "backend/routes/route.js",
-  'router.delete("/AdminCampus/:id", deleteAdminCampus)'
+  'router.delete("/AdminCampus/:id", quarantineLegacyDestructiveRoute)'
 );
 addIncludesCheck(
   "backend teacher delete blocks assigned dance classes",
@@ -156,11 +156,30 @@ addIncludesCheck(
   "frontend/src/pages/teacher/TeacherHomePage.js",
   "/DanceClass/Students/"
 );
-addIncludesCheck(
-  "teacher homepage keeps LessonSnapshot fallback copy",
-  "frontend/src/pages/teacher/TeacherHomePage.js",
-  "课程快照暂不可用，已显示本地班级入口"
-);
+checks.push(() => {
+  const homePath = "frontend/src/pages/teacher/TeacherHomePage.js";
+  const home = read(homePath);
+  const {
+    findTransitionPublicApiPolicy,
+    TRANSITION_PUBLIC_API_STATUSES,
+  } = require(path.join(repoRoot, "backend/security/transitionPublicApiPolicy.js"));
+  const lessonSnapshots = findTransitionPublicApiPolicy("GET", "/Teacher/LessonSnapshots");
+  const privateLessons = findTransitionPublicApiPolicy("GET", "/Teacher/PrivateLessonSchedules/example");
+  const optionalRequestsRemoved = !home.includes("axios.get(`${API}/Teacher/LessonSnapshots`")
+    && !home.includes("axios.get(`${API}/Teacher/PrivateLessonSchedules/");
+  const coreFlowPresent = home.includes("getTeacherDanceClasses(currentUser)")
+    && home.includes("/DanceClass/Students/")
+    && home.includes("openClassEntry(primaryTodayTaskEntry)")
+    && home.includes("openTrainingEntry(primaryTodayTaskEntry)");
+  return {
+    label: "teacher homepage keeps snapshots blocked while native private routes are secured",
+    pass: lessonSnapshots?.status === TRANSITION_PUBLIC_API_STATUSES.BLOCKED_TRANSITION
+      && privateLessons?.status === TRANSITION_PUBLIC_API_STATUSES.SECURED_CORE
+      && optionalRequestsRemoved
+      && coreFlowPresent,
+    detail: "LessonSnapshots stays BLOCKED_TRANSITION, private routes are SECURED_CORE for the native candidate, legacy H5 optional requests stay off its homepage, and the established class flow remains present",
+  };
+});
 addIncludesCheck(
   "teacher homepage emphasizes next lesson",
   "frontend/src/pages/teacher/TeacherHomePage.js",
@@ -212,9 +231,14 @@ addIncludesCheck(
   'onClick={() => openTrainingRecord()}'
 );
 addIncludesCheck(
-  "teacher class student request uses current session token",
+  "teacher class details blocks feedback without an explicit lesson date",
+  "frontend/src/pages/teacher/TeacherClassDetails.js",
+  "系统不会用今天日期代替"
+);
+addRegexCheck(
+  "teacher class student request requires current session bearer token",
   "frontend/src/redux/danceClassRelated/danceClassHandle.js",
-  "token ? { headers: { Authorization: `Bearer ${token}` } } : {}"
+  /getDanceClassStudents[\s\S]*?if \(!token\)[\s\S]*?Authorization: `Bearer \$\{token\}`/
 );
 addRegexCheck(
   "teacher class student success clears stale request error",
@@ -235,6 +259,21 @@ addRegexCheck(
   "training record preserves selected student query support",
   "frontend/src/pages/teacher/TrainingRecord.js",
   /selectedStudentId|studentId/
+);
+addIncludesCheck(
+  "training record saves the selected lesson timestamp instead of the page-open time",
+  "frontend/src/pages/teacher/TrainingRecord.js",
+  "courseTime: lessonCourseTime"
+);
+addIncludesCheck(
+  "training record reads normalized student ids from the secured progress response",
+  "frontend/src/pages/teacher/TrainingRecord.js",
+  "student._id || student.id"
+);
+addIncludesCheck(
+  "growth record review restores its saved lesson context",
+  "frontend/src/pages/teacher/TeacherMobileShell.js",
+  "getLessonContextFromRecord"
 );
 
 addIncludesCheck(

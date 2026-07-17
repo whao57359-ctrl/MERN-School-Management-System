@@ -12,12 +12,33 @@ const ids = {
     classRecord: '64a000000000000000000008',
     action: '64a000000000000000000009',
 };
+const lessonKey = `native-v1|${ids.danceClass}|2026-07-12|09:00|10:00`;
+const actionKey = 'snapshot-v1|latin|basic|class%20action';
 
 const state = { classDoc: null, studentDoc: null, classRecord: null, saves: [] };
 
 class FakeStudentProgress {
     constructor(payload) { this.payload = payload; }
-    async save() { state.saves.push(this.payload); return this.payload; }
+    async save() {
+        if (this.payload.lessonKey && state.saves.some((saved) => (
+            saved.student === this.payload.student
+            && saved.teacher === this.payload.teacher
+            && saved.lessonKey === this.payload.lessonKey
+        ))) {
+            const error = new Error('duplicate lesson record');
+            error.code = 11000;
+            throw error;
+        }
+        state.saves.push(this.payload);
+        return this.payload;
+    }
+    static async findOne(query) {
+        return state.saves.find((saved) => (
+            saved.student === query.student
+            && saved.teacher === query.teacher
+            && saved.lessonKey === query.lessonKey
+        )) || null;
+    }
 }
 
 const selectable = (value) => ({ select: async () => value });
@@ -37,7 +58,7 @@ Module._load = function mockLoad(request, parent, isMain) {
     return originalLoad.call(this, request, parent, isMain);
 };
 
-const { normalizeProgressRecord, progressCreate } = require('../controllers/studentProgress-controller.js');
+const { normalizeActionAssessments, normalizeProgressRecord, progressCreate } = require('../controllers/studentProgress-controller.js');
 
 const baseBody = () => ({
     student: ids.student,
@@ -45,9 +66,16 @@ const baseBody = () => ({
     teacher: ids.otherTeacher,
     adminID: ids.otherSchool,
     classLessonRecordId: ids.classRecord,
+    lessonKey,
+    courseTime: '2099-01-01T00:00:00+08:00',
     inheritedLessonContent: { source: 'forged', trainingFocus: 'forged' },
     attendance: { status: 'present' },
-    scores: { physical: 60 },
+    scores: { physical: 0, flexibility: 70 },
+    scoreEvidence: { version: 'v1', presence: { physical: true, flexibility: false } },
+    actionAssessments: [
+        { actionKey, status: 'learning', hasIssue: true, needsReview: true, note: 'keep working' },
+        { actionKey: 'forged-action', status: 'achieved' },
+    ],
     ratingSuggestions: { physical: 88, technique: 76, rationale: 'suggestion' },
     parentWechatCopy: 'personal parent copy',
     growthFeedback: { parentMessage: 'old forged copy' },
@@ -64,8 +92,9 @@ const reset = () => {
         teacher: ids.teacher,
         school: ids.school,
         reportDate: '2026-07-12',
+        lessonKey,
         danceTypes: ['latin'],
-        actions: [{ actionId: ids.action, name: 'class action', danceType: 'latin' }],
+        actions: [{ actionId: ids.action, name: 'class action', danceType: 'latin', category: 'basic' }],
         trainingFocus: 'class focus',
         musicSpeed: 'slow',
         fitnessItems: ['core'],
@@ -93,21 +122,47 @@ const invoke = async (body = baseBody()) => {
     assert.equal(saved.teacher, ids.teacher);
     assert.equal(saved.school, ids.school);
     assert.equal(saved.classLessonRecordId, ids.classRecord);
+    assert.equal(saved.lessonKey, lessonKey);
+    assert.equal(saved.courseTime, '2026-07-12T09:00:00+08:00');
     assert.equal(saved.inheritedLessonContent.source, 'classLessonRecord');
     assert.equal(saved.inheritedLessonContent.trainingFocus, 'class focus');
     assert.equal(saved.inheritedLessonContent.actions[0].name, 'class action');
     assert.notEqual(saved.inheritedLessonContent.trainingFocus, 'forged');
-    assert.equal(saved.scores.physical, 60);
+    assert.equal(saved.scores.physical, 0);
+    assert.equal(saved.scoreEvidence.presence.physical, true);
+    assert.equal(saved.scoreEvidence.presence.flexibility, false);
+    assert.equal(saved.actionAssessments.length, 1);
+    assert.equal(saved.actionAssessments[0].actionKey, actionKey);
+    assert.equal(saved.actionAssessments[0].needsReview, true);
     assert.equal(saved.ratingSuggestions.physical, 88);
     assert.equal(saved.ratingSuggestions.flexibility, null);
     assert.equal(saved.parentWechatCopy, 'personal parent copy');
     assert.equal(saved.growthFeedback.parentMessage, 'personal parent copy');
     assert.equal(saved.saveStatus, 'confirmed');
+    assert.deepEqual(
+        normalizeActionAssessments(
+            [{ actionKey, status: '', hasIssue: true, needsReview: true, note: 'flag only' }],
+            state.classRecord.actions
+        ),
+        [],
+        'class flag-only input must not be inferred as learning'
+    );
+
+    response = await invoke();
+    assert.equal(response.statusCode, 200);
+    assert.equal(state.saves.length, 1);
+    assert.equal(response.body.lessonKey, lessonKey);
 
     reset();
     state.classRecord.danceClass = ids.otherClass;
     response = await invoke();
     assert.equal(response.statusCode, 403);
+
+    reset();
+    state.studentDoc.school = ids.otherSchool;
+    response = await invoke();
+    assert.equal(response.statusCode, 403, 'a student attached to the wrong school must not inherit the class school');
+    assert.equal(state.saves.length, 0);
 
     reset();
     state.classRecord.teacher = ids.otherTeacher;
@@ -150,6 +205,20 @@ const invoke = async (body = baseBody()) => {
     assert.equal(legacy.saveStatus, 'saved');
     assert.equal(legacy.internalAdviceCard.status, 'draft');
     assert.equal(legacy.ratingSuggestions.physical, null);
+    assert.equal(legacy.scoreEvidence.source, 'legacy_inferred');
+    assert.equal(legacy.scoreEvidence.presence.physical, true);
+    assert.equal(legacy.scoreEvidence.presence.flexibility, false);
+
+    const explicitZero = normalizeProgressRecord({
+        _id: ids.classRecord,
+        scores: { physical: 0 },
+        scoreEvidence: { version: 'v1', presence: { physical: true } },
+        attendance: { status: 'present' },
+        actionAssessments: [{ actionKey, name: 'class action', danceType: 'latin', category: 'basic', status: 'learning' }],
+    });
+    assert.equal(explicitZero.scoreEvidence.presence.physical, true);
+    assert.equal(explicitZero.scores.physical, 0);
+    assert.equal(explicitZero.actionAssessments[0].actionKey, actionKey);
 
     Module._load = originalLoad;
     console.log('StudentLessonRecord contract checks passed.');

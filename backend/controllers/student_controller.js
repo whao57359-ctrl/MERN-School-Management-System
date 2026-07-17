@@ -136,8 +136,12 @@ const getStudents = async (req, res) => {
 
 const getDanceStudents = async (req, res) => {
     try {
+        const schoolId = req.user?.school;
+        if (!schoolId) return res.status(403).send({ message: '当前管理员缺少校区归属' });
         const students = await populateDanceStudent(
-            Student.find({ danceClass: { $exists: true, $ne: null } }).sort({ updatedAt: -1, name: 1 })
+            Student.find({ school: schoolId, danceClass: { $exists: true, $ne: null } })
+                .select('name gender age grade guardianName project status role school danceClass')
+                .sort({ updatedAt: -1, name: 1 })
         );
 
         const safeStudents = students.map((student) => {

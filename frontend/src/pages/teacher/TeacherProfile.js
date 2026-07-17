@@ -105,23 +105,10 @@ const TeacherProfile = () => {
           const result = await axios.get(`${API}/DanceClass/Students/${classId}`, { headers });
           return Array.isArray(result.data) ? result.data.length : 0;
         }));
-        const privateResult = currentUser?.token
-          ? await axios.get(`${API}/Teacher/PrivateLessonSchedules/${getId(currentUser)}`, { headers })
-          : { data: { data: [] } };
-        const now = new Date();
-        const monday = new Date(now);
-        const weekday = now.getDay() || 7;
-        monday.setDate(now.getDate() - weekday + 1);
-        monday.setHours(0, 0, 0, 0);
-        const sunday = new Date(monday);
-        sunday.setDate(monday.getDate() + 7);
-        const privateCount = (Array.isArray(privateResult.data?.data) ? privateResult.data.data : []).filter((schedule) => {
-          const date = new Date(`${schedule.lessonDate}T12:00:00`);
-          return !Number.isNaN(date.getTime()) && date >= monday && date < sunday;
-        }).length;
         if (active) {
           setStudentCount(results.reduce((total, value) => total + value, 0));
-          setPrivateLessonCount(privateCount);
+          // 私教课接口尚未迁移，不能让其 503 阻断老师资料页的核心班级统计。
+          setPrivateLessonCount(0);
         }
       } catch (error) {
         if (!active) return;

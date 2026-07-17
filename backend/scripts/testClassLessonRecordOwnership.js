@@ -9,12 +9,16 @@ const ids = {
     danceClass: "64a000000000000000000005",
     action: "64a000000000000000000006",
 };
+const firstLessonKey = `native-v1|${ids.danceClass}|2026-07-12|09:00|10:00`;
+const secondLessonKey = `native-v1|${ids.danceClass}|2026-07-12|10:00|11:00`;
 
 const state = {
     classDoc: null,
     reports: [],
     findQuery: null,
     upserts: [],
+    duplicateOnNext: false,
+    existingReport: null,
 };
 
 const populatedQuery = (resolveValue) => {
@@ -33,7 +37,17 @@ const fakeClassSessionReport = {
     },
     findOneAndUpdate(filter, update, options) {
         state.upserts.push({ filter, update, options });
+        if (state.duplicateOnNext) {
+            const query = {
+                populate() { return query; },
+                then(resolve, reject) { return Promise.reject(Object.assign(new Error("duplicate"), { code: 11000 })).then(resolve, reject); },
+            };
+            return query;
+        }
         return populatedQuery({ _id: "report-1", ...update });
+    },
+    findOne() {
+        return populatedQuery(state.existingReport);
     },
 };
 
@@ -82,7 +96,7 @@ const invokeUpsert = async (body, user = { id: ids.teacher, role: "Teacher" }) =
     return response;
 };
 
-const invokeGet = async ({ user = { id: ids.teacher, role: "Teacher" }, teacherId = ids.otherTeacher } = {}) => {
+const invokeGet = async ({ user = { id: ids.teacher, role: "Teacher" }, teacherId = ids.teacher } = {}) => {
     const { response, res } = responseHarness();
     await getTeacherClassSessionReports({ user, params: { teacherId }, query: { reportDate: "2026-07-12" } }, res);
     return response;
@@ -94,10 +108,19 @@ const reset = () => {
         teacher: ids.teacher,
         school: ids.school,
         danceClassName: "测试班",
+        weeklyScheduleSlots: [
+            { dayOfWeek: "周日", startTime: "09:00", endTime: "10:00" },
+            { dayOfWeek: "周日", startTime: "10:00", endTime: "11:00" },
+        ],
+        scheduleDays: [],
+        startTime: "",
+        endTime: "",
     };
     state.reports = [];
     state.findQuery = null;
     state.upserts = [];
+    state.duplicateOnNext = false;
+    state.existingReport = null;
 };
 
 (async () => {
@@ -107,7 +130,7 @@ const reset = () => {
         teacher: ids.otherTeacher,
         school: ids.spoofedSchool,
         reportDate: "2026-07-12",
-        lessonKey: " lesson-1 ",
+        lessonKey: ` ${firstLessonKey} `,
         danceTypes: [" 恰恰 ", "恰恰", ""],
         actions: [
             { actionId: ids.action, name: " 古巴断步 ", danceType: " 恰恰 " },
@@ -127,7 +150,7 @@ const reset = () => {
     const saved = state.upserts[0].update;
     assert.equal(saved.teacher, ids.teacher);
     assert.equal(saved.school, ids.school);
-    assert.equal(saved.lessonKey, "lesson-1");
+    assert.equal(saved.lessonKey, firstLessonKey);
     assert.deepEqual(saved.danceTypes, ["恰恰"]);
     assert.deepEqual(saved.fitnessItems, ["核心", "平衡"]);
     assert.equal(saved.actions.length, 2);
@@ -136,6 +159,68 @@ const reset = () => {
     assert.equal(saved.classObservationText.length, 1000);
     assert.equal(saved.generatedText, saved.classGroupCopy);
     assert.equal(Object.prototype.hasOwnProperty.call(saved, "draft"), false);
+    assert.deepEqual(state.upserts[0].filter, {
+        danceClass: ids.danceClass,
+        teacher: ids.teacher,
+        lessonKey: firstLessonKey,
+    });
+
+    reset();
+    response = await invokeUpsert({ classId: ids.danceClass, reportDate: "2026-07-12", lessonKey: firstLessonKey });
+    assert.equal(response.statusCode, 200);
+    assert.equal(state.upserts[0].filter.lessonKey, firstLessonKey);
+
+    reset();
+    response = await invokeUpsert({ classId: ids.danceClass, reportDate: "2026-07-12", lessonKey: secondLessonKey });
+    assert.equal(response.statusCode, 200);
+    assert.equal(state.upserts[0].filter.lessonKey, secondLessonKey);
+
+    reset();
+    response = await invokeUpsert({
+        classId: ids.danceClass,
+        reportDate: "2026-07-12",
+        lessonKey: `native-v1|${ids.danceClass}|2026-07-12|12:00|13:00`,
+    });
+    assert.equal(response.statusCode, 400, "a client-invented time must not become a trusted class lesson");
+    assert.equal(state.upserts.length, 0);
+
+    reset();
+    response = await invokeUpsert({
+        classId: ids.danceClass,
+        reportDate: "2026-07-13",
+        lessonKey: `native-v1|${ids.danceClass}|2026-07-13|09:00|10:00`,
+    });
+    assert.equal(response.statusCode, 400, "a matching time on the wrong weekday must be rejected");
+
+    reset();
+    state.classDoc.weeklyScheduleSlots = [];
+    state.classDoc.scheduleDays = ["周日"];
+    state.classDoc.startTime = "09:00";
+    state.classDoc.endTime = "10:00";
+    response = await invokeUpsert({ classId: ids.danceClass, reportDate: "2026-07-12", lessonKey: firstLessonKey });
+    assert.equal(response.statusCode, 200, "legacy fixed schedule fields must remain a trusted source");
+
+    reset();
+    state.duplicateOnNext = true;
+    state.existingReport = { _id: "report-existing", danceClass: ids.danceClass, teacher: ids.teacher, school: ids.school, lessonKey: firstLessonKey };
+    response = await invokeUpsert({ classId: ids.danceClass, reportDate: "2026-07-12", lessonKey: firstLessonKey });
+    assert.equal(response.statusCode, 200, "a unique-index race must resolve as an idempotent replay");
+    assert.equal(response.body.data._id, "report-existing");
+    assert.equal(response.body.idempotentReplay, true);
+
+    reset();
+    response = await invokeUpsert({ classId: ids.danceClass, reportDate: "2026-07-12" });
+    assert.equal(response.statusCode, 200);
+    assert.equal(state.upserts[0].filter.lessonKey, `legacy-v1|${ids.danceClass}|2026-07-12`);
+
+    reset();
+    response = await invokeUpsert({
+        classId: ids.danceClass,
+        reportDate: "2026-07-12",
+        lessonKey: `native-v1|${ids.otherTeacher}|2026-07-12|09:00|10:00`,
+    });
+    assert.equal(response.statusCode, 400);
+    assert.equal(state.upserts.length, 0);
 
     reset();
     state.classDoc.teacher = ids.otherTeacher;
@@ -173,6 +258,9 @@ const reset = () => {
     assert.equal(response.body.data[0].trainingFocus, "重心转换");
     assert.equal(response.body.data[0].classObservationText, "整体节奏更稳定");
     assert.equal(response.body.data[0].classGroupCopy, "旧班级群文案");
+
+    response = await invokeGet({ teacherId: ids.otherTeacher });
+    assert.equal(response.statusCode, 403);
 
     const normalized = normalizeClassLessonRecord({
         classGroupCopy: "新班级群文案",

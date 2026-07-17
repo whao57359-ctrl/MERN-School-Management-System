@@ -215,6 +215,16 @@ const getId = (value) => {
     return String(value);
 };
 
+const getLessonContextFromRecord = (record) => {
+    const rawCourseTime = record?.courseTime || record?.date;
+    const parsed = rawCourseTime ? new Date(rawCourseTime) : null;
+    if (!parsed || Number.isNaN(parsed.getTime())) return {};
+    return {
+        lessonDate: `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`,
+        startTime: `${String(parsed.getHours()).padStart(2, '0')}:${String(parsed.getMinutes()).padStart(2, '0')}`,
+    };
+};
+
 const getClassName = (danceClass) => (
     danceClass?.danceClassName || danceClass?.className || danceClass?.name || '舞蹈班级'
 );
@@ -331,12 +341,17 @@ export const TeacherGrowthPage = () => {
     }, [dispatch, teacherKey, classesKey, reloadKey, currentUser, danceClassesList]);
 
     const openRecord = (record) => {
+        const lessonContext = getLessonContextFromRecord(record);
         const params = new URLSearchParams({
             classId: record.classId || '',
             studentId: getId(record.student),
             reviewRecordId: record.id || '',
             mode: 'view',
         });
+        if (record.className) params.set('className', record.className);
+        if (lessonContext.lessonDate) params.set('lessonDate', lessonContext.lessonDate);
+        if (lessonContext.startTime) params.set('startTime', lessonContext.startTime);
+        if (lessonContext.lessonDate) params.set('source', 'growth_record');
         navigate(`/Teacher/training-record?${params.toString()}`);
     };
 

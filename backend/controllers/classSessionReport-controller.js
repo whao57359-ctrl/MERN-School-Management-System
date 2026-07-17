@@ -37,7 +37,72 @@ const normalizeActions = (value) => {
 
 const normalizeReportDate = (value) => {
     const text = normalizeText(value);
-    return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return "";
+    const [year, month, day] = text.split("-").map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+        ? text
+        : "";
+};
+
+const normalizeLessonTime = (value) => {
+    const text = normalizeText(value);
+    return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(text) ? text : "";
+};
+
+const buildLegacyLessonKey = (classId, reportDate) => (
+    `legacy-v1|${classId}|${reportDate}`
+);
+
+const resolveLessonKey = ({ value, classId, reportDate }) => {
+    const text = normalizeLimitedText(value, 120);
+    if (!text) return buildLegacyLessonKey(classId, reportDate);
+    const parts = text.split("|");
+    if (parts[0] === "legacy-v1"
+        && parts.length === 3
+        && parts[1] === classId
+        && parts[2] === reportDate) return text;
+    if (parts[0] !== "native-v1"
+        || parts.length !== 5
+        || parts[1] !== classId
+        || parts[2] !== reportDate
+        || !normalizeLessonTime(parts[3])
+        || !normalizeLessonTime(parts[4])
+        || parts[3] >= parts[4]) return "";
+    return text;
+};
+
+const parseNativeLessonKey = (lessonKey) => {
+    const parts = normalizeText(lessonKey).split("|");
+    if (parts[0] !== "native-v1" || parts.length !== 5) return null;
+    return { classId: parts[1], reportDate: parts[2], startTime: parts[3], endTime: parts[4] };
+};
+
+const getWeekdayLabel = (reportDate) => {
+    const normalized = normalizeReportDate(reportDate);
+    if (!normalized) return "";
+    const [year, month, day] = normalized.split("-").map(Number);
+    return ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
+};
+
+const matchesFixedClassSchedule = (danceClass, lessonKey) => {
+    const lesson = parseNativeLessonKey(lessonKey);
+    if (!lesson) return true;
+    const weekday = getWeekdayLabel(lesson.reportDate);
+    const slots = Array.isArray(danceClass?.weeklyScheduleSlots)
+        ? danceClass.weeklyScheduleSlots.filter((slot) => slot?.dayOfWeek && slot?.startTime && slot?.endTime)
+        : [];
+    if (slots.length) {
+        return slots.some((slot) => (
+            normalizeText(slot.dayOfWeek) === weekday
+            && normalizeLessonTime(slot.startTime) === lesson.startTime
+            && normalizeLessonTime(slot.endTime) === lesson.endTime
+        ));
+    }
+    const scheduleDays = Array.isArray(danceClass?.scheduleDays) ? danceClass.scheduleDays.map(normalizeText) : [];
+    return scheduleDays.includes(weekday)
+        && normalizeLessonTime(danceClass?.startTime) === lesson.startTime
+        && normalizeLessonTime(danceClass?.endTime) === lesson.endTime;
 };
 
 const normalizeClassLessonRecord = (report) => {
@@ -70,6 +135,9 @@ const getTeacherClassSessionReports = async (req, res) => {
         if (!mongoose.Types.ObjectId.isValid(teacherId)) {
             return res.status(400).send({ message: "教师ID格式非法" });
         }
+        if (normalizeText(req.params.teacherId) !== teacherId) {
+            return res.status(403).send({ message: "只能查看本人班级课后记录" });
+        }
         if (!reportDate) {
             return res.status(400).send({ message: "请提供有效日期" });
         }
@@ -89,6 +157,7 @@ const getTeacherClassSessionReports = async (req, res) => {
 };
 
 const upsertTeacherClassSessionReport = async (req, res) => {
+    let idempotencyFilter = null;
     try {
         const teacherId = normalizeText(req.user?.id || req.user?._id);
         const classId = normalizeText(req.body.classId || req.body.danceClass);
@@ -104,12 +173,20 @@ const upsertTeacherClassSessionReport = async (req, res) => {
             return res.status(400).send({ message: "请提供有效日期" });
         }
 
+        const lessonKey = resolveLessonKey({ value: req.body.lessonKey, classId, reportDate });
+        if (!lessonKey) {
+            return res.status(400).send({ message: "课次身份与班级、日期或时间不一致" });
+        }
+
         const danceClass = await DanceClass.findById(classId);
         if (!danceClass) {
             return res.status(404).send({ message: "未找到该班级" });
         }
         if (!danceClass.teacher || danceClass.teacher.toString() !== teacherId) {
             return res.status(403).send({ message: "当前老师无权处理该班级文案" });
+        }
+        if (!matchesFixedClassSchedule(danceClass, lessonKey)) {
+            return res.status(400).send({ message: "该日期和时间不是此班级固定课表中的课次" });
         }
 
         const classGroupCopy = normalizeLimitedText(req.body.classGroupCopy || req.body.generatedText, 2000);
@@ -118,7 +195,7 @@ const upsertTeacherClassSessionReport = async (req, res) => {
             teacher: teacherId,
             school: danceClass.school,
             reportDate,
-            lessonKey: normalizeLimitedText(req.body.lessonKey, 120),
+            lessonKey,
             className: normalizeText(req.body.className) || danceClass.danceClassName,
             scheduleText: normalizeText(req.body.scheduleText),
             danceTypes: normalizeTextList(req.body.danceTypes, 20, 80),
@@ -133,8 +210,9 @@ const upsertTeacherClassSessionReport = async (req, res) => {
             completedAt: new Date(),
         };
 
+        idempotencyFilter = { danceClass: classId, teacher: teacherId, lessonKey };
         const report = await ClassSessionReport.findOneAndUpdate(
-            { danceClass: classId, teacher: teacherId, reportDate },
+            idempotencyFilter,
             update,
             { new: true, upsert: true, setDefaultsOnInsert: true }
         )
@@ -143,15 +221,21 @@ const upsertTeacherClassSessionReport = async (req, res) => {
 
         return res.send({ success: true, data: normalizeClassLessonRecord(report) });
     } catch (err) {
-        if (err?.code === 11000) {
-            return res.status(409).send({ message: "该课程文案已被保存，请刷新后重试" });
+        if (err?.code === 11000 && idempotencyFilter) {
+            const existing = await ClassSessionReport.findOne(idempotencyFilter)
+                .populate("danceClass", "danceClassName danceStyle level school teacher")
+                .populate("school", "schoolName");
+            if (existing) return res.send({ success: true, data: normalizeClassLessonRecord(existing), idempotentReplay: true });
         }
         return res.status(500).json(err);
     }
 };
 
 module.exports = {
+    buildLegacyLessonKey,
     getTeacherClassSessionReports,
-    upsertTeacherClassSessionReport,
     normalizeClassLessonRecord,
+    matchesFixedClassSchedule,
+    resolveLessonKey,
+    upsertTeacherClassSessionReport,
 };

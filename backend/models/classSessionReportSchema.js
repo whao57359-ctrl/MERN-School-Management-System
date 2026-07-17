@@ -87,8 +87,17 @@ const classSessionReportSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 classSessionReportSchema.index(
+    { danceClass: 1, teacher: 1, lessonKey: 1 },
+    {
+        unique: true,
+        name: "danceClass_1_teacher_1_lessonKey_1",
+        partialFilterExpression: { lessonKey: { $type: "string", $gt: "" } },
+    }
+);
+
+classSessionReportSchema.index(
     { danceClass: 1, teacher: 1, reportDate: 1 },
-    { unique: true }
+    { name: "danceClass_1_teacher_1_reportDate_lookup" }
 );
 
 module.exports = mongoose.model("classSessionReport", classSessionReportSchema);

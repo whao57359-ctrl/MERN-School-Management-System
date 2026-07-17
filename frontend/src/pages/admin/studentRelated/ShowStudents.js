@@ -4,6 +4,7 @@ import API from "../../../config/api";
 import { Alert, Box, Button, CircularProgress, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
 import { useSelector } from "react-redux";
 import styled from "styled-components";
+import { adminGet } from "../../../config/adminApi";
 
 const STUDENT_PROJECTS = ['拉丁舞', '芭蕾', '街舞', '中国舞', '爵士舞', '其他'];
 const GENDER_OPTIONS = ['男', '女'];
@@ -57,12 +58,11 @@ const ShowStudents = () => {
         setLoading(true);
         setError("");
         try {
-            const [schoolResult, classResult, studentResult] = await Promise.all([
-                axios.get(`${API}/AdminList`),
-                axios.get(`${API}/DanceClassListAll`),
-                axios.get(`${API}/DanceStudents`, { params: { adminID: currentUser?._id } }),
+            const [classResult, studentResult] = await Promise.all([
+                adminGet('/DanceClassListAll', currentUser?.token),
+                adminGet('/DanceStudents', currentUser?.token),
             ]);
-            setSchools(Array.isArray(schoolResult.data) ? schoolResult.data : []);
+            setSchools(currentUser ? [currentUser] : []);
             setDanceClasses(Array.isArray(classResult.data) ? classResult.data : []);
             setStudents(Array.isArray(studentResult.data) ? studentResult.data : []);
         } catch (err) {
@@ -71,7 +71,7 @@ const ShowStudents = () => {
         } finally {
             setLoading(false);
         }
-    }, [currentUser?._id]);
+    }, [currentUser]);
 
     useEffect(() => {
         if (currentUser?._id) {

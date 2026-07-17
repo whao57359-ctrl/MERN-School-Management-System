@@ -4,7 +4,16 @@ const Student = require('../models/studentSchema.js');
 const mongoose = require('mongoose');
 
 const normalizeText = (value) => (typeof value === 'string' ? value.trim() : '');
+const normalizeLimitedText = (value, limit) => normalizeText(value).slice(0, limit);
 const SCORE_FIELDS = ['physical', 'flexibility', 'coordination', 'technique', 'performance'];
+const ACTION_STATUSES = ['not_started', 'learning', 'achieved'];
+
+const buildActionKey = (action = {}) => [
+    'snapshot-v1',
+    normalizeLimitedText(action.danceType, 80),
+    normalizeLimitedText(action.category, 80),
+    normalizeLimitedText(action.name, 120),
+].map((part) => encodeURIComponent(part)).join('|');
 
 const normalizeTextList = (value, limit = 20) => (
     Array.isArray(value)
@@ -16,12 +25,88 @@ const normalizeSnapshotActions = (value) => (
     Array.isArray(value)
         ? value.map((action = {}) => ({
             actionId: action.actionId || null,
+            actionKey: normalizeText(action.actionKey) || buildActionKey(action),
             name: normalizeText(action.name),
             danceType: normalizeText(action.danceType),
             category: normalizeText(action.category),
         })).filter((action) => action.name).slice(0, 30)
         : []
 );
+
+const normalizeScoresAndEvidence = (rawScores = {}, rawEvidence = {}, attendanceStatus = '') => {
+    const scores = rawScores && typeof rawScores === 'object' ? rawScores : {};
+    const evidence = rawEvidence && typeof rawEvidence === 'object' ? rawEvidence : {};
+    const explicit = evidence.version === 'v1' && evidence.presence && typeof evidence.presence === 'object';
+    const excused = attendanceStatus === 'absent' || attendanceStatus === 'leave';
+    const normalizedScores = {};
+    const presence = {};
+    SCORE_FIELDS.forEach((field) => {
+        const raw = scores[field];
+        const numeric = raw === '' || raw === null || raw === undefined ? null : Number(raw);
+        const valid = Number.isFinite(numeric) && numeric >= 0 && numeric <= 100;
+        normalizedScores[field] = valid ? Math.round(numeric) : 0;
+        presence[field] = !excused && valid && (explicit ? evidence.presence[field] === true : numeric > 0);
+    });
+    return {
+        scores: normalizedScores,
+        scoreEvidence: {
+            version: explicit ? 'v1' : '',
+            source: explicit ? 'teacher_explicit' : 'legacy_inferred',
+            presence,
+        },
+    };
+};
+
+const normalizeActionAssessments = (value, allowedActions = []) => {
+    const allowedByKey = new Map(normalizeSnapshotActions(allowedActions).map((action) => [action.actionKey, action]));
+    const seen = new Set();
+    return (Array.isArray(value) ? value : []).reduce((result, raw = {}) => {
+        const requestedKey = normalizeLimitedText(raw.actionKey, 360) || buildActionKey(raw);
+        const allowed = allowedByKey.get(requestedKey);
+        if (!allowed || seen.has(requestedKey) || !ACTION_STATUSES.includes(raw.status)) return result;
+        seen.add(requestedKey);
+        result.push({
+            actionKey: requestedKey,
+            actionId: allowed.actionId || null,
+            name: allowed.name,
+            danceType: allowed.danceType,
+            category: allowed.category,
+            status: raw.status,
+            hasIssue: raw.hasIssue === true,
+            needsReview: raw.needsReview === true,
+            note: normalizeLimitedText(raw.note, 240),
+        });
+        return result;
+    }, []);
+};
+
+const normalizeStoredActionAssessments = (value) => (
+    (Array.isArray(value) ? value : []).map((item = {}) => ({
+        actionKey: normalizeLimitedText(item.actionKey, 360) || buildActionKey(item),
+        actionId: item.actionId || null,
+        name: normalizeLimitedText(item.name, 120),
+        danceType: normalizeLimitedText(item.danceType, 80),
+        category: normalizeLimitedText(item.category, 80),
+        status: ACTION_STATUSES.includes(item.status) ? item.status : 'learning',
+        hasIssue: item.hasIssue === true,
+        needsReview: item.needsReview === true,
+        note: normalizeLimitedText(item.note, 240),
+    })).filter((item) => item.name)
+);
+
+const buildTrustedCourseTime = (lessonKey, fallback) => {
+    const parts = normalizeText(lessonKey).split('|');
+    if (parts[0] === 'native-v1' && parts.length === 5) {
+        return `${parts[2]}T${parts[3]}:00+08:00`;
+    }
+    return fallback;
+};
+
+const buildLegacyProgressLessonKey = (danceClass, courseTime) => {
+    const parsed = new Date(courseTime);
+    if (!danceClass || Number.isNaN(parsed.getTime())) return '';
+    return `legacy-progress-v1|${danceClass}|${parsed.toISOString()}`;
+};
 
 const buildInheritedLessonContent = (classRecord) => ({
     source: 'classLessonRecord',
@@ -94,7 +179,9 @@ const progressCreate = async (req, res) => {
         let trustedTeacher = teacher;
         let trustedSchool = req.body.adminID;
         let trustedClassLessonRecordId = null;
+        let trustedLessonKey = '';
         let inheritedLessonContent = buildLegacyInheritedLessonContent(req.body);
+        let trustedClassActions = [];
 
         if (req.user?.role === 'Teacher') {
             const authHeader = req.headers?.authorization || '';
@@ -128,6 +215,9 @@ const progressCreate = async (req, res) => {
             if (!studentDoc.danceClass || String(studentDoc.danceClass) !== String(classDoc._id)) {
                 return res.status(403).send({ message: '该学生不属于目标班级' });
             }
+            if (!studentDoc.school || String(studentDoc.school) !== String(classDoc.school)) {
+                return res.status(403).send({ message: '该学生与目标班级校区不一致' });
+            }
 
             trustedTeacher = teacherId;
             trustedSchool = classDoc.school;
@@ -140,7 +230,7 @@ const progressCreate = async (req, res) => {
             }
             const ClassSessionReport = require('../models/classSessionReportSchema.js');
             const classRecord = await ClassSessionReport.findById(requestedClassLessonRecordId)
-                .select('_id danceClass teacher school reportDate danceTypes actions trainingFocus musicSpeed fitnessItems classObservationText')
+                .select('_id danceClass teacher school reportDate lessonKey danceTypes actions trainingFocus musicSpeed fitnessItems classObservationText')
                 .lean();
             if (!classRecord) {
                 return res.status(404).send({ message: '未找到关联的班级课后记录' });
@@ -155,10 +245,25 @@ const progressCreate = async (req, res) => {
                 return res.status(403).send({ message: '班级课后记录与目标校区不一致' });
             }
             trustedClassLessonRecordId = classRecord._id;
+            trustedLessonKey = normalizeText(classRecord.lessonKey) || `legacy-v1|${danceClass}|${classRecord.reportDate}`;
+            const requestedLessonKey = normalizeText(req.body.lessonKey);
+            if (requestedLessonKey && requestedLessonKey !== trustedLessonKey) {
+                return res.status(409).send({ message: '学生评价课次身份与班级记录不一致' });
+            }
+            trustedClassActions = classRecord.actions || [];
             inheritedLessonContent = buildInheritedLessonContent(classRecord);
         }
 
-        const courseTime = req.body.courseTime || req.body.date || new Date();
+        const requestedCourseTime = req.body.courseTime || req.body.date || new Date();
+        const courseTime = buildTrustedCourseTime(trustedLessonKey, requestedCourseTime);
+        if (req.user?.role === 'Teacher' && !trustedLessonKey) {
+            trustedLessonKey = buildLegacyProgressLessonKey(danceClass, courseTime);
+        }
+        if (req.user?.role === 'Teacher' && !trustedLessonKey) {
+            return res.status(400).send({ message: '无法生成稳定课次身份' });
+        }
+        const normalizedScoreData = normalizeScoresAndEvidence(scores, req.body.scoreEvidence, attendance?.status);
+        const actionAssessments = normalizeActionAssessments(req.body.actionAssessments, trustedClassActions);
         const rawGrowthFeedback = req.body.growthFeedback || {};
         const parentWechatCopy = normalizeText(req.body.parentWechatCopy || rawGrowthFeedback.parentMessage);
         const growthFeedback = {
@@ -169,7 +274,7 @@ const progressCreate = async (req, res) => {
             parentSupport: rawGrowthFeedback.parentSupport || "",
             parentMessage: parentWechatCopy,
         };
-        const progress = new StudentProgress({
+        const progressPayload = {
             student,
             danceClass,
             teacher: trustedTeacher,
@@ -178,11 +283,14 @@ const progressCreate = async (req, res) => {
             className: req.body.className || "",
             courseTime,
             classLessonRecordId: trustedClassLessonRecordId,
+            lessonKey: trustedLessonKey,
             inheritedLessonContent,
             attendance,
-            scores,
+            scores: normalizedScoreData.scores,
+            scoreEvidence: normalizedScoreData.scoreEvidence,
             ratingSuggestions: normalizeRatingSuggestions(req.body.ratingSuggestions),
             actions: actions || [],
+            actionAssessments,
             teacherComment: teacherComment || '',
             teacherObservationText: String(teacherObservationText || ''),
             internalAdviceCard: normalizeInternalAdviceCard(internalAdviceCard),
@@ -190,8 +298,15 @@ const progressCreate = async (req, res) => {
             parentWechatCopy,
             saveStatus: ['draft', 'confirmed', 'saved'].includes(req.body.saveStatus) ? req.body.saveStatus : 'saved',
             school: trustedSchool,
-        });
-        const result = await progress.save();
+        };
+        let result;
+        try {
+            result = await new StudentProgress(progressPayload).save();
+        } catch (error) {
+            if (error?.code !== 11000 || !trustedLessonKey || typeof StudentProgress.findOne !== 'function') throw error;
+            result = await StudentProgress.findOne({ student, teacher: trustedTeacher, lessonKey: trustedLessonKey });
+            if (!result) throw error;
+        }
         res.send(result);
     } catch (err) {
         res.status(500).json(err);
@@ -226,6 +341,11 @@ const normalizeProgressRecord = (record) => {
             classObservationText: normalizeText(record?.inheritedLessonContent?.classObservationText),
         }
         : buildLegacyInheritedLessonContent(record);
+    const normalizedScoreData = normalizeScoresAndEvidence(
+        record?.scores || {},
+        record?.scoreEvidence?.version === 'v1' ? record.scoreEvidence : {},
+        record?.attendance?.status,
+    );
     return ({
     id: record?._id ? record._id.toString() : '',
     student: {
@@ -241,19 +361,16 @@ const normalizeProgressRecord = (record) => {
     createdAt: record?.createdAt || null,
     updatedAt: record?.updatedAt || null,
     classLessonRecordId: record?.classLessonRecordId || null,
+    lessonKey: normalizeText(record?.lessonKey),
     inheritedLessonContent,
     attendanceStatus: record?.attendance?.status || '',
     teacherComment: record?.teacherComment || '',
     teacherObservationText: normalizeText(record?.teacherObservationText || ''),
     internalAdviceCard: normalizeInternalAdviceCard(record?.internalAdviceCard || {}),
     className: record?.className || '',
-    scores: {
-        physical: record?.scores?.physical ?? 0,
-        flexibility: record?.scores?.flexibility ?? 0,
-        coordination: record?.scores?.coordination ?? 0,
-        technique: record?.scores?.technique ?? 0,
-        performance: record?.scores?.performance ?? 0,
-    },
+    scores: normalizedScoreData.scores,
+    scoreEvidence: normalizedScoreData.scoreEvidence,
+    actionAssessments: normalizeStoredActionAssessments(record?.actionAssessments),
     ratingSuggestions: normalizeRatingSuggestions(record?.ratingSuggestions),
     parentWechatCopy,
     saveStatus: ['draft', 'confirmed', 'saved'].includes(record?.saveStatus) ? record.saveStatus : 'saved',
@@ -366,6 +483,20 @@ const progressListByTeacher = async (req, res) => {
         const classIds = classes.map((item) => item._id);
         const classNames = new Map(classes.map((item) => [String(item._id), item.danceClassName]));
         const query = { danceClass: { $in: classIds } };
+        const requestedStudentId = normalizeText(req.query.studentId);
+        if (requestedStudentId) {
+            if (!mongoose.Types.ObjectId.isValid(requestedStudentId)) {
+                return res.status(400).send({ message: '学员标识格式非法' });
+            }
+            const ownedStudent = await Student.findOne({
+                _id: requestedStudentId,
+                danceClass: { $in: classIds },
+            }).select('_id').lean();
+            if (!ownedStudent) {
+                return res.status(403).send({ message: '只能查看本人班级学员的成长记录' });
+            }
+            query.student = ownedStudent._id;
+        }
         const [records, total] = await Promise.all([
             StudentProgress.find(query).populate('student', 'name').populate('danceClass', 'danceClassName').sort({ date: -1, updatedAt: -1, createdAt: -1 }).skip((page - 1) * limit).limit(limit),
             StudentProgress.countDocuments(query),
@@ -512,6 +643,10 @@ const progressReport = async (req, res) => {
 };
 
 module.exports = {
+    buildActionKey,
+    buildLegacyProgressLessonKey,
+    normalizeActionAssessments,
+    normalizeScoresAndEvidence,
     progressCreate,
     progressListByStudent,
     progressReport,
