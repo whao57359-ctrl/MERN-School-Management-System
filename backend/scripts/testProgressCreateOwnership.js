@@ -103,6 +103,8 @@ const reset = () => {
     assert.equal(state.saves.length, 1);
     assert.equal(state.saves[0].teacher, ids.teacher);
     assert.equal(state.saves[0].school, ids.school);
+    assert(state.saves[0].lessonKey.startsWith(`legacy-progress-v1|${ids.danceClass}|`));
+    assert.equal(state.saves[0].scoreEvidence.source, 'legacy_inferred');
 
     reset();
     response = await invoke({ user: { _id: ids.teacher, role: 'Teacher' } });

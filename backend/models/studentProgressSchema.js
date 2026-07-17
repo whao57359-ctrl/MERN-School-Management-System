@@ -38,6 +38,11 @@ const studentProgressSchema = new mongoose.Schema({
         ref: 'classSessionReport',
         default: null,
     },
+    lessonKey: {
+        type: String,
+        default: '',
+        maxlength: 180,
+    },
     inheritedLessonContent: {
         source: {
             type: String,
@@ -53,6 +58,7 @@ const studentProgressSchema = new mongoose.Schema({
         danceTypes: [{ type: String, maxlength: 80 }],
         actions: [{
             actionId: { type: mongoose.Schema.Types.ObjectId, ref: 'danceAction', default: null },
+            actionKey: { type: String, default: '', maxlength: 360 },
             name: { type: String, required: true, maxlength: 120 },
             danceType: { type: String, default: '', maxlength: 80 },
             category: { type: String, default: '', maxlength: 80 },
@@ -75,6 +81,17 @@ const studentProgressSchema = new mongoose.Schema({
         coordination: { type: Number, min: 0, max: 100, default: 0 },
         technique: { type: Number, min: 0, max: 100, default: 0 },
         performance: { type: Number, min: 0, max: 100, default: 0 },
+    },
+    scoreEvidence: {
+        version: { type: String, enum: ['', 'v1'], default: '' },
+        source: { type: String, enum: ['', 'teacher_explicit', 'legacy_inferred'], default: '' },
+        presence: {
+            physical: { type: Boolean, default: false },
+            flexibility: { type: Boolean, default: false },
+            coordination: { type: Boolean, default: false },
+            technique: { type: Boolean, default: false },
+            performance: { type: Boolean, default: false },
+        },
     },
     ratingSuggestions: {
         physical: { type: Number, min: 0, max: 100, default: null },
@@ -99,6 +116,21 @@ const studentProgressSchema = new mongoose.Schema({
             type: String,
             default: '',
         },
+    }],
+    actionAssessments: [{
+        actionKey: { type: String, required: true, maxlength: 360 },
+        actionId: { type: mongoose.Schema.Types.ObjectId, ref: 'danceAction', default: null },
+        name: { type: String, required: true, maxlength: 120 },
+        danceType: { type: String, default: '', maxlength: 80 },
+        category: { type: String, default: '', maxlength: 80 },
+        status: {
+            type: String,
+            enum: ['not_started', 'learning', 'achieved'],
+            default: 'learning',
+        },
+        hasIssue: { type: Boolean, default: false },
+        needsReview: { type: Boolean, default: false },
+        note: { type: String, default: '', maxlength: 240 },
     }],
     teacherComment: {
         type: String,
@@ -154,5 +186,14 @@ const studentProgressSchema = new mongoose.Schema({
         required: true,
     },
 }, { timestamps: true });
+
+studentProgressSchema.index(
+    { student: 1, teacher: 1, lessonKey: 1 },
+    {
+        unique: true,
+        name: 'student_1_teacher_1_lessonKey_1',
+        partialFilterExpression: { lessonKey: { $type: 'string', $gt: '' } },
+    },
+);
 
 module.exports = mongoose.model("studentProgress", studentProgressSchema);
