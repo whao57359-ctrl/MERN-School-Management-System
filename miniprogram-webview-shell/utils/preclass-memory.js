@@ -1,21 +1,12 @@
+const {
+  normalizeClassMemory,
+  selectLatestTeachingMemory,
+  buildPreclassBrief,
+  parseLessonStart,
+  formatLessonTime
+} = require("./teaching-memory");
+
 const getEntityId = (value) => String(value?._id || value?.id || value || "");
-
-const parseLessonStart = ({ lessonDate, startTime } = {}) => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(lessonDate || "") || !/^\d{2}:\d{2}$/.test(startTime || "")) return NaN;
-  return Date.parse(`${lessonDate}T${startTime}:00+08:00`);
-};
-
-const formatLessonTime = (value) => {
-  const time = Date.parse(value || "");
-  if (Number.isNaN(time)) return "历史课次";
-  const date = new Date(time);
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  const hours = String(date.getHours()).padStart(2, "0");
-  const minutes = String(date.getMinutes()).padStart(2, "0");
-  return `${month}月${day}日 ${hours}:${minutes}`;
-};
-
 const uniqueText = (values) => [...new Set(values.map((value) => String(value || "").trim()).filter(Boolean))];
 
 const normalizeSnapshot = (record = {}) => {
@@ -36,31 +27,19 @@ const snapshotSignature = (snapshot) => JSON.stringify(snapshot);
 
 const getEligibleRecords = (records, { classId, currentTime } = {}) => (
   (Array.isArray(records) ? records : []).filter((record) => {
-    const recordTime = Date.parse(record?.courseTime || "");
-    return String(record?.classId || "") === String(classId || "")
-      && getEntityId(record?.classLessonRecordId)
-      && !Number.isNaN(recordTime)
-      && recordTime < currentTime
-      && ["saved", "confirmed"].includes(record?.saveStatus || "saved");
+    const normalized = normalizeClassMemory(record);
+    return normalized.classId === String(classId || "")
+      && normalized.lessonId
+      && Number.isFinite(normalized.lessonTimeValue)
+      && normalized.lessonTimeValue < currentTime
+      && ["saved", "confirmed"].includes(normalized.status);
   })
 );
-
-const findLatestRecord = (records) => {
-  const sorted = [...records].sort((left, right) => Date.parse(right.courseTime) - Date.parse(left.courseTime));
-  const latest = sorted[0];
-  if (!latest) return { state: "empty", record: null };
-  const latestTime = Date.parse(latest.courseTime);
-  const latestLessonIds = new Set(sorted
-    .filter((record) => Date.parse(record.courseTime) === latestTime)
-    .map((record) => getEntityId(record.classLessonRecordId)));
-  if (latestLessonIds.size !== 1) return { state: "ambiguous", record: null };
-  return { state: "ready", record: latest };
-};
 
 const buildClassMemory = (eligibleRecords) => {
   const byLesson = new Map();
   eligibleRecords.forEach((record) => {
-    const lessonId = getEntityId(record.classLessonRecordId);
+    const lessonId = getEntityId(record.classLessonRecordId) || String(record.lessonKey || "");
     const records = byLesson.get(lessonId) || [];
     records.push(record);
     byLesson.set(lessonId, records);
@@ -69,9 +48,7 @@ const buildClassMemory = (eligibleRecords) => {
   for (const records of byLesson.values()) {
     const times = new Set(records.map((record) => Date.parse(record.courseTime)));
     const snapshots = new Set(records.map((record) => snapshotSignature(normalizeSnapshot(record))));
-    if (times.size !== 1 || snapshots.size !== 1) {
-      return { state: "ambiguous", memory: null };
-    }
+    if (times.size !== 1 || snapshots.size !== 1) return { state: "ambiguous", memory: null };
   }
 
   const lessonGroups = [...byLesson.entries()].map(([lessonId, records]) => ({
@@ -86,61 +63,67 @@ const buildClassMemory = (eligibleRecords) => {
 
   const latest = lessonGroups[0];
   const snapshot = normalizeSnapshot(latest.records[0]);
+  const trainingContent = uniqueText([
+    ...snapshot.danceTypes,
+    ...snapshot.actions,
+    snapshot.trainingFocus,
+    ...snapshot.fitnessItems
+  ]).join("、");
   return {
     state: "ready",
     memory: {
       lessonId: latest.lessonId,
-      dateText: formatLessonTime(latest.records[0].courseTime),
-      trainingContent: uniqueText([
-        ...snapshot.danceTypes,
-        ...snapshot.actions,
-        snapshot.trainingFocus,
-        ...snapshot.fitnessItems
-      ]).join("、") || "上节课未填写训练内容",
-      classObservation: snapshot.classObservationText || "上节课未填写班级共性观察",
-      musicSpeed: snapshot.musicSpeed
+      dateText: formatLessonTime(latest.time),
+      trainingContent,
+      classObservation: snapshot.classObservationText,
+      musicSpeed: snapshot.musicSpeed,
+      startSuggestion: trainingContent ? `先简短复习上次班级练习：${trainingContent}` : ""
     }
   };
 };
 
-const buildStudentMemories = (eligibleRecords, students) => (
-  (Array.isArray(students) ? students : []).map((student) => {
+const buildStudentMemories = (records, students, lessonContext, currentTime) => {
+  const normalizedRecords = (Array.isArray(records) ? records : []).map(normalizeClassMemory);
+  return (Array.isArray(students) ? students : []).map((student) => {
     const studentId = getEntityId(student);
-    const latest = findLatestRecord(eligibleRecords.filter((record) => getEntityId(record?.student) === studentId));
-    if (latest.state !== "ready") {
-      return { studentId, studentName: student.name || "未命名学生", state: latest.state };
-    }
-    const record = latest.record;
+    const selection = selectLatestTeachingMemory(normalizedRecords, {
+      sourceType: "class",
+      studentId,
+      classId: lessonContext.classId,
+      currentLessonAt: currentTime
+    });
+    const brief = buildPreclassBrief(selection);
     return {
       studentId,
-      studentName: student.name || record?.student?.name || "未命名学生",
-      state: "ready",
-      dateText: formatLessonTime(record.courseTime),
-      observation: String(record.teacherObservationText
-        || record.internalAdviceCard?.lessonObservation
-        || record.growthFeedback?.observedChange
-        || "上次未填写个人观察"),
-      nextLessonFocus: String(record.internalAdviceCard?.nextLessonFocus
-        || record.growthFeedback?.nextGoal
-        || "上次未填写下节课教学提醒")
+      studentName: student.name || selection.item?.studentName || "未命名学生",
+      ...brief,
+      observation: brief.teacherObservation || brief.visibleChange,
+      nextLessonFocus: brief.confirmedNextFocus
     };
-  })
-);
+  });
+};
 
 const buildPreclassMemory = ({ records, students, lessonContext, isComplete = true } = {}) => {
   const currentTime = parseLessonStart(lessonContext);
-  if (!lessonContext?.classId || Number.isNaN(currentTime)) {
-    return { state: "ambiguous", classMemory: null, studentMemories: [] };
-  }
-  if (!isComplete) {
-    return { state: "ambiguous", classMemory: null, studentMemories: [] };
+  if (!lessonContext?.classId || Number.isNaN(currentTime) || !isComplete) {
+    return {
+      state: "ambiguous",
+      classMemory: null,
+      studentMemories: [],
+      briefStudents: [],
+      studentMemoryRemainingCount: 0
+    };
   }
   const eligibleRecords = getEligibleRecords(records, { classId: lessonContext.classId, currentTime });
   const classResult = buildClassMemory(eligibleRecords);
+  const studentMemories = buildStudentMemories(records, students, lessonContext, currentTime);
+  const briefCandidates = studentMemories.filter((item) => ["ready", "insufficient"].includes(item.state));
   return {
     state: classResult.state,
     classMemory: classResult.memory,
-    studentMemories: buildStudentMemories(eligibleRecords, students),
+    studentMemories,
+    briefStudents: briefCandidates.slice(0, 3),
+    studentMemoryRemainingCount: Math.max(briefCandidates.length - 3, 0),
     eligibleRecordCount: eligibleRecords.length
   };
 };

@@ -17,6 +17,11 @@ const {
   buildAssessmentPayload,
   buildGuidedSummary
 } = require("../../utils/guided-evaluation");
+const {
+  normalizeClassMemory,
+  selectLatestTeachingMemory,
+  buildPreclassBrief
+} = require("../../utils/teaching-memory");
 
 const ATTENDANCE_OPTIONS = [
   { label: "出勤", value: "present" },
@@ -57,33 +62,26 @@ const getClassRecordSummary = (record) => [
   record?.trainingFocus
 ].filter(Boolean).join("、");
 
-const getPreviousTeachingMemory = (records, { classId, courseTime } = {}) => {
-  const currentTime = Date.parse(courseTime || "");
-  if (!classId || Number.isNaN(currentTime)) return null;
-  const previous = (Array.isArray(records) ? records : [])
-    .filter((record) => (
-      String(record?.classId || "") === classId
-      && getEntityId(record?.classLessonRecordId)
-      && !Number.isNaN(Date.parse(record?.courseTime || ""))
-      && Date.parse(record.courseTime) < currentTime
-    ))
-    .sort((left, right) => Date.parse(right.courseTime) - Date.parse(left.courseTime))[0];
-  if (!previous) return null;
-  const previousDate = new Date(previous.courseTime);
+const getPreviousTeachingMemory = (records, { studentId, classId, courseTime } = {}) => {
+  const selection = selectLatestTeachingMemory(
+    (Array.isArray(records) ? records : []).map(normalizeClassMemory),
+    {
+      sourceType: "class",
+      studentId,
+      classId,
+      currentLessonAt: courseTime
+    }
+  );
+  const brief = buildPreclassBrief(selection);
+  if (!["ready", "insufficient"].includes(brief.state)) return null;
   return {
-    dateText: Number.isNaN(previousDate.getTime())
-      ? "上节课"
-      : `${previousDate.getMonth() + 1}月${previousDate.getDate()}日`,
-    visibleChange: previous.growthFeedback?.observedChange
-      || previous.teacherObservationText
-      || "未填写可见变化",
-    currentBlocker: previous.internalAdviceCard?.currentBlocker || "未填写当前卡点",
-    suggestedFocus: previous.internalAdviceCard?.nextLessonFocus
-      || previous.growthFeedback?.nextGoal
-      || "未填写建议重点",
-    parentSupportSuggestion: previous.internalAdviceCard?.parentSupportSuggestion
-      || previous.growthFeedback?.parentSupport
-      || "未填写家长配合建议"
+    state: brief.state,
+    dateText: brief.dateText ? `${brief.dateText} · ` : "",
+    visibleChange: brief.visibleChange || brief.teacherObservation || "上次未确认可见变化",
+    currentBlocker: brief.currentBlocker || "上次未确认当前卡点",
+    suggestedFocus: brief.confirmedNextFocus || "上次未确认下节课重点",
+    parentSupportSuggestion: brief.parentSupportSuggestion || "上次未确认家长配合建议",
+    startSuggestion: brief.startSuggestion
   };
 };
 
@@ -336,7 +334,7 @@ Page({
         classLessonSummary: exactClassLessonRecord
           ? `${(exactClassLessonRecord.danceTypes || []).join("、") || "未填写舞种"} · ${exactClassLessonRecord.trainingFocus || "未填写训练重点"}`
           : "本节课未填写班级共性记录，可直接保存学生个人评价。",
-        previousTeachingMemory: getPreviousTeachingMemory(progressRecords, { classId, courseTime }),
+        previousTeachingMemory: getPreviousTeachingMemory(progressRecords, { studentId, classId, courseTime }),
         loading: false,
         loadError: "",
         ...(existingRecord ? {

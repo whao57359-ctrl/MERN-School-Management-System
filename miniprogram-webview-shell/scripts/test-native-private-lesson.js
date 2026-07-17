@@ -33,6 +33,7 @@ const savedReport = {
   className: "拉丁 A 班",
   lessonDate: "2026-07-15",
   lessonTime: "18:00-19:00",
+  status: "ready",
   professionalObservation: "重心控制更稳定",
   nextGoal: "继续巩固转身",
   parentSummary: "今天动作更连贯",
@@ -184,9 +185,15 @@ Object.keys(page).filter((key) => typeof page[key] === "function").forEach((key)
     endTime: "21:00"
   };
   context.setData({
+    schedules: [
+      ...context.data.schedules,
+      { id: "schedule-morning" },
+      { id: "schedule-late" },
+      { id: "schedule-evening" }
+    ],
     reports: [
-      { _id: "report-morning", schedule: "schedule-morning", student: "student-a", lessonDate: "2026-07-15", lessonTime: "09:00-10:00" },
-      { _id: "report-late", schedule: "schedule-late", student: "student-a", lessonDate: "2026-07-15", lessonTime: "18:30-19:30" }
+      { _id: "report-morning", schedule: "schedule-morning", student: "student-a", lessonDate: "2026-07-15", lessonTime: "09:00-10:00", status: "ready", professionalObservation: "上午观察", nextGoal: "上午目标" },
+      { _id: "report-late", schedule: "schedule-late", student: "student-a", lessonDate: "2026-07-15", lessonTime: "18:30-19:30", status: "ready", professionalObservation: "晚间观察", nextGoal: "晚间目标" }
     ]
   });
   context.openScheduleByValue(sameDaySelected);
@@ -195,6 +202,7 @@ Object.keys(page).filter((key) => typeof page[key] === "function").forEach((key)
     "report-late",
     "same-day pre-class memory must use the latest earlier lesson start time"
   );
+  assert.strictEqual(context.data.previousBrief?.confirmedNextFocus, "晚间目标", "private brief must inherit the latest confirmed next goal");
 
   context.setData({ students: [{ id: "student-a", name: "小安", classId: "class-a", className: "拉丁 A 班" }] });
   context.openCreateSchedule();

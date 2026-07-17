@@ -60,7 +60,21 @@
       <view wx:if="{{selectedSchedule.note}}" class="schedule-note">教学提醒：{{selectedSchedule.note}}</view>
       <view class="detail-actions"><button class="text-button" bindtap="closeScheduleDetail">返回私教列表</button><button class="growth-button" hover-class="primary-action-pressed" bindtap="goGrowth">查看成长记录</button></view>
     </view>
-    <view class="card memory-card"><view class="section-title">上一次私教提醒</view><view wx:if="{{previousReport}}" class="memory-copy"><view>{{previousReport.professionalObservation || '上次未填写专业观察'}}</view><view wx:if="{{previousReport.nextGoal}}" class="next-goal">上次目标：{{previousReport.nextGoal}}</view></view><view wx:else class="muted">该学生暂无更早的私教记录。</view></view>
+    <view class="card memory-card">
+      <view class="section-title">课前一分钟 Brief</view>
+      <view wx:if="{{previousBrief.state === 'ambiguous'}}" class="memory-copy">同一时间存在不同私教课次，或当前课表归属不完整；为避免串课，本次不展示猜测内容。</view>
+      <view wx:elif="{{previousBrief.state === 'empty'}}" class="muted">该学生暂无状态已确认、时间早于本节且属于当前老师课表的私教记录。</view>
+      <view wx:elif="{{previousBrief.state === 'insufficient'}}" class="memory-copy">找到上一节已确认私教记录，但教学事实不足；请老师按本节现场表现判断。</view>
+      <view wx:else class="memory-copy">
+        <view>{{previousBrief.dateText}} · {{previousBrief.sourceText}}</view>
+        <view class="next-goal">上次练习：{{previousBrief.lastPractice || '上次未确认练习内容'}}</view>
+        <view class="next-goal">教师观察：{{previousBrief.teacherObservation || '上次未确认教师观察'}}</view>
+        <view wx:if="{{previousBrief.visibleChange}}" class="next-goal">可见变化：{{previousBrief.visibleChange}}</view>
+        <view class="next-goal">当前卡点：{{previousBrief.currentBlocker || '上次未确认当前卡点'}}</view>
+        <view class="next-goal">已确认重点：{{previousBrief.confirmedNextFocus || '上次未确认下节课重点'}}</view>
+        <view class="next-goal">本节先做什么：{{previousBrief.startSuggestion || '历史事实不足，请老师按现场判断。'}}</view>
+      </view>
+    </view>
     <view class="card form-card">
       <view class="content-flow-header"><view><view class="section-title">本节动作与训练内容</view><view class="content-flow-copy">按顺序选择训练方向、细分项目和具体动作。</view></view><view class="content-path">{{selectedContentBranch === 'latin' ? '拉丁舞' : selectedContentBranch === 'foundation' ? '舞蹈基础' : '素质训练'}}<text wx:if="{{selectedContentBranch === 'latin'}}"> › {{selectedDance}}</text><text> › {{selectedCategory}}</text></view></view>
       <view class="content-step current-step"><view class="step-heading"><view class="step-number">1</view><view><view class="step-title">训练方向</view><view class="step-copy">先确定本节私教训练类型</view></view></view><view class="content-tabs"><button wx:for="{{contentBranches}}" wx:key="key" class="content-tab {{selectedContentBranch === item.key ? 'selected' : ''}}" data-branch="{{item.key}}" bindtap="selectContentBranch"><text class="selected-indicator">{{selectedContentBranch === item.key ? '✓' : ''}}</text><text class="content-option-label">{{item.label}}</text></button></view></view>

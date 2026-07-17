@@ -42,7 +42,7 @@
     <view wx:if="{{hasLessonContext}}" class="preclass-section">
       <view class="preclass-heading">
         <view>
-          <view class="panel-title">课前教学提醒</view>
+          <view class="panel-title">课前一分钟 Brief</view>
           <view class="preclass-current">当前课程：{{lessonDate}} · {{lessonTimeText}}</view>
         </view>
         <view class="preclass-badge">后端回读</view>
@@ -69,10 +69,34 @@
             <view class="memory-value">{{preclassClassMemory.classObservation}}</view>
           </view>
           <view wx:if="{{preclassClassMemory.musicSpeed}}" class="memory-meta">上次音乐速度：{{preclassClassMemory.musicSpeed}}</view>
+          <view wx:if="{{preclassClassMemory.startSuggestion}}" class="memory-block">
+            <view class="memory-label">班级起点</view>
+            <view class="memory-value focus">{{preclassClassMemory.startSuggestion}}</view>
+          </view>
         </view>
         <view wx:else class="preclass-state muted">该班级在当前课程之前暂无历史记录。</view>
-
-        <view class="preclass-next-note">学生个人教学记忆将在保存班级记录后，进入独立学员列表逐一查看和点评。</view>
+        <view wx:if="{{preclassStudentMemories.length}}">
+          <view wx:for="{{preclassStudentMemories}}" wx:for-item="memory" wx:key="studentId" class="preclass-student-card">
+            <view class="preclass-student-head">
+              <view class="preclass-student-name">{{memory.studentName}}</view>
+              <view class="memory-date">{{memory.dateText}}</view>
+            </view>
+            <view class="memory-block compact">
+              <view class="memory-label">上次教师观察</view>
+              <view class="memory-value">{{memory.teacherObservation || memory.visibleChange || '上次未确认个人观察'}}</view>
+            </view>
+            <view class="memory-block compact">
+              <view class="memory-label">已确认的下节课重点</view>
+              <view class="memory-value focus">{{memory.confirmedNextFocus || '上次未确认下节课重点'}}</view>
+            </view>
+            <view class="memory-block compact">
+              <view class="memory-label">本节先做什么</view>
+              <view class="memory-value">{{memory.startSuggestion || '历史事实不足，请老师按现场判断。'}}</view>
+            </view>
+          </view>
+          <view wx:if="{{preclassStudentRemainingCount}}" class="preclass-next-note">另有 {{preclassStudentRemainingCount}} 名学生存在已确认历史记录，请进入学员点评逐一查看。</view>
+        </view>
+        <view wx:else class="preclass-next-note">当前班级暂无可安全继承的个人教学记忆；本节请按现场表现记录。</view>
       </view>
     </view>
 
@@ -175,6 +199,7 @@
 
         <view wx:if="{{copyStatus}}" class="copy-status">{{copyStatus}}</view>
         <view class="record-actions">
+          <button class="copy-button" disabled="{{classRecordSaving}}" bindtap="generateClassGroupDraft">按事实生成群文案</button>
           <button class="copy-button" disabled="{{classRecordSaving || !classRecordForm.classGroupCopy}}" bindtap="copyClassGroupCopy">复制班级群文案</button>
           <button class="save-record-button" loading="{{classRecordSaving}}" disabled="{{classRecordSaving}}" bindtap="submitClassRecord">
             {{classRecordSaving ? '正在保存…' : classRecordLoaded ? '更新班级记录' : '保存班级记录'}}

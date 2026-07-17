@@ -96,8 +96,25 @@ check("class common observation returned", result.classMemory?.classObservation 
 check("student A reminder returned", result.studentMemories[0]?.nextLessonFocus === "A 下节课提醒");
 check("student B reminder stays distinct", result.studentMemories[1]?.nextLessonFocus === "B 下节课提醒");
 check("student C has explicit empty state", result.studentMemories[2]?.state === "empty");
+check("brief only includes students with durable history", result.briefStudents.length === 2);
+check("brief exposes the remaining durable-memory count", result.studentMemoryRemainingCount === 0);
 check("future record excluded", !JSON.stringify(result).includes("未来提醒"));
 check("other class record excluded", !JSON.stringify(result).includes("其他班提醒"));
+
+const cappedStudents = ["student-a", "student-b", "student-c", "student-d"].map((id) => ({ id, name: id }));
+const capped = buildPreclassMemory({
+  records: cappedStudents.map((student) => record({
+    id: `${student.id}-record`,
+    studentId: student.id,
+    time: "2026-07-19T10:00:00+08:00",
+    lessonId: "lesson-capped",
+    focus: `${student.id} 重点`
+  })),
+  students: cappedStudents,
+  lessonContext
+});
+check("class brief caps individual reminders at three", capped.briefStudents.length === 3);
+check("class brief reports additional students", capped.studentMemoryRemainingCount === 1);
 
 const incomplete = buildPreclassMemory({ records, students, lessonContext, isComplete: false });
 check("incomplete API window is ambiguous", incomplete.state === "ambiguous" && !incomplete.classMemory);
@@ -132,9 +149,10 @@ check("current lesson context drives training entry", ["lessonDate", "startTime"
   .every((field) => classSource.includes(`${field}: lessonContext.${field}`)));
 check("returning to class revalidates lesson context", classSource.includes("onShow()")
   && classSource.includes("getMatchingLessonContext(this.data.lessonContext)"));
-check("preclass UI exposes class memory and routes student memory to the independent list", /课前教学提醒/.test(classWxml)
+check("preclass UI exposes the one-minute brief and individual memory", /课前一分钟 Brief/.test(classWxml)
   && /班级共性问题/.test(classWxml)
-  && /学生个人教学记忆将在保存班级记录后/.test(classWxml));
+  && /本节先做什么/.test(classWxml)
+  && /preclassStudentMemories/.test(classWxml));
 check("empty and ambiguous are explicit", /暂无历史记录/.test(classWxml) && /暂时无法确定关联课次/.test(classWxml));
 check("current lesson action remains available", /下一步：点评学员/.test(classWxml));
 

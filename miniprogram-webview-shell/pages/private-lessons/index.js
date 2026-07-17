@@ -31,6 +31,11 @@ const {
   buildGuidedSummary
 } = require("../../utils/guided-evaluation");
 const { getRecordTimeValue } = require("../../utils/growth-analysis");
+const {
+  normalizePrivateMemory,
+  selectLatestTeachingMemory,
+  buildPreclassBrief
+} = require("../../utils/teaching-memory");
 
 const SCORE_FIELDS = [
   { key: "physical", label: "素质训练" },
@@ -186,6 +191,7 @@ Page({
     students: [],
     selectedSchedule: null,
     previousReport: null,
+    previousBrief: null,
     reportForm: emptyReportForm(),
     scoreEvidenceNotice: "",
     legacyScoreLocked: false,
@@ -360,11 +366,19 @@ Page({
       lessonDate: selected.lessonDate,
       lessonTime: `${selected.startTime || "00:00"}-${selected.endTime || ""}`
     });
-    const previousReport = this.data.reports.filter((item) => (
-      getEntityId(item?.student) === selected.studentId
-      && getEntityId(item?.schedule) !== selected.id
-      && getRecordTimeValue(item) < selectedTime
-    )).sort((a, b) => getRecordTimeValue(b) - getRecordTimeValue(a))[0] || null;
+    const previousSelection = selectLatestTeachingMemory(
+      this.data.reports.map(normalizePrivateMemory),
+      {
+        sourceType: "private",
+        studentId: selected.studentId,
+        currentLessonAt: selectedTime,
+        ownedScheduleIds: this.data.schedules.map((item) => item.id)
+      }
+    );
+    const previousBrief = buildPreclassBrief(previousSelection);
+    const previousReport = previousSelection.item
+      ? this.data.reports.find((item) => getEntityId(item) === previousSelection.item.recordId) || null
+      : null;
     const draft = this.readReportDraft(selected.id);
     const reportForm = draft?.reportForm || buildReportForm(report);
     const legacyScoreLocked = Boolean(report && report?.scoreEvidence?.source !== "teacher_explicit");
@@ -380,6 +394,7 @@ Page({
     this.setData({
       selectedSchedule: selected,
       previousReport,
+      previousBrief,
       reportForm,
       scoreEvidenceNotice,
       legacyScoreLocked,
@@ -406,7 +421,7 @@ Page({
 
   closeScheduleDetail() {
     if (this.data.reportSaving) return;
-    this.setData({ selectedSchedule: null, previousReport: null, reportForm: emptyReportForm(), scoreEvidenceNotice: "", legacyScoreLocked: false, selectedCourseItems: [], actionAssessments: [], visibleActionAssessments: [], hiddenActionCount: 0, showAllActions: false, guidedSummary: null, customActionOpen: false, customActionDraft: "", customActionDeleteMode: false, customActionError: "", notice: "" });
+    this.setData({ selectedSchedule: null, previousReport: null, previousBrief: null, reportForm: emptyReportForm(), scoreEvidenceNotice: "", legacyScoreLocked: false, selectedCourseItems: [], actionAssessments: [], visibleActionAssessments: [], hiddenActionCount: 0, showAllActions: false, guidedSummary: null, customActionOpen: false, customActionDraft: "", customActionDeleteMode: false, customActionError: "", notice: "" });
     this.requestedScheduleId = "";
   },
 

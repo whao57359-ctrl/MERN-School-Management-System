@@ -5,6 +5,7 @@ const {
   teacherRequest
 } = require("../../utils/teacher-request");
 const { buildPreclassMemory } = require("../../utils/preclass-memory");
+const { buildClassGroupDraft } = require("../../utils/teaching-memory");
 const {
   BRANCHES,
   LATIN_DANCES,
@@ -218,6 +219,7 @@ Page({
     preclassMemoryError: "",
     preclassClassMemory: null,
     preclassStudentMemories: [],
+    preclassStudentRemainingCount: 0,
     copyStatus: "",
     loading: true,
     error: ""
@@ -263,7 +265,8 @@ Page({
         preclassMemoryState: "ambiguous",
         preclassMemoryError: "当前课程上下文已变化，请返回课表重新选择课程。",
         preclassClassMemory: null,
-        preclassStudentMemories: []
+        preclassStudentMemories: [],
+        preclassStudentRemainingCount: 0
       });
       return;
     }
@@ -623,6 +626,30 @@ Page({
     });
   },
 
+  generateClassGroupDraft() {
+    if (this.data.classRecordSaving) return;
+    const form = this.data.classRecordForm;
+    const { danceTypes, actions, fitnessItems } = buildLessonContentPayload(this.data.selectedCourseItems);
+    const draft = buildClassGroupDraft({
+      className: this.data.danceClass?.danceClassName || "",
+      danceTypes,
+      actions,
+      fitnessItems,
+      trainingFocus: form.trainingFocus,
+      classObservationText: form.classObservationText
+    });
+    if (!draft) {
+      this.setData({ copyStatus: "请先填写本节训练内容、训练重点或班级整体观察。" });
+      return;
+    }
+    this.setData({
+      "classRecordForm.classGroupCopy": draft,
+      copyStatus: "已按当前本节事实生成草稿；可继续人工修改，事实字段不会被改写。",
+      classRecordError: "",
+      classRecordSuccess: ""
+    });
+  },
+
   openStudentReviewList() {
     if (!this.data.classRecordLoaded || !this.data.classLessonRecordId || !this.data.lessonContext) {
       this.setData({ classRecordError: "请先保存本节课班级记录。" });
@@ -725,7 +752,8 @@ Page({
       preclassMemoryError: "",
       preclassMemoryState: "empty",
       preclassClassMemory: null,
-      preclassStudentMemories: []
+      preclassStudentMemories: [],
+      preclassStudentRemainingCount: 0
     });
     try {
       const { data } = await teacherRequest({ path: "/Teacher/StudentProgress?page=1&limit=200" });
@@ -742,7 +770,8 @@ Page({
         preclassMemoryState: result.state,
         preclassMemoryError: "",
         preclassClassMemory: result.classMemory,
-        preclassStudentMemories: result.studentMemories
+        preclassStudentMemories: result.briefStudents,
+        preclassStudentRemainingCount: result.studentMemoryRemainingCount
       });
     } catch (error) {
       const message = {
@@ -757,7 +786,8 @@ Page({
         preclassMemoryState: "error",
         preclassMemoryError: message,
         preclassClassMemory: null,
-        preclassStudentMemories: []
+        preclassStudentMemories: [],
+        preclassStudentRemainingCount: 0
       });
     }
   },

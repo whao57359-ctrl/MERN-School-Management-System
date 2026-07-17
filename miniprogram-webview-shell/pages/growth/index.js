@@ -16,6 +16,7 @@ const {
   hasValidTrendScore
 } = require("../../utils/growth-analysis");
 const { buildTeacherGuidance } = require("../../utils/teacher-guidance");
+const { normalizePrivateMemory } = require("../../utils/teaching-memory");
 
 const WEEKDAY_LABELS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 const getStudentCardStyle = (teacherId, identity) => getCardStyle(getCardPalette({
@@ -217,12 +218,15 @@ const buildRecordCards = (records, danceClasses, classReports, teacherId) => {
 };
 
 const buildPrivateRecordCards = (reports, teacherId) => {
+  const durableReports = (Array.isArray(reports) ? reports : []).filter((report) => (
+    ["ready", "review_pending", "approved"].includes(normalizePrivateMemory(report).status)
+  ));
   const histories = new Map();
-  (Array.isArray(reports) ? reports : []).forEach((report) => {
+  durableReports.forEach((report) => {
     const identity = getHistoryIdentity(report, "private");
     if (identity) histories.set(identity, [...(histories.get(identity) || []), report]);
   });
-  return (Array.isArray(reports) ? reports : [])
+  return durableReports
     .slice()
     .sort((left, right) => getRecordTimeValue(right) - getRecordTimeValue(left))
     .map((report) => {
@@ -231,7 +235,7 @@ const buildPrivateRecordCards = (reports, teacherId) => {
       const identity = getHistoryIdentity(report, "private");
       const scheduleId = getEntityId(report?.schedule);
       const lessonTimeText = report?.lessonTime || [report?.schedule?.startTime, report?.schedule?.endTime].filter(Boolean).join("-") || "时间待确认";
-      const lessonContent = report?.lessonContent || {};
+      const memory = normalizePrivateMemory(report);
       const historyRecords = (histories.get(identity) || [report])
         .slice()
         .sort((left, right) => getRecordTimeValue(left) - getRecordTimeValue(right));
@@ -254,23 +258,18 @@ const buildPrivateRecordCards = (reports, teacherId) => {
         lessonTimeText,
         canReopenLesson: Boolean(scheduleId),
         contextSourceText: scheduleId ? "本人私教排课已确认" : "私教排课来源待确认",
-        summary: report?.professionalObservation || report?.parentSummary || "已保存本节私教成长记录。",
-        nextLessonHint: report?.nextGoal || "",
+        summary: memory.teacherObservation || memory.trainingContent || "已保存本节私教成长记录。",
+        nextLessonHint: memory.nextLessonFocus,
         attendanceText: "私教到课记录",
         scoreRows: buildCurrentScoreRows(report, "private"),
-        observation: report?.professionalObservation || "未填写私教观察",
-        visibleChange: report?.parentSummary || "",
-        currentBlocker: "",
-        nextLessonFocus: report?.nextGoal || "",
-        parentSupportSuggestion: "",
-        parentWechatCopy: report?.parentSummary || "",
+        observation: memory.teacherObservation || "未填写私教观察",
+        visibleChange: memory.visibleChange,
+        currentBlocker: memory.currentBlocker,
+        nextLessonFocus: memory.nextLessonFocus,
+        parentSupportSuggestion: memory.parentSupportSuggestion,
+        parentWechatCopy: memory.parentCopy,
         inheritedSourceText: "本节私教课堂记录",
-        inheritedSummary: [
-          ...(lessonContent.danceTypes || []),
-          ...(lessonContent.actions || []).map((action) => action?.name),
-          ...(lessonContent.fitnessItems || []),
-          lessonContent.trainingFocus
-        ].filter(Boolean).join("、"),
+        inheritedSummary: memory.trainingContent,
         actionAssessments: Array.isArray(report?.actionAssessments) ? report.actionAssessments : [],
         trendRows,
         trendHasValidScore: hasValidTrendScore(trendRows),

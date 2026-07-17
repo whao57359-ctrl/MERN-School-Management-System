@@ -42,6 +42,7 @@ const pageJavaScript = sourceFiles
 const teacherRequestSource = read("utils/teacher-request.js");
 const cardPreferenceSource = read("utils/card-preferences.js");
 const customCourseActionSource = read("utils/custom-course-actions.js");
+const teachingMemorySource = read("utils/teaching-memory.js");
 const homeSource = read("pages/webview/index.js");
 const homeWxml = read("pages/webview/index.wxml");
 const homeWxss = read("pages/webview/index.wxss");
@@ -223,8 +224,13 @@ check("teaching memory fields require server readback", trainingSource.includes(
   && trainingSource.includes("matching.internalAdviceCard?.nextLessonFocus")
   && trainingSource.includes("matching.internalAdviceCard?.parentSupportSuggestion"));
 check("next lesson memory uses earlier linked records", trainingSource.includes("getPreviousTeachingMemory")
-  && trainingSource.includes("getEntityId(record?.classLessonRecordId)")
-  && trainingSource.includes("Date.parse(record.courseTime) < currentTime")
+  && trainingSource.includes("getPreviousTeachingMemory(progressRecords, { studentId, classId, courseTime })")
+  && trainingSource.includes("selectLatestTeachingMemory")
+  && teachingMemorySource.includes("item.studentId !== studentId")
+  && teachingMemorySource.includes("item.classId === classId")
+  && teachingMemorySource.includes("item.lessonTimeValue >= currentTime")
+  && teachingMemorySource.includes("Boolean(item.lessonId)")
+  && teachingMemorySource.includes("CLASS_READY_STATES.has(item.status)")
   && trainingWxml.includes("本节课建议重点"));
 check("growth readback is server-backed", growthSource.includes("/Teacher/StudentProgress?page=1&limit=200")
   && growthSource.includes("saveLessonContext") && growthSource.includes("reopenLesson"));
