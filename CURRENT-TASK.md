@@ -2,12 +2,12 @@
 
 ## P1-MP-NATIVE-ORPHEUS-COMPLIANCE-AUDIT-01-BACKEND-MINIMAL-FIX
 
-- 状态：`WAITING_MANUAL_TEST`
+- 状态：`ACCEPTED`
 - 人话任务名：ORPHEUS 原生合规审计的 Backend 鉴权、数据契约对照与偏好门禁最小修复
 - Starting HEAD：`b28b3ceaef139e9990473b4796923a148011754a`
 - Branch：`codex/p0-backend-authz-boundary`
-- 授权来源：用户明确验收 Native R1 `PASS`，并授权创建、执行 `P1-MP-NATIVE-ORPHEUS-COMPLIANCE-AUDIT-01` 直到人工审查门。2026-07-17 用户进一步确认实施 `P0-PROD-PUBLIC-BETA-01` R2 计划，授权将当前 Backend 鉴权、课次身份、幂等和评分证据修改继续按每批 2–5 个文件审查并创建 candidate commits；Backend 未明确验收前不得创建 accepted tag，也不得进入生产部署。
-- 权限边界：本轮只允许保护下方已完成的 16 个 Backend scoped candidate 文件，状态继续保持 `WAITING_MANUAL_TEST`；不授权 accepted tag、push、生产/正式 staging 数据修改、部署或发布。
+- 授权来源：用户明确验收 Native R1 `PASS`，并授权创建、执行 `P1-MP-NATIVE-ORPHEUS-COMPLIANCE-AUDIT-01` 直到人工审查门。2026-07-17 用户进一步确认实施 `P0-PROD-PUBLIC-BETA-01` R2 计划，授权将当前 Backend 鉴权、课次身份、幂等和评分证据修改继续按每批 2–5 个文件审查并创建 candidate commits。四个 candidate commits 完成后，用户明确回复“Backend candidate 验收 PASS，允许创建 Backend accepted tag，并创建生产隔离分支。后续不用让我授权，你按照最小风险持续推进”。
+- 权限边界：本任务已获人工 PASS；只允许用本任务卡与 Obsidian 当前状态完成 accepted closeout commit，并创建本地 `v0.2-p1-backend-authz-r1-accepted` tag。生产改造必须转入独立分支/工作树；仍禁止 GitHub push、历史重写和把尚未完成的云端/微信动作写成已完成。
 
 ### 唯一目标
 
@@ -20,6 +20,7 @@
 3. 私教课次证据批（3 文件）：`backend/controllers/privateLessonReport-controller.js`、`backend/models/privateLessonReportSchema.js`、`backend/scripts/testPrivateLessonReportOwnership.js`。
 4. 过渡门禁收口批（5 文件）：本 `CURRENT-TASK.md`、`backend/security/transitionPublicApiPolicy.js`、`backend/scripts/testTransitionPublicApiGate.js`、`backend/scripts/authzSandboxGuard.js`、`backend/scripts/smokeAuthzSandbox.js`。
 5. 四批只允许创建 candidate implementation commits；不得把其描述为 `accepted`，不得创建 Backend accepted tag。
+6. 用户人工 PASS 后的收口批（2 文件）：本 `CURRENT-TASK.md` 与 `/Users/wanghao/Documents/knowledge/10-projects/舞蹈老师教务系统-当前状态.md`；Git commit 只包含本任务卡，Obsidian 不进入仓库。
 
 ### 审计确认的精确修复批
 
@@ -31,14 +32,14 @@
 ### 禁止范围
 
 - 禁止触碰生产、正式 staging、`27017`、真实数据、账号、密码、Token、路由新增、依赖、无关 API/schema/model/package、已冻结标签与历史。
-- 只允许按上述 4 批精确 stage/commit；禁止 tag、push、reset、restore、stash、部署或发布。
+- 只允许按上述 4 个 candidate commits 加 1 个 accepted closeout commit 精确 stage/commit，并创建本任务指定的本地 accepted tag；禁止其他 tag、push、reset、restore、stash、部署或发布。
 
 ### 验收与下一动作
 
 1. 只读追踪登录路由、Teacher token 契约、Profile 身份读回、统一鉴权中间件和 Native 实际调用。
 2. 只读核对固定课表、Guided Data 写入/读回、权限失败、历史缺口和并发幂等证据。
 3. 只有当后端有修改时才重跑相关 Backend 专项；否则复用当前磁盘守卫并由 Native 隔离端到端验证。
-- 下一动作：完成 4 个 candidate commits 后由用户人工审查；明确 PASS 前不得写 `ACCEPTED`、创建 tag、进入生产 release 分支、push、部署或发布。
+- 下一动作：运行最小相关回归，创建 accepted closeout commit 和本地 tag；随后从 Native `da0556d` 与 Backend accepted tag 建立 `codex/p0-production-public-beta-r1` 隔离分支/工作树。生产任务继续保持自己的验证和外部门禁。
 
 ### Candidate commit 保护证据（2026-07-17）
 
@@ -48,6 +49,7 @@
 - 15 个变更 JavaScript 文件 `node --check` 与 `git diff --check` 通过。
 - 本轮未启动 `27027/5102`，因此 `testTeacherWebAuthzCompat.js` 在连接 `127.0.0.1:27027` 时明确 `ECONNREFUSED`；不把它写为本轮 PASS。上方 2026-07-16 的完整隔离纵向证据继续保留，既有 `5001/27017` 未连接、未修改。
 - Candidate commits 仅保护已完成代码与自动证据，不表示 Backend 人工验收、accepted baseline、可部署 release 或生产安全验收。
+- 用户已于 2026-07-17 明确确认 Backend candidate `PASS`；四个 candidate commits 为 `80f8cfd / 74d20c2 / 422a7ee / 4acb865`。该 PASS 只把本任务代码基线升级为 `ACCEPTED`，不等于阿里云部署、数据迁移、微信审核或正式发布 PASS。
 
 ### 本轮收口证据（2026-07-16）
 
