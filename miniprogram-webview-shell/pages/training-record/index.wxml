@@ -15,15 +15,13 @@
         fallback-message="慢一点观察，多一点耐心；只记录本节课的真实表现。"
       />
       <view class="student-name">{{student.name}}</view>
-      <view class="class-name">{{danceClass.danceClassName}}</view>
-      <view class="class-name">{{lessonDate}} · {{lessonTimeText}}</view>
-      <view class="scope-note">{{classLessonRecord ? '可继承本节班级记录；' : ''}}老师填写并确认这个学生在当前课程中的真实表现。</view>
+      <view class="lesson-context-line">{{danceClass.danceClassName}} · {{lessonDate}} {{lessonTimeText}}</view>
+      <view class="scope-note">{{classLessonRecord ? '已带入本节班级内容；' : ''}}只记录本节真实表现。</view>
     </view>
 
-    <view class="inherited-card">
-      <view class="section-title">课程上下文{{classLessonRecord ? '与班级内容' : ''}}</view>
-      <view class="inherited-date">{{lessonDate}} · {{lessonTimeText}}</view>
-      <view wx:if="{{classLessonRecord}}" class="inherited-source">来源：本节课班级共性记录</view>
+    <view wx:if="{{classLessonRecord}}" class="inherited-card">
+      <view class="section-title">本节班级内容</view>
+      <view class="inherited-source">来源：本节课班级共性记录</view>
       <view class="inherited-summary">{{classLessonSummary}}</view>
       <view class="chip-list">
         <text wx:for="{{classLessonRecord.actions}}" wx:key="name" class="content-chip">{{item.name}}</text>

@@ -15,8 +15,12 @@
       <text>{{danceClass.danceStyle || '未设置舞种'}}</text>
       <text>{{danceClass.level || '未设置级别'}}</text>
     </view>
+    <view wx:if="{{hasLessonContext}}" class="lesson-context-compact">
+      <text class="lesson-context-label">本节</text>
+      <text>{{lessonDate}} · {{lessonTimeText}}</text>
+    </view>
 
-    <view class="schedule-panel">
+    <view wx:else class="schedule-panel">
       <view class="panel-title">固定排课</view>
       <view wx:if="{{scheduleItems.length === 0}}" class="muted">暂未设置固定排课。</view>
       <view wx:else>
@@ -29,22 +33,14 @@
 
     </view>
 
-    <view wx:if="{{hasLessonContext}}" class="state-card">
-      <view class="panel-title">当前课程</view>
-      <view>{{lessonDate}} · {{lessonTimeText}}</view>
-      <view class="muted">后续学生评价将始终使用这节课的日期和时间。</view>
-    </view>
-    <view wx:else class="state-card notice">
+    <view wx:if="{{!hasLessonContext}}" class="state-card notice">
       <view>请先从课表选择一节课程</view>
       <view class="muted">当前可查看班级和学生，但课后评价入口已锁定。</view>
     </view>
 
     <view wx:if="{{hasLessonContext}}" class="preclass-section">
       <view class="preclass-heading">
-        <view>
-          <view class="panel-title">课前一分钟 Brief</view>
-          <view class="preclass-current">当前课程：{{lessonDate}} · {{lessonTimeText}}</view>
-        </view>
+        <view class="panel-title">课前一分钟 Brief</view>
         <view class="preclass-badge">后端回读</view>
       </view>
 

@@ -449,3 +449,54 @@ page {
   margin-top: var(--orpheus-space-3);
   background: var(--orpheus-background);
 }
+
+/* Visual feedback: compact the selected lesson context and contain native buttons on narrow screens. */
+.detail-card {
+  padding: 22rpx 24rpx;
+}
+
+.private-context-line {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4rpx;
+  margin-top: 12rpx;
+  color: var(--orpheus-text-secondary);
+  font-size: 23rpx;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.detail-card .schedule-note {
+  margin-top: 12rpx;
+  padding: 14rpx 16rpx;
+  font-size: 23rpx;
+  line-height: 1.5;
+}
+
+.memory-card {
+  padding: 24rpx;
+}
+
+.assessment-status-grid,
+.assessment-flag-grid {
+  width: 100%;
+  min-width: 0;
+}
+
+.assessment-choice,
+.assessment-flag {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  padding-right: 6rpx;
+  padding-left: 6rpx;
+  white-space: nowrap;
+}
+
+.assessment-card {
+  min-width: 0;
+  padding: var(--orpheus-space-2) var(--orpheus-space-3);
+  overflow: hidden;
+}

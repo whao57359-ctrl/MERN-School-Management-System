@@ -56,7 +56,10 @@
   <view wx:if="{{selectedSchedule && !showScheduleForm}}">
     <view class="card detail-card" style="{{selectedSchedule.cardStyle}}">
       <view class="card-top"><view><view class="private-badge">私教课详情</view><view class="student-name">{{selectedSchedule.studentName}}</view></view><view class="status">{{selectedSchedule.statusLabel}}</view></view>
-      <view class="detail-grid"><view><text>日期</text><text class="detail-value">{{selectedSchedule.lessonDate}}</text></view><view><text>时间</text><text class="detail-value">{{selectedSchedule.startTime}}-{{selectedSchedule.endTime}}</text></view><view><text>校区</text><text class="detail-value">{{selectedSchedule.locationName}}</text></view><view><text>来源班级</text><text class="detail-value">{{selectedSchedule.className}}</text></view></view>
+      <view class="private-context-line">
+        <text>{{selectedSchedule.lessonDate}} · {{selectedSchedule.startTime}}-{{selectedSchedule.endTime}}</text>
+        <text>{{selectedSchedule.locationName}} · {{selectedSchedule.className}}</text>
+      </view>
       <view wx:if="{{selectedSchedule.note}}" class="schedule-note">教学提醒：{{selectedSchedule.note}}</view>
       <view class="detail-actions"><button class="text-button" bindtap="closeScheduleDetail">返回私教列表</button><button class="growth-button" hover-class="primary-action-pressed" bindtap="goGrowth">查看成长记录</button></view>
     </view>

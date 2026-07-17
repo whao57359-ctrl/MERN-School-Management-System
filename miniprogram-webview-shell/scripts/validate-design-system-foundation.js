@@ -324,6 +324,7 @@ check("guidance orb keeps the official asset, touch target, motion and accessibi
   containsAll(wxml, [
     "ORPHEUS Class",
     "orpheus-guidance-orb__brand-text",
+    "orpheus-guidance-orb__anchor",
     "/assets/orpheus/A2_brand-teal_64.png",
     'aria-label="{{logoAriaLabel}}"',
     'aria-expanded="{{expanded}}"',
@@ -343,7 +344,7 @@ check("guidance orb keeps the official asset, touch target, motion and accessibi
     "width: 40rpx",
     "min-height: var(--touch-min-height)",
     "position: absolute",
-    "left: 290rpx",
+    "left: calc(var(--touch-min-height) + var(--tight-gap))",
     "right: 0",
     "font-size: var(--font-caption)",
     "text-align: left",
@@ -361,6 +362,18 @@ check("guidance orb keeps the official asset, touch target, motion and accessibi
   assert(
     /:host\s*\{[^}]*height:\s*160rpx;[^}]*min-height:\s*160rpx;[^}]*max-height:\s*160rpx;/s.test(styles),
     "guidance orb host must keep the same flow height in every visual state"
+  );
+  assert(
+    /\.orpheus-guidance-orb__brand\s*\{[^}]*flex:\s*none;[^}]*\}/s.test(styles),
+    "guidance orb brand text must keep its rendered width"
+  );
+  assert(
+    /\.orpheus-guidance-orb__anchor\s*\{[^}]*position:\s*relative;[^}]*flex:\s*1;[^}]*min-width:\s*0;[^}]*margin-left:\s*var\(--tight-gap\);[^}]*\}/s.test(styles),
+    "guidance orb logo anchor must reserve a gap after the rendered brand text"
+  );
+  assert(
+    !/\.orpheus-guidance-orb__brand\s*\{[^}]*(?:width|min-width):\s*190rpx;/s.test(styles),
+    "guidance orb brand text must not use the overlapping fixed slot"
   );
   const transitionProperties = styles.match(/transition-property:\s*([^;]+);/g) || [];
   assert(transitionProperties.length > 0, "guidance orb must declare an explicit transition property");

@@ -674,3 +674,50 @@ page {
 .optional-text-panel .section-block:first-child {
   margin-top: 0;
 }
+
+/* Visual feedback: keep lesson identity once and constrain native buttons to their grid tracks. */
+.summary-card {
+  padding: 26rpx 28rpx;
+}
+
+.lesson-context-line {
+  margin-top: 8rpx;
+  color: var(--orpheus-text-secondary);
+  font-size: 24rpx;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.summary-card .scope-note {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  line-height: 1.45;
+}
+
+.inherited-card {
+  padding: 24rpx 28rpx;
+}
+
+.status-choice-grid,
+.action-flag-grid {
+  width: 100%;
+  min-width: 0;
+}
+
+.status-choice,
+.action-flag {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  padding-right: 6rpx;
+  padding-left: 6rpx;
+  font-size: 22rpx;
+  white-space: nowrap;
+}
+
+.action-assessment-card {
+  min-width: 0;
+  padding: var(--orpheus-space-2) var(--orpheus-space-3);
+  overflow: hidden;
+}
