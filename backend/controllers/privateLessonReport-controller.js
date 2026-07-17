@@ -35,11 +35,77 @@ const normalizeLessonActions = (value) => {
     }, []);
 };
 
+const buildActionKey = (action = {}) => [
+    "snapshot-v1",
+    normalizeLimitedText(action.danceType, 80),
+    normalizeLimitedText(action.category, 80),
+    normalizeLimitedText(action.name, 120),
+].map((part) => encodeURIComponent(part)).join("|");
+
+const normalizeActionAssessments = (value, allowedActions = []) => {
+    const allowedByKey = new Map(allowedActions.map((action) => [buildActionKey(action), action]));
+    const seen = new Set();
+    return (Array.isArray(value) ? value : []).reduce((result, raw = {}) => {
+        const actionKey = normalizeLimitedText(raw.actionKey, 360) || buildActionKey(raw);
+        const allowed = allowedByKey.get(actionKey);
+        if (!allowed || seen.has(actionKey) || !["not_started", "learning", "achieved"].includes(raw.status)) return result;
+        seen.add(actionKey);
+        result.push({
+            actionKey,
+            actionId: allowed.actionId,
+            name: allowed.name,
+            danceType: allowed.danceType,
+            category: allowed.category,
+            status: raw.status,
+            hasIssue: raw.hasIssue === true,
+            needsReview: raw.needsReview === true,
+            note: normalizeLimitedText(raw.note, 240),
+        });
+        return result;
+    }, []);
+};
+
 const normalizeFiveDimensionScore = (value) => {
     if (value === "" || value === null || value === undefined) return null;
     const number = Number(value);
-    if (!Number.isFinite(number)) return null;
-    return Math.min(Math.max(Math.round(number), 0), 100);
+    if (!Number.isFinite(number) || number < 0 || number > 100) return null;
+    return Math.round(number);
+};
+
+const SCORE_FIELDS = ["physical", "flexibility", "coordination", "technique", "performance"];
+
+const normalizeScoresAndEvidence = (rawScores, rawEvidence) => {
+    const scores = rawScores && typeof rawScores === "object" ? rawScores : {};
+    const evidence = rawEvidence && typeof rawEvidence === "object" ? rawEvidence : {};
+    const explicit = evidence.version === "v1"
+        && evidence.presence
+        && typeof evidence.presence === "object";
+    const normalizedScores = {};
+    const presence = {};
+
+    SCORE_FIELDS.forEach((key) => {
+        const score = normalizeFiveDimensionScore(scores[key]);
+        const confirmed = explicit && score !== null && evidence.presence[key] === true;
+        normalizedScores[key] = explicit && !confirmed ? null : score;
+        presence[key] = confirmed;
+    });
+    const hasConfirmedScore = Object.values(presence).some(Boolean);
+
+    return {
+        scores: normalizedScores,
+        scoreEvidence: {
+            version: explicit ? "v1" : "",
+            source: explicit ? (hasConfirmedScore ? "teacher_explicit" : "") : "legacy_unknown",
+            presence,
+        },
+    };
+};
+
+const normalizePrivateLessonReportForResponse = (report) => {
+    if (!report) return report;
+    const value = typeof report.toObject === "function" ? report.toObject() : { ...report };
+    const normalized = normalizeScoresAndEvidence(value.scores, value.scoreEvidence);
+    return { ...value, ...normalized };
 };
 
 const normalizeLessonContent = (value) => {
@@ -50,14 +116,6 @@ const normalizeLessonContent = (value) => {
         trainingFocus: normalizeLimitedText(content.trainingFocus, 500),
         fitnessItems: normalizeTextList(content.fitnessItems, 20, 120),
     };
-};
-
-const normalizeFiveDimensionScores = (value) => {
-    const scores = value && typeof value === "object" ? value : {};
-    return ["physical", "flexibility", "coordination", "technique", "performance"].reduce((result, key) => ({
-        ...result,
-        [key]: normalizeFiveDimensionScore(scores[key]),
-    }), {});
 };
 
 const normalizeDate = (value) => {
@@ -89,6 +147,8 @@ const buildReportPayload = async (body, fallbackTeacherId = "") => {
             ? await Teacher.findById(schedule.teacher).select("name school")
         : null;
     const ratings = body.ratings && typeof body.ratings === "object" ? body.ratings : {};
+    const lessonContent = normalizeLessonContent(body.lessonContent);
+    const normalizedScoreData = normalizeScoresAndEvidence(body.scores, body.scoreEvidence);
 
     return {
         schedule: schedule?._id,
@@ -107,8 +167,10 @@ const buildReportPayload = async (body, fallbackTeacherId = "") => {
         professionalObservation: normalizeText(body.professionalObservation),
         nextGoal: normalizeText(body.nextGoal),
         parentSummary: normalizeText(body.parentSummary),
-        lessonContent: normalizeLessonContent(body.lessonContent),
-        scores: normalizeFiveDimensionScores(body.scores),
+        lessonContent,
+        actionAssessments: normalizeActionAssessments(body.actionAssessments, lessonContent.actions),
+        scores: normalizedScoreData.scores,
+        scoreEvidence: normalizedScoreData.scoreEvidence,
         ratings: {
             bodyControl: normalizeRating(ratings.bodyControl),
             rhythm: normalizeRating(ratings.rhythm),
@@ -187,7 +249,7 @@ const getTeacherPrivateLessonReports = async (req, res) => {
             .populate("school", "schoolName")
             .sort({ lessonDate: -1, updatedAt: -1 });
 
-        return res.send({ success: true, data: reports });
+        return res.send({ success: true, data: reports.map(normalizePrivateLessonReportForResponse) });
     } catch (err) {
         return res.status(500).json(err);
     }
@@ -201,13 +263,14 @@ const getAdminPrivateLessonReports = async (req, res) => {
             .populate("school", "schoolName")
             .sort({ lessonDate: -1, updatedAt: -1 });
 
-        return res.send({ success: true, data: reports });
+        return res.send({ success: true, data: reports.map(normalizePrivateLessonReportForResponse) });
     } catch (err) {
         return res.status(500).json(err);
     }
 };
 
 const createPrivateLessonReport = async (req, res) => {
+    let idempotencyFilter = null;
     try {
         const jwtTeacherId = getTeacherIdentity(req);
         const scheduleId = normalizeText(req.body.schedule || req.body.scheduleId);
@@ -219,9 +282,12 @@ const createPrivateLessonReport = async (req, res) => {
         if (sendValidationError(res, payload)) return;
         if (jwtTeacherId && String(payload.teacher) !== String(jwtTeacherId)) return res.status(403).send({ message: "只能提交自己的私教成长报告" });
 
+        idempotencyFilter = jwtTeacherId
+            ? { schedule: ownedSchedule._id, teacher: jwtTeacherId, school: ownedSchedule.school }
+            : null;
         const report = jwtTeacherId
             ? await PrivateLessonReport.findOneAndUpdate(
-                { schedule: ownedSchedule._id, teacher: jwtTeacherId, school: ownedSchedule.school },
+                idempotencyFilter,
                 payload,
                 { new: true, upsert: true, setDefaultsOnInsert: true, runValidators: true }
             )
@@ -232,8 +298,22 @@ const createPrivateLessonReport = async (req, res) => {
             .populate("teacher", "name email")
             .populate("school", "schoolName");
 
-        return res.status(201).send({ success: true, data: populated });
+        return res.status(201).send({ success: true, data: normalizePrivateLessonReportForResponse(populated) });
     } catch (err) {
+        if (err?.code === 11000 && idempotencyFilter) {
+            try {
+                const existing = await PrivateLessonReport.findOne(idempotencyFilter)
+                    .populate("schedule", "lessonDate startTime endTime status")
+                    .populate("teacher", "name email")
+                    .populate("school", "schoolName");
+                if (existing) {
+                    await updateLinkedScheduleStatus(existing);
+                    return res.status(201).send({ success: true, data: normalizePrivateLessonReportForResponse(existing), idempotentReplay: true });
+                }
+            } catch (readError) {
+                return res.status(500).json(readError);
+            }
+        }
         return res.status(500).json(err);
     }
 };
@@ -249,6 +329,13 @@ const updatePrivateLessonReport = async (req, res) => {
         if (jwtTeacherId && !ownedSchedule) return res.status(403).send({ message: "只能为本人私教排课更新成长报告" });
         let payload = await buildReportPayload({ ...req.body, scheduleId, teacherId: jwtTeacherId || req.body.teacherId }, jwtTeacherId || req.params.teacherId);
         if (jwtTeacherId) payload = applyTrustedSchedule(payload, ownedSchedule, jwtTeacherId);
+        if (!Object.prototype.hasOwnProperty.call(req.body, "scores") && existing) {
+            payload.scores = existing.scores;
+            payload.scoreEvidence = existing.scoreEvidence;
+        }
+        if (!Object.prototype.hasOwnProperty.call(req.body, "ratings") && existing) {
+            payload.ratings = existing.ratings;
+        }
         if (sendValidationError(res, payload)) return;
 
         const report = await PrivateLessonReport.findByIdAndUpdate(
@@ -266,7 +353,7 @@ const updatePrivateLessonReport = async (req, res) => {
 
         await updateLinkedScheduleStatus(report);
 
-        return res.send({ success: true, data: report });
+        return res.send({ success: true, data: normalizePrivateLessonReportForResponse(report) });
     } catch (err) {
         return res.status(500).json(err);
     }
@@ -288,9 +375,13 @@ const deletePrivateLessonReport = async (req, res) => {
 };
 
 module.exports = {
+    buildActionKey,
     getTeacherPrivateLessonReports,
     getAdminPrivateLessonReports,
     createPrivateLessonReport,
     updatePrivateLessonReport,
     deletePrivateLessonReport,
+    normalizeActionAssessments,
+    normalizePrivateLessonReportForResponse,
+    normalizeScoresAndEvidence,
 };
