@@ -115,7 +115,7 @@ const main = async () => {
     if (definitions.length !== 126) throw new Error(`expected 126 mounted business routes, received ${definitions.length}`);
 
     const stats = getTransitionPolicyStatistics();
-    if (TRANSITION_PUBLIC_API_POLICY.length !== 127 || stats.PUBLIC_AUTH !== 3 || stats.SECURED_CORE !== 23 || stats.RETIRED_410 !== 21 || stats.BLOCKED_TRANSITION !== 80) {
+    if (TRANSITION_PUBLIC_API_POLICY.length !== 127 || stats.PUBLIC_AUTH !== 3 || stats.SECURED_CORE !== 24 || stats.RETIRED_410 !== 21 || stats.BLOCKED_TRANSITION !== 79) {
         throw new Error(`unexpected transition policy statistics: ${JSON.stringify(stats)}`);
     }
 
@@ -152,6 +152,10 @@ const main = async () => {
 
     await expectStatus('approved dynamic teacher class route', 200, () => request('GET', `/Teacher/DanceClasses/${teacherA._id}`, { token: teacherLogin.token }));
     await expectStatus('approved dynamic teacher detail route', 200, () => request('GET', `/Teacher/${teacherA._id}`, { token: teacherLogin.token }));
+    await expectStatus('teacher preference route remains secured', 200, () => request('PATCH', '/Teacher/Profile/Preferences', {
+        token: teacherLogin.token,
+        body: { parentCopyTone: 'encouraging' },
+    }));
     const privateTeacherRoutes = [
         ['GET', `/Teacher/PrivateLessonReports/${teacherA._id}`],
         ['GET', `/Teacher/PrivateLessonSchedules/${teacherA._id}`],
@@ -177,7 +181,7 @@ const main = async () => {
     if (unauthenticatedGets.length !== 12) throw new Error(`expected 12 unauthenticated GET routes, received ${unauthenticatedGets.length}`);
 
     const fallbackRoutes = definitions.filter(({ source }) => source.includes('requireRole') && !source.includes('authenticateToken'));
-    if (fallbackRoutes.length !== 28) throw new Error(`expected 28 parameter-fallback routes, received ${fallbackRoutes.length}`);
+    if (fallbackRoutes.length !== 27) throw new Error(`expected 27 parameter-fallback routes, received ${fallbackRoutes.length}`);
 
     const fingerprintBefore = await databaseFingerprint();
     for (const route of unauthenticatedGets) {

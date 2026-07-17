@@ -38,7 +38,7 @@ const ROUTE_STATUS_ASSIGNMENTS = Object.freeze({
         'POST /AdminLogin', 'POST /TeacherLogin', 'GET /health',
     ],
     [TRANSITION_PUBLIC_API_STATUSES.SECURED_CORE]: [
-        'GET /Admin/:id', 'GET /DanceStudents', 'GET /Teacher/Profile', 'GET /TeacherList',
+        'GET /Admin/:id', 'GET /DanceStudents', 'GET /Teacher/Profile', 'PATCH /Teacher/Profile/Preferences', 'GET /TeacherList',
         'POST /Teacher/ParentFeedbackDraft',
         'GET /Teacher/ClassSessionReports/:teacherId', 'PUT /Teacher/ClassSessionReport',
         'GET /Teacher/StudentProgress', 'POST /Teacher/StudentProgress', 'GET /Teacher/:id',

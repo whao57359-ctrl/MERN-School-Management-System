@@ -1,8 +1,224 @@
 # 当前唯一任务
 
-## MP-RB-04-BACKEND-PRIVATE-ROUTE-GATE
+## P1-MP-NATIVE-ORPHEUS-COMPLIANCE-AUDIT-01-BACKEND-MINIMAL-FIX
 
-- 状态：`WAITING_GPT_REVIEW`
+- 状态：`WAITING_MANUAL_TEST`
+- 人话任务名：ORPHEUS 原生合规审计的 Backend 鉴权、数据契约对照与偏好门禁最小修复
+- Starting HEAD：`b28b3ceaef139e9990473b4796923a148011754a`
+- Branch：`codex/p0-backend-authz-boundary`
+- 授权来源：用户明确验收 Native R1 `PASS`，并授权创建、执行 `P1-MP-NATIVE-ORPHEUS-COMPLIANCE-AUDIT-01` 直到人工审查门。2026-07-17 用户进一步确认实施 `P0-PROD-PUBLIC-BETA-01` R2 计划，授权将当前 Backend 鉴权、课次身份、幂等和评分证据修改继续按每批 2–5 个文件审查并创建 candidate commits；Backend 未明确验收前不得创建 accepted tag，也不得进入生产部署。
+- 权限边界：本轮只允许保护下方已完成的 16 个 Backend scoped candidate 文件，状态继续保持 `WAITING_MANUAL_TEST`；不授权 accepted tag、push、生产/正式 staging 数据修改、部署或发布。
+
+### 唯一目标
+
+为 Native ORPHEUS 合规审计提供当前 Backend 磁盘事实：证明正常登录/token/身份读回链、跨老师与跨校区拒绝、课次只来自真实固定课表、班课/私教并发重试幂等、评分证据与历史缺口保留；并只修复已由隔离动态请求证明的 Teacher 偏好门禁分类遗漏。
+
+### 当前允许修改与 candidate 保护批
+
+1. 班课课次身份批（4 文件）：`backend/controllers/classSessionReport-controller.js`、`backend/models/classSessionReportSchema.js`、`backend/scripts/testClassLessonRecordOwnership.js`、`backend/scripts/migrateClassSessionLessonIdentity.js`。
+2. 学生课次证据批（4 文件）：`backend/controllers/studentProgress-controller.js`、`backend/models/studentProgressSchema.js`、`backend/scripts/testProgressCreateOwnership.js`、`backend/scripts/testStudentLessonRecordContract.js`。
+3. 私教课次证据批（3 文件）：`backend/controllers/privateLessonReport-controller.js`、`backend/models/privateLessonReportSchema.js`、`backend/scripts/testPrivateLessonReportOwnership.js`。
+4. 过渡门禁收口批（5 文件）：本 `CURRENT-TASK.md`、`backend/security/transitionPublicApiPolicy.js`、`backend/scripts/testTransitionPublicApiGate.js`、`backend/scripts/authzSandboxGuard.js`、`backend/scripts/smokeAuthzSandbox.js`。
+5. 四批只允许创建 candidate implementation commits；不得把其描述为 `accepted`，不得创建 Backend accepted tag。
+
+### 审计确认的精确修复批
+
+- 允许修改：本文件、`backend/security/transitionPublicApiPolicy.js`、`backend/scripts/testTransitionPublicApiGate.js`；Native 任务卡同步记录，但不扩大其他 Backend 范围。
+- 证据：`PATCH /Teacher/Profile/Preferences` 已在真实路由上使用 `authenticateToken + requireRole("Teacher")`，controller/schema 也只接受既有三枚举，但当前 transition policy 未列入 `SECURED_CORE`，隔离动态请求稳定返回 `503`。
+- 修复：只把该精确 PATCH 路由从派生的 `BLOCKED_TRANSITION` 调整为 `SECURED_CORE`，总路由数保持 `127`；对应计数从 `23/80` 调整为 `24/79`，并补动态 `200` 断言。不得放开任何其他路径。
+- 启动 fail-closed 批：本文件、`backend/scripts/authzSandboxGuard.js`、`backend/scripts/smokeAuthzSandbox.js`，Native 任务卡同步记录。证据：不带 `TRANSITION_PUBLIC_API_GATE=true` 的标准 guard 启动曾令已分类阻断接口返回 `200`；只要求 authz sandbox 明确开启现有门禁，并让新建隔离 env 默认包含该值，补缺失/false 拒绝测试。正式 staging/生产启动语义不变。
+
+### 禁止范围
+
+- 禁止触碰生产、正式 staging、`27017`、真实数据、账号、密码、Token、路由新增、依赖、无关 API/schema/model/package、已冻结标签与历史。
+- 只允许按上述 4 批精确 stage/commit；禁止 tag、push、reset、restore、stash、部署或发布。
+
+### 验收与下一动作
+
+1. 只读追踪登录路由、Teacher token 契约、Profile 身份读回、统一鉴权中间件和 Native 实际调用。
+2. 只读核对固定课表、Guided Data 写入/读回、权限失败、历史缺口和并发幂等证据。
+3. 只有当后端有修改时才重跑相关 Backend 专项；否则复用当前磁盘守卫并由 Native 隔离端到端验证。
+- 下一动作：完成 4 个 candidate commits 后由用户人工审查；明确 PASS 前不得写 `ACCEPTED`、创建 tag、进入生产 release 分支、push、部署或发布。
+
+### Candidate commit 保护证据（2026-07-17）
+
+- 班课课次 ownership、学生课次契约、进度 ownership、私教报告 ownership/evidence/legacy GET+PUT 共 4 组确定性专项通过。
+- Authz sandbox fail-closed smoke 通过：错误数据库、非本机 HOST、错误端口、远程 Mongo、缺失/示例 JWT、公开注册/访客登录未禁用、transition gate 缺失/false、未确认备份的迁移 apply 均在连接或写入前拒绝；`5102` 保持关闭。
+- 课堂主链静态守卫 `47/47 PASS`；过渡策略静态统计保持 `127` 条，`PUBLIC_AUTH 3 / SECURED_CORE 24 / RETIRED_410 21 / BLOCKED_TRANSITION 79`。
+- 15 个变更 JavaScript 文件 `node --check` 与 `git diff --check` 通过。
+- 本轮未启动 `27027/5102`，因此 `testTeacherWebAuthzCompat.js` 在连接 `127.0.0.1:27027` 时明确 `ECONNREFUSED`；不把它写为本轮 PASS。上方 2026-07-16 的完整隔离纵向证据继续保留，既有 `5001/27017` 未连接、未修改。
+- Candidate commits 仅保护已完成代码与自动证据，不表示 Backend 人工验收、accepted baseline、可部署 release 或生产安全验收。
+
+### 本轮收口证据（2026-07-16）
+
+- `PATCH /Teacher/Profile/Preferences` 已从误分类的 `BLOCKED_TRANSITION` 精确调整为 `SECURED_CORE`；总策略仍为 `127` 条，统计为 `3 / 24 / 21 / 79 / 0`，其他路由分类不变。动态 Teacher PATCH 为 `200`，Native 使用的 `concise / warm / encouraging` 均通过且最终恢复原值。
+- Authz sandbox guard 现强制 `TRANSITION_PUBLIC_API_GATE=true`；新建隔离 env 默认写入，现有 env 未修改。缺失或 false、错误数据库、非本机 HOST、错误端口、远程 Mongo、缺失/示例 JWT、开放注册/访客登录等均在启动前拒绝，`5102` 保持关闭。
+- 完整隔离纵向再次通过登录/Profile、本人/跨老师/跨学校、`401 / 403 / 410 / 503`、真实固定课次、班课/私教并发幂等、评分证据、成长与课次读回及 marker 清理；合成数据计数回到 seed 基线。
+- 临时 `5102 / 27027 / 18081` 均已停止，专用 staging 回到 `502`；既有 `27017` 未连接、未修改。未 stage、commit、tag、push、部署或发布；Backend HEAD 仍为 `b28b3ceaef139e9990473b4796923a148011754a`。
+
+---
+
+# 前置任务档案：P1-MP-NATIVE-TEACHER-GUIDED-DATA-01-R1-TRUST-CLOSEOUT
+
+## P1-MP-NATIVE-TEACHER-GUIDED-DATA-01-R1-TRUST-CLOSEOUT
+
+- 状态：`ACCEPTED`
+- 人话任务名：补齐班课真实固定课次与班课/私教并发幂等硬门禁
+- Starting HEAD：`b28b3ceaef139e9990473b4796923a148011754a`
+- Branch：`codex/p0-backend-authz-boundary`
+- 授权来源：用户明确回复“确认按 P1-MP-NATIVE-TEACHER-GUIDED-DATA-01-R1 分批执行”，并允许隔离 `5102 / 27027` 验收。
+- 验收事实：用户于 `2026-07-16` 明确回复“P1-MP-NATIVE-TEACHER-GUIDED-DATA-01-R1 真机验收 PASS”；本 trust closeout 作为该主任务的 Backend 前置证据同步记为 `ACCEPTED`，不产生 commit、tag、push、部署或发布授权。
+- 权限边界：只允许下列小批修正、测试及隔离库索引应用；不授权密码、账号、路由、门禁、依赖、生产、正式 staging、真实数据、commit、tag、push、部署或发布。
+
+### 唯一目标
+
+使原生老师端新班课课次只能来自本人班级的真实固定周课表；使班课与私教同一课次/排课的并发重试由数据库唯一索引兜底并稳定回读同一记录；补齐班课学生与班级学校一致性。保持历史兼容、Teacher JWT、本人老师、学校、班级、学生与私教排课归属，不回填或猜测历史评分。
+
+### 分批允许修改
+
+1. 任务卡批：本文件。
+2. 班课真实课次批：`backend/controllers/classSessionReport-controller.js`、`backend/scripts/testClassLessonRecordOwnership.js`。
+3. 唯一索引批：`backend/models/classSessionReportSchema.js`、`backend/models/privateLessonReportSchema.js`、`backend/scripts/migrateClassSessionLessonIdentity.js`，以及最相关的班课/私教 ownership test；每次仍保持 2–5 文件。
+4. 私教并发回读批：`backend/controllers/privateLessonReport-controller.js`、`backend/scripts/testPrivateLessonReportOwnership.js`。
+5. 学校一致性批：`backend/controllers/studentProgress-controller.js`、`backend/scripts/testStudentLessonRecordContract.js`。
+6. 收口批：本文件与最相关 1–3 个既有守卫。
+
+### 禁止范围与数据边界
+
+- 禁止修改账号密码、AppID、Secret、Token、环境文件、依赖、路由、门禁 allowlist、React frontend、生产、正式 staging 或真实业务数据。
+- 仅允许在已确认的 `dance-school-authz-sandbox / 27027` 先做本地备份，再显式创建班课与私教唯一索引；不得连接或修改 `27017`。
+- 新 `native-v1` 班课课次必须由服务器按 `reportDate + startTime + endTime` 精确匹配班级固定周课表；旧无课次客户端继续使用稳定 legacy key，不伪装成已验证原生课次。
+- 并发唯一键冲突必须回读同一记录，不得返回伪成功或创建第二条；存在重复数据时迁移必须拒绝应用。
+- 禁止 stage、commit、tag、push、部署、发布、reset、restore、stash 或 rewrite history。
+
+### 验收矩阵与下一动作
+
+1. 任意客户端构造的非固定课表 `native-v1` 时间或错误星期返回 `400`；真实固定课次正常保存。
+2. 班课唯一键为本人老师 + 班级 + lessonKey；私教唯一键为本人老师 + 学校 + schedule；模型声明与 27027 实际索引一致。
+3. 班课/私教遇到并发唯一键冲突时返回已存在的同一记录；顺序与并发重试都不新增第二条。
+4. 班课学生 school 与班级 school 不一致时拒绝写入。
+5. ownership、契约、迁移审计/应用后复审、语法和 `git diff --check` 全部通过，再返回原生 R1 完整回归；自动测试不等于用户手机验收。
+6. 下一动作：返回原生 R1 完整回归与微信开发者工具人工巡检；自动测试不替代用户手机验收。
+
+### 自动化收口证据（2026-07-16）
+
+- 班课固定周课表、同日多课、错误时间/错误星期、legacy key、跨老师读取专项通过；学生学校一致性、可信课次、评分证据和幂等契约专项通过；私教 ownership、评分证据、legacy GET/PUT 与并发冲突回读专项通过。
+- 迁移脚本已在连接前强制复用 `authzSandboxGuard`，并在连接后再次核对数据库名；错误数据库、非本地 HOST、未声明备份的 `--apply` 均在连接/应用前拒绝。
+- 隔离 `dance-school-authz-sandbox / 27027` 默认 audit 通过：班课缺失 lessonKey `0`、重复 lessonKey `0`、重复 backfill key `0`；班课与私教唯一索引及班课日期查询索引均与模型声明一致，`safeToApply=true`。学生课次唯一索引存在，重复课次键 `0`。
+- 实际唯一索引并发探针通过：班课与私教各仅插入 `1` 条，第二条均以 `E11000` 拒绝，最终精确清理 marker 数据，残留 `0`。
+- 过渡门禁动态矩阵通过：共 `127` 条，`PUBLIC_AUTH 3 / SECURED_CORE 23 / RETIRED_410 21 / BLOCKED_TRANSITION 80 / unclassified 0`，controller 执行前拦截且数据库指纹不变。
+- 隔离 synthetic 教师连续登录 `5/5` 返回 `200 + token + Teacher`，每次受保护 `/Teacher/Profile` 均为 `200`；未修改账号、密码或 Token。
+- 相关 JavaScript 语法、`git diff --check`、沙箱拒绝 smoke 和 4 组专项脚本均通过。最终 `5102 / 27027` 已关闭；仅既有 `27017` 仍监听，本轮未连接或修改。
+- 未 stage、未 commit、未 tag、未 push、未部署、未发布。当前仅为 `WAITING_MANUAL_TEST`，不等于用户手机验收或 `ACCEPTED`。
+
+---
+
+## P1-MP-NATIVE-TEACHER-GUIDED-DATA-01-R1-PRIVATE-SCORE-EVIDENCE
+
+- 状态：`WAITING_MANUAL_TEST`
+- 人话任务名：补齐私教真实评分存在性并隔离历史未知分值
+- Starting HEAD：`b28b3ceaef139e9990473b4796923a148011754a`
+- Branch：`codex/p0-backend-authz-boundary`
+- 授权来源：用户明确回复“确认按 P1-MP-NATIVE-TEACHER-GUIDED-DATA-01-R1 分批执行”。
+- 权限边界：只允许本任务列出的私教 schema/controller/ownership test 与任务卡；不授权密码、路由、依赖、环境、真实数据、迁移执行、commit、tag、push、部署或发布。
+
+### 唯一目标
+
+为既有 `PrivateLessonReport` 五维评分增加与班课一致的显式评分存在性证据：新原生客户端只有在老师实际确认维度后才写入 `teacher_explicit`；显式 0 与显式 50 均保留；历史没有证据的私教数字一律标记为未知，不进入成长图表或规则判断。继续保持本人 Teacher JWT、学校、学生、schedule 与动作快照归属，禁止迁移或覆盖历史数据。
+
+### 本批允许修改
+
+- `CURRENT-TASK.md`
+- `backend/models/privateLessonReportSchema.js`
+- `backend/controllers/privateLessonReport-controller.js`
+- `backend/scripts/testPrivateLessonReportOwnership.js`
+
+### 禁止范围与数据边界
+
+- 禁止修改路由、门禁 allowlist、其他 schema/controller、原生、React frontend、依赖、环境、密码、账号或任何真实数据。
+- 不运行数据库迁移；不回填历史证据；历史无证据数字继续原样保留，只返回 `legacy_unknown` 与全 false presence。
+- 只有 `version=v1` 且该维度值有效、presence 明确为 true 时才返回有效评分证据；非法或缺失值保持 `null` 与 false。
+- 禁止 stage、commit、tag、push、部署、发布、reset、restore、stash 或 rewrite history。
+
+### 验收矩阵与下一动作
+
+1. schema 保存 `scoreEvidence.version/source/presence`，枚举只允许空、`teacher_explicit`、`legacy_unknown`。
+2. 新客户端显式 0、50、100 均按维度保留并返回 true presence；未确认、非法或缺失维度保持 `null/false`。
+3. 历史无 `scoreEvidence` 记录读取时返回 `source=legacy_unknown`、五维 presence 全 false，原始 scores 不被改写。
+4. POST 幂等更新与 PUT 都采用同一规范化规则，继续只绑定本人 schedule 和本课动作快照。
+5. 私教 ownership 专项、相关语法检查和 `git diff --check` 通过后，返回原生 R1 执行评分和图表过滤。
+6. 下一动作：实现 schema/controller/test 三文件最小修复并独立质检。
+
+### R1 后端完成证据（2026-07-16）
+
+- `PrivateLessonReport` 已保存并返回五维 `scoreEvidence`；只有 `version=v1`、合法值和该维明确 `presence=true` 才标记 `teacher_explicit`。全未确认输入不再伪称老师显式证据。
+- 历史无证据记录 GET 只映射为 `legacy_unknown / presence=false`，不改写数据库原值；PUT 未携带 scores/ratings 时保留历史 scores、scoreEvidence 与 ratings，避免文本更新覆盖未知历史数据。
+- ownership/evidence/legacy GET+PUT 专项通过；相关语法与 `git diff --check` 通过。原生隔离 API 纵向联调同时通过本人/跨老师/跨学校、`401 / 403 / 410 / 503`、显式评分证据和安全回读。
+- 本轮临时公网验收桥已回滚：cpolar `63089 / 63101`、`18081 -> 5102` 代理及临时配置均已停止/删除，专用 staging `/api/health` 回到 `502`；本机隔离 `5102 / 27027` 保留，生产、正式 staging 与其他既有隧道未改动。
+- 未运行迁移、未写真实业务数据、未修改密码/路由/门禁/依赖/环境；未 stage、未 commit、未 tag、未 push、未部署、未发布。HEAD 仍为 `b28b3ceaef139e9990473b4796923a148011754a`。
+- 下一动作：只等待原生 R1 真机验收；用户明确通过前保持 `WAITING_MANUAL_TEST`。
+
+---
+
+# 前置任务档案：P1-MP-NATIVE-TEACHER-GUIDED-DATA-01-BACKEND-CONTRACT
+
+## P1-MP-NATIVE-TEACHER-GUIDED-DATA-01-BACKEND-CONTRACT
+
+- 状态：`FAILED`
+- 人话任务名：补齐老师点选式课堂记录所需的可靠课次身份、结构化动作评价、幂等保存和真实评分证据
+- Starting HEAD：`b28b3ceaef139e9990473b4796923a148011754a`
+- Branch：`codex/p0-backend-authz-boundary`
+- 授权来源：用户于本轮明确表示“允许，接受，给你一切所需权限”；该授权允许本任务实现和验证，但不自动授权 commit、tag、push、生产发布或无备份的真实数据库迁移。
+- 临时运行授权：用户于 `2026-07-16` 明确确认允许临时接管 `dance-2026-staging`，只把隔离 `5102 / 27027` 接入真机验收；不得触碰生产 `5001 / 8080 / 27017` 或正式 staging 数据，验收后必须回滚临时隧道。该授权仍不包含 commit、tag、push、体验版上传或正式发布。
+- 前序门禁：下方 `MP-RB-04-BACKEND-PRIVATE-ROUTE-GATE` 据用户明确“接受”更新为 `ACCEPTED`；其接受范围只覆盖既有 8 条私教路由与私教最小契约。
+
+### 唯一目标
+
+只为原生老师端补齐以下后端事实闭环：同班同日多课按可信 `lessonKey` 独立保存；学生评价重复提交保持同一记录；新记录明确区分真实评分与未评分；班课和私教均保存本课动作快照上的个人掌握状态、问题和复习标记；读取接口稳定返回这些事实并兼容历史记录。不得生成预测分数、不得把缺失评分改成零、不得放宽 Teacher JWT、本人老师、学校、班级、学生或私教 schedule 归属校验。
+
+### 分批允许修改
+
+1. 课次身份批：本文件、`backend/models/classSessionReportSchema.js`、`backend/controllers/classSessionReport-controller.js`、`backend/scripts/testClassLessonRecordOwnership.js`、`backend/scripts/migrateClassSessionLessonIdentity.js`。
+2. 班课学生评价批：`backend/models/studentProgressSchema.js`、`backend/controllers/studentProgress-controller.js`、`backend/scripts/testStudentLessonRecordContract.js`、`backend/scripts/testProgressCreateOwnership.js`。
+3. 私教评价批：`backend/models/privateLessonReportSchema.js`、`backend/controllers/privateLessonReport-controller.js`、`backend/scripts/testPrivateLessonReportOwnership.js`。
+4. 兼容验证批：本文件、`backend/scripts/testTransitionPublicApiGate.js`；只允许把路由源已实际减少的参数回退统计从过时 `28` 校正为 `27`，不得改变门禁分类或路由实现。
+5. 任务收口仅允许回写本文件；每批保持 2–5 个文件。
+
+### 禁止范围与数据边界
+
+- 禁止修改前端、原生工作区、路由清单、依赖、环境文件、Secret、Token、密码或真实账号。
+- 索引迁移脚本必须默认只审计；只有显式 `--apply` 才可执行，且不得删除业务文档。当前实现轮不连接或修改真实数据库。
+- 旧记录缺少评分证据时只能标记为历史推断或未知；真实零分不得丢失，新图表不得使用未知值。
+- 不新增 AI 自动决策；下节课建议继续是可解释规则和老师可编辑事实。
+- 禁止 `git add .`、commit、tag、push、部署、发布、reset、restore、stash 或 rewrite history。
+
+### 验收矩阵与下一动作
+
+1. 同一老师同一班级同一天的不同 `lessonKey` 可形成独立班级课次；旧无 `lessonKey` 客户端仍落在稳定 legacy key。
+2. 学生评价由服务器从可信班级课次取得 `lessonKey` 和 `courseTime`，结构化动作只能来自该课动作快照；重试不会创建重复记录。
+3. 新班课记录显式返回评分存在性；历史非零分可保守推断，历史零分保持“证据未知”，不伪装成有效趋势点。
+4. 私教结构化动作评价只绑定本人 schedule 已保存的课堂动作；五维缺失继续保留 `null`。
+5. 相关 ownership、兼容、幂等、同日多课、零分/缺失值测试通过后，才可进入原生任务卡；自动测试不等于用户人工验收。
+6. 独立 QA 发现既有 transition 动态测试仍写死 `28` 条参数身份回退路由，而当前 `route.js` 实际为 `27`；只校正测试统计并重跑完整默认拒绝矩阵，不把该漂移隐藏在新功能结果中。
+7. 索引迁移审计从受保护的本地配置文件读取连接信息，不在命令参数、输出或 Git 中暴露连接串；本轮只运行默认 audit，不运行 `--apply`。
+
+### 当前实现与验证证据
+
+- 已完成同日多课 `lessonKey` 唯一身份、学生评价按学生/老师/课次幂等、显式评分证据、班课与私教动作评价快照及兼容读取；没有新增或放宽路由。
+- 后端专项通过：班级课次 ownership/同日多课、学生课次契约、进度 ownership、私教报告 ownership；课堂主链静态守卫 `47/47 PASS`。
+- 过渡门禁动态矩阵通过：127 条路由全部分类，`PUBLIC_AUTH 3 / SECURED_CORE 23 / RETIRED_410 21 / BLOCKED_TRANSITION 80`，未知及未迁移入口继续默认拒绝，数据库指纹未变化。
+- 隔离 `authz-sandbox` API 已验证班课两节同日课次独立、显式零分、动作复习标记、重复保存同一记录，以及私教 schedule/report 动作评价和幂等；业务测试数据按专项流程清理。原生核心 API 守卫另在 synthetic fixture 上通过。
+- 迁移脚本仅运行默认 audit：缺失课次键 `0`、重复课次键 `0`，新唯一索引与日期查询索引存在，`safeToApply=true`；未运行 `--apply`，未连接真实数据库。
+- 临时代理 `18081 -> 5102` 与独立 cpolar staging 隧道已建立；公网 `https://dance-2026-staging.vip.cpolar.cn/api/health` 明确返回 `environment=authz-sandbox`。生产 `https://dance-2026.vip.cpolar.cn/api/health` 继续为 `200`，生产进程、端口和数据库均未重启或修改。
+- 公网 synthetic smoke 最终 `21` 项通过：Teacher JWT、跨老师/跨校隔离、班课可信 `lessonKey`、结构化动作、显式真实零分、幂等重试同一记录、安全回读、私教 schedule 绑定、私教缺失分值 `null`、私教零分、幂等同一报告和 token 归属均通过。
+- 首次公网 smoke 因验证器误用 schema 中不存在的 `summary` 字段而在私教回读断言处失败；当轮所有 marker 数据已精确清理。验证器改按真实 `professionalObservation / parentSummary` 字段重跑后通过；最终四类 synthetic 残留计数均为 `0`，未隐藏失败或遗留孤立数据。
+- 失败证据：独立审计确认班课已有 `scoreEvidence`，但私教只有可空数字，无法区分旧显式评分与此前客户端未触碰便保存的默认 50；现有成长规则会把所有私教数字当成真实评分。原实现不得进入人工验收，修复转入上方 R1。
+
+---
+
+# 前置任务档案：MP-RB-04-BACKEND-PRIVATE-ROUTE-GATE
+
+- 状态：`ACCEPTED`
 - 唯一目标：在 Teacher JWT、本人老师/学校/学生/schedule 所有权校验已经通过后，只把 8 条老师私教 schedule/report 路由从 `BLOCKED_TRANSITION` 升级为 `SECURED_CORE`，继续保持 `LessonSnapshots` 与其他未确认路由 fail-closed。
 - 允许修改：`CURRENT-TASK.md`、`backend/security/transitionPublicApiPolicy.js`、`backend/scripts/testTransitionPublicApiGate.js`、`backend/scripts/smokeClassroomMainlineGuard.js`
 - 禁止修改：其他路由、controller、schema、前端、环境文件、依赖、生产配置。
@@ -10,7 +226,8 @@
 - 完成提交：`cdb9c95 feat: secure teacher private lesson routes`；仅将 8 条 Teacher 私教 schedule/report 路由升级为 `SECURED_CORE`，`LessonSnapshots` 与其余未确认入口继续 fail-closed。
 - 验证：静态 policy 测试通过，课堂主链守卫 `47/47 PASS`，私教 ownership 专项通过；最终路由矩阵为 `PUBLIC_AUTH 3 / SECURED_CORE 23 / RETIRED_410 21 / BLOCKED_TRANSITION 80`，共 127 条。
 - staging：候选已部署为 `cdb9c95-private-routes`，保留 `dee03b8-private-lesson` 回滚点；公网/本机 health 通过，真实 synthetic 私教排课与报告 CRUD、动作、五维含零分、幂等更新和最终清理均通过。
-- 下一动作：等待 GPT Review；不继续开放其他路由，不改 `LessonSnapshots`，不 push、不 tag、不发布。
+- 用户接受：用户于本轮明确回复“允许，接受，给你一切所需权限”；据此只将本任务已有成果记为 `ACCEPTED`，不扩大到新数据契约、commit、tag、push 或发布。
+- 下一动作：按上方新任务卡实现老师点选式记录所需的后端数据契约；继续不开放 `LessonSnapshots`，不 push、不 tag、不发布。
 
 # 前置任务档案：MP-RB-04-BACKEND-PRIVATE-LESSON-MINIMUM-CONTRACT
 

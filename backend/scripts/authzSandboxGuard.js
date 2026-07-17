@@ -30,6 +30,7 @@ const assertAuthzSandboxEnvironment = (env = process.env) => {
     if (String(env.PORT || "") !== BACKEND_PORT) fail(`PORT must be ${BACKEND_PORT}`)
     if (env.PUBLIC_REGISTER_DISABLED !== "true") fail("public registration must be disabled")
     if (env.GUEST_LOGIN_DISABLED !== "true") fail("guest login must be disabled")
+    if (env.TRANSITION_PUBLIC_API_GATE !== "true") fail("transition public API gate must be true")
 
     const jwtSecret = String(env.JWT_SECRET || "")
     if (jwtSecret.length < 32) fail("JWT secret is missing or too short")
@@ -72,6 +73,7 @@ const initializeLocalEnv = () => {
         "AUTHZ_SANDBOX=true",
         "PUBLIC_REGISTER_DISABLED=true",
         "GUEST_LOGIN_DISABLED=true",
+        "TRANSITION_PUBLIC_API_GATE=true",
         "CORS_ORIGIN=http://127.0.0.1:3102",
         "",
     ]
