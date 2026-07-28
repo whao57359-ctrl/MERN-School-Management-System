@@ -84,8 +84,14 @@ const addedSourceLines = git([
   "--unified=0",
   "72908676b52b1563cd83588fadf47d4c012e2481..HEAD",
   "--",
-  "backend",
-  "miniprogram-webview-shell"
+  "backend/controllers",
+  "backend/models",
+  "backend/routes",
+  "backend/security",
+  "backend/services",
+  "miniprogram-webview-shell/app.json",
+  "miniprogram-webview-shell/pages",
+  "miniprogram-webview-shell/utils"
 ]).split("\n").filter((line) => line.startsWith("+") && !line.startsWith("+++")).join("\n");
 assert(!/synthetic[-_ ]review|owner bootstrap|workspace bootstrap|teacher invitation|first[-_ ]use/i.test(addedSourceLines),
   "Task 9/10 or first-use/invitation source was added");

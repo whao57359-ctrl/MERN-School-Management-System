@@ -68,7 +68,7 @@
     {"path": "miniprogram-webview-shell/scripts/test-native-r7-ui.js", "sha256": "31439f469ba61fff13486080526607b9688bd7caa8b84d9e9a8370d2dbd8a4bb"},
     {"path": "miniprogram-webview-shell/scripts/test-native-slider-draft.js", "sha256": "298c21b1541e3ea080fef15f72bcfcd49b90093c8598fc2e8828c4efb9699a9c"},
     {"path": "miniprogram-webview-shell/scripts/validate-native-core-chain.js", "sha256": "2f6c9360207b0942e4ccaedf74ac7e0b7b4cc115f6ed2b3b5a203f7b6b46c2c6"},
-    {"path": "miniprogram-webview-shell/scripts/validate-v1-release-candidate.js", "sha256": "c354b0fcf758fd9124987351b328d3f7fb22f07a035722d4fa7045d4a80cf644"},
+    {"path": "miniprogram-webview-shell/scripts/validate-v1-release-candidate.js", "sha256": "03161a033b95dcaeb1937603cb5bbf4f0ca47c2710429e64ff44ea255140fe3d"},
     {"path": "miniprogram-webview-shell/utils/growth-analysis.js", "sha256": "3ed68befecfb442c12c9ab7326745393b8a9faa2de7e1f1c407679137984bdd2"},
     {"path": "miniprogram-webview-shell/utils/lesson-content.js", "sha256": "cd7cd45226e2d51dbaf10eae978ebc61c458d49b1cb65993c2546c2169a4db26"},
     {"path": "miniprogram-webview-shell/utils/preclass-memory.js", "sha256": "0093a1b8db9ff522c4c8cad909aabfdd2a5c8e9606b31f49b48db3aee2b6932f"},
