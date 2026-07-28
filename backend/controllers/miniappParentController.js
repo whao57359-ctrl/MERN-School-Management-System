@@ -101,7 +101,10 @@ const serializeProgressRecord = (record) => ({
     id: getId(record),
     date: record.date || null,
     attendance: record.attendance ? record.attendance.status : null,
-    scores: record.scores || {},
+    absence: record.attendance?.status === 'absent'
+        ? { isAbsent: true, label: '本节课缺勤，未产生课堂表现评价', makeupStatus: record.makeup?.status || 'pending' }
+        : { isAbsent: false, label: '', makeupStatus: 'none' },
+    scores: record.attendance?.status === 'absent' ? {} : (record.scores || {}),
     danceClass: serializeDanceClass(record.danceClass),
     teacher: serializeTeacher(record.teacher),
     teacherNote: record.teacherComment || '',
@@ -122,7 +125,7 @@ const buildProgressSummary = (records) => {
 };
 
 const buildLatestFeedback = (records) => {
-    const record = records.find((item) => item.teacherComment);
+    const record = records.find((item) => item.attendance?.status !== 'absent' && item.teacherComment);
     if (!record) return null;
 
     return {

@@ -1,4 +1,6 @@
-const API_BASE_URL = "https://dance-2026-staging.vip.cpolar.cn";
+const { getProductionApiOrigin } = require("./runtime-config");
+
+const API_BASE_URL = getProductionApiOrigin();
 const API_PATH_PREFIX = "/api";
 const SESSION_KEY = "teacherNativeSession";
 const LESSON_CONTEXT_KEY = "teacherNativeLessonContext";
@@ -142,10 +144,11 @@ const request = ({ path, method = "GET", data, timeout = 8000, session = null } 
   } catch (error) {
     return Promise.reject(error);
   }
+  const apiBaseUrl = getProductionApiOrigin();
 
   return new Promise((resolve, reject) => {
     wx.request({
-      url: `${API_BASE_URL}${API_PATH_PREFIX}${requestPath}`,
+      url: `${apiBaseUrl}${API_PATH_PREFIX}${requestPath}`,
       method,
       data,
       timeout,
@@ -170,7 +173,7 @@ const request = ({ path, method = "GET", data, timeout = 8000, session = null } 
       },
       fail: () => reject(createRequestError(
         ERROR_CODES.NETWORK_ERROR,
-        "连接 staging 服务失败，请检查网络后重试。"
+        "连接老师端服务失败，请检查网络后重试。"
       ))
     });
   });

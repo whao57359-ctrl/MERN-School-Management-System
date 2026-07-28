@@ -112,10 +112,10 @@ const main = async () => {
 
     const definitions = routeSourceDefinitions();
     assertTransitionPolicyCoversRoutes([...definitions, { method: 'GET', path: '/health' }]);
-    if (definitions.length !== 126) throw new Error(`expected 126 mounted business routes, received ${definitions.length}`);
+    if (definitions.length !== 128) throw new Error(`expected 128 mounted business routes, received ${definitions.length}`);
 
     const stats = getTransitionPolicyStatistics();
-    if (TRANSITION_PUBLIC_API_POLICY.length !== 127 || stats.PUBLIC_AUTH !== 3 || stats.SECURED_CORE !== 24 || stats.RETIRED_410 !== 21 || stats.BLOCKED_TRANSITION !== 79) {
+    if (TRANSITION_PUBLIC_API_POLICY.length !== 129 || stats.PUBLIC_AUTH !== 3 || stats.SECURED_CORE !== 26 || stats.RETIRED_410 !== 21 || stats.BLOCKED_TRANSITION !== 79) {
         throw new Error(`unexpected transition policy statistics: ${JSON.stringify(stats)}`);
     }
 
@@ -167,6 +167,10 @@ const main = async () => {
     }
     if (findTransitionPublicApiPolicy('GET', '/Teacher/LessonSnapshots')?.status !== TRANSITION_PUBLIC_API_STATUSES.BLOCKED_TRANSITION) {
         throw new Error('LessonSnapshots must remain blocked transition');
+    }
+    if (findTransitionPublicApiPolicy('PATCH', `/Teacher/StudentProgress/${classA._id}`)?.status !== TRANSITION_PUBLIC_API_STATUSES.SECURED_CORE
+        || findTransitionPublicApiPolicy('PATCH', `/Progress/${classA._id}/Makeup`)?.status !== TRANSITION_PUBLIC_API_STATUSES.SECURED_CORE) {
+        throw new Error('V1 student progress PATCH routes must remain secured core');
     }
     await expectStatus('plural retired teacher route stays distinct', 410, () => request('GET', `/Teachers/${teacherA._id}`, { token: teacherLogin.token }));
     await expectStatus('method mismatch is blocked', 503, () => request('PUT', `/Teacher/${teacherA._id}`, { token: adminLogin.token, body: { name: 'ignored' } }));

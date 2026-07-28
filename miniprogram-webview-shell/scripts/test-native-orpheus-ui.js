@@ -62,6 +62,7 @@ check("growth coral is never an object color", !OBJECT_COLOR_PRESETS.some((prese
 )));
 
 const appConfig = JSON.parse(read("app.json"));
+const registeredWxmlFiles = appConfig.pages.map((page) => `${page}.wxml`);
 check("app chrome uses the approved brand tokens", appConfig.window.backgroundColor === COLORS.background
   && appConfig.window.navigationBarBackgroundColor === COLORS.surface
   && appConfig.tabBar.selectedColor === COLORS.brandPrimary
@@ -117,9 +118,10 @@ check("calendar today and selected states remain distinct without the redundant 
   && homeWxss.includes(".date-button.selected")
   && homeWxss.includes("background: var(--orpheus-brand-primary-soft)")
   && homeWxml.includes('class="month-date-state">今</view>'));
-check("class and private calendar markers share geometry and private retains a dot", /\.class-marker,\s*\n\.private-marker\s*\{[\s\S]*width:\s*24rpx;[\s\S]*height:\s*6rpx;/.test(homeWxss)
-  && /\.private-marker::after\s*\{/.test(homeWxss)
-  && homeWxml.includes("班课") && homeWxml.includes("私教"));
+check("V1 calendar exposes class markers only", /\.class-marker,\s*\n\.private-marker\s*\{[\s\S]*width:\s*24rpx;[\s\S]*height:\s*6rpx;/.test(homeWxss)
+  && homeWxml.includes("班课")
+  && !homeWxml.includes("私教")
+  && !homeWxml.includes("private-marker"));
 
 const preferenceSource = read("utils/card-preferences.js");
 check("object colors are local, teacher scoped and resettable", preferenceSource.includes('const STORAGE_PREFIX = "orpheus_ui_color_v1"')
@@ -132,8 +134,7 @@ check("class private and student panels expose restore default", [
   "pages/private-lessons/index.wxml"
 ].every((file) => read(file).includes("恢复默认 ORPHEUS 青蓝")));
 
-const logoReferences = wxmlFiles.filter((file) => /A2_brand-teal/.test(fs.readFileSync(file, "utf8")))
-  .map((file) => path.relative(projectRoot, file)).sort();
+const logoReferences = registeredWxmlFiles.filter((file) => /A2_brand-teal/.test(read(file))).sort();
 check("brand mark appears only on login and about surfaces", JSON.stringify(logoReferences) === JSON.stringify([
   "pages/profile/index.wxml",
   "pages/webview/index.wxml"

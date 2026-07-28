@@ -59,13 +59,15 @@ const students = [
   { id: "student-b", name: "学生 B" },
   { id: "student-c", name: "学生 C" }
 ];
-const record = ({ id, studentId, classId = "class-a", time, lessonId, focus, blocker, observation, snapshotFocus = "基本步连接" }) => ({
+const record = ({ id, studentId, classId = "class-a", time, lessonId, focus, blocker, observation, snapshotFocus = "基本步连接", attendanceStatus = "present", makeupStatus = "none" }) => ({
   id,
   classId,
   student: { id: studentId, name: studentId },
   courseTime: time,
   classLessonRecordId: lessonId,
   saveStatus: "saved",
+  attendanceStatus,
+  makeup: { status: makeupStatus },
   teacherObservationText: observation,
   internalAdviceCard: { currentBlocker: blocker, nextLessonFocus: focus },
   inheritedLessonContent: {
@@ -100,6 +102,18 @@ check("brief only includes students with durable history", result.briefStudents.
 check("brief exposes the remaining durable-memory count", result.studentMemoryRemainingCount === 0);
 check("future record excluded", !JSON.stringify(result).includes("未来提醒"));
 check("other class record excluded", !JSON.stringify(result).includes("其他班提醒"));
+
+const absenceReminder = buildPreclassMemory({
+  records: [record({ id: "absence", studentId: "student-a", time: "2026-07-19T10:00:00+08:00", lessonId: "lesson-absence", focus: "", blocker: "", observation: "", attendanceStatus: "absent", makeupStatus: "pending" })],
+  students,
+  lessonContext
+});
+check("pending absence becomes a next-lesson reminder", absenceReminder.studentMemories[0]?.absenceReminder.includes("尚未补课"));
+check("completed makeup clears the pending absence reminder", !buildPreclassMemory({
+  records: [record({ id: "makeup", studentId: "student-a", time: "2026-07-19T10:00:00+08:00", lessonId: "lesson-makeup", focus: "", blocker: "", observation: "", attendanceStatus: "absent", makeupStatus: "completed" })],
+  students,
+  lessonContext
+}).studentMemories[0]?.absenceReminder);
 
 const cappedStudents = ["student-a", "student-b", "student-c", "student-d"].map((id) => ({ id, name: id }));
 const capped = buildPreclassMemory({

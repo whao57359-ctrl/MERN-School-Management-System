@@ -432,12 +432,11 @@ Page({
     this.setData({ loadingSchedule: true, scheduleError: "" });
     const load = (async () => {
       try {
-      const [classResponse, privateResponse] = await Promise.all([
-        teacherRequest({ path: ({ teacher }) => `/Teacher/DanceClasses/${encodeURIComponent(teacher.id)}` }),
-        teacherRequest({ path: ({ teacher }) => `/Teacher/PrivateLessonSchedules/${encodeURIComponent(teacher.id)}` })
-      ]);
+      const classResponse = await teacherRequest({
+        path: ({ teacher }) => `/Teacher/DanceClasses/${encodeURIComponent(teacher.id)}`
+      });
       const danceClasses = Array.isArray(classResponse.data) ? classResponse.data : [];
-      const privateSchedules = Array.isArray(privateResponse.data?.data) ? privateResponse.data.data : [];
+      const privateSchedules = [];
       if (this._destroyed || !this._pageVisible || generation !== this._scheduleLoadGeneration) return;
       if (Array.isArray(classResponse.data) || classResponse.data?.message === "暂无分配班级") {
         const session = getTeacherSession();
@@ -538,10 +537,6 @@ Page({
   openLesson(event) {
     const scheduleKey = String(event.currentTarget.dataset.scheduleKey || "");
     const lesson = this.data.selectedLessons.find((item) => item.scheduleKey === scheduleKey);
-    if (lesson?.privateLesson && lesson.scheduleId) {
-      navigateOnce(this, "navigateTo", `/pages/private-lessons/index?scheduleId=${encodeURIComponent(lesson.scheduleId)}`);
-      return;
-    }
     if (!lesson?.classId || !lesson?.lessonDate || !lesson?.startTime || !lesson?.endTime) {
       this.setData({ scheduleError: "该课程日期或时间不完整，暂时不能进入点评流程。" });
       return;

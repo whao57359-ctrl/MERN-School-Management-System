@@ -11,6 +11,7 @@
   <view wx:else>
     <view class="summary-card">
       <orpheus-guidance-orb
+        wx:if="{{guidanceText && !saveError}}"
         message="{{guidanceText}}"
         fallback-message="慢一点观察，多一点耐心；只记录本节课的真实表现。"
       />
@@ -26,6 +27,14 @@
       <view class="chip-list">
         <text wx:for="{{classLessonRecord.actions}}" wx:key="name" class="content-chip">{{item.name}}</text>
       </view>
+    </view>
+
+    <view wx:if="{{saved}}" class="saved-edit-card {{editingSavedRecord ? 'editing' : ''}}">
+      <view class="saved-edit-title">{{editingSavedRecord ? '正在修改本节评价' : '本节评价当前为只读'}}</view>
+      <view class="saved-edit-copy">
+        {{editingSavedRecord ? '已带入本节最新班级内容；重新保存并安全回读后，动作、五维和成长图片才会更新。' : '如班级内容或学员表现需要修正，请先明确进入修改状态。系统不会静默覆盖已保存评价。'}}
+      </view>
+      <button wx:if="{{!editingSavedRecord}}" class="secondary-button saved-edit-button" bindtap="beginEditSavedRecord">修改本节评价</button>
     </view>
 
     <view wx:if="{{previousTeachingMemory}}" class="previous-memory-card">
@@ -53,7 +62,7 @@
 
     <view class="form-card">
       <view class="section-title">出勤状态</view>
-      <picker range="{{attendanceOptions}}" range-key="label" value="{{attendanceIndex}}" bindchange="changeAttendance" disabled="{{saving || saved}}">
+      <picker range="{{attendanceOptions}}" range-key="label" value="{{attendanceIndex}}" bindchange="changeAttendance" disabled="{{saving || (saved && !editingSavedRecord)}}">
         <view class="picker-control">
           <text>{{attendanceOptions[attendanceIndex].label}}</text>
           <text class="picker-arrow">⌄</text>
@@ -77,25 +86,25 @@
                 class="status-choice {{assessment.status === statusOption.value ? 'selected' : ''}}"
                 data-action-key="{{assessment.actionKey}}"
                 data-status="{{statusOption.value}}"
-                disabled="{{saving || saved}}"
+                disabled="{{saving || (saved && !editingSavedRecord)}}"
                 catchtap="selectActionStatus"
                 aria-label="{{assessment.name}}：{{statusOption.label}}"
               >{{assessment.status === statusOption.value ? '✓ ' : ''}}{{statusOption.label}}</button>
             </view>
             <view class="action-flag-grid">
-              <button class="action-flag {{assessment.hasIssue ? 'selected' : ''}}" data-action-key="{{assessment.actionKey}}" data-field="hasIssue" disabled="{{saving || saved}}" catchtap="toggleActionFlag">{{assessment.hasIssue ? '✓ ' : ''}}有卡点</button>
-              <button class="action-flag {{assessment.needsReview ? 'selected' : ''}}" data-action-key="{{assessment.actionKey}}" data-field="needsReview" disabled="{{saving || saved}}" catchtap="toggleActionFlag">{{assessment.needsReview ? '✓ ' : ''}}下节复习</button>
+              <button class="action-flag {{assessment.hasIssue ? 'selected' : ''}}" data-action-key="{{assessment.actionKey}}" data-field="hasIssue" disabled="{{saving || (saved && !editingSavedRecord)}}" catchtap="toggleActionFlag">{{assessment.hasIssue ? '✓ ' : ''}}有卡点</button>
+              <button class="action-flag {{assessment.needsReview ? 'selected' : ''}}" data-action-key="{{assessment.actionKey}}" data-field="needsReview" disabled="{{saving || (saved && !editingSavedRecord)}}" catchtap="toggleActionFlag">{{assessment.needsReview ? '✓ ' : ''}}下节复习</button>
             </view>
           </view>
         </view>
-        <button wx:if="{{hiddenActionCount > 0 || showAllActions}}" class="section-toggle-button" disabled="{{saving || saved}}" bindtap="toggleAllActions">
+        <button wx:if="{{hiddenActionCount > 0 || showAllActions}}" class="section-toggle-button" disabled="{{saving || (saved && !editingSavedRecord)}}" bindtap="toggleAllActions">
           {{showAllActions ? '收起动作' : '查看其余 ' + hiddenActionCount + ' 项'}}
         </button>
         <view wx:if="{{guidedSummary}}" class="guided-summary-card">
           <view class="guided-summary-title">已点选 {{guidedSummary.evaluatedCount}} 项{{guidedSummary.reviewCount ? ' · 下节复习 ' + guidedSummary.reviewCount + ' 项' : ''}}</view>
           <view class="guided-summary-copy">{{guidedSummary.visibleChange}}</view>
           <view class="guided-summary-copy">{{guidedSummary.nextLessonFocus}}</view>
-          <button class="guided-draft-button" disabled="{{saving || saved}}" bindtap="applyGuidedSummary">用点选结果生成文字草稿</button>
+          <button class="guided-draft-button" disabled="{{saving || (saved && !editingSavedRecord)}}" bindtap="applyGuidedSummary">用点选结果生成文字草稿</button>
         </view>
       </view>
 
@@ -106,7 +115,7 @@
       <view class="section-block">
         <view class="section-title">五维评分</view>
         <view wx:if="{{attendance === 'absent' || attendance === 'leave'}}" class="excused-note">
-          {{attendance === 'leave' ? '本次请假，不评价五维能力。' : '本次缺课，不评价五维能力。'}}
+          {{attendance === 'leave' ? '本次请假，不评价五维能力。' : '本节未到：只保存缺勤事实，不保存五项能力 0 分。'}}
         </view>
         <view wx:else class="score-list">
           <view wx:for="{{scoreFields}}" wx:key="key" class="score-row">
@@ -114,7 +123,7 @@
               <text class="score-label">{{item.label}}</text>
               <text class="score-value">{{scores[item.key] === '' ? '未评分' : scores[item.key]}}</text>
             </view>
-            <slider class="score-slider" data-key="{{item.key}}" min="0" max="100" step="1" value="{{scores[item.key] === '' ? 50 : scores[item.key]}}" block-size="24" activeColor="{{brandPrimary}}" backgroundColor="{{controlTrack}}" disabled="{{saving || saved}}" bindchanging="updateScore" bindchange="updateScore" aria-label="{{item.label}}：{{scores[item.key] === '' ? '未评分，滑动后确认' : scores[item.key] + '分'}}" />
+            <slider class="score-slider" data-key="{{item.key}}" min="0" max="100" step="1" value="{{scores[item.key] === '' ? 50 : scores[item.key]}}" block-size="24" activeColor="{{brandPrimary}}" backgroundColor="{{controlTrack}}" disabled="{{saving || (saved && !editingSavedRecord)}}" bindchanging="updateScore" bindchange="updateScore" aria-label="{{item.label}}：{{scores[item.key] === '' ? '未评分，滑动后确认' : scores[item.key] + '分'}}" />
           </view>
         </view>
       </view>
@@ -128,41 +137,44 @@
       <view wx:if="{{showTextDetails}}" class="optional-text-panel">
         <label class="section-block">
           <view class="section-title">学生个人观察（选填）</view>
-          <textarea class="observation-input" value="{{teacherObservationText}}" maxlength="500" placeholder="可修改点选生成的草稿，或补充现场观察。" disabled="{{saving || saved}}" bindinput="updateObservation" />
+          <textarea class="observation-input" value="{{teacherObservationText}}" maxlength="500" placeholder="可修改点选生成的草稿，或补充现场观察。" disabled="{{saving || (saved && !editingSavedRecord)}}" bindinput="updateObservation" />
           <view class="counter">{{teacherObservationText.length}} / 500</view>
         </label>
 
         <label class="section-block">
           <view class="section-title">本节课可见变化（选填）</view>
-          <textarea class="observation-input" data-field="visibleChange" value="{{visibleChange}}" maxlength="500" placeholder="例如：重心转换比上节课更稳定。" disabled="{{saving || saved}}" bindinput="updateTextField" />
+          <textarea class="observation-input" data-field="visibleChange" value="{{visibleChange}}" maxlength="500" placeholder="例如：重心转换比上节课更稳定。" disabled="{{saving || (saved && !editingSavedRecord)}}" bindinput="updateTextField" />
         </label>
 
         <view class="section-block advice-grid">
           <label>
             <view class="section-title">当前卡点（选填）</view>
-            <textarea class="short-textarea" data-field="currentBlocker" value="{{currentBlocker}}" maxlength="300" placeholder="老师确认：现在主要卡在哪里" disabled="{{saving || saved}}" bindinput="updateTextField" />
+            <textarea class="short-textarea" data-field="currentBlocker" value="{{currentBlocker}}" maxlength="300" placeholder="老师确认：现在主要卡在哪里" disabled="{{saving || (saved && !editingSavedRecord)}}" bindinput="updateTextField" />
           </label>
           <label>
             <view class="section-title">下节课重点（选填）</view>
-            <textarea class="short-textarea" data-field="nextLessonFocus" value="{{nextLessonFocus}}" maxlength="300" placeholder="老师确认：下节课重点抓什么" disabled="{{saving || saved}}" bindinput="updateTextField" />
+            <textarea class="short-textarea" data-field="nextLessonFocus" value="{{nextLessonFocus}}" maxlength="300" placeholder="老师确认：下节课重点抓什么" disabled="{{saving || (saved && !editingSavedRecord)}}" bindinput="updateTextField" />
           </label>
         </view>
 
         <label class="section-block">
           <view class="section-title">家长配合建议（选填）</view>
-          <textarea class="short-textarea" data-field="parentSupportSuggestion" value="{{parentSupportSuggestion}}" maxlength="300" placeholder="例如：用鼓励代替自行纠正动作，细节由老师在课堂指导。" disabled="{{saving || saved}}" bindinput="updateTextField" />
+          <textarea class="short-textarea" data-field="parentSupportSuggestion" value="{{parentSupportSuggestion}}" maxlength="300" placeholder="例如：用鼓励代替自行纠正动作，细节由老师在课堂指导。" disabled="{{saving || (saved && !editingSavedRecord)}}" bindinput="updateTextField" />
         </label>
       </view>
 
-      <view class="section-block parent-copy-card">
+      <view wx:if="{{attendance !== 'absent'}}" class="section-block parent-copy-card">
         <view class="section-title">个人家长微信文案</view>
-        <view class="draft-note">结合班级内容和学生个人观察生成；草稿必须由老师确认。</view>
-        <button class="draft-button" loading="{{parentDraftLoading}}" disabled="{{parentDraftLoading || saving}}" bindtap="generateParentDraft">
+        <view class="draft-note">{{parentDraftFeatureEnabled ? '结合班级内容和学生个人观察生成；草稿必须由老师确认。' : '外部文案能力默认关闭；可手动填写，发送前必须由老师确认。'}}</view>
+        <button wx:if="{{parentDraftFeatureEnabled}}" class="draft-button" loading="{{parentDraftLoading}}" disabled="{{parentDraftLoading || saving || (saved && !editingSavedRecord)}}" bindtap="generateParentDraft">
           {{parentDraftLoading ? '正在生成…' : parentDraftSource ? '重新生成草稿' : '生成家长文案草稿'}}
         </button>
-        <textarea class="parent-copy-input" data-field="parentWechatCopy" value="{{parentWechatCopy}}" maxlength="2000" placeholder="可生成草稿，也可由老师手动填写。" disabled="{{saving}}" bindinput="updateTextField" />
+        <textarea class="parent-copy-input" data-field="parentWechatCopy" value="{{parentWechatCopy}}" maxlength="2000" placeholder="请由老师确认并手动填写；这里只保存草稿。" disabled="{{saving || (saved && !editingSavedRecord)}}" bindinput="updateTextField" />
         <view wx:if="{{parentDraftNotice}}" class="draft-status">{{parentDraftNotice}}</view>
         <button class="copy-button" disabled="{{!parentWechatCopy}}" bindtap="copyParentWechatCopy">复制家长文案</button>
+      </view>
+      <view wx:else class="section-block absence-parent-note">
+        本节缺勤，未产生课堂表现评价或家长课堂表现文案。
       </view>
 
       <view wx:if="{{saveError}}" class="notice error">{{saveError}}</view>
@@ -171,15 +183,47 @@
         <text>{{saveSuccess}}</text>
       </view>
 
-      <button class="submit-button" loading="{{saving}}" disabled="{{saving || saved}}" bindtap="submitRecord">
-        {{saving ? '正在保存…' : saved ? '已保存' : '确认并保存学生反馈'}}
+      <button class="submit-button" loading="{{saving}}" disabled="{{saving || (saved && !editingSavedRecord)}}" bindtap="submitRecord">
+        {{saving ? '正在保存…' : editingSavedRecord ? '确认更新学生反馈' : saved ? '已保存' : '确认并保存学生反馈'}}
       </button>
       <view wx:if="{{readBackVerified}}" class="post-save-actions">
         <button class="continue-review-button" bindtap="continueReviewClassStudents">继续点评本班学员</button>
         <button class="secondary-button" bindtap="returnToClass">回到班级</button>
       </view>
       <button wx:if="{{saved && !readBackVerified}}" class="secondary-button" bindtap="retryReadBack">重试成长回读</button>
+      <view wx:if="{{saved && attendance === 'absent'}}" class="makeup-card">
+        <view class="section-title">补课状态</view>
+        <view class="makeup-copy">{{makeupStatus === 'completed' ? '已补课：原缺勤记录会保留，补课课程可另行正常评价。' : '待补课：下一节课会显示提醒，请关注内容衔接。'}}</view>
+        <button wx:if="{{makeupStatus !== 'completed'}}" class="secondary-button makeup-button" bindtap="completeMakeup">标记已补课</button>
+      </view>
       <view class="submit-note">保存固定使用上方课程日期和开始时间；重复点击会被阻止。</view>
+
+      <view class="growth-preview-card">
+        <view class="growth-preview-heading">
+          <view>
+            <view class="section-title">成长图片预览</view>
+            <view class="growth-preview-source">来源：当前评价的安全回读记录</view>
+          </view>
+          <text class="growth-preview-badge {{growthPreviewState}}">{{growthPreviewLabel}}</text>
+        </view>
+        <image
+          wx:if="{{growthPreviewState === 'ready' && growthPreviewPath}}"
+          class="growth-preview-image"
+          src="{{growthPreviewPath}}"
+          mode="widthFix"
+          bindtap="previewGrowthImage"
+          aria-label="{{student.name}}的成长图片预览，点击放大"
+        />
+        <view wx:else class="growth-preview-placeholder {{growthPreviewState}}">
+          <view class="growth-preview-placeholder-title">{{growthPreviewMessage}}</view>
+          <view wx:if="{{growthPreviewState === 'pending' || growthPreviewState === 'confirming'}}" class="growth-preview-placeholder-copy">
+            当前不会清除未确认草稿，也不会再次提交评价。
+          </view>
+        </view>
+        <view wx:if="{{growthPreviewState === 'ready' && growthPreviewPath}}" class="growth-preview-tip">点击图片可放大查看；无需切换到“成长”页。</view>
+        <button wx:if="{{readBackVerified && growthPreviewState === 'error'}}" class="secondary-button growth-preview-retry" bindtap="retryGrowthPreview">重新生成成长图片</button>
+      </view>
     </view>
   </view>
 </view>
+<canvas canvas-id="trainingGrowthCanvas" class="training-growth-canvas" aria-hidden="true"></canvas>

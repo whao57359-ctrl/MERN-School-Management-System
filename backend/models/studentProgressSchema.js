@@ -76,11 +76,16 @@ const studentProgressSchema = new mongoose.Schema({
         },
     },
     scores: {
-        physical: { type: Number, min: 0, max: 100, default: 0 },
-        flexibility: { type: Number, min: 0, max: 100, default: 0 },
-        coordination: { type: Number, min: 0, max: 100, default: 0 },
-        technique: { type: Number, min: 0, max: 100, default: 0 },
-        performance: { type: Number, min: 0, max: 100, default: 0 },
+        physical: { type: Number, min: 0, max: 100, default: null },
+        flexibility: { type: Number, min: 0, max: 100, default: null },
+        coordination: { type: Number, min: 0, max: 100, default: null },
+        technique: { type: Number, min: 0, max: 100, default: null },
+        performance: { type: Number, min: 0, max: 100, default: null },
+    },
+    makeup: {
+        status: { type: String, enum: ['none', 'pending', 'completed'], default: 'none' },
+        completedAt: { type: Date, default: null },
+        note: { type: String, default: '', maxlength: 500 },
     },
     scoreEvidence: {
         version: { type: String, enum: ['', 'v1'], default: '' },

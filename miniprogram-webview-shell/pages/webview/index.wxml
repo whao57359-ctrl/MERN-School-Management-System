@@ -9,7 +9,7 @@
     </view>
     <view class="eyebrow">每一节课，都留下成长轨迹。</view>
     <view class="title">欢迎回来</view>
-    <view class="description">登录后查看本人班级课、私教课与学生成长记录。</view>
+    <view class="description">登录后查看本人班级课与学生成长记录。</view>
 
     <view class="field">
       <text class="label">账号 / 邮箱</text>
@@ -60,9 +60,8 @@
         <view class="month-summary-row">
           <view class="calendar-legend">
             <view class="legend-item"><view class="legend-marker class-marker"></view><text>班课</text></view>
-            <view class="legend-item"><view class="legend-marker private-marker"></view><text>私教</text></view>
           </view>
-          <view class="month-counts">本月 {{monthClassLessonCount}} 班课 · {{monthPrivateLessonCount}} 私教</view>
+          <view class="month-counts">本月 {{monthClassLessonCount}} 节班课</view>
         </view>
         <view class="month-weekdays">
           <text wx:for="{{monthWeekdayLabels}}" wx:key="*this">{{item}}</text>
@@ -77,7 +76,7 @@
           >
             <view class="month-date-top"><view class="date-number">{{item.dateNumber}}</view><view wx:if="{{item.isToday}}" class="month-date-state">今</view></view>
             <view class="date-markers">
-              <view wx:for="{{item.lessonMarkers}}" wx:for-item="marker" wx:for-index="markerIndex" wx:key="key" wx:if="{{markerIndex < 4}}" class="date-marker {{marker.markerType === 'private' ? 'private-marker' : 'class-marker'}}" style="background-color: {{marker.classColor}};"></view>
+              <view wx:for="{{item.lessonMarkers}}" wx:for-item="marker" wx:for-index="markerIndex" wx:key="key" wx:if="{{markerIndex < 4}}" class="date-marker class-marker" style="background-color: {{marker.classColor}};"></view>
               <text wx:if="{{item.lessonCount > 4}}" class="date-marker-count">+{{item.lessonCount - 4}}</text>
             </view>
           </button>
@@ -102,7 +101,7 @@
               wx:for-index="markerIndex"
               wx:key="key"
               wx:if="{{markerIndex < 4}}"
-              class="date-marker {{marker.markerType === 'private' ? 'private-marker' : 'class-marker'}}"
+              class="date-marker class-marker"
               style="background-color: {{marker.classColor}};"
             ></view>
             <text wx:if="{{item.lessonCount > 4}}" class="date-marker-count">+{{item.lessonCount - 4}}</text>
@@ -114,12 +113,11 @@
       <view><view class="selected-date-kicker">当前查看</view><view class="selected-date-title">{{selectedIsToday ? '今天 · ' : ''}}{{selectedDateLabel}}</view></view>
       <view class="selected-date-types">
         <view class="type-count class-count"><view class="legend-marker class-marker"></view><text>班课 {{selectedClassLessonCount}}</text></view>
-        <view class="type-count private-count"><view class="legend-marker private-marker"></view><text>私教 {{selectedPrivateLessonCount}}</text></view>
       </view>
     </view>
     <view class="schedule-section-heading">
       <view class="schedule-section-title">{{selectedIsToday ? '今天' : selectedDateLabel}} {{selectedLessons.length}} 节课</view>
-      <view class="schedule-section-meta">班级课与私教课</view>
+      <view class="schedule-section-meta">已验收班级课</view>
     </view>
     <view class="today-panel">
       <view wx:if="{{loadingSchedule}}" class="muted">正在读取计划课程…</view>
@@ -140,11 +138,11 @@
         >
           <view class="lesson-card-top">
             <view class="lesson-name">{{item.className}}</view>
-            <view class="lesson-status" style="border-color: {{item.accentColor}};"><text class="lesson-type-icon">{{item.privateLesson ? '私' : '班'}}</text>{{item.privateLesson ? '私教课' : '班级课'}}</view>
+            <view class="lesson-status" style="border-color: {{item.accentColor}};"><text class="lesson-type-icon">班</text>班级课</view>
           </view>
-          <view class="lesson-time">{{item.startTime}}-{{item.endTime}} · {{item.privateLesson ? item.statusLabel : '固定排课'}}</view>
+          <view class="lesson-time">{{item.startTime}}-{{item.endTime}} · 固定排课</view>
           <view class="lesson-main">
-            <view class="lesson-note">{{item.privateLesson ? item.locationName + ' · 填写单学员私教记录' : '查看班级和课堂准备。'}}</view>
+            <view class="lesson-note">查看班级和课堂准备。</view>
             <view class="lesson-action">进入</view>
           </view>
         </view>

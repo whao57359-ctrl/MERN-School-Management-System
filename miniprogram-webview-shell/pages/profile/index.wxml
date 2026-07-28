@@ -70,30 +70,12 @@
         <text class="info-value">{{profile.account}}</text>
       </view>
       <view class="info-row">
-        <text class="info-label">家长文案风格</text>
-        <picker class="preference-picker" range="{{toneOptions}}" range-key="label" value="{{toneIndex}}" disabled="{{preferenceSaving}}" bindchange="updateParentCopyTone">
-          <view class="info-value preference-value">{{preferenceSaving ? '保存中…' : toneOptions[toneIndex].label}} ›</view>
-        </picker>
-      </view>
-      <view wx:if="{{preferenceNotice}}" class="preference-notice">{{preferenceNotice}}</view>
-      <view class="info-row">
         <text class="info-label">授课课程</text>
         <text class="info-value">{{profile.subjectName}}</text>
       </view>
       <view class="info-row">
         <text class="info-label">账号与安全</text>
         <text class="info-value">如需修改，请联系管理员</text>
-      </view>
-    </view>
-
-    <view class="section-card action-card">
-      <view class="section-title">帮助与反馈</view>
-      <view class="feedback-entry" role="button" aria-label="问题反馈" hover-class="feedback-entry-pressed" bindtap="goFeedback">
-        <view class="action-copy">
-          <view class="action-title">问题反馈</view>
-          <view class="action-description">生成可复制文本并发送给管理员</view>
-        </view>
-        <text class="arrow">›</text>
       </view>
     </view>
 

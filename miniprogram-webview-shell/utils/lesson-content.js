@@ -122,11 +122,30 @@ const buildLessonContentPayload = (selections = []) => ({
   fitnessItems: [...new Set(selections.filter((item) => item.branch === "physical").map((item) => item.name))]
 });
 
+// This is deliberately a count of selected training items, not a duration split.
+// ClassSessionReport does not contain reliable per-item minutes.
+const buildLessonComposition = (record = {}) => {
+  const counts = { latin: 0, foundation: 0, physical: 0 };
+  buildSelectionFromRecord(record).forEach((item) => {
+    if (Object.prototype.hasOwnProperty.call(counts, item.branch)) counts[item.branch] += 1;
+  });
+  const total = Object.values(counts).reduce((sum, value) => sum + value, 0);
+  return {
+    total,
+    items: [
+      { key: "latin", label: "舞蹈动作", value: counts.latin },
+      { key: "foundation", label: "舞蹈基本功", value: counts.foundation },
+      { key: "physical", label: "素质训练", value: counts.physical }
+    ]
+  };
+};
+
 module.exports = {
   BRANCHES,
   LATIN_DANCES,
   getCategories,
   getItems,
   buildSelectionFromRecord,
-  buildLessonContentPayload
+  buildLessonContentPayload,
+  buildLessonComposition
 };

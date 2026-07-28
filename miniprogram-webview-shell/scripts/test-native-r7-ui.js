@@ -8,12 +8,10 @@ const wxmlPages = [
   "pages/webview/index.wxml",
   "pages/classes/index.wxml",
   "pages/class-detail/index.wxml",
-  "pages/private-lessons/index.wxml",
   "pages/student-review-list/index.wxml",
   "pages/training-record/index.wxml",
   "pages/growth/index.wxml",
-  "pages/profile/index.wxml",
-  "pages/feedback/index.wxml"
+  "pages/profile/index.wxml"
 ];
 const visualSources = [
   ...wxmlPages,
@@ -44,22 +42,22 @@ const tabbarItems = appConfig.tabBar?.list || [];
 const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 const requirements = [
-  ["all business eyebrows use the accepted Orpheus teacher label", wxmlPages.every((file) => read(file).includes('<view class="eyebrow page-eyebrow">Orpheus·教师端</view>'))],
+  ["V1 registers only the seven accepted teaching pages", JSON.stringify([...appConfig.pages].sort()) === JSON.stringify(wxmlPages.map((file) => file.replace(/\.wxml$/, "")).sort()) && !appConfig.pages.some((page) => /private|feedback/.test(page))],
   ["no card left stripe", !/border-left(?:-color|-width|-style)?\s*:/.test(visualSources)],
-  ["ORPHEUS teal label fits as structured copy", read("pages/classes/index.wxml").includes('class="color-tool-value">{{item.colorLabel}}') && privateWxml.includes('class="color-tool-value">{{scheduleCard.colorLabel}}') && read("utils/orpheus-ui.js").includes('label: "ORPHEUS 青蓝"')],
-  ["parent copy tone stays on one line", profileWxml.includes("preference-picker") && /\.preference-value[\s\S]*white-space:\s*nowrap;/.test(profileWxss)],
+  ["ORPHEUS teal label remains the class color default", read("pages/classes/index.wxml").includes("恢复默认 ORPHEUS 青蓝") && read("utils/orpheus-ui.js").includes('label: "ORPHEUS 青蓝"')],
+  ["V1 profile omits the unaccepted parent-copy tone control", !profileWxml.includes("preference-picker") && !profileJs.includes("updateParentCopyTone")],
   ["today task card and its report requests are removed", !homeWxml.includes("老师今日任务") && !homeJs.includes("todayTask") && !homeJs.includes("/Teacher/ClassSessionReports/") && !homeJs.includes("/Teacher/PrivateLessonReports/")],
   ["calendar glyph occupies the Sunday column", homeWxml.includes('class="calendar-toggle-slot"') && /\.calendar-toggle-slot[\s\S]*flex:\s*0 0 14\.285714%;/.test(homeWxss) && /\.calendar-toggle[\s\S]*position:\s*static;/.test(homeWxss) && /\.calendar-icon[\s\S]*width:\s*58rpx;/.test(homeWxss)],
-  ["class and private markers share geometry with a private dot", /\.class-marker,\s*\n\.private-marker\s*\{[\s\S]*width:\s*24rpx;[\s\S]*height:\s*6rpx;/.test(homeWxss) && /\.private-marker::after\s*\{/.test(homeWxss)],
+  ["V1 calendar renders class markers only", /\.class-marker,\s*\n\.private-marker\s*\{[\s\S]*width:\s*24rpx;[\s\S]*height:\s*6rpx;/.test(homeWxss) && homeWxml.includes("class-marker") && !homeWxml.includes("private-marker") && !homeWxml.includes("私教")],
   ["weekly today underline is removed and calendar stays compact", !homeWxml.includes('class="today-text"') && !/\.date-button\.today \.date-number::after/.test(homeWxss) && /\.date-button[\s\S]*min-height:\s*106rpx;/.test(homeWxss)],
   ["daily markers stack vertically and expose four lessons", /\.date-markers[\s\S]*flex-direction:\s*column;/.test(homeWxss) && (homeWxml.match(/markerIndex < 4/g) || []).length === 2 && (homeWxml.match(/lessonCount > 4/g) || []).length === 2],
   ["class type label stays in the title flow", classWxml.includes('<view class="title">{{danceClass.danceClassName}}<text class="class-type-label">班课</text></view>') && /\.class-type-label[\s\S]*vertical-align:\s*middle;/.test(classWxss)],
-  ["class and private action buttons are direct separated peers", [classWxml, privateWxml].every((source) => !source.includes("content-item-shell") && source.includes("content-action-list")) && [classWxss, privateWxss].every((source) => /\.content-action-list[\s\S]*gap:\s*12rpx 3%;/.test(source) && /\.content-action-list \.content-item[\s\S]*flex-basis:\s*48\.5%;/.test(source))],
-  ["profile leaves one left-aligned feedback card", profileWxml.includes('class="feedback-entry"') && !profileWxml.includes("我的班级") && !profileWxml.includes("学生成长") && !profileWxml.includes("私教排课与报告") && !profileJs.includes("goClasses()") && /\.feedback-entry[\s\S]*text-align:\s*left;/.test(profileWxss)],
-  ["classes page exposes private scheduling next to class creation", classesWxml.includes('class="private-schedule-button"') && classesJs.includes('/pages/private-lessons/index') && /\.header-actions[\s\S]*flex-direction:\s*row;/.test(classesWxss)],
+  ["class action buttons are direct separated peers", !classWxml.includes("content-item-shell") && classWxml.includes("content-action-list") && /\.content-action-list[\s\S]*gap:\s*12rpx 3%;/.test(classWxss) && /\.content-action-list \.content-item[\s\S]*flex-basis:\s*48\.5%;/.test(classWxss)],
+  ["V1 profile hides feedback and private scheduling entries", !profileWxml.includes('class="feedback-entry"') && !profileWxml.includes("私教排课与报告") && !profileJs.includes("goFeedback") && !profileJs.includes("goPrivateLessons")],
+  ["V1 classes page hides private scheduling", !classesWxml.includes('class="private-schedule-button"') && !classesJs.includes('/pages/private-lessons/index')],
   ["class create surface is stable and cancel is explicit", classesWxml.includes('<view wx:if="{{showCreateForm}}" class="create-form"') && classesWxml.includes("取消添加") && classesWxml.includes('bindtap="submitCreateClass"') && /\.create-form[\s\S]*width:\s*100%;[\s\S]*overflow:\s*hidden;/.test(classesWxss) && /\.form-close[\s\S]*min-height:\s*var\(--orpheus-touch-min\);/.test(classesWxss)],
   ["class record buttons are horizontal and next action right aligned", /\.record-actions[\s\S]*flex-direction:\s*row;/.test(classWxss) && /\.next-review-button[\s\S]*margin:\s*0 0 0 auto;/.test(classWxss)],
-  ["new five-dimension scores stay unconfirmed until touched", [trainingJs, read("pages/private-lessons/index.js")].every((source) => /physical:\s*""[\s\S]*performance:\s*""/.test(source)) && trainingJs.includes("buildScoreEvidenceForSubmit") && read("pages/private-lessons/index.js").includes("scoreEvidence")],
+  ["new five-dimension scores stay unconfirmed until touched", /physical:\s*""[\s\S]*performance:\s*""/.test(trainingJs) && trainingJs.includes("buildScoreEvidenceForSubmit")],
   ["week calendar shows full weekday labels and non-color state text", homeJs.includes("weekdayShort: weekday") && homeWxml.includes('class="date-state-text"') && /\.week-row \.date-button[\s\S]*border:\s*1rpx solid var\(--orpheus-border\);/.test(homeWxss)],
   ["week calendar uses a non-overflowing seven-column grid", /\.week-row\s*\{[\s\S]*display:\s*grid;[\s\S]*grid-template-columns:\s*repeat\(7, minmax\(0, 1fr\)\);[\s\S]*gap:\s*4rpx;/.test(homeWxss) && /\.week-row \.date-button\s*\{[\s\S]*width:\s*100%;[\s\S]*flex:\s*none;/.test(homeWxss)],
   ["week calendar keeps visible borders after today and selected cascade", /\.week-row \.date-button\.today[\s\S]*border-color:\s*var\(--orpheus-brand-primary\);/.test(homeWxss) && /\.week-row \.date-button\.selected[\s\S]*border-color:\s*var\(--orpheus-brand-primary-dark\);/.test(homeWxss)],

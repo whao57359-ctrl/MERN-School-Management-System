@@ -77,6 +77,7 @@
               <view class="preclass-student-name">{{memory.studentName}}</view>
               <view class="memory-date">{{memory.dateText}}</view>
             </view>
+            <view wx:if="{{memory.absenceReminder}}" class="absence-reminder">{{memory.absenceReminder}}</view>
             <view class="memory-block compact">
               <view class="memory-label">上次教师观察</view>
               <view class="memory-value">{{memory.teacherObservation || memory.visibleChange || '上次未确认个人观察'}}</view>

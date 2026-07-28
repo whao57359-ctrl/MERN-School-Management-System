@@ -4,6 +4,17 @@ const MAX_INPUT_LENGTH = 220;
 const MIN_DRAFT_LENGTH = 80;
 const MAX_DRAFT_LENGTH = 140;
 const REQUEST_TIMEOUT_MS = Number(process.env.AI_PARENT_FEEDBACK_TIMEOUT_MS || 12000);
+const EXTERNAL_OUTPUT_POLICY = Object.freeze({
+    EXTERNAL_AUTO_SEND: false,
+    TEACHER_CONFIRMATION_REQUIRED: true,
+    FEATURE_FLAG_DEFAULT: false,
+    PROVIDER_FAILURE_FAIL_CLOSED: true,
+});
+
+const getExternalOutputPolicy = (env = process.env) => ({
+    ...EXTERNAL_OUTPUT_POLICY,
+    PARENT_FEEDBACK_AI_ENABLED: env.PARENT_FEEDBACK_AI_ENABLED === 'true',
+});
 
 const cleanText = (value, fallback = '') => {
     if (typeof value !== 'string') return fallback;
@@ -197,15 +208,26 @@ const requestOpenAICompatibleChat = ({ apiKey, baseUrl, model, messages }) => ne
 const generateParentFeedbackDraft = async (input = {}) => {
     const warnings = [];
     const fallback = buildFallbackDraft(input);
+    const policy = getExternalOutputPolicy();
     const apiKey = process.env.DEEPSEEK_API_KEY || process.env.AI_API_KEY;
     const provider = process.env.AI_PROVIDER || 'deepseek';
     const model = process.env.AI_MODEL || 'deepseek-v4-flash';
     const baseUrl = process.env.AI_BASE_URL || 'https://api.deepseek.com/v1/chat/completions';
 
+    if (!policy.PARENT_FEEDBACK_AI_ENABLED) {
+        return {
+            draftText: fallback,
+            source: 'fallback',
+            teacherConfirmationRequired: true,
+            warnings: ['External AI draft feature is disabled; local fallback draft returned.'],
+        };
+    }
+
     if (!apiKey) {
         return {
             draftText: fallback,
             source: 'fallback',
+            teacherConfirmationRequired: true,
             warnings: ['AI key is not configured; fallback draft returned.'],
         };
     }
@@ -224,20 +246,24 @@ const generateParentFeedbackDraft = async (input = {}) => {
             return {
                 draftText: fallback,
                 source: 'fallback',
+                teacherConfirmationRequired: true,
                 warnings: ['AI output was empty or failed safety checks; fallback draft returned.'],
             };
         }
-        return { draftText, source: 'ai', warnings };
+        return { draftText, source: 'ai', teacherConfirmationRequired: true, warnings };
     } catch (err) {
         return {
             draftText: fallback,
             source: 'fallback',
+            teacherConfirmationRequired: true,
             warnings: ['AI provider request failed; fallback draft returned.'],
         };
     }
 };
 
 module.exports = {
+    EXTERNAL_OUTPUT_POLICY,
     generateParentFeedbackDraft,
     buildFallbackDraft,
+    getExternalOutputPolicy,
 };

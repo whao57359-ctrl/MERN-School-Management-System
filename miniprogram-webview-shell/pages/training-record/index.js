@@ -9,7 +9,14 @@ const {
   buildDraftContextKey,
   validateDraftFacts
 } = require("../../utils/parent-draft");
-const { COLORS } = require("../../utils/orpheus-ui");
+const { COLORS, OBJECT_COLOR_PRESETS } = require("../../utils/orpheus-ui");
+const { buildLessonComposition } = require("../../utils/lesson-content");
+const {
+  buildRecordScopedAnalysis,
+  buildTrendRows,
+  getRecordTimeValue,
+  hasValidTrendScore
+} = require("../../utils/growth-analysis");
 const { buildTeacherGuidance } = require("../../utils/teacher-guidance");
 const {
   STATUS_OPTIONS,
@@ -22,6 +29,9 @@ const {
   selectLatestTeachingMemory,
   buildPreclassBrief
 } = require("../../utils/teaching-memory");
+const { getV1RuntimePolicy } = require("../../utils/runtime-config");
+
+const V1_RUNTIME_POLICY = getV1RuntimePolicy();
 
 const ATTENDANCE_OPTIONS = [
   { label: "出勤", value: "present" },
@@ -47,8 +57,20 @@ const EMPTY_SCORES = Object.freeze({
 });
 
 const EVALUATION_DRAFT_PREFIX = "nativeTeacherEvaluationDraft:v1";
+const GROWTH_CHART_COLORS = OBJECT_COLOR_PRESETS.slice(0, 5).map((preset) => preset.accent);
+const COMPOSITION_IMAGE_LAYOUT = Object.freeze({
+  titleY: 284,
+  descriptionY: 308,
+  ringCenterY: 412,
+  ringRadius: 72,
+  ringStrokeWidth: 32
+});
 
-const getEntityId = (value) => String(value?._id || value?.id || value || "");
+const getEntityId = (value) => {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "object") return String(value._id || value.id || "");
+  return String(value);
+};
 const isExcusedAttendance = (value) => value === "absent" || value === "leave";
 const buildLessonKey = ({ classId, lessonDate, startTime, endTime } = {}) => (
   ["native-v1", classId, lessonDate, startTime, endTime].map((value) => String(value || "")).join("|")
@@ -98,7 +120,7 @@ const normalizeScore = (value) => {
 };
 
 const buildScoresForSubmit = (scores, attendance) => Object.fromEntries(
-  SCORE_FIELDS.map(({ key }) => [key, isExcusedAttendance(attendance) ? 0 : (normalizeScore(scores[key]) ?? 0)])
+  SCORE_FIELDS.map(({ key }) => [key, isExcusedAttendance(attendance) ? null : (normalizeScore(scores[key]) ?? null)])
 );
 
 const buildScoreEvidenceForSubmit = (scores, attendance) => ({
@@ -108,6 +130,143 @@ const buildScoreEvidenceForSubmit = (scores, attendance) => ({
     !isExcusedAttendance(attendance) && normalizeScore(scores[key]) !== null
   ]))
 });
+
+const normalizeComparableAssessments = (value) => (
+  (Array.isArray(value) ? value : [])
+    .map(({ actionKey, status, hasIssue, needsReview, note }) => ({
+      actionKey,
+      status,
+      hasIssue,
+      needsReview,
+      note: note || ""
+    }))
+    .sort((left, right) => String(left.actionKey).localeCompare(String(right.actionKey)))
+);
+
+const buildStructuredAssessmentPayload = (assessments = []) => {
+  const sourceByKey = new Map((Array.isArray(assessments) ? assessments : []).map((item) => [item.actionKey, item]));
+  return buildAssessmentPayload(assessments).map((item) => {
+    const source = sourceByKey.get(item.actionKey) || {};
+    return {
+      ...item,
+      actionId: String(source.actionId || ""),
+      name: String(source.name || ""),
+      danceType: String(source.danceType || ""),
+      category: String(source.category || "")
+    };
+  });
+};
+
+const buildReadBackExpectation = (state = {}) => {
+  const attendance = state.attendance || "present";
+  return {
+    attendance,
+    scores: buildScoresForSubmit(state.scores || {}, attendance),
+    scoreEvidence: buildScoreEvidenceForSubmit(state.scores || {}, attendance).presence,
+    actionAssessments: normalizeComparableAssessments(
+      isExcusedAttendance(attendance) ? [] : buildStructuredAssessmentPayload(state.actionAssessments || [])
+    ),
+    teacherObservationText: String(state.teacherObservationText || "").trim(),
+    visibleChange: String(state.visibleChange || "").trim(),
+    currentBlocker: String(state.currentBlocker || "").trim(),
+    nextLessonFocus: String(state.nextLessonFocus || "").trim(),
+    parentSupportSuggestion: String(state.parentSupportSuggestion || "").trim(),
+    parentWechatCopy: String(state.parentWechatCopy || "").trim()
+  };
+};
+
+const getProgressClassId = (record) => (
+  getEntityId(record?.classId) || getEntityId(record?.danceClass)
+);
+const getProgressClassLessonRecordId = (record) => (
+  getEntityId(record?.classLessonRecordId)
+  || getEntityId(record?.inheritedLessonContent?.classLessonRecordId)
+);
+
+const isProgressRecordForLesson = (record, {
+  studentId,
+  classId,
+  lessonKey,
+  courseTime,
+  classLessonRecordId = ""
+} = {}) => {
+  const recordLessonKey = String(record?.lessonKey || "");
+  return Boolean(getEntityId(record)
+    && getEntityId(record?.student) === studentId
+    && getProgressClassId(record) === classId
+    && (!recordLessonKey || recordLessonKey === lessonKey)
+    && Date.parse(record?.courseTime || "") === Date.parse(courseTime || "")
+    && (!classLessonRecordId || getProgressClassLessonRecordId(record) === classLessonRecordId));
+};
+
+const hasCompleteBackendLessonContext = (record, contextRecord, {
+  session,
+  studentId,
+  classId,
+  lessonDate,
+  lessonKey,
+  scheduleText,
+  courseTime
+} = {}) => {
+  const contextRecordId = getEntityId(contextRecord);
+  const sessionTeacherId = getEntityId(session?.teacher);
+  const progressTeacherId = getEntityId(record?.teacher);
+  const contextTeacherId = getEntityId(contextRecord?.teacher);
+  return Boolean(contextRecordId
+    && sessionTeacherId
+    && isProgressRecordForLesson(record, {
+      studentId,
+      classId,
+      lessonKey,
+      courseTime,
+      classLessonRecordId: contextRecordId
+    })
+    && getProgressClassLessonRecordId(record) === contextRecordId
+    && getEntityId(record?.inheritedLessonContent?.classLessonRecordId) === contextRecordId
+    && record?.inheritedLessonContent?.source === "classLessonRecord"
+    && record?.inheritedLessonContent?.lessonDate === lessonDate
+    && getEntityId(contextRecord?.danceClass) === classId
+    && contextRecord?.reportDate === lessonDate
+    && contextRecord?.lessonKey === lessonKey
+    && contextRecord?.scheduleText === scheduleText
+    && (!progressTeacherId || progressTeacherId === sessionTeacherId)
+    && contextTeacherId === sessionTeacherId);
+};
+
+const matchesReadBackExpectation = (matching, expectation) => {
+  if (!matching || !expectation) return false;
+  const returnedAssessments = normalizeComparableAssessments(matching.actionAssessments);
+  const actionEvidenceAvailable = Array.isArray(matching.actionAssessments);
+  const returnedScoreEvidence = matching?.scoreEvidence?.presence;
+  const scoreEvidenceAvailable = matching?.scoreEvidence?.version === "v1"
+    && returnedScoreEvidence
+    && typeof returnedScoreEvidence === "object";
+  const actionReadBackMatches = !actionEvidenceAvailable
+    || JSON.stringify(returnedAssessments) === JSON.stringify(expectation.actionAssessments);
+  const scoreEvidenceMatches = !scoreEvidenceAvailable || SCORE_FIELDS.every(({ key }) => (
+    returnedScoreEvidence[key] === expectation.scoreEvidence[key]
+  ));
+  const scoreValuesMatch = SCORE_FIELDS.every(({ key }) => (
+    normalizeScore(matching?.scores?.[key]) === normalizeScore(expectation.scores[key])
+  ));
+  return Boolean(actionReadBackMatches
+    && scoreEvidenceMatches
+    && scoreValuesMatch
+    && (matching?.attendanceStatus || matching?.attendance?.status || "") === expectation.attendance
+    && String(matching?.teacherObservationText || "").trim() === expectation.teacherObservationText
+    && String(matching?.parentWechatCopy || "").trim() === expectation.parentWechatCopy
+    && String(matching.growthFeedback?.observedChange || "").trim() === expectation.visibleChange
+    && String(matching?.growthFeedback?.nextGoal || "").trim() === expectation.nextLessonFocus
+    && String(matching?.growthFeedback?.parentSupport || "").trim() === expectation.parentSupportSuggestion
+    && String(matching?.growthFeedback?.parentMessage || "").trim() === expectation.parentWechatCopy
+    && String(matching?.internalAdviceCard?.lessonObservation || "").trim() === expectation.visibleChange
+    && String(matching.internalAdviceCard?.currentBlocker || "").trim() === expectation.currentBlocker
+    && String(matching.internalAdviceCard?.nextLessonFocus || "").trim() === expectation.nextLessonFocus
+    && String(matching.internalAdviceCard?.parentSupportSuggestion || "").trim() === expectation.parentSupportSuggestion
+    && matching?.internalAdviceCard?.status === "confirmed"
+    && matching?.internalAdviceCard?.source === "rule_based"
+    && !Number.isNaN(Date.parse(matching?.internalAdviceCard?.confirmedAt || "")));
+};
 
 const buildScoresForDisplay = (record = {}) => Object.fromEntries(SCORE_FIELDS.map(({ key }) => [
   key,
@@ -143,7 +302,9 @@ const readEvaluationDraft = (context) => {
       parentWechatCopy: String(draft.parentWechatCopy || "").slice(0, 2000),
       actionAssessments: Array.isArray(draft.actionAssessments) ? draft.actionAssessments : [],
       showAllActions: draft.showAllActions === true,
-      showTextDetails: draft.showTextDetails === true
+      showTextDetails: draft.showTextDetails === true,
+      editingRecordId: String(draft.editingRecordId || ""),
+      recordUpdatedAt: String(draft.recordUpdatedAt || "")
     };
   } catch (error) {
     return null;
@@ -157,6 +318,308 @@ const getErrorMessage = (error, fallback) => {
   if (error?.statusCode === 400) return error?.payload?.message || "提交内容不完整，请检查后重试。";
   if (error?.statusCode === 404) return error?.payload?.message || "未找到目标班级或学生。";
   return error?.payload?.message || fallback;
+};
+
+const getReadBackFailureMessage = (error) => {
+  const reason = getErrorMessage(error, error?.message || "暂未取得完整读回响应。");
+  return `评价已保存，但尚未完成安全回读确认；本地草稿已保留。${reason} 请点击“重试成长回读”。`;
+};
+
+const GROWTH_PREVIEW_STATES = Object.freeze({
+  idle: {
+    label: "未生成",
+    message: "评价保存并完成安全回读后，将在这里显示成长图片。"
+  },
+  confirming: {
+    label: "回读中",
+    message: "正在确认这条服务端评价与当前课次；确认完成后将自动生成图片。"
+  },
+  pending: {
+    label: "待确认",
+    message: "成长图片待安全回读确认后展示；本地草稿仍保留。"
+  },
+  generating: {
+    label: "生成中",
+    message: "评价与课次已确认，正在生成成长图片预览…"
+  },
+  ready: {
+    label: "已确认",
+    message: "成长图片已由本次安全回读记录生成。"
+  },
+  error: {
+    label: "生成失败",
+    message: "评价已完成安全回读，但图片暂时生成失败；可点击下方按钮重试。"
+  }
+});
+
+const getGrowthPreviewStateData = (state, overrides = {}) => {
+  const definition = GROWTH_PREVIEW_STATES[state] || GROWTH_PREVIEW_STATES.idle;
+  return {
+    growthPreviewState: state,
+    growthPreviewLabel: definition.label,
+    growthPreviewMessage: definition.message,
+    growthPreviewPath: "",
+    ...overrides
+  };
+};
+
+const drawWrappedCanvasText = (context, value, x, y, maxChars, maxLines, lineHeight) => {
+  const text = String(value || "").trim() || "本节未填写";
+  const lines = [];
+  for (let index = 0; index < text.length && lines.length < maxLines; index += maxChars) {
+    const isLastLine = lines.length === maxLines - 1;
+    const remaining = text.slice(index);
+    lines.push(isLastLine && remaining.length > maxChars
+      ? `${remaining.slice(0, Math.max(maxChars - 1, 1))}…`
+      : remaining.slice(0, maxChars));
+  }
+  lines.forEach((line, index) => context.fillText(line, x, y + index * lineHeight));
+};
+
+const drawLessonCompositionRing = (
+  context,
+  composition,
+  { centerX, centerY, radius = 56, strokeWidth = 32 } = {}
+) => {
+  const entries = composition?.items || [];
+  const total = Number(composition?.total || 0);
+  if (!total) {
+    context.beginPath(); context.setStrokeStyle(COLORS.border); context.setLineWidth(strokeWidth);
+    context.arc(centerX, centerY, radius, 0, Math.PI * 2); context.stroke();
+    context.setFillStyle(COLORS.textSecondary); context.setFontSize(15); context.setTextAlign("center");
+    context.fillText("未记录", centerX, centerY + 5); context.setTextAlign("left");
+    return;
+  }
+  let start = -Math.PI / 2;
+  entries.forEach((entry, index) => {
+    if (!entry.value) return;
+    const end = start + entry.value / total * Math.PI * 2;
+    context.beginPath(); context.setStrokeStyle(OBJECT_COLOR_PRESETS[index].accent); context.setLineWidth(strokeWidth);
+    context.arc(centerX, centerY, radius, start, end); context.stroke(); start = end;
+  });
+  context.setFillStyle(COLORS.textPrimary); context.setFontSize(17); context.setTextAlign("center");
+  context.fillText("内容构成", centerX, centerY - 4); context.setFillStyle(COLORS.textSecondary); context.setFontSize(14);
+  context.fillText(`${total} 项`, centerX, centerY + 18); context.setTextAlign("left");
+};
+
+const formatGrowthTrendDate = (record) => {
+  const timeValue = getRecordTimeValue(record);
+  if (!timeValue) return "时间待确认";
+  const date = new Date(timeValue);
+  return Number.isNaN(date.getTime())
+    ? "时间待确认"
+    : `${date.getMonth() + 1}/${date.getDate()}`;
+};
+
+const loadStudentProgressHistory = async (studentId) => {
+  const limit = 200;
+  const records = [];
+  const seen = new Set();
+  let page = 1;
+  while (true) {
+    const response = await teacherRequest({
+      path: `/Teacher/StudentProgress?studentId=${encodeURIComponent(studentId)}&page=${page}&limit=${limit}`
+    });
+    const payload = response?.data;
+    const pageRecords = Array.isArray(payload) ? payload : (Array.isArray(payload?.records) ? payload.records : []);
+    pageRecords.forEach((record) => {
+      const identity = getEntityId(record) || `${getRecordTimeValue(record)}|${records.length}`;
+      if (seen.has(identity)) return;
+      seen.add(identity);
+      records.push(record);
+    });
+    const total = Number(payload?.total);
+    if (Array.isArray(payload)
+      || pageRecords.length < limit
+      || (Number.isFinite(total) && records.length >= total)) break;
+    page += 1;
+  }
+  return records;
+};
+
+const getTrendLabelIndexes = (length) => {
+  if (length <= 5) return new Set(Array.from({ length }, (_item, index) => index));
+  return new Set([0, Math.floor((length - 1) / 2), length - 1]);
+};
+
+const getTrendPointX = (index, length, left, width) => (
+  length <= 1 ? left + width / 2 : left + index * width / (length - 1)
+);
+
+const drawLongTermTrendLanes = (context, trendRows, {
+  left = 118,
+  top = 680,
+  width = 472,
+  laneHeight = 72,
+  laneGap = 14
+} = {}) => {
+  const labelIndexes = getTrendLabelIndexes(trendRows.length);
+  const hasAnyScore = hasValidTrendScore(trendRows);
+  const hasAbsence = trendRows.some((row) => row.scores.some((score) => score.absent));
+  SCORE_FIELDS.forEach(({ key, label }, scoreIndex) => {
+    const laneTop = top + scoreIndex * (laneHeight + laneGap);
+    context.setTextAlign("left");
+    context.setFillStyle(GROWTH_CHART_COLORS[scoreIndex]);
+    context.fillRect(60, laneTop + 26, 10, 10);
+    context.setFillStyle(COLORS.textPrimary);
+    context.setFontSize(17);
+    context.fillText(label, 78, laneTop + 37);
+    [0, 50, 100].forEach((value) => {
+      const y = laneTop + laneHeight - value * laneHeight / 100;
+      context.beginPath();
+      context.setStrokeStyle(value === 50 ? COLORS.border : "rgba(214, 225, 229, 0.58)");
+      context.setLineWidth(1);
+      context.moveTo(left, y);
+      context.lineTo(left + width, y);
+      context.stroke();
+      context.setFillStyle(COLORS.textSecondary);
+      context.setFontSize(11);
+      context.setTextAlign("right");
+      context.fillText(String(value), left - 8, y + 4);
+    });
+    let previousPoint = null;
+    trendRows.forEach((row, rowIndex) => {
+      const score = row.scores.find((item) => item.field === key);
+      const x = getTrendPointX(rowIndex, trendRows.length, left, width);
+      if (score?.absent) {
+        context.beginPath();
+        context.setStrokeStyle(COLORS.textSecondary);
+        context.setLineWidth(2);
+        context.arc(x, laneTop + laneHeight, 4, 0, Math.PI * 2);
+        context.stroke();
+        previousPoint = null;
+        return;
+      }
+      if (score?.value === null || score?.value === undefined) {
+        previousPoint = null;
+        return;
+      }
+      const y = laneTop + laneHeight - score.value * laneHeight / 100;
+      if (previousPoint) {
+        context.beginPath();
+        context.setStrokeStyle(GROWTH_CHART_COLORS[scoreIndex]);
+        context.setLineWidth(2.5);
+        context.moveTo(previousPoint.x, previousPoint.y);
+        context.lineTo(x, y);
+        context.stroke();
+      }
+      context.beginPath();
+      context.setFillStyle(GROWTH_CHART_COLORS[scoreIndex]);
+      context.arc(x, y, trendRows.length > 24 ? 2.4 : 3.5, 0, Math.PI * 2);
+      context.fill();
+      previousPoint = { x, y };
+    });
+  });
+  context.setTextAlign("left");
+  if (!hasAnyScore && !hasAbsence) {
+    context.setFillStyle(COLORS.textSecondary);
+    context.setFontSize(17);
+    context.setTextAlign("center");
+    context.fillText("暂无有效评分，继续记录后形成长期趋势。", left + width / 2, top + 2 * (laneHeight + laneGap) + 42);
+  }
+  const dateY = top + 5 * (laneHeight + laneGap) + 6;
+  trendRows.forEach((row, index) => {
+    if (!labelIndexes.has(index)) return;
+    const x = getTrendPointX(index, trendRows.length, left, width);
+    context.setFillStyle(COLORS.textSecondary);
+    context.setFontSize(13);
+    context.setTextAlign(index === 0 ? "left" : (index === trendRows.length - 1 ? "right" : "center"));
+    context.fillText(row.dateText, x, dateY);
+    if (row.scores.some((score) => score.absent)) context.fillText("缺勤", x, dateY + 18);
+  });
+  context.setTextAlign("left");
+};
+
+const drawAbilityPortrait = (context, latestScores, { titleY = 1188 } = {}) => {
+  const radarScores = latestScores.filter((item) => item.value !== null);
+  context.setFillStyle(COLORS.textPrimary);
+  context.setFontSize(22);
+  context.fillText("本节能力画像", 60, titleY);
+  const centerX = 205;
+  const centerY = titleY + 120;
+  const radius = 70;
+  if (radarScores.length < 3) {
+    context.setFillStyle(COLORS.textSecondary);
+    context.setFontSize(17);
+    context.setTextAlign("center");
+    context.fillText("有效维度少于 3 项", centerX, centerY - 5);
+    context.fillText("暂不绘制，避免误导", centerX, centerY + 22);
+    context.setTextAlign("left");
+  } else {
+    const axes = radarScores.map((score, index) => {
+      const angle = -Math.PI / 2 + index * Math.PI * 2 / radarScores.length;
+      return {
+        score,
+        angle,
+        x: centerX + Math.cos(angle) * radius,
+        y: centerY + Math.sin(angle) * radius
+      };
+    });
+    [0.5, 1].forEach((scale) => {
+      context.beginPath();
+      context.setStrokeStyle(COLORS.border);
+      context.setLineWidth(1);
+      axes.forEach((point, index) => {
+        const x = centerX + Math.cos(point.angle) * radius * scale;
+        const y = centerY + Math.sin(point.angle) * radius * scale;
+        if (index) context.lineTo(x, y);
+        else context.moveTo(x, y);
+      });
+      context.closePath();
+      context.stroke();
+    });
+    axes.forEach((point) => {
+      context.beginPath();
+      context.moveTo(centerX, centerY);
+      context.lineTo(point.x, point.y);
+      context.stroke();
+      context.setFillStyle(COLORS.textSecondary);
+      context.setFontSize(13);
+      context.setTextAlign("center");
+      context.fillText(
+        point.score.label,
+        centerX + Math.cos(point.angle) * (radius + 23),
+        centerY + Math.sin(point.angle) * (radius + 20) + 4
+      );
+    });
+    const valuePoints = axes.map((point) => ({
+      x: centerX + Math.cos(point.angle) * radius * point.score.value / 100,
+      y: centerY + Math.sin(point.angle) * radius * point.score.value / 100
+    }));
+    context.beginPath();
+    context.setStrokeStyle(COLORS.brandPrimary);
+    context.setFillStyle("rgba(37, 141, 168, 0.16)");
+    context.setLineWidth(3);
+    valuePoints.forEach((point, index) => {
+      if (index) context.lineTo(point.x, point.y);
+      else context.moveTo(point.x, point.y);
+    });
+    context.closePath();
+    context.fill();
+    context.stroke();
+  }
+  latestScores.forEach((score, index) => {
+    const y = titleY + 50 + index * 38;
+    context.setTextAlign("left");
+    context.setFillStyle(GROWTH_CHART_COLORS[index]);
+    context.fillRect(382, y - 9, 10, 10);
+    context.setFillStyle(COLORS.textSecondary);
+    context.setFontSize(17);
+    context.fillText(score.label, 410, y);
+    context.setFillStyle(score.value === null ? COLORS.textSecondary : COLORS.brandPrimary);
+    context.setFontSize(18);
+    context.setTextAlign("right");
+    context.fillText(score.value === null ? "—" : String(score.value), 590, y);
+    if (index < latestScores.length - 1) {
+      context.beginPath();
+      context.setStrokeStyle(COLORS.border);
+      context.setLineWidth(1);
+      context.moveTo(382, y + 17);
+      context.lineTo(590, y + 17);
+      context.stroke();
+    }
+  });
+  context.setTextAlign("left");
 };
 
 Page({
@@ -193,10 +656,13 @@ Page({
     parentSupportSuggestion: "",
     previousTeachingMemory: null,
     parentWechatCopy: "",
+    parentDraftFeatureEnabled: V1_RUNTIME_POLICY.PARENT_FEEDBACK_AI_ENABLED,
     parentDraftLoading: false,
     parentDraftSource: "",
     parentDraftNotice: "",
     parentDraftGeneration: 0,
+    makeupStatus: "none",
+    makeupCompletedAt: null,
     brandPrimary: COLORS.brandPrimary,
     controlTrack: COLORS.border,
     saving: false,
@@ -204,11 +670,20 @@ Page({
     saveError: "",
     saveSuccess: "",
     savedRecordId: "",
+    recordUpdatedAt: "",
+    editingSavedRecord: false,
     readBackVerified: false,
+    growthPreviewState: "idle",
+    growthPreviewLabel: GROWTH_PREVIEW_STATES.idle.label,
+    growthPreviewMessage: GROWTH_PREVIEW_STATES.idle.message,
+    growthPreviewPath: "",
     guidanceText: ""
   },
 
   onLoad(options) {
+    this._growthPreviewGeneration = 0;
+    this.verifiedGrowthRecord = null;
+    this.verifiedGrowthHistory = [];
     wx.setNavigationBarTitle({ title: "课后评价" });
     const classId = String(options?.classId || "");
     const studentId = String(options?.studentId || "");
@@ -240,6 +715,7 @@ Page({
   },
 
   onUnload() {
+    this._growthPreviewGeneration = (this._growthPreviewGeneration || 0) + 1;
     this.persistEvaluationDraft();
   },
 
@@ -269,9 +745,10 @@ Page({
 
       const lessonKey = buildLessonKey(this.data);
       const scheduleText = buildLessonScheduleText(this.data);
+      const courseTime = buildCourseTime(this.data);
+      const session = getTeacherSession();
       let classLessonRecord = null;
       try {
-        const session = getTeacherSession();
         const recordResponse = await teacherRequest({
           path: `/Teacher/ClassSessionReports/${encodeURIComponent(session.teacher.id)}?reportDate=${encodeURIComponent(this.data.lessonDate)}`
         });
@@ -287,37 +764,51 @@ Page({
         if (error?.code === ERROR_CODES.SESSION_EXPIRED || error?.code === ERROR_CODES.FORBIDDEN) throw error;
       }
 
-      const progressResponse = await teacherRequest({
-        path: `/Teacher/StudentProgress?studentId=${encodeURIComponent(studentId)}&page=1&limit=50`
-      });
-      const courseTime = buildCourseTime(this.data);
-      const progressRecords = Array.isArray(progressResponse.data?.records) ? progressResponse.data.records : [];
-      const existingRecord = progressRecords.find((record) => (
-        String(record.student?.id || "") === studentId
-        && String(record.classId || "") === classId
-        && (record.lessonKey === lessonKey || (
-          !record.lessonKey && Date.parse(record.courseTime || "") === Date.parse(courseTime)
-        ))
-      ));
+      const progressRecords = await loadStudentProgressHistory(studentId);
+      const exactClassLessonRecordId = getEntityId(classLessonRecord);
+      const sameLessonRecords = progressRecords.filter((record) => isProgressRecordForLesson(record, {
+        studentId,
+        classId,
+        lessonKey,
+        courseTime
+      }));
+      const existingRecord = sameLessonRecords.find((record) => (
+        exactClassLessonRecordId
+        && getProgressClassLessonRecordId(record) === exactClassLessonRecordId
+      )) || sameLessonRecords[0] || null;
       const attendance = existingRecord?.attendanceStatus || "present";
       const attendanceIndex = Math.max(ATTENDANCE_OPTIONS.findIndex((item) => item.value === attendance), 0);
       const classLessonContextConflict = "";
       const exactClassLessonRecord = classLessonRecord;
-      const exactClassLessonRecordId = getEntityId(exactClassLessonRecord);
-      const existingContextVerified = Boolean(existingRecord
-        && exactClassLessonRecordId
-        && getEntityId(existingRecord.classLessonRecordId) === exactClassLessonRecordId
-        && existingRecord.lessonKey === lessonKey
-        && (exactClassLessonRecord?.lessonKey === lessonKey || exactClassLessonRecord?.scheduleText === scheduleText));
-      const localDraft = existingRecord ? null : readEvaluationDraft({ ...this.data, classId, studentId });
-      const lessonActions = existingRecord?.inheritedLessonContent?.actions
-        || exactClassLessonRecord?.actions
+      const storedDraft = readEvaluationDraft({ ...this.data, classId, studentId });
+      const existingRecordId = getEntityId(existingRecord);
+      const savedEditDraft = existingRecord
+        && storedDraft?.editingRecordId === existingRecordId
+        && Date.parse(storedDraft?.recordUpdatedAt || "") === Date.parse(existingRecord?.updatedAt || "")
+        ? storedDraft
+        : null;
+      const pendingCreateDraft = existingRecord && storedDraft && !storedDraft.editingRecordId ? storedDraft : null;
+      const storedDraftExpectation = pendingCreateDraft ? buildReadBackExpectation(pendingCreateDraft) : null;
+      const existingContextVerified = !savedEditDraft && hasCompleteBackendLessonContext(existingRecord, exactClassLessonRecord, {
+        session,
+        studentId,
+        classId,
+        lessonDate: this.data.lessonDate,
+        lessonKey,
+        scheduleText,
+        courseTime
+      }) && (!storedDraftExpectation || matchesReadBackExpectation(existingRecord, storedDraftExpectation));
+      const localDraft = existingRecord ? null : storedDraft;
+      this.pendingReadBackExpectation = existingRecord ? storedDraftExpectation : null;
+      const lessonActions = exactClassLessonRecord?.actions
+        || existingRecord?.inheritedLessonContent?.actions
         || [];
       const actionAssessments = buildActionAssessments(
         lessonActions,
-        existingRecord?.actionAssessments || localDraft?.actionAssessments || []
+        savedEditDraft?.actionAssessments || existingRecord?.actionAssessments || localDraft?.actionAssessments || []
       );
-      const showAllActions = existingRecord ? false : localDraft?.showAllActions === true;
+      const showAllActions = savedEditDraft?.showAllActions === true
+        || (!existingRecord && localDraft?.showAllActions === true);
       const guidedSummary = buildGuidedSummary({ studentName: student.name, assessments: actionAssessments });
 
       this.setData({
@@ -329,7 +820,8 @@ Page({
         visibleActionAssessments: showAllActions ? actionAssessments : actionAssessments.slice(0, 7),
         hiddenActionCount: Math.max(actionAssessments.length - 7, 0),
         showAllActions,
-        showTextDetails: existingRecord ? true : localDraft?.showTextDetails === true,
+        showTextDetails: savedEditDraft?.showTextDetails === true
+          || (existingRecord ? true : localDraft?.showTextDetails === true),
         guidedSummary,
         classLessonSummary: exactClassLessonRecord
           ? `${(exactClassLessonRecord.danceTypes || []).join("、") || "未填写舞种"} · ${exactClassLessonRecord.trainingFocus || "未填写训练重点"}`
@@ -338,31 +830,64 @@ Page({
         loading: false,
         loadError: "",
         ...(existingRecord ? {
-          attendance,
-          attendanceIndex,
-          scores: buildScoresForDisplay(existingRecord),
-          teacherObservationText: existingRecord.teacherObservationText || existingRecord.teacherComment || "",
-          visibleChange: existingRecord.growthFeedback?.observedChange || "",
-          currentBlocker: existingRecord.internalAdviceCard?.currentBlocker || "",
-          nextLessonFocus: existingRecord.internalAdviceCard?.nextLessonFocus || existingRecord.growthFeedback?.nextGoal || "",
-          parentSupportSuggestion: existingRecord.internalAdviceCard?.parentSupportSuggestion
-            || existingRecord.growthFeedback?.parentSupport
-            || "",
-          parentWechatCopy: existingRecord.parentWechatCopy || existingRecord.growthFeedback?.parentMessage || "",
+          attendance: savedEditDraft?.attendance || attendance,
+          attendanceIndex: savedEditDraft?.attendanceIndex ?? attendanceIndex,
+          scores: savedEditDraft?.scores || buildScoresForDisplay(existingRecord),
+          teacherObservationText: savedEditDraft?.teacherObservationText
+            ?? existingRecord.teacherObservationText
+            ?? existingRecord.teacherComment
+            ?? "",
+          visibleChange: savedEditDraft?.visibleChange ?? existingRecord.growthFeedback?.observedChange ?? "",
+          currentBlocker: savedEditDraft?.currentBlocker ?? existingRecord.internalAdviceCard?.currentBlocker ?? "",
+          nextLessonFocus: savedEditDraft?.nextLessonFocus
+            ?? existingRecord.internalAdviceCard?.nextLessonFocus
+            ?? existingRecord.growthFeedback?.nextGoal
+            ?? "",
+          parentSupportSuggestion: savedEditDraft?.parentSupportSuggestion
+            ?? existingRecord.internalAdviceCard?.parentSupportSuggestion
+            ?? existingRecord.growthFeedback?.parentSupport
+            ?? "",
+          parentWechatCopy: savedEditDraft?.parentWechatCopy
+            ?? existingRecord.parentWechatCopy
+            ?? existingRecord.growthFeedback?.parentMessage
+            ?? "",
+          makeupStatus: savedEditDraft
+            ? (savedEditDraft.attendance === "absent" ? existingRecord.makeup?.status || "pending" : "none")
+            : existingRecord.makeup?.status || (attendance === "absent" ? "pending" : "none"),
+          makeupCompletedAt: existingRecord.makeup?.completedAt || null,
           saved: true,
-          savedRecordId: String(existingRecord.id || ""),
-          readBackVerified: existingContextVerified,
-          saveSuccess: existingContextVerified ? "已加载并核对这节课已有的学生评价。" : "",
-          guidanceText: buildTeacherGuidance({ page: "training-record", completed: existingContextVerified }),
-          saveError: existingContextVerified ? "" : "已有评价缺少可核对的完整后端课次上下文，请勿重复保存。"
+          savedRecordId: existingRecordId,
+          recordUpdatedAt: String(existingRecord.updatedAt || ""),
+          editingSavedRecord: Boolean(savedEditDraft),
+          readBackVerified: savedEditDraft ? false : existingContextVerified,
+          ...getGrowthPreviewStateData(savedEditDraft ? "idle" : (existingContextVerified ? "generating" : "pending"), savedEditDraft ? {
+            growthPreviewMessage: "已恢复本节评价修改草稿；重新保存并安全回读后更新成长图片。"
+          } : {}),
+          saveSuccess: savedEditDraft
+            ? "已恢复本节评价的修改草稿。"
+            : existingContextVerified ? "已加载并核对这节课已有的学生评价。" : "",
+          guidanceText: buildTeacherGuidance({ page: "training-record", completed: !savedEditDraft && existingContextVerified }),
+          saveError: savedEditDraft || existingContextVerified
+            ? ""
+            : "已找到服务端评价，但课次上下文尚未完成核对；本地草稿已保留，请点击“重试成长回读”。"
         } : localDraft ? {
           ...localDraft,
+          ...getGrowthPreviewStateData("idle"),
           saveSuccess: "已恢复这名学员在本节课的本地草稿。"
         } : {
+          ...getGrowthPreviewStateData("idle"),
           guidanceText: buildTeacherGuidance({ page: "training-record", completed: false })
         })
       });
-      if (existingRecord) this.clearEvaluationDraft();
+      if (existingContextVerified && !savedEditDraft) {
+        this.verifiedGrowthRecord = existingRecord;
+        this.verifiedGrowthHistory = progressRecords;
+        this.clearEvaluationDraft();
+        await this.generateGrowthPreview(existingRecord, progressRecords);
+      } else {
+        this.verifiedGrowthRecord = null;
+        this.verifiedGrowthHistory = [];
+      }
     } catch (error) {
       this.setData({
         loading: false,
@@ -376,10 +901,27 @@ Page({
     this.loadContext();
   },
 
-  changeAttendance(event) {
-    if (this.data.saving || this.data.saved) return;
+  async changeAttendance(event) {
+    if (this.data.saving || (this.data.saved && !this.data.editingSavedRecord)) return;
     const attendanceIndex = Number(event.detail.value || 0);
     const attendance = ATTENDANCE_OPTIONS[attendanceIndex]?.value || "present";
+    if (attendance === "absent" && this.data.attendance !== "absent") {
+      const result = await new Promise((resolve) => wx.showModal({
+        title: "确认本节未到",
+        content: "将保存为缺勤，不会生成五维评分或课堂表现文案；后续可标记补课完成。",
+        confirmText: "确认缺勤",
+        cancelText: "继续评价",
+        success: resolve,
+        fail: () => resolve({ confirm: false })
+      }));
+      if (!result.confirm) return;
+    }
+    const actionAssessments = isExcusedAttendance(attendance)
+      ? []
+      : buildActionAssessments(
+        this.data.classLessonRecord?.actions || this.data.actionAssessments || [],
+        this.data.actionAssessments
+      );
     this.setData({
       attendanceIndex,
       attendance,
@@ -388,12 +930,21 @@ Page({
         : (SCORE_FIELDS.some(({ key }) => normalizeScore(this.data.scores[key]) !== null)
           ? this.data.scores
           : { ...EMPTY_SCORES }),
-      saveError: ""
+      saveError: "",
+      actionAssessments,
+      visibleActionAssessments: this.data.showAllActions ? actionAssessments : actionAssessments.slice(0, 7),
+      hiddenActionCount: Math.max(actionAssessments.length - 7, 0),
+      guidedSummary: buildGuidedSummary({ studentName: this.data.student?.name || "孩子", assessments: actionAssessments }),
+      ...(attendance === "absent" ? {
+        teacherObservationText: "", visibleChange: "",
+        currentBlocker: "", nextLessonFocus: "", parentSupportSuggestion: "", parentWechatCopy: "",
+        parentDraftSource: "", parentDraftNotice: "", makeupStatus: "pending", makeupCompletedAt: null
+      } : { makeupStatus: "none", makeupCompletedAt: null })
     }, () => this.persistEvaluationDraft());
   },
 
   updateScore(event) {
-    if (this.data.saving || this.data.saved || isExcusedAttendance(this.data.attendance)) return;
+    if (this.data.saving || (this.data.saved && !this.data.editingSavedRecord) || isExcusedAttendance(this.data.attendance)) return;
     const key = String(event.currentTarget.dataset.key || "");
     if (!SCORE_FIELDS.some((field) => field.key === key)) return;
     const rawValue = Number(event.detail.value);
@@ -417,7 +968,7 @@ Page({
   },
 
   selectActionStatus(event) {
-    if (this.data.saving || this.data.saved) return;
+    if (this.data.saving || (this.data.saved && !this.data.editingSavedRecord)) return;
     const actionKey = String(event.currentTarget.dataset.actionKey || "");
     const status = String(event.currentTarget.dataset.status || "");
     if (!STATUS_OPTIONS.some((item) => item.value === status)) return;
@@ -427,7 +978,7 @@ Page({
   },
 
   toggleActionFlag(event) {
-    if (this.data.saving || this.data.saved) return;
+    if (this.data.saving || (this.data.saved && !this.data.editingSavedRecord)) return;
     const actionKey = String(event.currentTarget.dataset.actionKey || "");
     const field = String(event.currentTarget.dataset.field || "");
     if (!['hasIssue', 'needsReview'].includes(field)) return;
@@ -437,6 +988,7 @@ Page({
   },
 
   toggleAllActions() {
+    if (this.data.saving || (this.data.saved && !this.data.editingSavedRecord)) return;
     const showAllActions = !this.data.showAllActions;
     this.setData({
       showAllActions,
@@ -449,6 +1001,9 @@ Page({
   },
 
   getEffectiveFacts() {
+    if (this.data.attendance === "absent") {
+      return { teacherObservationText: "", visibleChange: "", currentBlocker: "", nextLessonFocus: "", parentSupportSuggestion: "", parentWechatCopy: "" };
+    }
     const guided = isExcusedAttendance(this.data.attendance) ? null : buildGuidedSummary({
       studentName: this.data.student?.name || "孩子",
       assessments: this.data.actionAssessments
@@ -465,10 +1020,18 @@ Page({
   },
 
   applyGuidedSummary() {
-    if (this.data.saving || this.data.saved || isExcusedAttendance(this.data.attendance) || !this.data.guidedSummary) return;
-    const facts = this.getEffectiveFacts();
+    if (this.data.saving
+      || (this.data.saved && !this.data.editingSavedRecord)
+      || isExcusedAttendance(this.data.attendance)
+      || !this.data.guidedSummary) return;
+    const guidedSummary = this.data.guidedSummary;
     this.setData({
-      ...facts,
+      teacherObservationText: guidedSummary.teacherObservationText || "",
+      visibleChange: guidedSummary.visibleChange || "",
+      currentBlocker: guidedSummary.currentBlocker || "",
+      nextLessonFocus: guidedSummary.nextLessonFocus || "",
+      parentSupportSuggestion: guidedSummary.parentSupportSuggestion || "",
+      parentWechatCopy: guidedSummary.parentWechatCopy || "",
       showTextDetails: true,
       parentDraftSource: "guided",
       parentDraftNotice: "已按点选事实生成草稿；老师可以继续修改。"
@@ -476,7 +1039,7 @@ Page({
   },
 
   updateObservation(event) {
-    if (this.data.saving || this.data.saved) return;
+    if (this.data.saving || (this.data.saved && !this.data.editingSavedRecord)) return;
     this.setData({ teacherObservationText: String(event.detail.value || ""), saveError: "" }, () => this.persistEvaluationDraft());
   },
 
@@ -484,12 +1047,15 @@ Page({
     if (this.data.saving) return;
     const field = String(event.currentTarget.dataset.field || "");
     if (!["visibleChange", "currentBlocker", "nextLessonFocus", "parentSupportSuggestion", "parentWechatCopy"].includes(field)) return;
-    if (this.data.saved && field !== "parentWechatCopy") return;
+    if (field !== "parentWechatCopy" && this.data.saved && !this.data.editingSavedRecord) return;
     this.setData({ [field]: String(event.detail.value || ""), saveError: "", parentDraftNotice: "" }, () => this.persistEvaluationDraft());
   },
 
   persistEvaluationDraft() {
-    if (this.data.saved || this.data.loading || !this.data.classId || !this.data.studentId) return;
+    if ((this.data.saved && !this.data.editingSavedRecord)
+      || this.data.loading
+      || !this.data.classId
+      || !this.data.studentId) return;
     const contextKey = getEvaluationDraftKey(this.data);
     if (!contextKey) return;
     try {
@@ -506,6 +1072,8 @@ Page({
         actionAssessments: this.data.actionAssessments,
         showAllActions: this.data.showAllActions,
         showTextDetails: this.data.showTextDetails,
+        editingRecordId: this.data.editingSavedRecord ? this.data.savedRecordId : "",
+        recordUpdatedAt: this.data.editingSavedRecord ? this.data.recordUpdatedAt : "",
         updatedAt: Date.now()
       });
     } catch (error) {
@@ -523,7 +1091,48 @@ Page({
     }
   },
 
+  async beginEditSavedRecord() {
+    if (!this.data.savedRecordId || !this.data.saved || this.data.editingSavedRecord || this.data.saving) return;
+    const result = await new Promise((resolve) => wx.showModal({
+      title: "修改本节评价",
+      content: "将进入明确修改状态，并带入本节最新班级内容。只有再次确认保存后，原评价和成长图片才会更新。",
+      confirmText: "开始修改",
+      cancelText: "保持只读",
+      success: resolve,
+      fail: () => resolve({ confirm: false })
+    }));
+    if (!result.confirm) return;
+    const actionAssessments = buildActionAssessments(
+      this.data.classLessonRecord?.actions || this.data.actionAssessments || [],
+      this.data.actionAssessments
+    );
+    this.verifiedGrowthRecord = null;
+    this.verifiedGrowthHistory = [];
+    this.pendingReadBackExpectation = null;
+    this.setData({
+      editingSavedRecord: true,
+      readBackVerified: false,
+      actionAssessments,
+      visibleActionAssessments: this.data.showAllActions ? actionAssessments : actionAssessments.slice(0, 7),
+      hiddenActionCount: Math.max(actionAssessments.length - 7, 0),
+      guidedSummary: buildGuidedSummary({ studentName: this.data.student?.name || "孩子", assessments: actionAssessments }),
+      saveError: "",
+      saveSuccess: "已进入修改状态；请确认动作和五维后重新保存。",
+      ...getGrowthPreviewStateData("idle", {
+        growthPreviewMessage: "修改前图片已暂停展示；重新保存并安全回读后生成更新图片。"
+      })
+    }, () => this.persistEvaluationDraft());
+  },
+
   async generateParentDraft() {
+    if (!this.data.parentDraftFeatureEnabled) {
+      this.setData({ parentDraftNotice: "外部文案能力默认关闭；可手动填写或使用课堂点选生成的本地草稿。" });
+      return;
+    }
+    if (this.data.attendance === "absent") {
+      this.setData({ parentDraftNotice: "本节缺勤，未生成课堂表现文案。" });
+      return;
+    }
     if (this.data.parentDraftLoading || this.data.saving) return;
     const effectiveFacts = this.getEffectiveFacts();
     const draftFacts = {
@@ -689,7 +1298,7 @@ Page({
   },
 
   async submitRecord() {
-    if (this.data.saving || this.data.saved) return;
+    if (this.data.saving || (this.data.saved && !this.data.editingSavedRecord)) return;
     const effectiveFacts = this.getEffectiveFacts();
     const validationMessage = this.validateForm(effectiveFacts);
     if (validationMessage) {
@@ -702,14 +1311,24 @@ Page({
       this.setData({ saveError: "课程日期或开始时间格式无效。" });
       return;
     }
-    this.setData({ ...effectiveFacts, saving: true, saveError: "", saveSuccess: "" });
+    this.setData({
+      ...effectiveFacts,
+      saving: true,
+      saveError: "",
+      saveSuccess: "",
+      ...getGrowthPreviewStateData("confirming", {
+        growthPreviewMessage: "正在保存评价；保存成功后将继续核对服务端课次并生成图片。"
+      })
+    });
+    this.persistEvaluationDraft();
     let classLessonRecord = null;
     try {
       classLessonRecord = await this.ensureClassLessonContextRecord();
     } catch (error) {
       this.setData({
         saving: false,
-        saveError: getErrorMessage(error, error?.message || "课程上下文无法保存，请稍后重试。")
+        saveError: getErrorMessage(error, error?.message || "课程上下文无法保存，请稍后重试。"),
+        ...getGrowthPreviewStateData("idle")
       });
       return;
     }
@@ -728,7 +1347,7 @@ Page({
       actions: [],
       actionAssessments: isExcusedAttendance(this.data.attendance)
         ? []
-        : buildAssessmentPayload(this.data.actionAssessments),
+        : buildStructuredAssessmentPayload(this.data.actionAssessments),
       teacherComment: "",
       teacherObservationText: effectiveFacts.teacherObservationText,
       internalAdviceCard: {
@@ -746,29 +1365,42 @@ Page({
         parentSupport: effectiveFacts.parentSupportSuggestion,
         parentMessage: effectiveFacts.parentWechatCopy
       },
-      saveStatus: "saved"
+      saveStatus: "saved",
+      ...(this.data.editingSavedRecord ? { expectedUpdatedAt: this.data.recordUpdatedAt } : {})
     };
+    this.pendingReadBackExpectation = buildReadBackExpectation({ ...this.data, ...effectiveFacts });
 
     let savedRecordId = "";
     try {
+      const progressRequest = this.data.editingSavedRecord
+        ? {
+          path: `/Teacher/StudentProgress/${encodeURIComponent(this.data.savedRecordId)}`,
+          method: "PATCH"
+        }
+        : {
+          path: "/Teacher/StudentProgress",
+          method: "POST"
+        };
       const { data: savedRecord } = await teacherRequest({
-        path: "/Teacher/StudentProgress",
-        method: "POST",
+        ...progressRequest,
         data: payload
       });
       savedRecordId = getEntityId(savedRecord);
       if (!savedRecordId) throw new Error("保存响应缺少记录标识。");
       this.setData({
-        saving: false,
+        saving: true,
         saved: true,
         savedRecordId,
-        saveSuccess: "学生个人反馈已保存，正在回读确认。"
-      });
-      this.clearEvaluationDraft();
+        recordUpdatedAt: String(savedRecord?.updatedAt || this.data.recordUpdatedAt || ""),
+        saveSuccess: "学生个人反馈已保存，正在回读确认。",
+        ...getGrowthPreviewStateData("confirming")
+      }, () => this.persistEvaluationDraft());
     } catch (error) {
+      this.pendingReadBackExpectation = null;
       this.setData({
         saving: false,
-        saveError: getErrorMessage(error, "课后记录保存失败，请稍后重试。")
+        saveError: getErrorMessage(error, "课后记录保存失败，请稍后重试。"),
+        ...getGrowthPreviewStateData("idle")
       });
       return;
     }
@@ -778,99 +1410,262 @@ Page({
     } catch (error) {
       this.setData({
         saving: false,
-        saveError: getErrorMessage(error, "评价已保存，但成长回读暂时失败，请重试回读。")
+        readBackVerified: false,
+        saveSuccess: "",
+        saveError: getReadBackFailureMessage(error),
+        ...getGrowthPreviewStateData("pending")
       });
     }
   },
 
   async verifySavedRecord(savedRecordId, courseTime = buildCourseTime(this.data)) {
     if (!savedRecordId || !courseTime) throw new Error("缺少保存记录或课程时间，无法回读。");
-      const session = getTeacherSession();
-      const [progressResponse, classRecordResponse] = await Promise.all([
-        teacherRequest({
-          path: `/Teacher/StudentProgress?studentId=${encodeURIComponent(this.data.studentId)}&page=1&limit=50`
-        }),
-        teacherRequest({
-          path: `/Teacher/ClassSessionReports/${encodeURIComponent(session.teacher.id)}?reportDate=${encodeURIComponent(this.data.lessonDate)}`
-        })
-      ]);
-      const readBack = progressResponse.data;
-      const matching = (Array.isArray(readBack?.records) ? readBack.records : []).find((record) => (
-        String(record.id || "") === savedRecordId
-        && String(record.student?.id || "") === this.data.studentId
-        && String(record.classId || "") === this.data.classId
-        && record.lessonKey === buildLessonKey(this.data)
-        && Date.parse(record.courseTime || "") === Date.parse(courseTime)
-      ));
-      const classLessonRecordId = getEntityId(matching?.classLessonRecordId);
-      const lessonKey = buildLessonKey(this.data);
-      const scheduleText = buildLessonScheduleText(this.data);
-      const reports = Array.isArray(classRecordResponse.data?.data) ? classRecordResponse.data.data : [];
-      const contextRecord = reports.find((record) => getEntityId(record) === classLessonRecordId);
-      const expectedAssessments = (isExcusedAttendance(this.data.attendance)
-        ? []
-        : buildAssessmentPayload(this.data.actionAssessments))
-        .slice()
-        .sort((left, right) => left.actionKey.localeCompare(right.actionKey));
-      const returnedAssessments = (Array.isArray(matching?.actionAssessments) ? matching.actionAssessments : [])
-        .map(({ actionKey, status, hasIssue, needsReview, note }) => ({
-          actionKey,
-          status,
-          hasIssue,
-          needsReview,
-          note: note || ""
-        }))
-        .sort((left, right) => String(left.actionKey).localeCompare(String(right.actionKey)));
-      const expectedScoreEvidence = buildScoreEvidenceForSubmit(this.data.scores, this.data.attendance).presence;
-      const expectedScores = buildScoresForSubmit(this.data.scores, this.data.attendance);
-      const returnedScoreEvidence = matching?.scoreEvidence?.presence || {};
-      const returnedAttendance = matching?.attendanceStatus || matching?.attendance?.status || "";
-      const actionReadBackMatches = JSON.stringify(returnedAssessments) === JSON.stringify(expectedAssessments);
-      const scoreEvidenceMatches = SCORE_FIELDS.every(({ key }) => (
-        returnedScoreEvidence[key] === expectedScoreEvidence[key]
-      ));
-      const scoreValuesMatch = SCORE_FIELDS.every(({ key }) => (
-        expectedScoreEvidence[key] !== true
-        || normalizeScore(matching?.scores?.[key]) === normalizeScore(expectedScores[key])
-      ));
-      if (!matching
-        || !classLessonRecordId
-        || contextRecord?.lessonKey !== lessonKey
-        || contextRecord?.scheduleText !== scheduleText
-        || !actionReadBackMatches
-        || !scoreEvidenceMatches
-        || !scoreValuesMatch
-        || String(matching?.teacher?.id || "") !== String(session?.teacher?.id || "")
-        || returnedAttendance !== this.data.attendance
-        || matching.teacherObservationText !== this.data.teacherObservationText.trim()
-        || matching.parentWechatCopy !== this.data.parentWechatCopy.trim()
-        || matching.growthFeedback?.observedChange !== this.data.visibleChange.trim()
-        || matching.growthFeedback?.nextGoal !== this.data.nextLessonFocus.trim()
-        || matching.growthFeedback?.parentSupport !== this.data.parentSupportSuggestion.trim()
-        || matching.growthFeedback?.parentMessage !== this.data.parentWechatCopy.trim()
-        || matching.internalAdviceCard?.currentBlocker !== this.data.currentBlocker.trim()
-        || matching.internalAdviceCard?.nextLessonFocus !== this.data.nextLessonFocus.trim()
-        || matching.internalAdviceCard?.parentSupportSuggestion !== this.data.parentSupportSuggestion.trim()
-        || matching.internalAdviceCard?.status !== "confirmed"
-        || matching.internalAdviceCard?.source !== "rule_based"
-        || Number.isNaN(Date.parse(matching.internalAdviceCard?.confirmedAt || ""))) {
-        throw new Error("保存成功，但未能从后端回读同一完整课程上下文。");
-      }
-      this.setData({
-        saving: false,
-        saved: true,
-        savedRecordId,
-        readBackVerified: true,
-        saveSuccess: "学生个人反馈已保存，并已从安全接口回读确认。",
-        guidanceText: buildTeacherGuidance({ page: "training-record", completed: true })
-      });
+    const session = getTeacherSession();
+    const lessonKey = buildLessonKey(this.data);
+    const scheduleText = buildLessonScheduleText(this.data);
+    const expectation = this.pendingReadBackExpectation || buildReadBackExpectation(this.data);
+    const [progressRecords, classRecordResponse] = await Promise.all([
+      loadStudentProgressHistory(this.data.studentId),
+      teacherRequest({
+        path: `/Teacher/ClassSessionReports/${encodeURIComponent(session.teacher.id)}?reportDate=${encodeURIComponent(this.data.lessonDate)}`
+      })
+    ]);
+    const matching = progressRecords
+      .find((record) => getEntityId(record) === savedRecordId);
+    const classLessonRecordId = getProgressClassLessonRecordId(matching);
+    const reports = Array.isArray(classRecordResponse.data?.data) ? classRecordResponse.data.data : [];
+    const contextRecord = reports.find((record) => getEntityId(record) === classLessonRecordId);
+    const contextMatches = hasCompleteBackendLessonContext(matching, contextRecord, {
+      session,
+      studentId: this.data.studentId,
+      classId: this.data.classId,
+      lessonDate: this.data.lessonDate,
+      lessonKey,
+      scheduleText,
+      courseTime
+    });
+    if (contextRecord?.lessonKey !== lessonKey
+      || contextRecord?.scheduleText !== scheduleText
+      || !contextMatches) {
+      throw new Error("后端尚未返回可核对的同一条完整课次记录。");
+    }
+    if (!matchesReadBackExpectation(matching, expectation)) {
+      throw new Error("已找到同一课次记录，但保存内容尚未完整匹配。");
+    }
+    this.setData({
+      saving: false,
+      saved: true,
+      editingSavedRecord: false,
+      savedRecordId,
+      recordUpdatedAt: String(matching?.updatedAt || this.data.recordUpdatedAt || ""),
+      readBackVerified: true,
+      ...getGrowthPreviewStateData("generating"),
+      saveError: "",
+      saveSuccess: "学生个人反馈已保存，并已从安全接口回读确认。",
+      guidanceText: buildTeacherGuidance({ page: "training-record", completed: true })
+    });
+    this.verifiedGrowthRecord = matching;
+    this.verifiedGrowthHistory = progressRecords;
+    this.pendingReadBackExpectation = null;
+    this.clearEvaluationDraft();
+    await this.generateGrowthPreview(matching, this.verifiedGrowthHistory);
   },
 
-  retryReadBack() {
-    if (!this.data.savedRecordId || this.data.readBackVerified) return;
-    this.setData({ saveError: "", saveSuccess: "正在重新读取已保存的成长记录…" });
-    this.verifySavedRecord(this.data.savedRecordId).catch((error) => {
-      this.setData({ saveError: getErrorMessage(error, "成长回读仍不可用，请稍后重试。") });
+  async retryReadBack() {
+    if (!this.data.savedRecordId || this.data.readBackVerified || this.data.saving) return;
+    this.setData({
+      saving: true,
+      saveError: "",
+      saveSuccess: "正在重新读取已保存的成长记录…",
+      ...getGrowthPreviewStateData("confirming")
+    });
+    try {
+      await this.verifySavedRecord(this.data.savedRecordId);
+    } catch (error) {
+      this.setData({
+        saving: false,
+        readBackVerified: false,
+        saveSuccess: "",
+        saveError: getReadBackFailureMessage(error),
+        ...getGrowthPreviewStateData("pending")
+      });
+    }
+  },
+
+  async completeMakeup() {
+    if (!this.data.savedRecordId || this.data.attendance !== "absent" || this.data.makeupStatus === "completed") return;
+    this.setData({ saving: true, saveError: "" });
+    try {
+      const { data } = await teacherRequest({
+        path: `/Progress/${encodeURIComponent(this.data.savedRecordId)}/Makeup`,
+        method: "PATCH",
+        data: { status: "completed" }
+      });
+      this.setData({
+        saving: false,
+        makeupStatus: data?.makeup?.status || "completed",
+        makeupCompletedAt: data?.makeup?.completedAt || "",
+        saveSuccess: "已标记补课完成；原缺勤记录继续保留。"
+      });
+    } catch (error) {
+      this.setData({ saving: false, saveError: getErrorMessage(error, "补课状态暂时无法更新，请稍后重试。") });
+    }
+  },
+
+  async generateGrowthPreview(record = this.verifiedGrowthRecord, historyRecords = this.verifiedGrowthHistory) {
+    if (!this.data.readBackVerified || !record) return;
+    this.verifiedGrowthRecord = record;
+    this.verifiedGrowthHistory = Array.isArray(historyRecords) ? historyRecords : [];
+    const generation = (this._growthPreviewGeneration || 0) + 1;
+    this._growthPreviewGeneration = generation;
+    this.setData(getGrowthPreviewStateData("generating"));
+    if (typeof wx.createCanvasContext !== "function" || typeof wx.canvasToTempFilePath !== "function") {
+      this.setData(getGrowthPreviewStateData("error"));
+      return;
+    }
+
+    await new Promise((resolve) => {
+      try {
+        const context = wx.createCanvasContext("trainingGrowthCanvas", this);
+        const studentName = record?.student?.name || this.data.student?.name || "学生";
+        const className = record?.className || this.data.danceClass?.danceClassName || "舞蹈班级";
+        const attendance = record?.attendanceStatus || record?.attendance?.status || this.data.attendance;
+        const attendanceLabel = ATTENDANCE_OPTIONS.find((item) => item.value === attendance)?.label || "未记录";
+        const isAbsent = attendance === "absent";
+        const composition = buildLessonComposition(record?.inheritedLessonContent || {});
+        const trendRows = buildTrendRows(this.verifiedGrowthHistory, "class", formatGrowthTrendDate);
+        const analysis = buildRecordScopedAnalysis(this.verifiedGrowthHistory, record, "class");
+        const parentSupport = record?.internalAdviceCard?.parentSupportSuggestion
+          || record?.growthFeedback?.parentSupport
+          || "本节未填写家长配合建议";
+
+        context.setFillStyle(COLORS.background);
+        context.fillRect(0, 0, 690, 1460);
+        context.setFillStyle(COLORS.surface);
+        context.fillRect(30, 30, 630, 1400);
+        context.setFillStyle(COLORS.textPrimary);
+        context.setFontSize(38);
+        context.fillText(studentName, 60, 92);
+        context.setFillStyle(COLORS.textSecondary);
+        context.setFontSize(20);
+        context.fillText(className, 60, 136);
+        context.fillText(`${this.data.lessonDate} ${this.data.lessonTimeText}`, 60, 174);
+        context.fillText(`出勤：${attendanceLabel} · 服务端课次已确认`, 60, 212);
+        if (isAbsent) context.fillText("本节课缺勤，未产生五维课堂评分。", 60, 238);
+
+        context.setFillStyle(COLORS.brandPrimarySoft);
+        context.fillRect(60, 250, 570, 250);
+        context.setFillStyle(COLORS.textPrimary);
+        context.setFontSize(24);
+        context.fillText("课堂构成", 82, COMPOSITION_IMAGE_LAYOUT.titleY);
+        context.setFillStyle(COLORS.textSecondary);
+        context.setFontSize(16);
+        context.fillText("按训练项目计数，不表示课时比例。", 82, COMPOSITION_IMAGE_LAYOUT.descriptionY);
+        drawLessonCompositionRing(context, composition, {
+          centerX: 205,
+          centerY: COMPOSITION_IMAGE_LAYOUT.ringCenterY,
+          radius: COMPOSITION_IMAGE_LAYOUT.ringRadius,
+          strokeWidth: COMPOSITION_IMAGE_LAYOUT.ringStrokeWidth
+        });
+        if (composition.total) {
+          composition.items.forEach((part, index) => {
+            const y = 365 + index * 42;
+            context.setTextAlign("left");
+            context.setFillStyle(OBJECT_COLOR_PRESETS[index].accent);
+            context.fillRect(380, y - 10, 12, 12);
+            context.setFillStyle(COLORS.textSecondary);
+            context.setFontSize(17);
+            context.fillText(part.label, 410, y);
+            context.setFillStyle(COLORS.textPrimary);
+            context.setTextAlign("right");
+            context.fillText(`${part.value} 项`, 590, y);
+          });
+        }
+        context.setTextAlign("left");
+
+        context.beginPath();
+        context.setStrokeStyle(COLORS.border);
+        context.setLineWidth(1);
+        context.moveTo(60, 530);
+        context.lineTo(630, 530);
+        context.stroke();
+        context.setFillStyle(COLORS.textPrimary);
+        context.setFontSize(22);
+        context.fillText("长期五维成长趋势", 60, 570);
+        context.setFillStyle(COLORS.textSecondary);
+        context.setFontSize(15);
+        context.fillText(`共 ${trendRows.length} 节已回读记录 · 五维分轨展示`, 60, 598);
+        drawLongTermTrendLanes(context, trendRows, { top: 620, laneHeight: 58, laneGap: 10 });
+
+        context.beginPath();
+        context.setStrokeStyle(COLORS.border);
+        context.moveTo(60, 990);
+        context.lineTo(630, 990);
+        context.stroke();
+        drawAbilityPortrait(context, analysis.latestScores, { titleY: 1030 });
+
+        context.beginPath();
+        context.setStrokeStyle(COLORS.border);
+        context.moveTo(60, 1280);
+        context.lineTo(630, 1280);
+        context.stroke();
+        context.setFillStyle(COLORS.textPrimary);
+        context.setFontSize(22);
+        context.fillText("家长配合建议", 60, 1320);
+        context.setFillStyle(COLORS.textSecondary);
+        context.setFontSize(18);
+        drawWrappedCanvasText(context, parentSupport, 60, 1358, 32, 2, 30);
+
+        context.draw(false, () => {
+          wx.canvasToTempFilePath({
+            canvasId: "trainingGrowthCanvas",
+            width: 690,
+            height: 1460,
+            destWidth: 1380,
+            destHeight: 2920,
+            success: ({ tempFilePath }) => {
+              if (generation !== this._growthPreviewGeneration) {
+                resolve();
+                return;
+              }
+              if (!tempFilePath) {
+                this.setData(getGrowthPreviewStateData("error"));
+                resolve();
+                return;
+              }
+              this.setData(getGrowthPreviewStateData("ready", {
+                growthPreviewPath: String(tempFilePath),
+                growthPreviewMessage: "成长图片已由本次安全回读记录生成，可在当前页直接查看。"
+              }));
+              resolve();
+            },
+            fail: () => {
+              if (generation === this._growthPreviewGeneration) {
+                this.setData(getGrowthPreviewStateData("error"));
+              }
+              resolve();
+            }
+          }, this);
+        });
+      } catch (error) {
+        if (generation === this._growthPreviewGeneration) {
+          this.setData(getGrowthPreviewStateData("error"));
+        }
+        resolve();
+      }
+    });
+  },
+
+  retryGrowthPreview() {
+    if (!this.data.readBackVerified || !this.verifiedGrowthRecord || this.data.growthPreviewState === "generating") return;
+    this.generateGrowthPreview(this.verifiedGrowthRecord, this.verifiedGrowthHistory);
+  },
+
+  previewGrowthImage() {
+    if (!this.data.growthPreviewPath || typeof wx.previewImage !== "function") return;
+    wx.previewImage({
+      current: this.data.growthPreviewPath,
+      urls: [this.data.growthPreviewPath]
     });
   },
 

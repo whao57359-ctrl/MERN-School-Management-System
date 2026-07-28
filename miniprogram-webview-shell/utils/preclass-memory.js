@@ -98,7 +98,8 @@ const buildStudentMemories = (records, students, lessonContext, currentTime) => 
       studentName: student.name || selection.item?.studentName || "未命名学生",
       ...brief,
       observation: brief.teacherObservation || brief.visibleChange,
-      nextLessonFocus: brief.confirmedNextFocus
+      nextLessonFocus: brief.confirmedNextFocus,
+      absenceReminder: brief.absenceReminder || ""
     };
   });
 };

@@ -8,7 +8,11 @@ const pageSource = fs.readFileSync(path.join(ROOT, "pages/training-record/index.
 const pageWxml = fs.readFileSync(path.join(ROOT, "pages/training-record/index.wxml"), "utf8");
 const draftUtils = require(path.join(ROOT, "utils/parent-draft.js"));
 const guidedEvaluationUtils = require(path.join(ROOT, "utils/guided-evaluation.js"));
+const growthAnalysisUtils = require(path.join(ROOT, "utils/growth-analysis.js"));
+const lessonContentUtils = require(path.join(ROOT, "utils/lesson-content.js"));
+const orpheusUiUtils = require(path.join(ROOT, "utils/orpheus-ui.js"));
 const teacherGuidanceUtils = require(path.join(ROOT, "utils/teacher-guidance.js"));
+const teachingMemoryUtils = require(path.join(ROOT, "utils/teaching-memory.js"));
 
 const ERROR_CODES = {
   SESSION_EXPIRED: "SESSION_EXPIRED",
@@ -33,10 +37,14 @@ vm.runInNewContext(pageSource, {
     };
     if (requestPath === "../../utils/parent-draft") return draftUtils;
     if (requestPath === "../../utils/guided-evaluation") return guidedEvaluationUtils;
+    if (requestPath === "../../utils/growth-analysis") return growthAnalysisUtils;
+    if (requestPath === "../../utils/lesson-content") return lessonContentUtils;
     if (requestPath === "../../utils/teacher-guidance") return teacherGuidanceUtils;
-    if (requestPath === "../../utils/orpheus-ui") return {
-      COLORS: { brandPrimary: "#258DA8", border: "#DCE5E8" }
+    if (requestPath === "../../utils/teaching-memory") return teachingMemoryUtils;
+    if (requestPath === "../../utils/runtime-config") return {
+      getV1RuntimePolicy: () => ({ PARENT_FEEDBACK_AI_ENABLED: true })
     };
+    if (requestPath === "../../utils/orpheus-ui") return orpheusUiUtils;
     throw new Error(`unexpected require: ${requestPath}`);
   },
   Page: (definition) => { pageDefinition = definition; },

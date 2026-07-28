@@ -139,6 +139,46 @@ const testPageRequestGuards = () => {
   if (!profileSource.includes("_preferenceSavePromise")) {
     throw new Error("profile preference save is not protected across tab switches");
   }
+  const trainingRecordSource = fs.readFileSync(path.join(__dirname, "../pages/training-record/index.js"), "utf8");
+  const readBackContractMarkers = [
+    "getProgressClassLessonRecordId",
+    "hasCompleteBackendLessonContext",
+    "matchesReadBackExpectation",
+    "this.pendingReadBackExpectation",
+    "recordLessonKey === lessonKey",
+    "contextRecord?.lessonKey === lessonKey",
+    "contextRecord?.scheduleText === scheduleText",
+    "本地草稿已保留"
+  ];
+  const missingReadBackMarkers = readBackContractMarkers.filter((marker) => !trainingRecordSource.includes(marker));
+  if (missingReadBackMarkers.length) {
+    throw new Error(`training record readback contract is incomplete: ${missingReadBackMarkers.join(", ")}`);
+  }
+  if (trainingRecordSource.includes("existingRecord.lessonKey === lessonKey")) {
+    throw new Error("training record reload still requires a duplicated progress lessonKey instead of the linked backend lesson context");
+  }
+  const progressRouteSource = fs.readFileSync(path.join(__dirname, "../../backend/routes/route.js"), "utf8");
+  const progressControllerSource = fs.readFileSync(
+    path.join(__dirname, "../../backend/controllers/studentProgress-controller.js"),
+    "utf8"
+  );
+  if (!progressRouteSource.includes(
+    "router.patch('/Teacher/StudentProgress/:id', authenticateToken, requireRole(\"Teacher\"), updateTeacherStudentProgress)"
+  )) {
+    throw new Error("saved evaluation update route is missing teacher authentication or role protection");
+  }
+  const safeUpdateMarkers = [
+    "expectedUpdatedAt",
+    "String(record.teacher?._id || record.teacher || '') !== teacherId",
+    "buildInheritedLessonContent(classRecord)",
+    "record.actionAssessments = isAbsent(attendanceValue)",
+    "normalizeActionAssessments(req.body.actionAssessments, classRecord.actions || [])",
+    "record.classLessonRecordId = classRecord._id"
+  ];
+  const missingSafeUpdateMarkers = safeUpdateMarkers.filter((marker) => !progressControllerSource.includes(marker));
+  if (missingSafeUpdateMarkers.length) {
+    throw new Error(`saved evaluation update contract is incomplete: ${missingSafeUpdateMarkers.join(", ")}`);
+  }
 };
 
 const testPageNavigationLocks = () => {
@@ -146,8 +186,11 @@ const testPageNavigationLocks = () => {
   const originalWx = global.wx;
   const originalGetCurrentPages = global.getCurrentPages;
   const navigationCalls = [];
+  const storage = new Map();
   const createWx = () => ({
-    getStorageSync: () => null,
+    getStorageSync: (key) => storage.get(key),
+    setStorageSync: (key, value) => storage.set(key, value),
+    removeStorageSync: (key) => storage.delete(key),
     navigateTo: (options) => navigationCalls.push({ method: "navigateTo", options }),
     switchTab: (options) => navigationCalls.push({ method: "switchTab", options }),
     reLaunch: (options) => navigationCalls.push({ method: "reLaunch", options })
@@ -172,15 +215,25 @@ const testPageNavigationLocks = () => {
     navigationCalls.length = 0;
     const classEvent = { currentTarget: { dataset: { classId: "class-a" } } };
     page.openClass(classEvent);
-    page.goPrivateLessons();
-    if (navigationCalls.length !== 1) throw new Error("classes page did not share one navigation lock across entry points");
+    page.openClass(classEvent);
+    if (typeof page.goPrivateLessons === "function") throw new Error("V1 classes page still exposes the private lesson entry");
+    if (navigationCalls.length !== 1) throw new Error("classes page allowed duplicate class navigation");
     navigationCalls[0].options.fail();
-    page.goPrivateLessons();
+    page.openClass(classEvent);
     if (navigationCalls.length !== 2) throw new Error("classes page did not unlock after navigation failure");
 
     page = loadPage("growth");
     navigationCalls.length = 0;
-    page.data.recordCards = [{ id: "record-a", privateLesson: true, scheduleId: "schedule-a" }];
+    page.data.recordCards = [{
+      id: "record-a",
+      canReopenLesson: true,
+      studentId: "student-a",
+      classId: "class-a",
+      className: "测试班",
+      lessonDate: "2099-01-05",
+      startTime: "10:00",
+      endTime: "11:00"
+    }];
     const recordEvent = { currentTarget: { dataset: { recordId: "record-a" } } };
     page.reopenLesson(recordEvent);
     page.reopenLesson(recordEvent);
@@ -191,17 +244,19 @@ const testPageNavigationLocks = () => {
 
     page = loadPage("profile");
     navigationCalls.length = 0;
-    page.goFeedback();
-    page.goFeedback();
-    if (navigationCalls.length !== 1) throw new Error("profile page allowed duplicate feedback navigation");
-    navigationCalls[0].options.fail();
-    page.goFeedback();
-    if (navigationCalls.length !== 2) throw new Error("profile page did not unlock after navigation failure");
+    if (typeof page.goFeedback === "function") throw new Error("V1 profile still exposes the unfinished feedback entry");
 
     page = loadPage("webview");
     navigationCalls.length = 0;
-    page.data.selectedLessons = [{ scheduleKey: "private-a", privateLesson: true, scheduleId: "schedule-a" }];
-    const lessonEvent = { currentTarget: { dataset: { scheduleKey: "private-a" } } };
+    page.data.selectedLessons = [{
+      scheduleKey: "class-a",
+      classId: "class-a",
+      className: "测试班",
+      lessonDate: "2099-01-05",
+      startTime: "10:00",
+      endTime: "11:00"
+    }];
+    const lessonEvent = { currentTarget: { dataset: { scheduleKey: "class-a" } } };
     page.openLesson(lessonEvent);
     page.openLesson(lessonEvent);
     if (navigationCalls.length !== 1) throw new Error("schedule page allowed duplicate lesson navigation");
@@ -241,9 +296,7 @@ const testPageSingleFlightQueues = async () => {
     return { promise, resolve, reject };
   };
   const flush = async () => {
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((resolve) => setImmediate(resolve));
   };
   let requests = [];
   const loadPage = (pageName) => {
@@ -353,23 +406,21 @@ const testPageSingleFlightQueues = async () => {
     page = loadPage("growth");
     page.onShow();
     for (let index = 0; index < 4; index += 1) page.onShow();
-    if (requests.length !== 3) throw new Error(`growth same-flight reads: expected 3, received ${requests.length}`);
+    if (requests.length !== 2) throw new Error(`growth same-flight reads: expected 2, received ${requests.length}`);
     page.onHide();
     for (let index = 0; index < 5; index += 1) page.onShow();
-    if (requests.length !== 3) throw new Error("growth started a second batch before the hidden batch settled");
+    if (requests.length !== 2) throw new Error("growth started a second batch before the hidden batch settled");
     requests[0].resolve({ data: { records: [{ id: "old-growth", student: { id: "old-student", name: "Old Student" }, courseTime: "2026-01-01T10:00:00+08:00" }] } });
     requests[1].resolve({ data: [{ _id: "old-class", danceClassName: "Old Class" }] });
-    requests[2].resolve({ data: { data: [{ _id: "old-private", student: "old-student", studentName: "Old Student", lessonDate: "2026-01-01", lessonTime: "10:00-11:00" }] } });
     await flush();
-    if (requests.length !== 6) throw new Error(`growth queued refreshes: expected 6 total, received ${requests.length}`);
-    if (page.data.recordCards.some((item) => item.id === "old-growth" || item.id === "private-old-private")) {
+    if (requests.length !== 4) throw new Error(`growth queued refreshes: expected 4 total, received ${requests.length}`);
+    if (page.data.recordCards.some((item) => item.id === "old-growth")) {
       throw new Error("growth stale hidden response overwrote the visible page");
     }
     page.onUnload();
     const growthSetDataCount = page._setDataCount || 0;
-    requests[3].resolve({ data: { records: [] } });
-    requests[4].resolve({ data: [] });
-    requests[5].resolve({ data: { data: [] } });
+    requests[2].resolve({ data: { records: [] } });
+    requests[3].resolve({ data: [] });
     await flush();
     if ((page._setDataCount || 0) !== growthSetDataCount) {
       throw new Error("growth page wrote state after unload");
@@ -379,27 +430,23 @@ const testPageSingleFlightQueues = async () => {
     page.data.teacher = session.teacher;
     page.onShow();
     for (let index = 0; index < 4; index += 1) page.onShow();
-    if (requests.length !== 2) throw new Error(`schedule same-flight reads: expected 2, received ${requests.length}`);
+    if (requests.length !== 1) throw new Error(`schedule same-flight reads: expected 1, received ${requests.length}`);
     page.onHide();
     for (let index = 0; index < 5; index += 1) page.onShow();
-    if (requests.length !== 2) throw new Error("schedule started a second batch before the hidden batch settled");
+    if (requests.length !== 1) throw new Error("schedule started a second batch before the hidden batch settled");
     requests[0].resolve({ data: [{ _id: "old-class", danceClassName: "Old Class" }] });
-    requests[1].resolve({ data: { data: [{ _id: "old-private" }] } });
     await flush();
-    if (requests.length !== 4) throw new Error(`schedule queued refreshes: expected 4 total, received ${requests.length}`);
-    if (page.data.danceClasses.some((item) => item?._id === "old-class")
-      || page.data.privateSchedules.some((item) => item?._id === "old-private")) {
+    if (requests.length !== 2) throw new Error(`schedule queued refreshes: expected 2 total, received ${requests.length}`);
+    if (page.data.danceClasses.some((item) => item?._id === "old-class")) {
       throw new Error("schedule stale hidden response overwrote the visible page");
     }
-    requests[2].resolve({ data: [] });
-    requests[3].resolve({ data: { data: [] } });
+    requests[1].resolve({ data: [] });
     await flush();
     page.onShow();
-    if (requests.length !== 6) throw new Error("schedule unload setup did not start one final batch");
+    if (requests.length !== 3) throw new Error("schedule unload setup did not start one final batch");
     page.onUnload();
     const scheduleSetDataCount = page._setDataCount || 0;
-    requests[4].resolve({ data: [{ _id: "unloaded-class" }] });
-    requests[5].resolve({ data: { data: [{ _id: "unloaded-private" }] } });
+    requests[2].resolve({ data: [{ _id: "unloaded-class" }] });
     await flush();
     if ((page._setDataCount || 0) !== scheduleSetDataCount) {
       throw new Error("schedule page wrote state after unload");
@@ -420,45 +467,24 @@ const testPageSingleFlightQueues = async () => {
     }
     requests[1].resolve({ data: { name: "Current Profile" } });
     await flush();
-    if (requests.length !== 4) throw new Error("profile statistics did not remain in the composite single-flight");
+    if (requests.length !== 3) throw new Error("profile statistics did not remain in the composite single-flight");
     page.onShow();
-    if (requests.length !== 4) throw new Error("profile restarted while statistics were still pending");
+    if (requests.length !== 3) throw new Error("profile restarted while statistics were still pending");
     requests[2].resolve({ data: [] });
-    requests[3].resolve({ data: { data: [] } });
     await flush();
     if (page.data.profile?.name !== "Current Profile") {
       throw new Error("profile current response was not applied after the stale response was ignored");
     }
 
-    const preferenceSave = page.updateParentCopyTone({ detail: { value: "1" } });
-    if (requests.filter((item) => item.options.path === "/Teacher/Profile/Preferences").length !== 1) {
-      throw new Error("profile preference save did not start exactly one PATCH");
+    if (typeof page.updateParentCopyTone === "function") {
+      throw new Error("V1 profile still exposes the disabled parent copy preference");
     }
     page.onHide();
     page.onShow();
-    page.updateParentCopyTone({ detail: { value: "2" } });
-    if (requests.filter((item) => item.options.path === "/Teacher/Profile/Preferences").length !== 1) {
-      throw new Error("profile tab switch allowed a duplicate preference PATCH");
-    }
-    requests[4].resolve({ data: { parentCopyTone: "professional" } });
-    await preferenceSave;
-    await flush();
-    if (page.data.preferenceSaving || page.data.toneIndex !== 1) {
-      throw new Error("profile preference save did not settle on the visible page");
-    }
-    requests[5].resolve({ data: { name: "Current Profile", parentCopyTone: "professional" } });
-    await flush();
-    if (requests.length !== 8) throw new Error("profile reload after preference save did not start its stats batch");
-    const profileReload = page._profileLoadPromise;
-    requests[6].resolve({ data: [] });
-    requests[7].resolve({ data: { data: [] } });
-    await profileReload;
-
-    page.onShow();
-    if (requests.length !== 9) throw new Error("profile unload setup did not start one final read");
+    if (requests.length !== 4) throw new Error("profile unload setup did not start one final read");
     page.onUnload();
     const profileSetDataCount = page._setDataCount || 0;
-    requests[8].resolve({ data: { name: "Unloaded Profile" } });
+    requests[3].resolve({ data: { name: "Unloaded Profile" } });
     await flush();
     if ((page._setDataCount || 0) !== profileSetDataCount) {
       throw new Error("profile page wrote state after unload");

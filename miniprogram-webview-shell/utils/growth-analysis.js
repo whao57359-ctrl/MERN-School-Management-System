@@ -26,7 +26,12 @@ const normalizeScore = (value) => {
   return Math.round(value);
 };
 
+const isAbsentRecord = (record = {}) => (
+  String(record?.attendanceStatus || record?.attendance?.status || "") === "absent"
+);
+
 const getValidScore = (record = {}, field, recordType = "class") => {
+  if (isAbsentRecord(record)) return null;
   const value = normalizeScore(record?.scores?.[field]);
   if (value === null) return null;
   if (recordType === "private"
@@ -43,19 +48,26 @@ const buildTrendRows = (records = [], recordType = "class", formatDate = () => "
   (Array.isArray(records) ? records : [])
     .slice()
     .sort((left, right) => getRecordTimeValue(left) - getRecordTimeValue(right))
-    .slice(-5)
     .map((record, index) => ({
       id: String(record?.id || record?._id || `${recordType}-${getRecordTimeValue(record)}-${index}`),
       dateText: formatDate(record),
       scores: SCORE_DIMENSIONS.map(({ field, label }) => {
+        const absent = isAbsentRecord(record);
         const value = getValidScore(record, field, recordType);
-        return { field, label, value, displayValue: value === null ? "—" : String(value) };
+        return {
+          field,
+          label,
+          value: absent ? 0 : value,
+          actualValue: value,
+          absent,
+          displayValue: absent ? "缺勤" : (value === null ? "—" : String(value))
+        };
       })
     }))
 );
 
 const hasValidTrendScore = (rows = []) => (Array.isArray(rows) ? rows : []).some((row) => (
-  (Array.isArray(row?.scores) ? row.scores : []).some((score) => score?.value !== null && score?.value !== undefined)
+  (Array.isArray(row?.scores) ? row.scores : []).some((score) => score?.actualValue !== null && score?.actualValue !== undefined)
 ));
 
 const getHistoryIdentity = (record = {}, recordType = "class") => {
@@ -205,5 +217,6 @@ module.exports = {
   getRecordTimeValue,
   getValidScore,
   getHistoryIdentity,
-  hasValidTrendScore
+  hasValidTrendScore,
+  isAbsentRecord
 };

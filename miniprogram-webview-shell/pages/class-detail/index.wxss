@@ -196,6 +196,7 @@ page {
 .selected-empty { color: #667085; font-size: 22rpx; line-height: 1.55; }
 .content-tab::after, .content-filter::after, .content-item::after, .selected-chip::after, .custom-action-button::after, .custom-action-cancel::after, .custom-action-confirm::after { border: 0; }
 .preclass-next-note { margin-top: 20rpx; padding: 18rpx 20rpx; border-radius: 18rpx; background: #f4f7fa; color: #667085; font-size: 23rpx; line-height: 1.55; }
+.absence-reminder { margin-top: 16rpx; padding: 16rpx 18rpx; border-radius: 16rpx; background: #fff4e8; color: #8a5a12; font-size: 23rpx; font-weight: 700; line-height: 1.55; }
 
 .record-field {
   min-width: 0;

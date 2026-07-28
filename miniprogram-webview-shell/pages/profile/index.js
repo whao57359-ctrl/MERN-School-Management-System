@@ -78,8 +78,8 @@ Page({
     stats: null,
     toneOptions: [
       { label: "鼓励自然", value: "encouraging" },
-      { label: "专业简洁", value: "professional" },
-      { label: "温和详细", value: "warm_detailed" }
+      { label: "专业简洁", value: "concise" },
+      { label: "温和详细", value: "warm" }
     ],
     toneIndex: 0,
     preferenceSaving: false,
@@ -187,13 +187,11 @@ Page({
     }
     this.setData({ statsLoading: true, statsError: "" });
     try {
-      const [classResponse, privateResponse] = await Promise.all([
-        teacherRequest({ path: `/Teacher/DanceClasses/${encodeURIComponent(teacherId)}` }),
-        teacherRequest({ path: `/Teacher/PrivateLessonSchedules/${encodeURIComponent(teacherId)}` })
-      ]);
+      const classResponse = await teacherRequest({
+        path: `/Teacher/DanceClasses/${encodeURIComponent(teacherId)}`
+      });
       const classesData = classResponse.data;
       const danceClasses = Array.isArray(classesData) ? classesData : [];
-      const privateSchedules = Array.isArray(privateResponse.data?.data) ? privateResponse.data.data : [];
       const studentGroups = await Promise.all(danceClasses.map(async (danceClass) => {
         const classId = getEntityId(danceClass);
         if (!classId) return [];
@@ -202,7 +200,6 @@ Page({
       }));
       const studentIds = new Set(studentGroups.flat().map(getEntityId).filter(Boolean));
       const fixedLessonCount = danceClasses.reduce((total, danceClass) => total + getFixedSlotCount(danceClass), 0);
-      const privateLessonCount = privateSchedules.filter((schedule) => isInCurrentWeek(schedule?.lessonDate)).length;
       if (this._destroyed || !this._pageVisible || generation !== this._profileLoadGeneration) return;
       this.setData({
         statsLoading: false,
@@ -211,7 +208,7 @@ Page({
         stats: {
           classCount: danceClasses.length,
           studentCount: studentIds.size,
-          weeklyLessonCount: fixedLessonCount + privateLessonCount
+          weeklyLessonCount: fixedLessonCount
         }
       });
     } catch (error) {
@@ -235,37 +232,6 @@ Page({
 
   goTeacherHome() {
     navigateOnce(this, "reLaunch", "/pages/webview/index");
-  },
-
-  goFeedback() {
-    navigateOnce(this, "navigateTo", "/pages/feedback/index");
-  },
-
-  async updateParentCopyTone(event) {
-    if (this.data.preferenceSaving || this._preferenceSavePromise) return this._preferenceSavePromise;
-    const toneIndex = Number(event.detail.value || 0);
-    const option = this.data.toneOptions[toneIndex];
-    if (!option) return;
-    this.setData({ preferenceSaving: true, preferenceNotice: "" });
-    const save = (async () => {
-      try {
-        await teacherRequest({ path: "/Teacher/Profile/Preferences", method: "PATCH", data: { parentCopyTone: option.value } });
-        if (this._destroyed || !this._pageVisible) return;
-        this.setData({ toneIndex, preferenceSaving: false, preferenceNotice: "家长文案风格已保存。", "profile.parentCopyTone": option.value });
-      } catch (error) {
-        if (this._destroyed || !this._pageVisible) return;
-        this.setData({ preferenceSaving: false, preferenceNotice: error?.payload?.message || "文案风格暂时无法保存，请稍后重试。" });
-      }
-    })();
-    const pending = save.finally(() => {
-      if (this._preferenceSavePromise !== pending) return;
-      this._preferenceSavePromise = null;
-      if (!this._destroyed && this._pageVisible && this.data.preferenceSaving) {
-        this.setData({ preferenceSaving: false });
-      }
-    });
-    this._preferenceSavePromise = pending;
-    return this._preferenceSavePromise;
   },
 
   handleLogout() {

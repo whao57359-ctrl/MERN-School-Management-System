@@ -14,7 +14,7 @@ const ROUTE_INVENTORY = [
     'PUT /RemoveAllStudentsSubAtten/:id', 'PUT /RemoveAllStudentsAtten/:id', 'PUT /RemoveStudentSubAtten/:id', 'PUT /RemoveStudentAtten/:id',
     'POST /TeacherReg', 'POST /TeacherLogin', 'GET /Teacher/Profile', 'PATCH /Teacher/Profile/Preferences', 'GET /TeacherList', 'POST /Teacher', 'GET /Teachers/:id',
     'GET /Teacher/LessonSnapshots', 'POST /Teacher/ParentFeedbackDraft', 'GET /Teacher/ClassSessionReports/:teacherId', 'PUT /Teacher/ClassSessionReport',
-    'GET /Teacher/PrivateLessonReports/:teacherId', 'GET /Teacher/PrivateLessonSchedules/:teacherId', 'GET /Teacher/StudentProgress', 'POST /Teacher/StudentProgress',
+    'GET /Teacher/PrivateLessonReports/:teacherId', 'GET /Teacher/PrivateLessonSchedules/:teacherId', 'GET /Teacher/StudentProgress', 'POST /Teacher/StudentProgress', 'PATCH /Teacher/StudentProgress/:id',
     'POST /Teacher/PrivateLessonSchedule', 'PUT /Teacher/PrivateLessonSchedule/:id', 'DELETE /Teacher/PrivateLessonSchedule/:id',
     'POST /Teacher/PrivateLessonReport', 'PUT /Teacher/PrivateLessonReport/:id', 'DELETE /Teacher/PrivateLessonReport/:id', 'GET /Teacher/:id',
     'DELETE /Teachers/:id', 'DELETE /TeachersClass/:id', 'DELETE /Teacher/:id', 'PUT /TeacherSubject', 'PUT /Teacher/:id', 'POST /TeacherAttendance/:id',
@@ -30,7 +30,7 @@ const ROUTE_INVENTORY = [
     'GET /miniapp/parent/me', 'GET /miniapp/parent/students', 'GET /miniapp/parent/students/:studentId', 'GET /miniapp/parent/students/:studentId/progress', 'GET /miniapp/parent/students/:studentId/report',
     'GET /miniapp/dance/classes', 'GET /miniapp/dance/classes/:classId', 'GET /miniapp/dance/skill-categories', 'GET /miniapp/dance/actions',
     'POST /ProgressCreate', 'GET /Progress/Student/:studentId', 'GET /Teacher/DanceClass/:classId/StudentProgress', 'GET /Admin/DanceClass/:classId/StudentProgress',
-    'PATCH /Progress/:id/InternalAdviceCard', 'DELETE /Progress/:id', 'GET /Progress/Report/:studentId/:parentId', 'GET /health',
+    'PATCH /Progress/:id/InternalAdviceCard', 'PATCH /Progress/:id/Makeup', 'DELETE /Progress/:id', 'GET /Progress/Report/:studentId/:parentId', 'GET /health',
 ];
 
 const ROUTE_STATUS_ASSIGNMENTS = Object.freeze({
@@ -41,7 +41,7 @@ const ROUTE_STATUS_ASSIGNMENTS = Object.freeze({
         'GET /Admin/:id', 'GET /DanceStudents', 'GET /Teacher/Profile', 'PATCH /Teacher/Profile/Preferences', 'GET /TeacherList',
         'POST /Teacher/ParentFeedbackDraft',
         'GET /Teacher/ClassSessionReports/:teacherId', 'PUT /Teacher/ClassSessionReport',
-        'GET /Teacher/StudentProgress', 'POST /Teacher/StudentProgress', 'GET /Teacher/:id',
+        'GET /Teacher/StudentProgress', 'POST /Teacher/StudentProgress', 'PATCH /Teacher/StudentProgress/:id', 'PATCH /Progress/:id/Makeup', 'GET /Teacher/:id',
         'GET /Teacher/PrivateLessonReports/:teacherId', 'GET /Teacher/PrivateLessonSchedules/:teacherId',
         'POST /Teacher/PrivateLessonSchedule', 'PUT /Teacher/PrivateLessonSchedule/:id', 'DELETE /Teacher/PrivateLessonSchedule/:id',
         'POST /Teacher/PrivateLessonReport', 'PUT /Teacher/PrivateLessonReport/:id', 'DELETE /Teacher/PrivateLessonReport/:id',

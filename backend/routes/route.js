@@ -35,7 +35,7 @@ const { danceActionCreate, danceActionList, danceActionsByCategory, deleteDanceA
 const { parentRegister, parentLogIn, getParents, bindChild, unbindChild } = require('../controllers/parent-controller.js');
 const { getMiniappParentMe, getMiniappParentStudents, getMiniappParentStudentDetail, getMiniappParentStudentProgress, getMiniappParentStudentReport } = require('../controllers/miniappParentController.js');
 const { getMiniappDanceClasses, getMiniappDanceClassDetail, getMiniappSkillCategories, getMiniappDanceActions } = require('../controllers/miniappDanceController.js');
-const { progressCreate, progressReport, progressListByClass, progressListByTeacher, deleteStudentProgress, updateInternalAdviceCard } = require('../controllers/studentProgress-controller.js');
+const { progressCreate, updateTeacherStudentProgress, progressReport, progressListByClass, progressListByTeacher, deleteStudentProgress, updateInternalAdviceCard, updateMakeupStatus } = require('../controllers/studentProgress-controller.js');
 const { parentAuth, requireRole, authenticateToken } = require('../middleware/auth.js');
 const { requireParent, requireParentOwnedStudent } = require('../middleware/miniappParentAuth.js');
 const { quarantineLegacyDestructiveRoute } = require('./legacyDestructiveRouteQuarantine.js');
@@ -150,6 +150,7 @@ router.get("/Teacher/PrivateLessonReports/:teacherId", authenticateToken, requir
 router.get("/Teacher/PrivateLessonSchedules/:teacherId", authenticateToken, requireRole("Teacher"), getTeacherPrivateLessonSchedules)
 router.get('/Teacher/StudentProgress', authenticateToken, requireRole("Teacher"), progressListByTeacher);
 router.post('/Teacher/StudentProgress', authenticateToken, requireRole("Teacher"), progressCreate);
+router.patch('/Teacher/StudentProgress/:id', authenticateToken, requireRole("Teacher"), updateTeacherStudentProgress);
 router.post("/Teacher/PrivateLessonSchedule", authenticateToken, requireRole("Teacher"), createTeacherPrivateLessonSchedule)
 router.put("/Teacher/PrivateLessonSchedule/:id", authenticateToken, requireRole("Teacher"), updateTeacherPrivateLessonSchedule)
 router.delete("/Teacher/PrivateLessonSchedule/:id", authenticateToken, requireRole("Teacher"), deleteTeacherPrivateLessonSchedule)
@@ -267,6 +268,7 @@ router.get('/Progress/Student/:studentId', quarantineLegacyDestructiveRoute);
 router.get('/Teacher/DanceClass/:classId/StudentProgress', authenticateToken, requireRole("Teacher"), progressListByClass);
 router.get('/Admin/DanceClass/:classId/StudentProgress', requireRole("Admin"), progressListByClass);
 router.patch('/Progress/:id/InternalAdviceCard', requireRole("Admin", "Teacher"), updateInternalAdviceCard);
+router.patch('/Progress/:id/Makeup', authenticateToken, requireRole("Admin", "Teacher"), updateMakeupStatus);
 router.delete('/Progress/:id', requireRole("Admin", "Teacher"), deleteStudentProgress);
 router.get('/Progress/Report/:studentId/:parentId', parentAuth, progressReport);
 module.exports = router;

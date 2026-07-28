@@ -9,12 +9,20 @@ const ids = {
     danceClass: '64a000000000000000000005',
     otherClass: '64a000000000000000000006',
     student: '64a000000000000000000007',
+    progress: '64a000000000000000000008',
+    classReport: '64a000000000000000000009',
 };
 
 const state = {
     classDoc: null,
     studentDoc: null,
     saves: [],
+    existing: null,
+    record: null,
+    classLessonRecord: null,
+    listQuery: null,
+    listRecords: [],
+    listTotal: 0,
 };
 
 class FakeStudentProgress {
@@ -26,6 +34,29 @@ class FakeStudentProgress {
         state.saves.push(this.payload);
         return this.payload;
     }
+
+    static async findOne() {
+        return state.existing;
+    }
+
+    static async findById() {
+        return state.record;
+    }
+
+    static find(query) {
+        state.listQuery = query;
+        return {
+            populate() { return this; },
+            sort() { return this; },
+            skip() { return this; },
+            limit: async () => state.listRecords,
+        };
+    }
+
+    static async countDocuments(query) {
+        state.listQuery = query;
+        return state.listTotal;
+    }
 }
 
 const selectable = (value) => ({
@@ -34,10 +65,28 @@ const selectable = (value) => ({
 
 const fakeDanceClass = {
     findById: () => selectable(state.classDoc),
+    find: () => ({
+        select: () => ({
+            lean: async () => [{ _id: ids.danceClass, danceClassName: '测试班级' }],
+        }),
+    }),
 };
 
 const fakeStudent = {
     findById: () => selectable(state.studentDoc),
+    findOne: () => ({
+        select: () => ({
+            lean: async () => (state.studentDoc ? { _id: state.studentDoc._id } : null),
+        }),
+    }),
+};
+
+const fakeClassSessionReport = {
+    findById: () => ({
+        select: () => ({
+            lean: async () => state.classLessonRecord,
+        }),
+    }),
 };
 
 const fakeMongoose = {
@@ -53,11 +102,18 @@ Module._load = function mockLoad(request, parent, isMain) {
     if (request.endsWith('/studentProgressSchema.js')) return FakeStudentProgress;
     if (request.endsWith('/danceClassSchema.js')) return fakeDanceClass;
     if (request.endsWith('/studentSchema.js')) return fakeStudent;
+    if (request.endsWith('/classSessionReportSchema.js')) return fakeClassSessionReport;
     if (request === 'mongoose') return fakeMongoose;
     return originalLoad.call(this, request, parent, isMain);
 };
 
-const { progressCreate } = require('../controllers/studentProgress-controller.js');
+const {
+    progressCreate,
+    updateTeacherStudentProgress,
+    updateMakeupStatus,
+    progressListByTeacher,
+    normalizeProgressRecord,
+} = require('../controllers/studentProgress-controller.js');
 Module._load = originalLoad;
 
 const baseBody = () => ({
@@ -90,13 +146,165 @@ const invoke = async ({ body = baseBody(), user, authorization = '' } = {}) => {
     return response;
 };
 
-const reset = () => {
-    state.saves = [];
-    state.classDoc = { _id: ids.danceClass, teacher: ids.teacher, school: ids.school };
-    state.studentDoc = { _id: ids.student, danceClass: ids.danceClass, school: ids.school };
+const invokeUpdate = async ({ body, user = { id: ids.teacher, role: 'Teacher' } } = {}) => {
+    const response = { statusCode: 200, body: undefined };
+    const res = {
+        status(code) {
+            response.statusCode = code;
+            return this;
+        },
+        send(value) {
+            response.body = value;
+            return this;
+        },
+        json(value) {
+            response.body = value;
+            return this;
+        },
+    };
+    await updateTeacherStudentProgress({ params: { id: ids.progress }, body, user }, res);
+    return response;
 };
 
+const invokeMakeup = async ({ body = { status: 'completed', note: '已完成补课' }, user = { id: ids.teacher, role: 'Teacher' } } = {}) => {
+    const response = { statusCode: 200, body: undefined };
+    const res = {
+        status(code) {
+            response.statusCode = code;
+            return this;
+        },
+        send(value) {
+            response.body = value;
+            return this;
+        },
+        json(value) {
+            response.body = value;
+            return this;
+        },
+    };
+    await updateMakeupStatus({ params: { id: ids.progress }, body, user }, res);
+    return response;
+};
+
+const invokeTeacherList = async ({ studentId = ids.student } = {}) => {
+    const response = { statusCode: 200, body: undefined };
+    const res = {
+        status(code) {
+            response.statusCode = code;
+            return this;
+        },
+        send(value) {
+            response.body = value;
+            return this;
+        },
+        json(value) {
+            response.body = value;
+            return this;
+        },
+    };
+    await progressListByTeacher({
+        user: { id: ids.teacher, role: 'Teacher' },
+        query: { studentId, page: '1', limit: '200' },
+    }, res);
+    return response;
+};
+
+const reset = () => {
+    state.saves = [];
+    state.existing = null;
+    state.record = null;
+    state.listQuery = null;
+    state.listRecords = [];
+    state.listTotal = 0;
+    state.classDoc = { _id: ids.danceClass, teacher: ids.teacher, school: ids.school };
+    state.studentDoc = { _id: ids.student, danceClass: ids.danceClass, school: ids.school };
+    state.classLessonRecord = {
+        _id: ids.classReport,
+        danceClass: ids.danceClass,
+        teacher: ids.teacher,
+        school: ids.school,
+        reportDate: '2026-07-18',
+        lessonKey: 'native-v1|class-a|2026-07-18|10:00|regular',
+        danceTypes: ['恰恰'],
+        actions: [
+            { actionKey: 'snapshot-v1|cha|basic|back-lock', name: '后退锁步', danceType: '恰恰', category: '基本步' },
+            { name: '核心控制', danceType: '', category: '身体控制' },
+            { name: '跳跃', danceType: '', category: '动态体能' },
+        ],
+        trainingFocus: '重心与体能',
+        fitnessItems: ['跳跃'],
+    };
+};
+
+const makeStoredRecord = (attendanceStatus = 'present') => ({
+    _id: ids.progress,
+    student: ids.student,
+    danceClass: ids.danceClass,
+    teacher: ids.teacher,
+    school: ids.school,
+    classLessonRecordId: ids.classReport,
+    lessonKey: 'native-v1|class-a|2026-07-18|10:00|regular',
+    courseTime: new Date('2026-07-18T10:00:00+08:00'),
+    date: new Date('2026-07-18T10:00:00+08:00'),
+    updatedAt: new Date('2026-07-18T04:00:00.893Z'),
+    attendance: { status: attendanceStatus },
+    scores: { physical: 72, flexibility: null, coordination: null, technique: null, performance: null },
+    scoreEvidence: {
+        version: 'v1',
+        presence: { physical: true, flexibility: false, coordination: false, technique: false, performance: false },
+    },
+    makeup: { status: attendanceStatus === 'absent' ? 'pending' : 'none', completedAt: null, note: '' },
+    inheritedLessonContent: {
+        source: 'classLessonRecord',
+        classLessonRecordId: ids.classReport,
+        lessonDate: '2026-07-18',
+        actions: [{ name: '后退锁步', danceType: '恰恰', category: '基本步' }],
+    },
+    async save() {
+        state.saves.push(this);
+        return this;
+    },
+});
+
+const baseUpdateBody = () => ({
+    student: ids.student,
+    danceClass: ids.danceClass,
+    classLessonRecordId: ids.classReport,
+    courseTime: '2026-07-18T10:00:00+08:00',
+    expectedUpdatedAt: '2026-07-18T04:00:00.893Z',
+    attendance: { status: 'present' },
+    scores: { physical: 72, flexibility: 73, coordination: 74, technique: 75, performance: 76 },
+    scoreEvidence: {
+        version: 'v1',
+        presence: { physical: true, flexibility: true, coordination: true, technique: true, performance: true },
+    },
+    actionAssessments: [
+        {
+            actionKey: 'snapshot-v1|cha|basic|back-lock',
+            name: '后退锁步',
+            danceType: '恰恰',
+            category: '基本步',
+            status: 'learning',
+            needsReview: true,
+        },
+    ],
+    teacherObservationText: '动作已重新确认',
+    internalAdviceCard: { lessonObservation: '更稳定', nextLessonFocus: '继续巩固', status: 'confirmed' },
+    growthFeedback: { trainingContent: '恰恰、后退锁步、核心控制、跳跃', observedChange: '更稳定', nextGoal: '继续巩固' },
+    parentWechatCopy: '本节评价已由老师重新确认。',
+});
+
 (async () => {
+    reset();
+    let listResponse = await invokeTeacherList();
+    assert.equal(listResponse.statusCode, 200);
+    assert.equal(state.listQuery.student, ids.student, 'teacher history query must stay scoped to the requested student');
+    assert.equal(listResponse.body.limit, 200, 'teacher history query must support the maximum page size for long-term trends');
+
+    reset();
+    listResponse = await invokeTeacherList({ studentId: 'bad-id' });
+    assert.equal(listResponse.statusCode, 400);
+
     reset();
     let response = await invoke({ user: { id: ids.teacher, role: 'Teacher' }, authorization: 'Bearer test-token' });
     assert.equal(response.statusCode, 200);
@@ -150,6 +358,149 @@ const reset = () => {
     assert.equal(state.saves.length, 1);
     assert.equal(state.saves[0].teacher, ids.otherTeacher);
     assert.equal(state.saves[0].school, ids.spoofedSchool);
+
+    reset();
+    response = await invoke({
+        body: {
+            ...baseBody(),
+            attendance: { status: 'absent' },
+            scores: { physical: 0, flexibility: 0, coordination: 0, technique: 0, performance: 0 },
+            scoreEvidence: { presence: { physical: true, flexibility: true, coordination: true, technique: true, performance: true } },
+            teacherObservationText: '不应保存的课堂观察',
+            parentWechatCopy: '不应生成的家长课堂表现',
+            actions: [{ status: 'learning' }],
+        },
+        user: { id: ids.teacher, role: 'Teacher' },
+        authorization: 'Bearer test-token',
+    });
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(state.saves[0].scores, { physical: null, flexibility: null, coordination: null, technique: null, performance: null });
+    assert.deepEqual(state.saves[0].scoreEvidence.presence, { physical: false, flexibility: false, coordination: false, technique: false, performance: false });
+    assert.equal(state.saves[0].makeup.status, 'pending');
+    assert.equal(state.saves[0].teacherObservationText, '');
+    assert.equal(state.saves[0].parentWechatCopy, '');
+    assert.deepEqual(state.saves[0].actions, []);
+
+    reset();
+    response = await invoke({
+        body: { ...baseBody(), attendance: { status: 'unknown' } },
+        user: { id: ids.teacher, role: 'Teacher' },
+        authorization: 'Bearer test-token',
+    });
+    assert.equal(response.statusCode, 400);
+    assert.equal(state.saves.length, 0);
+
+    reset();
+    state.existing = { _id: 'existing-absence', attendance: { status: 'absent' } };
+    response = await invoke({
+        body: { ...baseBody(), attendance: { status: 'absent' } },
+        user: { id: ids.teacher, role: 'Teacher' },
+        authorization: 'Bearer test-token',
+    });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body, state.existing, 'same absence retry is idempotent');
+    assert.equal(state.saves.length, 0, 'same absence retry does not create a duplicate record');
+
+    reset();
+    state.existing = { _id: 'existing-present', attendance: { status: 'present' } };
+    response = await invoke({
+        body: { ...baseBody(), attendance: { status: 'absent' } },
+        user: { id: ids.teacher, role: 'Teacher' },
+        authorization: 'Bearer test-token',
+    });
+    assert.equal(response.statusCode, 409, 'create may not silently overwrite an existing normal evaluation with absence');
+    assert.equal(state.saves.length, 0);
+
+    const legacyRecord = normalizeProgressRecord({
+        _id: ids.student,
+        student: { _id: ids.student, name: '历史学生' },
+        teacher: { _id: ids.teacher },
+        danceClass: ids.danceClass,
+        attendance: { status: 'present' },
+        scores: { physical: 72, flexibility: 64, coordination: 60, technique: 66, performance: 70 },
+    });
+    assert.equal(legacyRecord.scoreEvidence.presence.physical, true, 'legacy normal scores stay normal historical trend data');
+    assert.equal(legacyRecord.attendanceStatus, 'present', 'legacy missing fields are not inferred as absence');
+
+    reset();
+    state.record = makeStoredRecord('present');
+    response = await invokeUpdate({ body: baseUpdateBody() });
+    assert.equal(response.statusCode, 200);
+    assert.equal(state.saves.length, 1, 'explicit update saves the existing record exactly once');
+    assert.equal(String(state.record.classLessonRecordId), ids.classReport);
+    assert.equal(state.record.inheritedLessonContent.actions.length, 3, 'update rebinds the latest trusted class content');
+    assert.equal(state.record.inheritedLessonContent.fitnessItems[0], '跳跃');
+    assert.equal(state.record.actionAssessments[0].name, '后退锁步', 'structured action evidence is persisted');
+    assert.equal(state.record.scores.performance, 76, 'all explicitly edited dimensions are persisted');
+    assert.equal(response.body.actionAssessments[0].needsReview, true, 'safe readback exposes the persisted action evidence');
+
+    reset();
+    state.record = makeStoredRecord('present');
+    response = await invokeUpdate({ body: baseUpdateBody(), user: { id: ids.otherTeacher, role: 'Teacher' } });
+    assert.equal(response.statusCode, 403, 'another teacher cannot edit the saved evaluation');
+    assert.equal(state.saves.length, 0);
+
+    reset();
+    state.record = makeStoredRecord('present');
+    response = await invokeUpdate({ body: { ...baseUpdateBody(), expectedUpdatedAt: '2026-07-18T04:30:00.000Z' } });
+    assert.equal(response.statusCode, 409, 'a stale page cannot overwrite a newer evaluation');
+    assert.equal(state.saves.length, 0);
+
+    reset();
+    state.record = makeStoredRecord('present');
+    response = await invokeUpdate({
+        body: {
+            ...baseUpdateBody(),
+            attendance: { status: 'absent' },
+            scores: { physical: 0, flexibility: 0, coordination: 0, technique: 0, performance: 0 },
+            actionAssessments: baseUpdateBody().actionAssessments,
+            parentWechatCopy: '不得保留',
+        },
+    });
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(state.record.scores, { physical: null, flexibility: null, coordination: null, technique: null, performance: null });
+    assert.deepEqual(state.record.actionAssessments, []);
+    assert.equal(state.record.parentWechatCopy, '');
+    assert.equal(state.record.makeup.status, 'pending');
+
+    reset();
+    state.record = makeStoredRecord('absent');
+    response = await invokeUpdate({ body: baseUpdateBody() });
+    assert.equal(response.statusCode, 200, 'explicit edit can restore an absence to an ordinary evaluation');
+    assert.equal(state.record.attendance.status, 'present');
+    assert.equal(state.record.makeup.status, 'none');
+    assert.equal(state.record.scores.physical, 72);
+
+    reset();
+    state.record = makeStoredRecord('absent');
+    response = await invokeMakeup();
+    assert.equal(response.statusCode, 200, 'owning teacher can complete an absence makeup');
+    assert.equal(state.record.makeup.status, 'completed');
+    assert(state.record.makeup.completedAt, 'completed makeup records a completion timestamp');
+
+    reset();
+    state.record = makeStoredRecord('absent');
+    response = await invokeMakeup({ user: { id: ids.otherTeacher, role: 'Teacher' } });
+    assert.equal(response.statusCode, 403, 'another teacher cannot complete the makeup');
+    assert.equal(state.saves.length, 0);
+
+    reset();
+    state.record = makeStoredRecord('absent');
+    response = await invokeMakeup({ user: { id: ids.spoofedSchool, role: 'Admin' } });
+    assert.equal(response.statusCode, 403, 'an admin from another school cannot complete the makeup');
+    assert.equal(state.saves.length, 0);
+
+    reset();
+    state.record = makeStoredRecord('present');
+    response = await invokeMakeup();
+    assert.equal(response.statusCode, 409, 'makeup transition only applies to explicit absence records');
+    assert.equal(state.saves.length, 0);
+
+    reset();
+    state.record = makeStoredRecord('absent');
+    response = await invokeMakeup({ body: { status: 'done' } });
+    assert.equal(response.statusCode, 400, 'unknown makeup transition is rejected');
+    assert.equal(state.saves.length, 0);
 
     console.log('ProgressCreate ownership checks passed.');
 })().catch((error) => {

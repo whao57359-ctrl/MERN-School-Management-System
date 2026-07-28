@@ -6,9 +6,7 @@
     "pages/profile/index",
     "pages/class-detail/index",
     "pages/student-review-list/index",
-    "pages/training-record/index",
-    "pages/private-lessons/index",
-    "pages/feedback/index"
+    "pages/training-record/index"
   ],
   "window": {
     "navigationBarTitleText": "老师端",

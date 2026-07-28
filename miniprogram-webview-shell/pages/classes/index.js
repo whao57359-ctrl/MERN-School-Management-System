@@ -588,10 +588,6 @@ Page({
     navigateOnce(this, "navigateTo", `/pages/class-detail/index?classId=${encodeURIComponent(classId)}`);
   },
 
-  goPrivateLessons() {
-    navigateOnce(this, "navigateTo", "/pages/private-lessons/index");
-  },
-
   goTeacherHome() {
     navigateOnce(this, "switchTab", "/pages/webview/index");
   }

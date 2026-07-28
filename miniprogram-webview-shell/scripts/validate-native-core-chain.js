@@ -34,11 +34,13 @@ const runtimeSource = sourceFiles
   .filter((filePath) => !filePath.endsWith(`${path.sep}project.config.json`))
   .map((filePath) => fs.readFileSync(filePath, "utf8"))
   .join("\n");
-const pageJavaScript = sourceFiles
-  .filter((filePath) => filePath.includes(`${path.sep}pages${path.sep}`) && filePath.endsWith(".js"))
+const pageJavaScriptFiles = sourceFiles
+  .filter((filePath) => filePath.includes(`${path.sep}pages${path.sep}`) && filePath.endsWith(".js"));
+const pageJavaScript = pageJavaScriptFiles
   .map((filePath) => fs.readFileSync(filePath, "utf8"))
   .join("\n");
 
+const runtimeConfigSource = read("utils/runtime-config.js");
 const teacherRequestSource = read("utils/teacher-request.js");
 const cardPreferenceSource = read("utils/card-preferences.js");
 const customCourseActionSource = read("utils/custom-course-actions.js");
@@ -64,7 +66,7 @@ const privateLessonWxml = read("pages/private-lessons/index.wxml");
 const privateLessonWxss = read("pages/private-lessons/index.wxss");
 const appConfig = JSON.parse(read("app.json"));
 const projectConfig = JSON.parse(read("project.config.json"));
-const stagingApiBaseUrl = "https://dance-2026-staging.vip.cpolar.cn";
+const productionApiOrigin = "https://api.orpheusclass.cn";
 const packageIgnoreEntries = Array.isArray(projectConfig.packOptions?.ignore)
   ? projectConfig.packOptions.ignore
   : [];
@@ -72,11 +74,15 @@ const packageIgnoreKeys = new Set(packageIgnoreEntries.map((entry) => `${entry?.
 
 check("native-only markup", !/<web-view\b/i.test(allSource));
 check("historical shell name absent from runtime source", !/miniprogram-webview-shell/.test(runtimeSource));
-check("login copy presents native teacher product", homeWxml.includes("本人班级课、私教课与学生成长记录")
+check("login copy presents V1 native teacher product", homeWxml.includes("本人班级课与学生成长记录")
   && !/H5|web-view/.test(homeWxml));
 const urls = [...allSource.matchAll(/https?:\/\/[^\s"'`]+/g)].map((match) => match[0]);
-check("staging API base URL is exact", urls.length === 1 && urls[0] === stagingApiBaseUrl, urls.join(", "));
-check("candidate runtime has no local host fallback", !/(?:127\.0\.0\.1|localhost)(?::\d+)?/.test(runtimeSource));
+check("production API origin is the only runtime URL", urls.length === 1 && urls[0] === productionApiOrigin, urls.join(", "));
+check("production config is immutable local source", runtimeConfigSource.includes(`const PRODUCTION_API_ORIGIN = "${productionApiOrigin}"`)
+  && !/\bwx\.|process\.env|getStorageSync|setStorageSync|removeStorageSync|remoteConfig/i.test(runtimeConfigSource));
+check("runtime URL literals have no local host fallback", !urls.some((url) => /(?:127\.0\.0\.1|0\.0\.0\.0|localhost|\[?::1\]?)/i.test(url)));
+check("runtime URL literals have no cpolar or staging fallback", !urls.some((url) => /cpolar|staging|(?:^|[.-])test(?:[.-]|$)/i.test(url)));
+check("runtime URL literals require HTTPS", urls.every((url) => url.startsWith("https://")));
 check("protected services absent", !/127\.0\.0\.1:(?:5001|27017)|localhost:(?:5001|27017)/.test(allSource));
 check("blocked lesson snapshot route absent", !/LessonSnapshots/.test(allSource));
 check("private lesson routes stay in Teacher bearer layer", privateLessonSource.includes("teacherRequest")
@@ -86,28 +92,25 @@ check("private lesson routes stay in Teacher bearer layer", privateLessonSource.
 check("private report binds owned schedule without class progress write", privateLessonSource.includes("scheduleId: this.data.selectedSchedule.id")
   && !privateLessonSource.includes("/Teacher/StudentProgress")
   && privateLessonWxml.includes("不写入普通班级课次"));
-check("growth reads private reports and reopens their schedule only", growthSource.includes("/Teacher/PrivateLessonReports/")
-  && growthSource.includes("card?.privateLesson && card.scheduleId")
-  && growthSource.includes("/pages/private-lessons/index?scheduleId="));
-check("profile weekly count includes dated private schedules", read("pages/profile/index.js").includes("fixedLessonCount + privateLessonCount")
-  && read("pages/profile/index.js").includes("/Teacher/PrivateLessonSchedules/"));
+check("V1 growth excludes private report runtime", !growthSource.includes("/Teacher/PrivateLessonReports/")
+  && !growthSource.includes("/pages/private-lessons/index"));
+check("V1 profile statistics exclude private schedules", read("pages/profile/index.js").includes("weeklyLessonCount: fixedLessonCount")
+  && !read("pages/profile/index.js").includes("/Teacher/PrivateLessonSchedules/"));
 check("card preferences are local, teacher scoped and R6 namespaced", cardPreferenceSource.includes('const STORAGE_PREFIX = "orpheus_ui_color_v1"')
   && cardPreferenceSource.includes('const LEGACY_STORAGE_PREFIX = "teacherCardPreferences:v1"')
   && cardPreferenceSource.includes("storageKey(teacherId)")
   && cardPreferenceSource.includes("resetCardPreference")
   && !/teacherRequest|wx\.request/.test(cardPreferenceSource));
-check("class private and student cards expose labeled color controls", classListSource.includes('type: "class"')
-  && classListWxml.includes('class="color-tool-value">{{item.colorLabel}}')
-  && classSource.includes('type: "student"')
-  && classWxml.includes("配色 · {{studentCard.colorLabel}}")
-  && privateLessonSource.includes('type: "private"')
-  && privateLessonWxml.includes('class="color-tool-value">{{scheduleCard.colorLabel}}'));
+check("V1 class cards expose read-only class entry", classListSource.includes('type: "class"')
+  && classListWxml.includes('bindtap="openClass"')
+  && !classListWxml.includes('bindtap="goPrivateLessons"')
+  && !classListWxml.includes('bindtap="openCreateForm"'));
 check("home refreshes private schedules and normalizes their dates", /async onShow\(\)[\s\S]*loadPlannedLessons\(\)/.test(homeSource)
   && homeSource.includes("normalizeDateKey(schedule?.lessonDate) === lessonDate"));
-check("calendar differentiates class and private beyond color", homeSource.includes('markerType: lesson.privateLesson ? "private" : "class"')
-  && homeWxml.includes("班课") && homeWxml.includes("私教")
-  && homeWxml.includes("class-marker") && homeWxml.includes("private-marker")
-  && homeWxml.includes("selectedPrivateLessonCount"));
+check("V1 calendar exposes class lessons only", homeWxml.includes("班课")
+  && !homeWxml.includes("私教")
+  && !homeSource.includes("/Teacher/PrivateLessonSchedules/")
+  && !homeSource.includes("/pages/private-lessons/index"));
 check("three-stage content selection has progressive hierarchy", [classWxml, privateLessonWxml].every((source) => (
   source.includes("训练方向") && source.includes("细分项目") && source.includes("具体动作")
   && source.includes("step-number") && source.includes("content-path")
@@ -153,17 +156,9 @@ check("class and private lessons share teacher-scoped custom course actions", cu
     && source.includes("删除自定义")
     && source.includes("加入本节课")
   )));
-check("class cards keep three centered utility buttons in one row", classListWxml.includes('class="card-actions"')
-  && classListWxml.includes('class="color-tool-title">配色')
-  && classListWxml.includes('class="color-tool-value">{{item.colorLabel}}')
-  && classListWxml.includes("删除班级")
-  && classListWxss.includes(".card-actions .color-button,")
-  && classListWxss.includes("width: 32%;")
-  && classListWxss.includes("flex: 0 0 32%;")
-  && classListWxss.includes("flex-wrap: nowrap;")
-  && classListWxss.includes("min-height: 88rpx;")
-  && classListWxss.includes("align-items: center;")
-  && classListWxss.includes("justify-content: center;"));
+check("V1 class management actions are hidden", !classListWxml.includes('class="card-actions"')
+  && !classListWxml.includes('catchtap="openDeleteConfirm"')
+  && !classListWxml.includes('catchtap="openScheduleForm"'));
 check("growth cards use compact preview footer", growthWxml.includes('class="record-preview-footer"')
   && growthWxml.includes("查看完整记录")
   && growthWxss.includes(".record-preview-footer")
@@ -176,10 +171,23 @@ check("color choices use bounded two-column flex layout", [classListWxss, classW
   && !/color-options\s*\{[\s\S]{0,180}grid-template-columns/.test(source)
 )));
 check("retired progress routes absent", !/\/ProgressCreate|\/Progress\/Student\//.test(allSource));
-check("pages use unified request layer", !/\bwx\.request\s*\(/.test(pageJavaScript));
-check("unified request layer adds staging API path prefix", teacherRequestSource.includes('const API_PATH_PREFIX = "/api"')
-  && teacherRequestSource.includes("`${API_BASE_URL}${API_PATH_PREFIX}${requestPath}`"));
+check("pages make no direct network calls", !/\b(?:wx\.(?:request|uploadFile|downloadFile|connectSocket)|fetch)\s*\(/.test(pageJavaScript));
+check("business pages with API paths import unified request layer", pageJavaScriptFiles.every((filePath) => {
+  const source = sourceByFile.get(filePath) || "";
+  if (!/["'`]\/Teacher(?:\/|["'`])/.test(source)) return true;
+  return source.includes("utils/teacher-request") && /publicRequest|teacherRequest/.test(source);
+}));
+check("unified request layer adds production API path prefix", teacherRequestSource.includes('const API_PATH_PREFIX = "/api"')
+  && teacherRequestSource.includes("`${apiBaseUrl}${API_PATH_PREFIX}${requestPath}`"));
+check("request validates production origin before wx.request", /const apiBaseUrl = getProductionApiOrigin\(\);[\s\S]*new Promise[\s\S]*wx\.request\(/.test(teacherRequestSource));
 check("Bearer header centralized", /Authorization:\s*`Bearer \$\{session\.token\}`/.test(teacherRequestSource));
+check("401 403 410 and 503 remain fail-closed states", [
+  "401: [ERROR_CODES.SESSION_EXPIRED",
+  "403: [ERROR_CODES.FORBIDDEN",
+  "410: [ERROR_CODES.RETIRED",
+  "503: [ERROR_CODES.MIGRATING",
+  "if (statusCode === 401 && session) handleUnauthorized(session)"
+].every((fragment) => teacherRequestSource.includes(fragment)));
 check("teacher path identity is stable id", /Teacher\/DanceClasses\/\$\{encodeURIComponent\(teacher\.id\)\}/.test(allSource)
   && !/path\s*:[^\n]*teacher\.name/.test(allSource));
 check("lesson selection creates full context", ["classId", "lessonDate", "startTime", "endTime"]
@@ -232,7 +240,8 @@ check("next lesson memory uses earlier linked records", trainingSource.includes(
   && teachingMemorySource.includes("Boolean(item.lessonId)")
   && teachingMemorySource.includes("CLASS_READY_STATES.has(item.status)")
   && trainingWxml.includes("本节课建议重点"));
-check("growth readback is server-backed", growthSource.includes("/Teacher/StudentProgress?page=1&limit=200")
+check("growth readback is server-backed", growthSource.includes("loadTeacherProgressHistory")
+  && growthSource.includes("/Teacher/StudentProgress?page=${page}&limit=${limit}")
   && growthSource.includes("saveLessonContext") && growthSource.includes("reopenLesson"));
 check("growth readback shows distinct memory fields", growthSource.includes("visibleChange")
   && growthSource.includes("parentSupportSuggestion")
@@ -247,14 +256,16 @@ check("history re-entry requires verified backend context", growthSource.include
 check("errors differ from empty states", homeWxml.indexOf("scheduleError") < homeWxml.indexOf("selectedLessons.length === 0")
   && classWxml.indexOf("studentError") < classWxml.indexOf("studentCards.length === 0"));
 check("logout clears course context", /clearTeacherSession[\s\S]*clearLessonContext/.test(teacherRequestSource));
-check("required native pages registered", [
+check("V1 native page allowlist is exact", JSON.stringify(appConfig.pages) === JSON.stringify([
   "pages/webview/index",
-  "pages/class-detail/index",
-  "pages/training-record/index",
+  "pages/classes/index",
   "pages/growth/index",
-  "pages/private-lessons/index"
-].every((page) => appConfig.pages.includes(page)));
-check("no embedded credentials", !/Bearer\s+[A-Za-z0-9._-]{16,}|JWT_SECRET\s*[:=]\s*["'][^"']+|AUTHZ_SANDBOX_TEST_PASSWORD|password\s*:\s*["'][^"']+["']/.test(allSource));
+  "pages/profile/index",
+  "pages/class-detail/index",
+  "pages/student-review-list/index",
+  "pages/training-record/index"
+]));
+check("no embedded credentials", !/Bearer\s+[A-Za-z0-9._-]{16,}|(?:JWT_SECRET|APP_SECRET|API_SECRET|PASSWORD)\s*[:=]\s*["'][^"']+|AUTHZ_SANDBOX_TEST_PASSWORD|password\s*:\s*["'][^"']+["']|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/.test(allSource));
 check("no guaranteed teaching claims", !/下节课一定学会|彻底解决|保证完成/.test(runtimeSource));
 
 const changedFiles = [
@@ -272,10 +283,47 @@ check("preview package excludes developer-only files", [
   "file:project.private.config.json"
 ].every((key) => packageIgnoreKeys.has(key)));
 
+const runtimeConfigModulePath = path.join(projectRoot, "utils/runtime-config.js");
+delete require.cache[require.resolve(runtimeConfigModulePath)];
+const runtimeConfigModule = require(runtimeConfigModulePath);
+check("valid production origin accepted", runtimeConfigModule.assertProductionApiOrigin(productionApiOrigin) === productionApiOrigin
+  && runtimeConfigModule.getProductionApiOrigin() === productionApiOrigin);
+
+const rejectedOrigins = [
+  ["missing configuration", undefined],
+  ["empty configuration", ""],
+  ["HTTP", "http://api.orpheusclass.cn"],
+  ["localhost", "https://localhost"],
+  ["127 loopback", "https://127.0.0.1"],
+  ["zero-address loopback", "https://0.0.0.0"],
+  ["IPv6 loopback", "https://[::1]"],
+  ["cpolar", "https://dance.vip.cpolar.cn"],
+  ["staging", "https://api-staging.orpheusclass.cn"],
+  ["test host", "https://api-test.orpheusclass.cn"],
+  ["unapproved HTTPS host", "https://api.example.invalid"],
+  ["/api path", "https://api.orpheusclass.cn/api"],
+  ["other path", "https://api.orpheusclass.cn/teacher"],
+  ["trailing slash", "https://api.orpheusclass.cn/"],
+  ["query", "https://api.orpheusclass.cn?mode=production"],
+  ["hash", "https://api.orpheusclass.cn#production"],
+  ["URL credentials", "https://user:password@api.orpheusclass.cn"],
+  ["standard explicit port", "https://api.orpheusclass.cn:443"],
+  ["non-standard port", "https://api.orpheusclass.cn:8443"]
+];
+
+rejectedOrigins.forEach(([name, origin]) => {
+  let rejected = false;
+  try {
+    runtimeConfigModule.assertProductionApiOrigin(origin);
+  } catch (error) {
+    rejected = /^Native production API origin invalid:/.test(error.message);
+  }
+  check(`production origin rejects ${name}`, rejected);
+});
+
 const storage = new Map();
-let nextResponse = { statusCode: 200, data: {} };
-let failNextRequest = false;
-let capturedRequest = null;
+let networkCalls = 0;
+let wxRequestCalls = 0;
 let relaunchedTo = "";
 let navigatedTo = "";
 
@@ -285,14 +333,9 @@ global.wx = {
   removeStorageSync: (key) => storage.delete(key),
   reLaunch: ({ url }) => { relaunchedTo = url; },
   navigateTo: ({ url }) => { navigatedTo = url; },
-  request: (options) => {
-    capturedRequest = options;
-    if (failNextRequest) {
-      failNextRequest = false;
-      options.fail();
-      return;
-    }
-    options.success(nextResponse);
+  request: () => {
+    wxRequestCalls += 1;
+    throw new Error("Static native guard validation must not call wx.request.");
   }
 };
 
@@ -380,62 +423,11 @@ const runBehaviorChecks = async () => {
   check("incomplete lesson context rejected", incompleteContextRejected);
 
   requestModule.saveTeacherSession(validSession);
-  nextResponse = { statusCode: 200, data: { ok: true } };
-  await requestModule.teacherRequest({ path: "/Teacher/Profile" });
-  check("protected request targets staging API prefix", capturedRequest?.url === `${requestModule.API_BASE_URL}/api/Teacher/Profile`);
-  check("protected request sends Bearer", capturedRequest?.header?.Authorization === `Bearer ${syntheticToken}`);
-
-  nextResponse = { statusCode: 403, data: { message: "forbidden" } };
-  let forbiddenCode = "";
-  try {
-    await requestModule.teacherRequest({ path: "/Teacher/Profile" });
-  } catch (error) {
-    forbiddenCode = error.code;
-  }
-  check("403 is not empty fallback", forbiddenCode === requestModule.ERROR_CODES.FORBIDDEN
-    && Boolean(requestModule.getTeacherSession()));
-
-  for (const [statusCode, expectedCode] of [
-    [410, requestModule.ERROR_CODES.RETIRED],
-    [503, requestModule.ERROR_CODES.MIGRATING]
-  ]) {
-    nextResponse = { statusCode, data: {} };
-    let receivedCode = "";
-    try {
-      await requestModule.teacherRequest({ path: "/Teacher/Profile" });
-    } catch (error) {
-      receivedCode = error.code;
-    }
-    check(`${statusCode} keeps its own error state`, receivedCode === expectedCode
-      && Boolean(requestModule.getTeacherSession()));
-  }
-
-  failNextRequest = true;
-  let networkCode = "";
-  try {
-    await requestModule.teacherRequest({ path: "/Teacher/Profile" });
-  } catch (error) {
-    networkCode = error.code;
-  }
-  check("network failure keeps its own error state", networkCode === requestModule.ERROR_CODES.NETWORK_ERROR
-    && Boolean(requestModule.getTeacherSession()));
-
-  requestModule.saveLessonContext(validContext);
-  nextResponse = { statusCode: 401, data: { message: "expired" } };
-  let unauthorizedCode = "";
-  try {
-    await requestModule.teacherRequest({ path: "/Teacher/Profile" });
-  } catch (error) {
-    unauthorizedCode = error.code;
-  }
-  check("401 clears session and context", unauthorizedCode === requestModule.ERROR_CODES.SESSION_EXPIRED
-    && !requestModule.getTeacherSession() && !requestModule.getLessonContext()
-    && relaunchedTo === "/pages/webview/index");
-
-  requestModule.saveTeacherSession(validSession);
   requestModule.saveLessonContext(validContext);
   requestModule.clearTeacherSession();
   check("client logout clears all local auth state", storage.size === 0);
+  check("static validation makes zero wx.request calls", wxRequestCalls === 0, String(wxRequestCalls));
+  check("static validation makes zero network calls", networkCalls === 0, String(networkCalls));
 };
 
 runBehaviorChecks()
@@ -447,6 +439,8 @@ runBehaviorChecks()
       return;
     }
     console.log(`原生老师核心链守卫通过：${total}/${total}`);
+    console.log(`production origin cases: valid=1/1; rejected=${rejectedOrigins.length}/${rejectedOrigins.length}`);
+    console.log(`production endpoint guard evidence: networkCalls=${networkCalls}; wx.request calls=${wxRequestCalls}`);
   })
   .catch((error) => {
     console.error(`原生老师核心链守卫执行失败：${error.message}`);

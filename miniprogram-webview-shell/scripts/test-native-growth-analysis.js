@@ -115,7 +115,35 @@ const olderValidThenMissing = [
   }))
 ];
 const honestGapRows = buildTrendRows(olderValidThenMissing, "class", (record) => record.id);
-assert.strictEqual(honestGapRows.length, 5, "trend window must remain the latest five records");
-assert.strictEqual(hasValidTrendScore(honestGapRows), false, "older scores must not be pulled forward across five newer missing records");
+assert.strictEqual(honestGapRows.length, 6, "long-term trend must preserve every historical lesson");
+assert.strictEqual(hasValidTrendScore(honestGapRows), true, "an older evidenced score remains visible at its original historical position");
+assert(honestGapRows.slice(1).every((row) => row.scores[0].actualValue === null), "newer missing scores must stay missing instead of being backfilled");
+
+const longTermRows = buildTrendRows(
+  Array.from({ length: 12 }, (_item, index) => ({
+    id: `long-${index + 1}`,
+    courseTime: `2026-07-${String(index + 1).padStart(2, "0")}T09:00:00+08:00`,
+    scores: { physical: 50 + index },
+    scoreEvidence: { presence: { physical: true } }
+  })).reverse(),
+  "class",
+  (record) => record.id
+);
+assert.strictEqual(longTermRows.length, 12, "long-term trend must not truncate records after five lessons");
+assert.deepStrictEqual(
+  longTermRows.map((row) => row.id),
+  Array.from({ length: 12 }, (_item, index) => `long-${index + 1}`),
+  "long-term trend must remain chronological even when the API returns newest first"
+);
+
+const absenceRows = buildTrendRows([
+  { id: "normal", courseTime: "2026-07-01T09:00:00+08:00", scores: { physical: 76 }, scoreEvidence: { presence: { physical: true } } },
+  { id: "absent", courseTime: "2026-07-08T09:00:00+08:00", attendanceStatus: "absent", scores: { physical: null }, scoreEvidence: { presence: { physical: false } } }
+], "class", (record) => record.id);
+assert.strictEqual(absenceRows[1].scores[0].value, 0, "an explicit absence renders at the visual zero line");
+assert.strictEqual(absenceRows[1].scores[0].actualValue, null, "an absence never becomes a persisted ability score");
+assert.strictEqual(absenceRows[1].scores[0].absent, true, "the visual zero is explicitly labelled as absence data");
+assert.strictEqual(hasValidTrendScore([absenceRows[1]]), false, "absence-only history must not count as a valid ability trend");
+assert.strictEqual(buildGrowthAnalysis([{ attendanceStatus: "absent", scores: { physical: null }, scoreEvidence: { presence: { physical: false } } }], "class").scoreSampleCount, 0, "absence does not enter score samples or rule analysis");
 
 console.log("Native growth evidence, trend and suggestion rules passed.");

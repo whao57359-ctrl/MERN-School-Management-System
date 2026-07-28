@@ -65,6 +65,8 @@ const normalizeClassMemory = (record = {}) => {
     lessonAt,
     lessonTimeValue,
     status: clean(record.saveStatus),
+    attendanceStatus: clean(record.attendanceStatus || record.attendance?.status),
+    makeupStatus: clean(record.makeup?.status) || "none",
     trainingContent: buildTrainingContent({
       danceTypes: snapshot.danceTypes,
       actions: snapshot.actions,
@@ -193,11 +195,15 @@ const buildPreclassBrief = (selection = {}) => {
     };
   }
   const item = selection.item;
+  const absenceReminder = item.attendanceStatus === "absent" && item.makeupStatus !== "completed"
+    ? "上节课缺勤，尚未补课。请关注本节课内容衔接或安排补课。"
+    : "";
   const hasFacts = Boolean(item.trainingContent
     || item.teacherObservation
     || item.visibleChange
     || item.currentBlocker
-    || item.nextLessonFocus);
+    || item.nextLessonFocus
+    || absenceReminder);
   return {
     state: hasFacts ? "ready" : "insufficient",
     sourceType: item.sourceType,
@@ -209,11 +215,12 @@ const buildPreclassBrief = (selection = {}) => {
     currentBlocker: item.currentBlocker,
     confirmedNextFocus: item.nextLessonFocus,
     parentSupportSuggestion: item.parentSupportSuggestion,
-    startSuggestion: item.nextLessonFocus
+    absenceReminder,
+    startSuggestion: absenceReminder || (item.nextLessonFocus
       ? `先从上次确认的重点开始：${item.nextLessonFocus}`
       : item.trainingContent
         ? `先简短复习上次练习：${item.trainingContent}`
-        : "",
+        : ""),
     sourceText: item.sourceText
   };
 };

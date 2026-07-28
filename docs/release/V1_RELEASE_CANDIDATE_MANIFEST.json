@@ -1,0 +1,79 @@
+{
+  "schema_version": "1.0",
+  "task_id": "P0-NATIVE-V1-RELEASE-CANDIDATE-R1",
+  "candidate_commit_resolution": "Use git rev-parse HEAD on the commit that contains this manifest.",
+  "starting_base": "72908676b52b1563cd83588fadf47d4c012e2481",
+  "accepted_inputs": {
+    "native": "2237db541981644825dc045e14c839201e65ef24",
+    "backend": "105eb1b72933bcb35b21a774c9dce1edb26612f3",
+    "production_endpoint_guard": "c43946e7fa58bf7b4b7bd74eb5e3ed2aecfebb2c"
+  },
+  "excluded_commits": [
+    "eb9ecad5940e212da73e8877d565367e8d9f76d8",
+    "6aaaabdaa2e2da7cce5a561f7f013ed86764ed02"
+  ],
+  "production_api_origin": "https://api.orpheusclass.cn",
+  "page_allowlist": [
+    "pages/webview/index",
+    "pages/classes/index",
+    "pages/growth/index",
+    "pages/profile/index",
+    "pages/class-detail/index",
+    "pages/student-review-list/index",
+    "pages/training-record/index"
+  ],
+  "external_output_policy": {
+    "EXTERNAL_AUTO_SEND": false,
+    "TEACHER_CONFIRMATION_REQUIRED": true,
+    "FEATURE_FLAG_DEFAULT": false,
+    "PROVIDER_FAILURE_FAIL_CLOSED": true
+  },
+  "manual_gates": {
+    "DEVTOOLS_REAL_DEVICE_ACCEPTANCE": "NOT_RUN",
+    "WECHAT_UPLOAD": "NOT_RUN",
+    "WECHAT_REVIEW_SUBMISSION": "NOT_RUN",
+    "PRODUCTION_DEPLOYMENT": "NOT_RUN"
+  },
+  "payload": [
+    {"path": "backend/controllers/miniappParentController.js", "sha256": "d78b78f297fdaeb397509b5aa051fc8b3f2bfc2773eb446c3e2aa62662218855"},
+    {"path": "backend/controllers/studentProgress-controller.js", "sha256": "e1a3153e57290504113ca6dd67ff146ef9b62d8a02596861c5b446e7813a34dd"},
+    {"path": "backend/models/studentProgressSchema.js", "sha256": "1e000b818da9c4ffa81ead5e82ee7ca69ed680d2134462c323d184483f0aea06"},
+    {"path": "backend/routes/route.js", "sha256": "67169100cbd541e183d69aa736feb3a15667e52839b1546dfd72e2ce386ad0be"},
+    {"path": "backend/scripts/testProgressCreateOwnership.js", "sha256": "c90b6498e41536204b4f2bd5b2acb452390053251dc05a9e3a9b4b641dad00a2"},
+    {"path": "backend/scripts/testTransitionPublicApiGate.js", "sha256": "b8726568c05492c48ebee746f169535e45af191fe3c9d5aa771a2ca3f00e8541"},
+    {"path": "backend/scripts/testV1ReleaseContracts.js", "sha256": "c0b0c37913feed499cb868960a6ed52e35eb4a280f6ced087d72a31366cc1c8c"},
+    {"path": "backend/security/transitionPublicApiPolicy.js", "sha256": "813379d3c719a98956c804db09affbd35429df8456b08ffa367e93b07dc29dd2"},
+    {"path": "backend/services/parentFeedbackDraftService.js", "sha256": "ded6636877357185c3e8b77de745ce0e7e245e5004dc2a0a0ee8cb4ad3c7755b"},
+    {"path": "design-qa.md", "sha256": "bd9f78ea41de0f539606029fb748c5bc07d2e1113b9b3f9401880bede03bd618"},
+    {"path": "miniprogram-webview-shell/app.json", "sha256": "57bd71132255391d52c20162b6803ad45bcb037be100250f2e2ac774a12e3b6e"},
+    {"path": "miniprogram-webview-shell/pages/class-detail/index.wxml", "sha256": "043cca334eaded84f44214c9f76041dd2f7ae4cfa6b72451b71b4176e1331613"},
+    {"path": "miniprogram-webview-shell/pages/class-detail/index.wxss", "sha256": "250913c2d6b6af531b3f644dac275d1a41bbcf44915224fe922abecab2dc034f"},
+    {"path": "miniprogram-webview-shell/pages/classes/index.js", "sha256": "08f6b2e60d0e782d20f24dc36037714f8d39c279a186d6fdac0edb18157437f1"},
+    {"path": "miniprogram-webview-shell/pages/classes/index.wxml", "sha256": "2fa5c6010adadd28a2e43663b052f4b60e2634dac77d019f0c0f30a4cb20cc8f"},
+    {"path": "miniprogram-webview-shell/pages/growth/index.js", "sha256": "05d1c7bfd0a0843abeac455abc18fbc93b90c9ea4359480231dbf59759550c7c"},
+    {"path": "miniprogram-webview-shell/pages/growth/index.wxml", "sha256": "8945ff53c54490311f203a52c041bee3d79604c2038b5cdef1e145debf95cbff"},
+    {"path": "miniprogram-webview-shell/pages/growth/index.wxss", "sha256": "ff4469de5aab2a1888ebfbe3e321f9b9d2854be42e15e45e689c0b6de54b8d91"},
+    {"path": "miniprogram-webview-shell/pages/profile/index.js", "sha256": "ecbf1fd2c9f9b4787406bafca8e5f909c821c878947802a5078b58371aa0c516"},
+    {"path": "miniprogram-webview-shell/pages/profile/index.wxml", "sha256": "7559b12b5a21bdb82beeb66bf328b31e1a2d298fe4dd6952a17e6dbd8c9da00a"},
+    {"path": "miniprogram-webview-shell/pages/training-record/index.js", "sha256": "32ce16d82e58b8b389d689e1854a45274d691f87df7d628281b435ed94b1cc57"},
+    {"path": "miniprogram-webview-shell/pages/training-record/index.wxml", "sha256": "51161a5bed229806f2eb0cb52066ca11e5216a20bb9d3e1423f7a13d621b61d6"},
+    {"path": "miniprogram-webview-shell/pages/training-record/index.wxss", "sha256": "2229c419c07fe95484dd3cd4c7ad39d4a4bf4f04bf3eb4a36e6ab0af8688ec88"},
+    {"path": "miniprogram-webview-shell/pages/webview/index.js", "sha256": "4c4561acd063fd319e347272465b72308319b61d219c39235fc2b9353f4d9088"},
+    {"path": "miniprogram-webview-shell/pages/webview/index.wxml", "sha256": "ddce212a7a81500fc6444e89412b6f4dffa3b788821118049fd8760ad8f1eb0d"},
+    {"path": "miniprogram-webview-shell/scripts/test-native-core-api.js", "sha256": "85f98ef25c51e26ddfe5b42c586395230b23a26fb049d963bbaf44c4fcf330d2"},
+    {"path": "miniprogram-webview-shell/scripts/test-native-draft-regeneration.js", "sha256": "b145b81fa91f7683e37cd0d30a76a216f7b0e9b37dc33edcf9a534e320accc9d"},
+    {"path": "miniprogram-webview-shell/scripts/test-native-growth-analysis.js", "sha256": "53850d809756b302805a75109a75a90faaa2a2cf2992395c4f5b5f87e6b7aa56"},
+    {"path": "miniprogram-webview-shell/scripts/test-native-orpheus-ui.js", "sha256": "5f89bafba9fc033b9ff967c11a21d46e1c7e897476a8beeeeba9ba3123a16511"},
+    {"path": "miniprogram-webview-shell/scripts/test-native-preclass-memory.js", "sha256": "0277a1f68e53b8ac6cd2649a0f722335d1d6d25fbb0f748cbd24ee5eed79a185"},
+    {"path": "miniprogram-webview-shell/scripts/test-native-r7-ui.js", "sha256": "31439f469ba61fff13486080526607b9688bd7caa8b84d9e9a8370d2dbd8a4bb"},
+    {"path": "miniprogram-webview-shell/scripts/test-native-slider-draft.js", "sha256": "298c21b1541e3ea080fef15f72bcfcd49b90093c8598fc2e8828c4efb9699a9c"},
+    {"path": "miniprogram-webview-shell/scripts/validate-native-core-chain.js", "sha256": "2f6c9360207b0942e4ccaedf74ac7e0b7b4cc115f6ed2b3b5a203f7b6b46c2c6"},
+    {"path": "miniprogram-webview-shell/scripts/validate-v1-release-candidate.js", "sha256": "c354b0fcf758fd9124987351b328d3f7fb22f07a035722d4fa7045d4a80cf644"},
+    {"path": "miniprogram-webview-shell/utils/growth-analysis.js", "sha256": "3ed68befecfb442c12c9ab7326745393b8a9faa2de7e1f1c407679137984bdd2"},
+    {"path": "miniprogram-webview-shell/utils/lesson-content.js", "sha256": "cd7cd45226e2d51dbaf10eae978ebc61c458d49b1cb65993c2546c2169a4db26"},
+    {"path": "miniprogram-webview-shell/utils/preclass-memory.js", "sha256": "0093a1b8db9ff522c4c8cad909aabfdd2a5c8e9606b31f49b48db3aee2b6932f"},
+    {"path": "miniprogram-webview-shell/utils/runtime-config.js", "sha256": "114029fe3a795d3138fce9ce26c4ea075ebab735ab51047ea190b6403a75a1e2"},
+    {"path": "miniprogram-webview-shell/utils/teacher-request.js", "sha256": "5d5303eeea74874c9dfa3d0dcd35df8b87cd5011a33f9808ed7e235e67daeacb"},
+    {"path": "miniprogram-webview-shell/utils/teaching-memory.js", "sha256": "3e4be48556a1f31bc3f3dabf2f9484a33959cb9f41b937a87cf91a5c574bef49"}
+  ]
+}

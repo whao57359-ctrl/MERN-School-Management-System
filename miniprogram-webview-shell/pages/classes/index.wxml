@@ -8,10 +8,6 @@
       <view class="title">我的班级</view>
       <view class="subtitle">这里只展示当前老师已经关联的班级。</view>
     </view>
-    <view class="header-actions">
-      <button wx:if="{{!showCreateForm && !showScheduleForm}}" class="add-class-button" bindtap="openCreateForm">添加班级</button>
-      <button wx:if="{{!showCreateForm && !showScheduleForm}}" class="private-schedule-button" bindtap="goPrivateLessons">私教排课</button>
-    </view>
   </view>
 
   <view wx:if="{{createSuccess}}" class="create-notice success">{{createSuccess}}</view>
@@ -150,18 +146,6 @@
         <text>{{item.level}}</text>
       </view>
       <view class="schedule-text">{{item.scheduleText}}</view>
-      <view class="card-actions">
-        <button class="color-button" data-class-id="{{item.id}}" catchtap="toggleClassColorPicker">
-          <view class="color-tool-copy">
-            <text class="color-tool-title">配色</text>
-            <text class="color-tool-value">{{item.colorLabel}}</text>
-          </view>
-        </button>
-        <button class="delete-button" data-class-id="{{item.id}}" catchtap="openDeleteConfirm">删除班级</button>
-        <button class="schedule-button" data-class-id="{{item.id}}" catchtap="openScheduleForm">
-          {{item.scheduleText === '暂未设置固定排课' ? '设置排课' : '编辑排课'}}
-        </button>
-      </view>
       <view wx:if="{{colorPickerClassId === item.id}}" class="color-picker" catchtap="noop">
         <view class="color-picker-title">为“{{colorPickerClassName}}”选择卡片颜色</view>
         <view class="color-picker-copy">颜色会同步用于班级列表、首页课程卡和日历标记。</view>
