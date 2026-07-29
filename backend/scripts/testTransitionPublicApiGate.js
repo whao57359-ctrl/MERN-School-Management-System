@@ -112,10 +112,10 @@ const main = async () => {
 
     const definitions = routeSourceDefinitions();
     assertTransitionPolicyCoversRoutes([...definitions, { method: 'GET', path: '/health' }]);
-    if (definitions.length !== 142) throw new Error(`expected 142 mounted business routes, received ${definitions.length}`);
+    if (definitions.length !== 148) throw new Error(`expected 148 mounted business routes, received ${definitions.length}`);
 
     const stats = getTransitionPolicyStatistics();
-    if (TRANSITION_PUBLIC_API_POLICY.length !== 143 || stats.PUBLIC_AUTH !== 3 || stats.SECURED_CORE !== 40 || stats.RETIRED_410 !== 21 || stats.BLOCKED_TRANSITION !== 79) {
+    if (TRANSITION_PUBLIC_API_POLICY.length !== 149 || stats.PUBLIC_AUTH !== 3 || stats.SECURED_CORE !== 46 || stats.RETIRED_410 !== 21 || stats.BLOCKED_TRANSITION !== 79) {
         throw new Error(`unexpected transition policy statistics: ${JSON.stringify(stats)}`);
     }
 
@@ -194,6 +194,19 @@ const main = async () => {
         findTransitionPublicApiPolicy(method, route)?.status === TRANSITION_PUBLIC_API_STATUSES.SECURED_CORE
     ))) {
         throw new Error('minor-data compliance routes must remain secured core');
+    }
+    const firstUseRoutes = [
+        ['GET', '/Workspace/FirstUse/State'],
+        ['POST', '/Workspace/FirstUse/Invitations'],
+        ['POST', '/Workspace/FirstUse/Classes'],
+        ['POST', '/Workspace/FirstUse/Steps/ClassroomFact'],
+        ['POST', `/Workspace/FirstUse/Steps/Trace/${classA._id}`],
+        ['POST', `/Workspace/FirstUse/Steps/ExternalOutput/${classA._id}`],
+    ];
+    if (!firstUseRoutes.every(([method, route]) => (
+        findTransitionPublicApiPolicy(method, route)?.status === TRANSITION_PUBLIC_API_STATUSES.SECURED_CORE
+    ))) {
+        throw new Error('first-use onboarding routes must remain secured core');
     }
     const internalAiDraftRoutes = [
         ['POST', '/Teacher/InternalAIDraft/ClassGroup'],

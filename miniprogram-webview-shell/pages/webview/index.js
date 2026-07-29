@@ -36,7 +36,8 @@ const navigateOnce = (page, method, url) => {
 const IDENTITY_STATUS_MESSAGES = Object.freeze({
   ACCOUNT_NOT_ACTIVE: "账号当前不可用，请联系工作空间负责人处理。",
   VERIFICATION_NOT_APPROVED: "微信身份已建立，账号核验通过后才能进入工作空间。",
-  WORKSPACE_BOOTSTRAP_REQUIRED: "身份核验已通过，请创建你的首个工作空间。"
+  WORKSPACE_BOOTSTRAP_REQUIRED: "身份核验已通过，请创建你的首个工作空间。",
+  WORKSPACE_INVITATION_REQUIRED: "当前身份有待接受的工作空间邀请；接受邀请后才能进入既有工作空间。"
 });
 
 const requestWechatCode = () => new Promise((resolve, reject) => {
@@ -242,8 +243,13 @@ Page({
     identityStatus: "",
     identityStatusMessage: "",
     canBootstrapWorkspace: false,
-    workspaceType: "INDEPENDENT_TEACHER",
+    ownerSetupReference: "",
+    ownerSetupPersona: "",
     workspaceName: "",
+    firstUseInvitationReference: "",
+    firstUseLoading: false,
+    firstUseNotice: "",
+    firstUse: null,
     teacher: null,
     teacherInitial: "师",
     danceClasses: [],
@@ -293,6 +299,7 @@ Page({
       return;
     }
     await this.loadPlannedLessons();
+    if (this.data.firstUse) await this.loadFirstUseState();
   },
 
   onHide() {
@@ -309,7 +316,10 @@ Page({
       const session = getTeacherSession();
       if (!session?.teacher?.id) return;
       if (!this.data.teacher) this.restoreSession();
-      else this.loadPlannedLessons();
+      else {
+        this.loadPlannedLessons();
+        if (this.data.firstUse) this.loadFirstUseState();
+      }
     }, 120);
   },
 
@@ -330,10 +340,11 @@ Page({
     });
   },
 
-  selectWorkspaceType(event) {
-    const type = String(event.currentTarget.dataset.type || "");
-    if (!["INDEPENDENT_TEACHER", "ORGANIZATION"].includes(type)) return;
-    this.setData({ workspaceType: type, error: "" });
+  onInvitationReferenceInput(event) {
+    this.setData({
+      firstUseInvitationReference: String(event?.detail?.value || "").trim(),
+      error: ""
+    });
   },
 
   async activateWorkspaceSession(data) {
@@ -377,7 +388,13 @@ Page({
       identityStatus: "",
       identityStatusMessage: "",
       canBootstrapWorkspace: false,
+      ownerSetupReference: "",
+      ownerSetupPersona: "",
       workspaceName: "",
+      firstUseInvitationReference: "",
+      firstUseLoading: false,
+      firstUseNotice: "",
+      firstUse: null,
       teacher: session.teacher,
       teacherInitial: session.teacher.name.slice(0, 1),
       danceClasses: [],
@@ -385,7 +402,7 @@ Page({
       selectedLessons: [],
       scheduleError: ""
     });
-    this.loadPlannedLessons();
+    await Promise.all([this.loadPlannedLessons(), this.loadFirstUseState()]);
   },
 
   async handleWechatLogin() {
@@ -405,7 +422,10 @@ Page({
           identityStatus: String(data?.code || ""),
           identityStatusMessage: IDENTITY_STATUS_MESSAGES[data?.code]
             || "当前身份尚不能进入老师工作空间。",
-          canBootstrapWorkspace: data?.code === "WORKSPACE_BOOTSTRAP_REQUIRED",
+          canBootstrapWorkspace: data?.code === "WORKSPACE_BOOTSTRAP_REQUIRED"
+            && Boolean(data?.ownerSetup?.organizationOwnerSetupReference),
+          ownerSetupReference: String(data?.ownerSetup?.organizationOwnerSetupReference || ""),
+          ownerSetupPersona: String(data?.ownerSetup?.persona || ""),
           error: ""
         });
         return;
@@ -430,6 +450,11 @@ Page({
       this.setData({ error: "请填写工作空间名称。" });
       return;
     }
+    const organizationOwnerSetupReference = String(this.data.ownerSetupReference || "").trim();
+    if (!organizationOwnerSetupReference) {
+      this.setData({ error: "当前账号没有可消费的服务端 Owner 设置资格。" });
+      return;
+    }
     this.setData({ submitting: true, error: "" });
     try {
       const wxCode = await requestWechatCode();
@@ -440,7 +465,7 @@ Page({
           wxCode,
           bootstrap: {
             name,
-            type: this.data.workspaceType
+            organizationOwnerSetupReference
           }
         }
       });
@@ -454,6 +479,46 @@ Page({
       this.setData({
         submitting: false,
         error: error?.message || "工作空间创建失败，请稍后重试。"
+      });
+    }
+  },
+
+  async handleInvitationLogin() {
+    if (this.data.submitting) return;
+    const firstUseInvitationReference = String(this.data.firstUseInvitationReference || "").trim();
+    if (!firstUseInvitationReference) {
+      this.setData({ error: "请填写 Owner 提供的受控邀请引用。" });
+      return;
+    }
+    this.setData({ submitting: true, error: "" });
+    try {
+      const wxCode = await requestWechatCode();
+      const { data } = await publicRequest({
+        path: "/TeacherLogin",
+        method: "POST",
+        data: { wxCode, firstUseInvitationReference }
+      });
+      if (this._destroyed || !this._pageVisible) return;
+      if (!data?.authorized) {
+        this.setData({
+          submitting: false,
+          identityStatus: String(data?.code || ""),
+          identityStatusMessage: IDENTITY_STATUS_MESSAGES[data?.code]
+            || "当前邀请尚不能进入工作空间。",
+          canBootstrapWorkspace: false,
+          error: ""
+        });
+        return;
+      }
+      await this.activateWorkspaceSession(data);
+    } catch (error) {
+      if (this._destroyed || !this._pageVisible) return;
+      clearTeacherSession();
+      this.setData({
+        submitting: false,
+        error: error?.code === ERROR_CODES.NETWORK_ERROR
+          ? "连接服务失败，请检查网络后重试。"
+          : (error?.message || "接受工作空间邀请失败，请稍后重试。")
       });
     }
   },
@@ -486,7 +551,7 @@ Page({
         teacherInitial: session.teacher.name.slice(0, 1),
         error: ""
       });
-      await this.loadPlannedLessons();
+      await Promise.all([this.loadPlannedLessons(), this.loadFirstUseState()]);
       } catch (error) {
       if (this._destroyed || !this._pageVisible || restoreGeneration !== this._restoreGeneration) return;
       clearTeacherSession();
@@ -595,6 +660,40 @@ Page({
     this.loadPlannedLessons();
   },
 
+  async loadFirstUseState() {
+    if (this._firstUseLoadPromise) return this._firstUseLoadPromise;
+    this.setData({ firstUseLoading: true, firstUseNotice: "" });
+    const load = (async () => {
+      try {
+        const { data } = await teacherRequest({ path: "/Workspace/FirstUse/State" });
+        if (this._destroyed || !this._pageVisible) return;
+        this.setData({
+          firstUse: data || null,
+          firstUseLoading: false,
+          firstUseNotice: ""
+        });
+      } catch (error) {
+        if (this._destroyed || !this._pageVisible) return;
+        this.setData({
+          firstUse: null,
+          firstUseLoading: false,
+          firstUseNotice: error?.code === ERROR_CODES.SESSION_EXPIRED
+            ? "登录状态已失效，请重新登录。"
+            : "首次使用状态暂时无法读取，请稍后重试。"
+        });
+      }
+    })();
+    const pending = load.finally(() => {
+      if (this._firstUseLoadPromise === pending) this._firstUseLoadPromise = null;
+    });
+    this._firstUseLoadPromise = pending;
+    return pending;
+  },
+
+  retryFirstUseState() {
+    this.loadFirstUseState();
+  },
+
   selectScheduleDate(event) {
     const dateKey = event.currentTarget.dataset.dateKey;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey || "")) return;
@@ -651,8 +750,13 @@ Page({
       identityStatus: "",
       identityStatusMessage: "",
       canBootstrapWorkspace: false,
-      workspaceType: "INDEPENDENT_TEACHER",
+      ownerSetupReference: "",
+      ownerSetupPersona: "",
       workspaceName: "",
+      firstUseInvitationReference: "",
+      firstUseLoading: false,
+      firstUseNotice: "",
+      firstUse: null,
       teacherInitial: "师",
       danceClasses: [],
       privateSchedules: [],

@@ -6,7 +6,6 @@ const DanceClass = require('../models/danceClassSchema.js');
 const {
     WorkspaceContextError,
     assertNoTrustedContextFields,
-    bootstrapWorkspace,
     ensureWechatAccount,
     resolveWorkspaceContext,
 } = require('../services/workspaceContextService.js');
@@ -14,6 +13,13 @@ const {
     WechatIdentityError,
     exchangeWechatCode,
 } = require('../services/wechatIdentityService.js');
+const {
+    FirstUseOnboardingError,
+    acceptFirstUseInvitation,
+    bootstrapFirstUseWorkspace,
+    getAvailableOwnerSetup,
+    hasPendingFirstUseInvitation,
+} = require('../services/firstUseOnboardingService.js');
 
 const sanitizeTeacher = (teacher) => {
     const teacherObj = teacher.toObject ? teacher.toObject() : { ...teacher };
@@ -79,12 +85,25 @@ const teacherLogIn = async (req, res) => {
             }
 
             let workspaceContext;
+            if (req.body.bootstrap && req.body.firstUseInvitationReference) {
+                throw new FirstUseOnboardingError(
+                    'FIRST_USE_LOGIN_ACTION_CONFLICT',
+                    '一次登录只能创建首个工作空间或接受一次邀请。',
+                    400
+                );
+            }
             if (req.body.bootstrap) {
-                workspaceContext = await bootstrapWorkspace({
+                workspaceContext = await bootstrapFirstUseWorkspace({
                     accountId: account._id,
                     payload: req.body.bootstrap,
                 });
             } else {
+                if (req.body.firstUseInvitationReference) {
+                    await acceptFirstUseInvitation({
+                        accountId: account._id,
+                        payload: { inviteReference: req.body.firstUseInvitationReference },
+                    });
+                }
                 try {
                     workspaceContext = await resolveWorkspaceContext({
                         accountId: account._id,
@@ -92,9 +111,12 @@ const teacherLogIn = async (req, res) => {
                 } catch (error) {
                     if (error instanceof WorkspaceContextError
                         && error.code === 'ACTIVE_MEMBERSHIP_NOT_FOUND') {
+                        const hasInvitation = await hasPendingFirstUseInvitation({ accountId: account._id });
+                        const ownerSetup = hasInvitation ? null : await getAvailableOwnerSetup({ accountId: account._id });
                         return res.send({
                             authorized: false,
-                            code: 'WORKSPACE_BOOTSTRAP_REQUIRED',
+                            code: hasInvitation ? 'WORKSPACE_INVITATION_REQUIRED' : 'WORKSPACE_BOOTSTRAP_REQUIRED',
+                            ownerSetup,
                             ...safeStatus,
                         });
                     }
@@ -149,7 +171,7 @@ const teacherLogIn = async (req, res) => {
             res.send({ message: "Teacher not found" });
         }
     } catch (err) {
-        if (err instanceof WechatIdentityError || err instanceof WorkspaceContextError) {
+        if (err instanceof WechatIdentityError || err instanceof WorkspaceContextError || err instanceof FirstUseOnboardingError) {
             return res.status(err.statusCode || 403).send({
                 code: err.code,
                 message: err.message,

@@ -18,19 +18,8 @@
 
     <view wx:if="{{canBootstrapWorkspace}}" class="workspace-bootstrap">
       <view class="field">
-        <text class="label">工作空间类型</text>
-        <view class="workspace-type-row">
-          <button
-            class="workspace-type-button {{workspaceType === 'INDEPENDENT_TEACHER' ? 'selected' : ''}}"
-            data-type="INDEPENDENT_TEACHER"
-            bindtap="selectWorkspaceType"
-          >独立教师</button>
-          <button
-            class="workspace-type-button {{workspaceType === 'ORGANIZATION' ? 'selected' : ''}}"
-            data-type="ORGANIZATION"
-            bindtap="selectWorkspaceType"
-          >机构</button>
-        </view>
+        <text class="label">服务端核验的 Owner 设置资格</text>
+        <view class="workspace-invitation-copy">当前账号仅可按服务端签发的受控资格创建工作空间，页面不能选择或伪造 Owner 类型。</view>
       </view>
       <view class="field">
         <text class="label">工作空间名称</text>
@@ -38,8 +27,16 @@
       </view>
       <button class="primary-button" loading="{{submitting}}" disabled="{{submitting}}" bindtap="handleWorkspaceBootstrap">创建并进入工作空间</button>
     </view>
+    <view wx:if="{{identityStatus === 'WORKSPACE_INVITATION_REQUIRED'}}" class="workspace-bootstrap">
+      <view class="workspace-invitation-copy">普通老师需由当前工作空间 Owner 邀请。填写 Owner 提供的受控邀请引用后，服务端会重新核验账号、成员与工作空间状态。</view>
+      <view class="field">
+        <text class="label">受控邀请引用</text>
+        <input value="{{firstUseInvitationReference}}" bindinput="onInvitationReferenceInput" placeholder="例如：ONB_INV_…" maxlength="104" />
+      </view>
+      <button class="primary-button" loading="{{submitting}}" disabled="{{submitting}}" bindtap="handleInvitationLogin">接受邀请并进入工作空间</button>
+    </view>
     <view wx:if="{{error}}" class="notice error">{{error}}</view>
-    <button wx:if="{{!canBootstrapWorkspace}}" class="primary-button" loading="{{submitting}}" disabled="{{submitting}}" bindtap="handleWechatLogin">微信登录</button>
+    <button wx:if="{{!canBootstrapWorkspace && identityStatus !== 'WORKSPACE_INVITATION_REQUIRED'}}" class="primary-button" loading="{{submitting}}" disabled="{{submitting}}" bindtap="handleWechatLogin">微信登录</button>
   </view>
 
   <view wx:else class="schedule-card">
@@ -53,6 +50,23 @@
         <view class="schedule-section-meta">{{monthLabel}} · {{weekLabel}}</view>
       </view>
       <view class="teacher-avatar">{{teacherInitial}}</view>
+    </view>
+    <view class="first-use-card">
+      <view class="first-use-card-header">
+        <view>
+          <view class="first-use-card-title">首次使用状态</view>
+          <view class="first-use-card-subtitle">从服务端恢复，不信任本地完成标记</view>
+        </view>
+        <button class="first-use-refresh" loading="{{firstUseLoading}}" disabled="{{firstUseLoading}}" bindtap="retryFirstUseState">刷新</button>
+      </view>
+      <view wx:if="{{firstUseLoading}}" class="first-use-copy">正在重新核验工作空间、成员和教学链状态…</view>
+      <view wx:elif="{{firstUseNotice}}" class="first-use-notice">{{firstUseNotice}}</view>
+      <view wx:elif="{{firstUse}}" class="first-use-copy">
+        <view>当前步骤：{{firstUse.status}}</view>
+        <view wx:if="{{firstUse.status === 'WAITING_EXTERNAL_OUTPUT_GATE'}}" class="first-use-blocked">课堂事实和内部草稿确认已由服务器记录；复制、发送和外部 AI 仍保持关闭，流程不会显示为完成。</view>
+        <view wx:else class="first-use-muted">继续按服务端分配的班级、课次与课堂记录完成内部教学链。</view>
+      </view>
+      <view wx:else class="first-use-muted">首次使用状态尚未生成；请由当前工作空间 Owner 在服务端完成受控配置。</view>
     </view>
     <view class="week-calendar">
       <view class="calendar-toolbar">

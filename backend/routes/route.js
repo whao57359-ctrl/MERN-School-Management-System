@@ -59,6 +59,14 @@ const {
     handleProcessingRequest,
     recordProcessingRequest,
 } = require('../controllers/minorDataCompliance-controller.js');
+const {
+    createClass: createFirstUseClass,
+    createInvitation: createFirstUseInvitation,
+    enterExternalOutputGate: enterFirstUseExternalOutputGate,
+    getState: getFirstUseState,
+    linkClassroomFact: linkFirstUseClassroomFact,
+    linkConfirmedTrace: linkFirstUseConfirmedTrace,
+} = require('../controllers/firstUseOnboarding-controller.js');
 const { createMinorDataProtectionGate } = require('../services/minorDataComplianceService.js');
 
 const isStaging = process.env.NODE_ENV === 'staging';
@@ -169,6 +177,12 @@ router.get('/Workspace/MinorData/Declaration', authenticateToken, requireRole("T
 router.patch('/Workspace/MinorData/Declaration', authenticateToken, requireRole("Teacher"), changeDeclaration);
 router.post('/Workspace/MinorData/Requests', authenticateToken, requireRole("Teacher"), recordProcessingRequest);
 router.patch('/Workspace/MinorData/Requests/:requestId', authenticateToken, requireRole("Teacher"), handleProcessingRequest);
+router.get('/Workspace/FirstUse/State', authenticateToken, requireRole("Teacher"), getFirstUseState);
+router.post('/Workspace/FirstUse/Invitations', authenticateToken, requireRole("Teacher"), createFirstUseInvitation);
+router.post('/Workspace/FirstUse/Classes', authenticateToken, requireRole("Teacher"), createFirstUseClass);
+router.post('/Workspace/FirstUse/Steps/ClassroomFact', authenticateToken, requireRole("Teacher"), minorDataGate("CLASS_RECORD_FROM_BODY"), linkFirstUseClassroomFact);
+router.post('/Workspace/FirstUse/Steps/Trace/:traceId', authenticateToken, requireRole("Teacher"), minorDataGate("TRACE_PARAM"), linkFirstUseConfirmedTrace);
+router.post('/Workspace/FirstUse/Steps/ExternalOutput/:traceId', authenticateToken, requireRole("Teacher"), minorDataGate("TRACE_PARAM"), enterFirstUseExternalOutputGate);
 
 router.get("/TeacherList", authenticateToken, requireRole("Admin"), teacherList)
 router.post("/Teacher", createTeacher)

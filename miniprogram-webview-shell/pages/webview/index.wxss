@@ -175,6 +175,80 @@ input {
   font-weight: 800;
 }
 
+.workspace-invitation-copy {
+  color: #475467;
+  font-size: 25rpx;
+  line-height: 1.65;
+}
+
+.first-use-card {
+  margin-top: 28rpx;
+  padding: 24rpx;
+  border: 1rpx solid #cfe5ec;
+  border-radius: 24rpx;
+  background: #f6fbfc;
+}
+
+.first-use-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+}
+
+.first-use-card-title {
+  color: #236f86;
+  font-size: 27rpx;
+  font-weight: 800;
+}
+
+.first-use-card-subtitle,
+.first-use-copy,
+.first-use-muted,
+.first-use-notice,
+.first-use-blocked {
+  color: #667085;
+  font-size: 24rpx;
+  line-height: 1.65;
+}
+
+.first-use-card-subtitle {
+  margin-top: 6rpx;
+}
+
+.first-use-copy,
+.first-use-notice,
+.first-use-muted {
+  margin-top: 16rpx;
+}
+
+.first-use-refresh {
+  min-width: 104rpx;
+  min-height: 64rpx;
+  margin: 0;
+  padding: 0 18rpx;
+  border-radius: 999rpx;
+  background: #e8f6fa;
+  color: #237f9e;
+  font-size: 23rpx;
+  font-weight: 800;
+  line-height: 64rpx;
+}
+
+.first-use-refresh::after {
+  border: 0;
+}
+
+.first-use-notice,
+.first-use-blocked {
+  color: #9a6700;
+}
+
+.first-use-blocked {
+  margin-top: 10rpx;
+  font-weight: 700;
+}
+
 .notice {
   margin-top: 26rpx;
   padding: 22rpx 24rpx;
