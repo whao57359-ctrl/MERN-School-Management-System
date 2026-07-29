@@ -1,6 +1,11 @@
 const mongoose = require("mongoose");
 const ClassSessionReport = require("../models/classSessionReportSchema.js");
 const DanceClass = require("../models/danceClassSchema.js");
+const {
+    buildClassFactInput,
+    normalizeStoredClassroomFactContract,
+    CLASSROOM_FACT_SCOPES,
+} = require("../services/classroomFactContractService.js");
 
 const normalizeText = (value) => (
     typeof value === "string" ? value.trim() : ""
@@ -122,6 +127,9 @@ const normalizeClassLessonRecord = (report) => {
         classObservationText: normalizeText(source.classObservationText)
             || normalizeText(draft.progressPoint)
             || normalizeText(draft.teacherNote),
+        classroomFactContract: normalizeStoredClassroomFactContract(source.classroomFactContract, {
+            scope: CLASSROOM_FACT_SCOPES.CLASS,
+        }),
         classGroupCopy,
         generatedText: normalizeText(source.generatedText) || classGroupCopy,
     };
@@ -152,6 +160,9 @@ const getTeacherClassSessionReports = async (req, res) => {
 
         return res.send({ success: true, data: reports.map(normalizeClassLessonRecord) });
     } catch (err) {
+        if (err?.statusCode) {
+            return res.status(err.statusCode).send({ message: err.message, code: err.code });
+        }
         return res.status(500).json(err);
     }
 };
@@ -189,6 +200,10 @@ const upsertTeacherClassSessionReport = async (req, res) => {
             return res.status(400).send({ message: "该日期和时间不是此班级固定课表中的课次" });
         }
 
+        const classFactInput = buildClassFactInput(req.body, {
+            isObjectIdValid: mongoose.Types.ObjectId.isValid,
+            confirmedAt: new Date(),
+        });
         const classGroupCopy = normalizeLimitedText(req.body.classGroupCopy || req.body.generatedText, 2000);
         const update = {
             danceClass: classId,
@@ -198,12 +213,8 @@ const upsertTeacherClassSessionReport = async (req, res) => {
             lessonKey,
             className: normalizeText(req.body.className) || danceClass.danceClassName,
             scheduleText: normalizeText(req.body.scheduleText),
-            danceTypes: normalizeTextList(req.body.danceTypes, 20, 80),
-            actions: normalizeActions(req.body.actions),
-            trainingFocus: normalizeLimitedText(req.body.trainingFocus, 500),
-            musicSpeed: normalizeLimitedText(req.body.musicSpeed, 120),
-            fitnessItems: normalizeTextList(req.body.fitnessItems, 20, 120),
-            classObservationText: normalizeLimitedText(req.body.classObservationText, 1000),
+            ...classFactInput.facts,
+            classroomFactContract: classFactInput.classroomFactContract,
             classGroupCopy,
             generatedText: classGroupCopy,
             status: "completed",
@@ -221,6 +232,9 @@ const upsertTeacherClassSessionReport = async (req, res) => {
 
         return res.send({ success: true, data: normalizeClassLessonRecord(report) });
     } catch (err) {
+        if (err?.statusCode) {
+            return res.status(err.statusCode).send({ message: err.message, code: err.code });
+        }
         if (err?.code === 11000 && idempotencyFilter) {
             const existing = await ClassSessionReport.findOne(idempotencyFilter)
                 .populate("danceClass", "danceClassName danceStyle level school teacher")

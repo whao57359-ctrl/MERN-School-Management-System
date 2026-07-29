@@ -17,12 +17,12 @@
       />
       <view class="student-name">{{student.name}}</view>
       <view class="lesson-context-line">{{danceClass.danceClassName}} · {{lessonDate}} {{lessonTimeText}}</view>
-      <view class="scope-note">{{classLessonRecord ? '已带入本节班级内容；' : ''}}只记录本节真实表现。</view>
+      <view class="scope-note">{{classLessonRecord ? '已带入服务端确认的本节班级事实；' : ''}}这里只记录该学生本节真实表现。</view>
     </view>
 
     <view wx:if="{{classLessonRecord}}" class="inherited-card">
-      <view class="section-title">本节班级内容</view>
-      <view class="inherited-source">来源：本节课班级共性记录</view>
+      <view class="section-title">可见继承的班级事实</view>
+      <view class="inherited-source">来源：本节课班级共性记录（服务端确认的课堂事实）；不可在个人评价中改写</view>
       <view class="inherited-summary">{{classLessonSummary}}</view>
       <view class="chip-list">
         <text wx:for="{{classLessonRecord.actions}}" wx:key="name" class="content-chip">{{item.name}}</text>

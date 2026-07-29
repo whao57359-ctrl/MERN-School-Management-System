@@ -157,6 +157,14 @@ const reset = () => {
     assert.equal(saved.actions[0].actionId, ids.action);
     assert.equal(saved.actions[1].actionId, null);
     assert.equal(saved.classObservationText.length, 1000);
+    assert.deepEqual(saved.classroomFactContract, {
+        version: 'classroom-fact-v1',
+        scope: 'CLASS',
+        source: 'teacher_confirmed',
+        confirmedAt: saved.classroomFactContract.confirmedAt,
+        sourceClassLessonRecordId: null,
+        inheritedClassFactVersion: '',
+    });
     assert.equal(saved.generatedText, saved.classGroupCopy);
     assert.equal(Object.prototype.hasOwnProperty.call(saved, "draft"), false);
     assert.deepEqual(state.upserts[0].filter, {
@@ -166,14 +174,35 @@ const reset = () => {
     });
 
     reset();
-    response = await invokeUpsert({ classId: ids.danceClass, reportDate: "2026-07-12", lessonKey: firstLessonKey });
+    response = await invokeUpsert({
+        classId: ids.danceClass,
+        reportDate: "2026-07-12",
+        lessonKey: firstLessonKey,
+        trainingFocus: "重心转移",
+    });
     assert.equal(response.statusCode, 200);
     assert.equal(state.upserts[0].filter.lessonKey, firstLessonKey);
 
     reset();
-    response = await invokeUpsert({ classId: ids.danceClass, reportDate: "2026-07-12", lessonKey: secondLessonKey });
+    response = await invokeUpsert({
+        classId: ids.danceClass,
+        reportDate: "2026-07-12",
+        lessonKey: secondLessonKey,
+        trainingFocus: "核心稳定",
+    });
     assert.equal(response.statusCode, 200);
     assert.equal(state.upserts[0].filter.lessonKey, secondLessonKey);
+
+    reset();
+    response = await invokeUpsert({
+        classId: ids.danceClass,
+        reportDate: "2026-07-12",
+        lessonKey: firstLessonKey,
+        classGroupCopy: '仅有群文案不构成课堂事实',
+    });
+    assert.equal(response.statusCode, 400, '班级群草稿不能绕过课堂事实门');
+    assert.equal(response.body.code, 'CLASSROOM_FACT_REQUIRED');
+    assert.equal(state.upserts.length, 0);
 
     reset();
     response = await invokeUpsert({
@@ -197,19 +226,33 @@ const reset = () => {
     state.classDoc.scheduleDays = ["周日"];
     state.classDoc.startTime = "09:00";
     state.classDoc.endTime = "10:00";
-    response = await invokeUpsert({ classId: ids.danceClass, reportDate: "2026-07-12", lessonKey: firstLessonKey });
+    response = await invokeUpsert({
+        classId: ids.danceClass,
+        reportDate: "2026-07-12",
+        lessonKey: firstLessonKey,
+        trainingFocus: "重心转移",
+    });
     assert.equal(response.statusCode, 200, "legacy fixed schedule fields must remain a trusted source");
 
     reset();
     state.duplicateOnNext = true;
     state.existingReport = { _id: "report-existing", danceClass: ids.danceClass, teacher: ids.teacher, school: ids.school, lessonKey: firstLessonKey };
-    response = await invokeUpsert({ classId: ids.danceClass, reportDate: "2026-07-12", lessonKey: firstLessonKey });
+    response = await invokeUpsert({
+        classId: ids.danceClass,
+        reportDate: "2026-07-12",
+        lessonKey: firstLessonKey,
+        trainingFocus: "重心转移",
+    });
     assert.equal(response.statusCode, 200, "a unique-index race must resolve as an idempotent replay");
     assert.equal(response.body.data._id, "report-existing");
     assert.equal(response.body.idempotentReplay, true);
 
     reset();
-    response = await invokeUpsert({ classId: ids.danceClass, reportDate: "2026-07-12" });
+    response = await invokeUpsert({
+        classId: ids.danceClass,
+        reportDate: "2026-07-12",
+        trainingFocus: "重心转移",
+    });
     assert.equal(response.statusCode, 200);
     assert.equal(state.upserts[0].filter.lessonKey, `legacy-v1|${ids.danceClass}|2026-07-12`);
 
@@ -261,6 +304,20 @@ const reset = () => {
 
     response = await invokeGet({ teacherId: ids.otherTeacher });
     assert.equal(response.statusCode, 403);
+
+    reset();
+    state.reports = [{
+        _id: 'corrupt-provenance-report',
+        classroomFactContract: {
+            version: 'classroom-fact-v1',
+            scope: 'CLASS',
+            source: 'legacy_unversioned',
+            confirmedAt: new Date('2026-07-12T01:00:00.000Z'),
+        },
+    }];
+    response = await invokeGet();
+    assert.equal(response.statusCode, 409, '回读不能把损坏来源链伪装为老师确认');
+    assert.equal(response.body.code, 'CLASSROOM_FACT_PROVENANCE_INVALID');
 
     const normalized = normalizeClassLessonRecord({
         classGroupCopy: "新班级群文案",

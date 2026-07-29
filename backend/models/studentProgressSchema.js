@@ -1,5 +1,50 @@
 const mongoose = require("mongoose");
 
+const normalizeIdentity = (value) => (
+    value === null || value === undefined ? '' : String(value).trim()
+);
+
+const isValidClassroomFactContract = (contract = {}, scope, { requireSourceLesson = false } = {}) => {
+    const confirmedAt = contract.confirmedAt instanceof Date
+        ? contract.confirmedAt.getTime()
+        : Date.parse(contract.confirmedAt || "");
+    if (contract.version === "classroom-fact-v1") {
+        return contract.scope === scope
+            && contract.source === "teacher_confirmed"
+            && Number.isFinite(confirmedAt)
+            && (!requireSourceLesson || Boolean(contract.sourceClassLessonRecordId));
+    }
+    return contract.version === "legacy-v0"
+        && contract.scope === scope
+        && contract.source === "legacy_unversioned"
+        && (contract.confirmedAt === null || contract.confirmedAt === undefined);
+};
+
+const isValidPersonalFactBinding = (personalContract = {}, {
+    classLessonRecordId,
+    inheritedLessonContent,
+} = {}) => {
+    if (!isValidClassroomFactContract(personalContract, 'PERSONAL', { requireSourceLesson: true })) {
+        return false;
+    }
+    if (personalContract.version !== 'classroom-fact-v1') return true;
+
+    const topLevelClassLessonRecordId = normalizeIdentity(classLessonRecordId);
+    const inheritedClassLessonRecordId = normalizeIdentity(
+        inheritedLessonContent?.classLessonRecordId
+    );
+    const inheritedClassContract = inheritedLessonContent?.sourceClassroomFactContract || {};
+    return Boolean(
+        topLevelClassLessonRecordId
+        && inheritedClassLessonRecordId
+        && topLevelClassLessonRecordId === inheritedClassLessonRecordId
+        && normalizeIdentity(personalContract.sourceClassLessonRecordId) === topLevelClassLessonRecordId
+        && isValidClassroomFactContract(inheritedClassContract, 'CLASS')
+        && personalContract.inheritedClassFactVersion
+        && personalContract.inheritedClassFactVersion === inheritedClassContract.version
+    );
+};
+
 const studentProgressSchema = new mongoose.Schema({
     student: {
         type: mongoose.Schema.Types.ObjectId,
@@ -67,6 +112,20 @@ const studentProgressSchema = new mongoose.Schema({
         musicSpeed: { type: String, default: '', maxlength: 120 },
         fitnessItems: [{ type: String, maxlength: 120 }],
         classObservationText: { type: String, default: '', maxlength: 1000 },
+        sourceClassroomFactContract: {
+            version: { type: String, default: 'legacy-v0', maxlength: 40 },
+            scope: { type: String, enum: ['CLASS'], default: 'CLASS' },
+            source: { type: String, enum: ['teacher_confirmed', 'legacy_unversioned'], default: 'legacy_unversioned' },
+            confirmedAt: { type: Date, default: null },
+        },
+    },
+    classroomFactContract: {
+        version: { type: String, default: 'legacy-v0', maxlength: 40 },
+        scope: { type: String, enum: ['PERSONAL'], default: 'PERSONAL' },
+        source: { type: String, enum: ['teacher_confirmed', 'legacy_unversioned'], default: 'legacy_unversioned' },
+        confirmedAt: { type: Date, default: null },
+        sourceClassLessonRecordId: { type: mongoose.Schema.Types.ObjectId, ref: 'classSessionReport', default: null },
+        inheritedClassFactVersion: { type: String, default: '', maxlength: 40 },
     },
     attendance: {
         status: {
@@ -200,5 +259,26 @@ studentProgressSchema.index(
         partialFilterExpression: { lessonKey: { $type: 'string', $gt: '' } },
     },
 );
+
+studentProgressSchema.pre('validate', function validateClassroomFactProvenance(next) {
+    const inheritedContract = this.inheritedLessonContent?.sourceClassroomFactContract || {};
+    const personalContract = this.classroomFactContract || {};
+    if (!isValidClassroomFactContract(inheritedContract, 'CLASS')) {
+        this.invalidate(
+            'inheritedLessonContent.sourceClassroomFactContract',
+            '继承课堂事实来源版本、范围、来源或确认时间不一致'
+        );
+    }
+    if (!isValidPersonalFactBinding(personalContract, {
+        classLessonRecordId: this.classLessonRecordId,
+        inheritedLessonContent: this.inheritedLessonContent,
+    })) {
+        this.invalidate(
+            'classroomFactContract',
+            '个人课堂事实来源版本、范围、来源或确认时间不一致'
+        );
+    }
+    next();
+});
 
 module.exports = mongoose.model("studentProgress", studentProgressSchema);

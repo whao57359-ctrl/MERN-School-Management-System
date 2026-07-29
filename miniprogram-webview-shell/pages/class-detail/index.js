@@ -7,6 +7,10 @@ const {
 const { buildPreclassMemory } = require("../../utils/preclass-memory");
 const { buildClassGroupDraft } = require("../../utils/teaching-memory");
 const {
+  buildClassroomFactPayload,
+  hasClassroomFact
+} = require("../../utils/classroom-fact-contract");
+const {
   BRANCHES,
   LATIN_DANCES,
   getCategories,
@@ -555,10 +559,17 @@ Page({
     }
     const form = this.data.classRecordForm;
     const { danceTypes, actions, fitnessItems } = buildLessonContentPayload(this.data.selectedCourseItems);
-    const classObservationText = String(form.classObservationText || "").trim();
+    const classFacts = buildClassroomFactPayload({
+      danceTypes,
+      actions,
+      trainingFocus: form.trainingFocus,
+      musicSpeed: form.musicSpeed,
+      fitnessItems,
+      classObservationText: form.classObservationText
+    });
     const classGroupCopy = String(form.classGroupCopy || "").trim();
-    if (actions.length === 0 && !classObservationText && !classGroupCopy) {
-      this.setData({ classRecordError: "请至少填写舞种、训练项目、班级观察或班级群文案中的一项。" });
+    if (!hasClassroomFact(classFacts)) {
+      this.setData({ classRecordError: "请至少确认一项本节班级事实；班级群文案草稿不能代替课堂事实。" });
       return;
     }
 
@@ -568,12 +579,7 @@ Page({
       className: this.data.danceClass.danceClassName || "",
       scheduleText: buildLessonScheduleText(this.data.lessonContext),
       lessonKey: buildLessonKey(this.data.lessonContext),
-      danceTypes,
-      actions,
-      trainingFocus: String(form.trainingFocus || "").trim(),
-      musicSpeed: String(form.musicSpeed || "").trim(),
-      fitnessItems,
-      classObservationText,
+      ...classFacts,
       classGroupCopy
     };
 
@@ -594,7 +600,7 @@ Page({
           category: this.data.selectedCategory,
           selectedItems: selectedCourseItems
         }),
-        classRecordSuccess: "本节课班级记录已保存。"
+        classRecordSuccess: "本节班级事实已保存，可供学员个人评价可见继承。"
       });
       await this.loadLessonProgressStatus();
     } catch (error) {

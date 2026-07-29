@@ -3,6 +3,14 @@ const DanceClass = require('../models/danceClassSchema.js');
 const Student = require('../models/studentSchema.js');
 const ClassSessionReport = require('../models/classSessionReportSchema.js');
 const mongoose = require('mongoose');
+const {
+    assertPersonalFactInput,
+    buildPersonalFactContract,
+    buildVisibleInheritedLessonContent,
+    normalizeStoredClassroomFactContract,
+    normalizePersonalFactContract,
+    CLASSROOM_FACT_SCOPES,
+} = require('../services/classroomFactContractService.js');
 
 const normalizeText = (value) => (typeof value === 'string' ? value.trim() : '');
 const normalizeLimitedText = (value, limit) => normalizeText(value).slice(0, limit);
@@ -14,6 +22,7 @@ const SCORE_FIELDS = ['physical', 'flexibility', 'coordination', 'technique', 'p
 const ACTION_STATUSES = ['not_started', 'learning', 'achieved'];
 const ATTENDANCE_STATUSES = ['present', 'absent', 'leave', 'late'];
 const isAbsent = (attendance) => attendance?.status === 'absent';
+const isNoRatingAttendance = (attendance) => ['absent', 'leave'].includes(attendance?.status);
 
 const normalizeAttendance = (value = {}) => {
     const status = normalizeText(value?.status);
@@ -127,26 +136,17 @@ const buildLegacyProgressLessonKey = (danceClass, courseTime) => {
     return `legacy-progress-v1|${danceClass}|${parsed.toISOString()}`;
 };
 
-const buildInheritedLessonContent = (classRecord) => ({
-    source: 'classLessonRecord',
-    classLessonRecordId: classRecord._id,
-    lessonDate: normalizeText(classRecord.reportDate),
-    danceTypes: normalizeTextList(classRecord.danceTypes),
-    actions: normalizeSnapshotActions(classRecord.actions),
-    trainingFocus: normalizeText(classRecord.trainingFocus),
-    musicSpeed: normalizeText(classRecord.musicSpeed),
-    fitnessItems: normalizeTextList(classRecord.fitnessItems),
-    classObservationText: normalizeText(classRecord.classObservationText),
-});
+const buildInheritedLessonContent = (classRecord) => buildVisibleInheritedLessonContent(classRecord);
 
-const normalizeRatingSuggestions = (value = {}) => ({
+const normalizeRatingSuggestions = (value = {}, attendance = {}) => ({
     ...Object.fromEntries(SCORE_FIELDS.map((field) => {
+        if (isNoRatingAttendance(attendance)) return [field, null];
         const rawScore = value?.[field];
         if (rawScore === null || rawScore === undefined || rawScore === '') return [field, null];
         const score = Number(rawScore);
         return [field, Number.isFinite(score) && score >= 0 && score <= 100 ? Math.round(score) : null];
     })),
-    rationale: normalizeText(value?.rationale),
+    rationale: isNoRatingAttendance(attendance) ? '' : normalizeText(value?.rationale),
     source: 'rule_based',
 });
 
@@ -197,12 +197,16 @@ const progressCreate = async (req, res) => {
         } = req.body;
         const attendanceValue = normalizeAttendance(attendance);
         if (!attendanceValue) return res.status(400).send({ message: '出勤状态无效' });
+        assertPersonalFactInput(req.body);
         let trustedTeacher = teacher;
         let trustedSchool = req.body.adminID;
         let trustedClassLessonRecordId = null;
         let trustedLessonKey = '';
         let inheritedLessonContent = buildLegacyInheritedLessonContent(req.body);
         let trustedClassActions = [];
+        let classroomFactContract = normalizeStoredClassroomFactContract({}, {
+            scope: CLASSROOM_FACT_SCOPES.PERSONAL,
+        });
 
         if (req.user?.role === 'Teacher') {
             const authHeader = req.headers?.authorization || '';
@@ -245,12 +249,15 @@ const progressCreate = async (req, res) => {
         }
 
         const requestedClassLessonRecordId = normalizeText(req.body.classLessonRecordId);
+        if (req.user?.role === 'Teacher' && !requestedClassLessonRecordId) {
+            return res.status(400).send({ message: '个人评价必须关联已确认的班级课堂事实' });
+        }
         if (requestedClassLessonRecordId) {
             if (!mongoose.Types.ObjectId.isValid(requestedClassLessonRecordId)) {
                 return res.status(400).send({ message: '班级课后记录标识格式非法' });
             }
             const classRecord = await ClassSessionReport.findById(requestedClassLessonRecordId)
-                .select('_id danceClass teacher school reportDate lessonKey danceTypes actions trainingFocus musicSpeed fitnessItems classObservationText')
+                .select('_id danceClass teacher school reportDate lessonKey danceTypes actions trainingFocus musicSpeed fitnessItems classObservationText classroomFactContract')
                 .lean();
             if (!classRecord) {
                 return res.status(404).send({ message: '未找到关联的班级课后记录' });
@@ -272,6 +279,11 @@ const progressCreate = async (req, res) => {
             }
             trustedClassActions = classRecord.actions || [];
             inheritedLessonContent = buildInheritedLessonContent(classRecord);
+            classroomFactContract = buildPersonalFactContract({
+                classLessonRecordId: classRecord._id,
+                classroomFactContract: classRecord.classroomFactContract,
+                confirmedAt: new Date(),
+            });
         }
 
         const requestedCourseTime = req.body.courseTime || req.body.date || new Date();
@@ -299,7 +311,9 @@ const progressCreate = async (req, res) => {
         if (typeof StudentProgress.findOne === 'function') {
             const existing = await StudentProgress.findOne(existingQuery);
             if (existing) {
-                if (existing?.attendance?.status === attendanceValue.status) return res.send(existing);
+                if (existing?.attendance?.status === attendanceValue.status) {
+                    return res.send(normalizeProgressRecord(existing));
+                }
                 return res.status(409).send({ message: '该学生本节课已有记录；请使用明确的状态转换，不能重复创建或覆盖。' });
             }
         }
@@ -324,11 +338,12 @@ const progressCreate = async (req, res) => {
             classLessonRecordId: trustedClassLessonRecordId,
             lessonKey: trustedLessonKey,
             inheritedLessonContent,
+            classroomFactContract,
             attendance: attendanceValue,
             scores: normalizedScoreData.scores,
             scoreEvidence: normalizedScoreData.scoreEvidence,
             makeup: normalizeMakeup(req.body.makeup, attendanceValue),
-            ratingSuggestions: normalizeRatingSuggestions(req.body.ratingSuggestions),
+            ratingSuggestions: normalizeRatingSuggestions(req.body.ratingSuggestions, attendanceValue),
             actions: isAbsent(attendanceValue) ? [] : (actions || []),
             actionAssessments,
             teacherComment: isAbsent(attendanceValue) ? '' : (teacherComment || ''),
@@ -351,6 +366,7 @@ const progressCreate = async (req, res) => {
         }
         res.send(result);
     } catch (err) {
+        if (err?.statusCode) return res.status(err.statusCode).send({ message: err.message, code: err.code });
         res.status(500).json(err);
     }
 };
@@ -359,6 +375,7 @@ const updateTeacherStudentProgress = async (req, res) => {
     try {
         const { id } = req.params;
         if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).send({ message: '无效的记录ID' });
+        assertPersonalFactInput(req.body);
 
         const teacherId = String(req.user?._id || req.user?.id || '');
         if (!teacherId) return res.status(401).send({ message: '无法确认老师身份' });
@@ -368,6 +385,7 @@ const updateTeacherStudentProgress = async (req, res) => {
         if (String(record.teacher?._id || record.teacher || '') !== teacherId) {
             return res.status(403).send({ message: '只能修改本人提交的学生评价' });
         }
+        normalizeProgressRecord(record);
 
         const recordStudentId = String(record.student?._id || record.student || '');
         const recordClassId = String(record.danceClass?._id || record.danceClass || '');
@@ -411,8 +429,20 @@ const updateTeacherStudentProgress = async (req, res) => {
         if (!requestedClassLessonRecordId || !mongoose.Types.ObjectId.isValid(requestedClassLessonRecordId)) {
             return res.status(400).send({ message: '班级课后记录标识格式非法' });
         }
+        const originalClassLessonRecordId = String(
+            record.classLessonRecordId
+            || record.inheritedLessonContent?.classLessonRecordId
+            || ''
+        );
+        const originalLessonKey = normalizeText(record.lessonKey);
+        if (!mongoose.Types.ObjectId.isValid(originalClassLessonRecordId) || !originalLessonKey) {
+            return res.status(409).send({ message: '原学生评价缺少可核对的课次身份，已拒绝更新' });
+        }
+        if (requestedClassLessonRecordId !== originalClassLessonRecordId) {
+            return res.status(409).send({ message: '学生评价不能重绑到另一节班级课后记录' });
+        }
         const classRecord = await ClassSessionReport.findById(requestedClassLessonRecordId)
-            .select('_id danceClass teacher school reportDate lessonKey danceTypes actions trainingFocus musicSpeed fitnessItems classObservationText')
+            .select('_id danceClass teacher school reportDate lessonKey danceTypes actions trainingFocus musicSpeed fitnessItems classObservationText classroomFactContract')
             .lean();
         if (!classRecord) return res.status(404).send({ message: '未找到关联的班级课后记录' });
         if (String(classRecord.danceClass || '') !== recordClassId
@@ -424,10 +454,23 @@ const updateTeacherStudentProgress = async (req, res) => {
         }
         const recordClassLessonRecordId = String(record.classLessonRecordId?._id || record.classLessonRecordId || '');
         const recordLessonKey = normalizeText(record.lessonKey);
-        const trustedLessonKey = normalizeText(classRecord.lessonKey);
+        const trustedLessonKey = normalizeText(classRecord.lessonKey) || `legacy-v1|${recordClassId}|${classRecord.reportDate}`;
+        const requestedLessonKey = normalizeText(req.body.lessonKey);
+        const trustedCourseTimeTimestamp = getTimestamp(buildTrustedCourseTime(
+            trustedLessonKey,
+            record.courseTime || record.date
+        ));
         if ((recordClassLessonRecordId && recordClassLessonRecordId !== requestedClassLessonRecordId)
             || (recordLessonKey && trustedLessonKey && recordLessonKey !== trustedLessonKey)) {
             return res.status(409).send({ message: '评价所属课次与班级记录不一致，不能改写为其他课次' });
+        }
+        if (requestedLessonKey && requestedLessonKey !== originalLessonKey) {
+            return res.status(409).send({ message: '学生评价课次身份与班级记录不一致' });
+        }
+        if (trustedLessonKey !== originalLessonKey
+            || trustedCourseTimeTimestamp === null
+            || trustedCourseTimeTimestamp !== recordCourseTimeTimestamp) {
+            return res.status(409).send({ message: '班级课后记录与原评价课次身份或时间不一致' });
         }
 
         const attendanceValue = normalizeAttendance(req.body.attendance);
@@ -447,6 +490,11 @@ const updateTeacherStudentProgress = async (req, res) => {
             classLessonRecordId: classRecord._id,
             lessonKey: recordLessonKey || trustedLessonKey,
             inheritedLessonContent: buildInheritedLessonContent(classRecord),
+            classroomFactContract: buildPersonalFactContract({
+                classLessonRecordId: classRecord._id,
+                classroomFactContract: classRecord.classroomFactContract,
+                confirmedAt: new Date(),
+            }),
             attendance: attendanceValue,
             scores: normalizedScoreData.scores,
             scoreEvidence: normalizedScoreData.scoreEvidence,
@@ -458,7 +506,7 @@ const updateTeacherStudentProgress = async (req, res) => {
                     ? { status: 'completed', completedAt: record.makeup.completedAt, note: normalizeText(record.makeup.note).slice(0, 500) }
                     : { status: 'pending', completedAt: null, note: normalizeText(req.body.makeup?.note).slice(0, 500) })
                 : { status: 'none', completedAt: null, note: '' },
-            ratingSuggestions: normalizeRatingSuggestions(req.body.ratingSuggestions),
+            ratingSuggestions: normalizeRatingSuggestions(req.body.ratingSuggestions, attendanceValue),
             actions: isAbsent(attendanceValue) ? [] : (Array.isArray(req.body.actions) ? req.body.actions : []),
             teacherComment: isAbsent(attendanceValue) ? '' : normalizeText(req.body.teacherComment),
             teacherObservationText: isAbsent(attendanceValue) ? '' : String(req.body.teacherObservationText || ''),
@@ -494,6 +542,7 @@ const updateTeacherStudentProgress = async (req, res) => {
         }
         return res.send(normalizeProgressRecord(result));
     } catch (err) {
+        if (err?.statusCode) return res.status(err.statusCode).send({ message: err.message, code: err.code });
         return res.status(500).json(err);
     }
 };
@@ -516,7 +565,7 @@ const normalizeProgressRecord = (record) => {
     const inheritedLessonContent = record?.classLessonRecordId
         ? {
             source: 'classLessonRecord',
-            classLessonRecordId: record.classLessonRecordId,
+            classLessonRecordId: record?.inheritedLessonContent?.classLessonRecordId || null,
             lessonDate: normalizeText(record?.inheritedLessonContent?.lessonDate),
             danceTypes: normalizeTextList(record?.inheritedLessonContent?.danceTypes),
             actions: normalizeSnapshotActions(record?.inheritedLessonContent?.actions),
@@ -524,6 +573,10 @@ const normalizeProgressRecord = (record) => {
             musicSpeed: normalizeText(record?.inheritedLessonContent?.musicSpeed),
             fitnessItems: normalizeTextList(record?.inheritedLessonContent?.fitnessItems),
             classObservationText: normalizeText(record?.inheritedLessonContent?.classObservationText),
+            sourceClassroomFactContract: normalizeStoredClassroomFactContract(
+                record?.inheritedLessonContent?.sourceClassroomFactContract,
+                { scope: CLASSROOM_FACT_SCOPES.CLASS }
+            ),
         }
         : buildLegacyInheritedLessonContent(record);
     const normalizedScoreData = normalizeScoresAndEvidence(
@@ -531,6 +584,11 @@ const normalizeProgressRecord = (record) => {
         record?.scoreEvidence?.version === 'v1' ? record.scoreEvidence : {},
         record?.attendance?.status,
     );
+    const classroomFactContract = normalizePersonalFactContract({
+        classroomFactContract: record?.classroomFactContract,
+        classLessonRecordId: record?.classLessonRecordId,
+        inheritedLessonContent: record?.inheritedLessonContent,
+    });
     return ({
     id: record?._id ? record._id.toString() : '',
     student: {
@@ -548,6 +606,7 @@ const normalizeProgressRecord = (record) => {
     classLessonRecordId: record?.classLessonRecordId || null,
     lessonKey: normalizeText(record?.lessonKey),
     inheritedLessonContent,
+    classroomFactContract,
     attendanceStatus: record?.attendance?.status || '',
     makeup: {
         status: isAbsent(record?.attendance) ? (['pending', 'completed'].includes(record?.makeup?.status) ? record.makeup.status : 'pending') : 'none',
@@ -561,7 +620,7 @@ const normalizeProgressRecord = (record) => {
     scores: normalizedScoreData.scores,
     scoreEvidence: normalizedScoreData.scoreEvidence,
     actionAssessments: normalizeStoredActionAssessments(record?.actionAssessments),
-    ratingSuggestions: normalizeRatingSuggestions(record?.ratingSuggestions),
+    ratingSuggestions: normalizeRatingSuggestions(record?.ratingSuggestions, record?.attendance || {}),
     parentWechatCopy,
     saveStatus: ['draft', 'confirmed', 'saved'].includes(record?.saveStatus) ? record.saveStatus : 'saved',
     growthFeedback: {
@@ -738,6 +797,9 @@ const progressListByTeacher = async (req, res) => {
         ]);
         return res.send({ page, limit, total, records: records.map((record) => ({ ...normalizeProgressRecord(record), classId: String(record.danceClass?._id || record.danceClass || ''), className: record.danceClass?.danceClassName || classNames.get(String(record.danceClass)) || '' })) });
     } catch (err) {
+        if (err?.statusCode) {
+            return res.status(err.statusCode).send({ message: err.message, code: err.code });
+        }
         return res.status(500).json({ message: '成长记录暂时无法同步' });
     }
 };

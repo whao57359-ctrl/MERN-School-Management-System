@@ -32,6 +32,11 @@ const {
 const { getV1RuntimePolicy } = require("../../utils/runtime-config");
 
 const V1_RUNTIME_POLICY = getV1RuntimePolicy();
+const {
+    buildPersonalFactPayload,
+    buildVisibleInheritedFacts,
+    buildVisibleInheritedFactSummary
+} = require("../../utils/classroom-fact-contract");
 
 const ATTENDANCE_OPTIONS = [
   { label: "出勤", value: "present" },
@@ -814,7 +819,7 @@ Page({
       this.setData({
         danceClass,
         student,
-        classLessonRecord: exactClassLessonRecord,
+        classLessonRecord: exactClassLessonRecord ? buildVisibleInheritedFacts(exactClassLessonRecord) : null,
         classLessonContextConflict,
         actionAssessments,
         visibleActionAssessments: showAllActions ? actionAssessments : actionAssessments.slice(0, 7),
@@ -824,8 +829,8 @@ Page({
           || (existingRecord ? true : localDraft?.showTextDetails === true),
         guidedSummary,
         classLessonSummary: exactClassLessonRecord
-          ? `${(exactClassLessonRecord.danceTypes || []).join("、") || "未填写舞种"} · ${exactClassLessonRecord.trainingFocus || "未填写训练重点"}`
-          : "本节课未填写班级共性记录，可直接保存学生个人评价。",
+          ? buildVisibleInheritedFactSummary(exactClassLessonRecord)
+          : "本节班级事实尚未确认，不能保存学生个人评价。",
         previousTeachingMemory: getPreviousTeachingMemory(progressRecords, { studentId, classId, courseTime }),
         loading: false,
         loadError: "",
@@ -1333,7 +1338,7 @@ Page({
       return;
     }
     const classLessonRecordId = getEntityId(classLessonRecord);
-    const payload = {
+    const payload = buildPersonalFactPayload({
       student: this.data.studentId,
       danceClass: this.data.classId,
       studentName: this.data.student?.name || "",
@@ -1367,7 +1372,7 @@ Page({
       },
       saveStatus: "saved",
       ...(this.data.editingSavedRecord ? { expectedUpdatedAt: this.data.recordUpdatedAt } : {})
-    };
+    });
     this.pendingReadBackExpectation = buildReadBackExpectation({ ...this.data, ...effectiveFacts });
 
     let savedRecordId = "";

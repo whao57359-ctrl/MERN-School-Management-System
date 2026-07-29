@@ -11,7 +11,12 @@ const ids = {
     student: '64a000000000000000000007',
     progress: '64a000000000000000000008',
     classReport: '64a000000000000000000009',
+    otherClassReport: '64a000000000000000000010',
+    topLesson: '64a000000000000000000011',
+    mismatchedLesson: '64a000000000000000000012',
 };
+const firstLessonKey = `native-v1|${ids.danceClass}|2026-07-18|10:00|11:00`;
+const secondLessonKey = `native-v1|${ids.danceClass}|2026-07-18|11:00|12:00`;
 
 const state = {
     classDoc: null,
@@ -20,6 +25,7 @@ const state = {
     existing: null,
     record: null,
     classLessonRecord: null,
+    classLessonRecords: {},
     listQuery: null,
     listRecords: [],
     listTotal: 0,
@@ -102,9 +108,9 @@ const fakeStudent = {
 };
 
 const fakeClassSessionReport = {
-    findById: () => ({
+    findById: (id) => ({
         select: () => ({
-            lean: async () => state.classLessonRecord,
+            lean: async () => state.classLessonRecords[String(id)] || null,
         }),
     }),
 };
@@ -139,6 +145,8 @@ Module._load = originalLoad;
 const baseBody = () => ({
     student: ids.student,
     danceClass: ids.danceClass,
+    classLessonRecordId: ids.classReport,
+    lessonKey: firstLessonKey,
     teacher: ids.otherTeacher,
     adminID: ids.spoofedSchool,
     attendance: { status: 'present' },
@@ -246,7 +254,7 @@ const reset = () => {
         teacher: ids.teacher,
         school: ids.school,
         reportDate: '2026-07-18',
-        lessonKey: 'native-v1|class-a|2026-07-18|10:00|regular',
+        lessonKey: firstLessonKey,
         danceTypes: ['恰恰'],
         actions: [
             { actionKey: 'snapshot-v1|cha|basic|back-lock', name: '后退锁步', danceType: '恰恰', category: '基本步' },
@@ -255,7 +263,14 @@ const reset = () => {
         ],
         trainingFocus: '重心与体能',
         fitnessItems: ['跳跃'],
+        classroomFactContract: {
+            version: 'classroom-fact-v1',
+            scope: 'CLASS',
+            source: 'teacher_confirmed',
+            confirmedAt: new Date('2026-07-18T02:00:00.000Z'),
+        },
     };
+    state.classLessonRecords = { [ids.classReport]: state.classLessonRecord };
 };
 
 const makeStoredRecord = (attendanceStatus = 'present') => ({
@@ -264,10 +279,10 @@ const makeStoredRecord = (attendanceStatus = 'present') => ({
     danceClass: ids.danceClass,
     teacher: ids.teacher,
     school: ids.school,
-    classLessonRecordId: ids.classReport,
-    lessonKey: 'native-v1|class-a|2026-07-18|10:00|regular',
     courseTime: new Date('2026-07-18T10:00:00+08:00'),
     date: new Date('2026-07-18T10:00:00+08:00'),
+    classLessonRecordId: ids.classReport,
+    lessonKey: firstLessonKey,
     updatedAt: new Date('2026-07-18T04:00:00.893Z'),
     attendance: { status: attendanceStatus },
     scores: { physical: 72, flexibility: null, coordination: null, technique: null, performance: null },
@@ -281,6 +296,20 @@ const makeStoredRecord = (attendanceStatus = 'present') => ({
         classLessonRecordId: ids.classReport,
         lessonDate: '2026-07-18',
         actions: [{ name: '后退锁步', danceType: '恰恰', category: '基本步' }],
+        sourceClassroomFactContract: {
+            version: 'classroom-fact-v1',
+            scope: 'CLASS',
+            source: 'teacher_confirmed',
+            confirmedAt: new Date('2026-07-18T02:00:00.000Z'),
+        },
+    },
+    classroomFactContract: {
+        version: 'classroom-fact-v1',
+        scope: 'PERSONAL',
+        source: 'teacher_confirmed',
+        confirmedAt: new Date('2026-07-18T02:01:00.000Z'),
+        sourceClassLessonRecordId: ids.classReport,
+        inheritedClassFactVersion: 'classroom-fact-v1',
     },
     async save() {
         state.saves.push(this);
@@ -333,8 +362,17 @@ const baseUpdateBody = () => ({
     assert.equal(state.saves.length, 1);
     assert.equal(state.saves[0].teacher, ids.teacher);
     assert.equal(state.saves[0].school, ids.school);
-    assert(state.saves[0].lessonKey.startsWith(`legacy-progress-v1|${ids.danceClass}|`));
+    assert.equal(state.saves[0].lessonKey, state.classLessonRecord.lessonKey);
     assert.equal(state.saves[0].scoreEvidence.source, 'legacy_inferred');
+    assert.equal(state.saves[0].classroomFactContract.scope, 'PERSONAL');
+    assert.equal(String(state.saves[0].classLessonRecordId), ids.classReport);
+    assert.equal(String(state.saves[0].classroomFactContract.sourceClassLessonRecordId), ids.classReport);
+    assert.equal(String(state.saves[0].inheritedLessonContent.classLessonRecordId), ids.classReport);
+    assert.equal(state.saves[0].classroomFactContract.inheritedClassFactVersion, 'classroom-fact-v1');
+    assert.equal(
+        state.saves[0].classroomFactContract.inheritedClassFactVersion,
+        state.saves[0].inheritedLessonContent.sourceClassroomFactContract.version
+    );
 
     reset();
     response = await invoke({ user: { _id: ids.teacher, role: 'Teacher' } });
@@ -375,11 +413,40 @@ const baseUpdateBody = () => ({
     assert.equal(state.saves.length, 0);
 
     reset();
-    response = await invoke({ user: { _id: ids.spoofedSchool, role: 'Admin' } });
+    response = await invoke({
+        body: { ...baseBody(), classLessonRecordId: undefined },
+        user: { _id: ids.spoofedSchool, role: 'Admin' },
+    });
     assert.equal(response.statusCode, 200);
     assert.equal(state.saves.length, 1);
     assert.equal(state.saves[0].teacher, ids.otherTeacher);
     assert.equal(state.saves[0].school, ids.spoofedSchool);
+
+    reset();
+    response = await invoke({
+        body: {
+            ...baseBody(),
+            inheritedLessonContent: { source: 'client-spoofed' },
+        },
+        user: { id: ids.teacher, role: 'Teacher' },
+        authorization: 'Bearer test-token',
+    });
+    assert.equal(response.statusCode, 400, '个人评价不能提交客户端继承事实');
+    assert.equal(response.body.code, 'PERSONAL_FACT_SCOPE_CONFLICT');
+    assert.equal(state.saves.length, 0);
+
+    reset();
+    response = await invoke({
+        body: {
+            ...baseBody(),
+            classObservationText: '客户端不应把班级观察混入个人评价',
+        },
+        user: { id: ids.teacher, role: 'Teacher' },
+        authorization: 'Bearer test-token',
+    });
+    assert.equal(response.statusCode, 400, '个人输入与班级事实必须独立');
+    assert.equal(response.body.code, 'PERSONAL_FACT_SCOPE_CONFLICT');
+    assert.equal(state.saves.length, 0);
 
     reset();
     response = await invoke({
@@ -391,6 +458,7 @@ const baseUpdateBody = () => ({
             teacherObservationText: '不应保存的课堂观察',
             parentWechatCopy: '不应生成的家长课堂表现',
             actions: [{ status: 'learning' }],
+            ratingSuggestions: { physical: 99, flexibility: 98, rationale: '客户端恶意提交的缺勤评分' },
         },
         user: { id: ids.teacher, role: 'Teacher' },
         authorization: 'Bearer test-token',
@@ -402,6 +470,26 @@ const baseUpdateBody = () => ({
     assert.equal(state.saves[0].teacherObservationText, '');
     assert.equal(state.saves[0].parentWechatCopy, '');
     assert.deepEqual(state.saves[0].actions, []);
+    assert.deepEqual(state.saves[0].ratingSuggestions, {
+        physical: null, flexibility: null, coordination: null, technique: null, performance: null,
+        rationale: '', source: 'rule_based',
+    });
+
+    reset();
+    response = await invoke({
+        body: {
+            ...baseBody(),
+            attendance: { status: 'leave' },
+            ratingSuggestions: { physical: 99, performance: 98, rationale: '请假也不应保留建议分' },
+        },
+        user: { id: ids.teacher, role: 'Teacher' },
+        authorization: 'Bearer test-token',
+    });
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(state.saves[0].ratingSuggestions, {
+        physical: null, flexibility: null, coordination: null, technique: null, performance: null,
+        rationale: '', source: 'rule_based',
+    });
 
     reset();
     response = await invoke({
@@ -413,14 +501,21 @@ const baseUpdateBody = () => ({
     assert.equal(state.saves.length, 0);
 
     reset();
-    state.existing = { _id: 'existing-absence', attendance: { status: 'absent' } };
+    state.existing = {
+        ...makeStoredRecord('absent'),
+        ratingSuggestions: { physical: 99, performance: 98, rationale: '遗留恶意建议分不得经重试回显' },
+    };
     response = await invoke({
         body: { ...baseBody(), attendance: { status: 'absent' } },
         user: { id: ids.teacher, role: 'Teacher' },
         authorization: 'Bearer test-token',
     });
     assert.equal(response.statusCode, 200);
-    assert.equal(response.body, state.existing, 'same absence retry is idempotent');
+    assert.notEqual(response.body, state.existing, 'same absence retry must return a safe normalized readback');
+    assert.deepEqual(response.body.ratingSuggestions, {
+        physical: null, flexibility: null, coordination: null, technique: null, performance: null,
+        rationale: '', source: 'rule_based',
+    });
     assert.equal(state.saves.length, 0, 'same absence retry does not create a duplicate record');
 
     reset();
@@ -458,6 +553,60 @@ const baseUpdateBody = () => ({
 
     reset();
     state.record = makeStoredRecord('present');
+    state.record.classLessonRecordId = ids.topLesson;
+    state.record.inheritedLessonContent.classLessonRecordId = ids.topLesson;
+    state.record.classroomFactContract.sourceClassLessonRecordId = ids.mismatchedLesson;
+    response = await invokeUpdate({ body: baseUpdateBody() });
+    assert.equal(response.statusCode, 409, '更新不能修复或接受 PERSONAL 来源课次与顶层课次错配');
+    assert.equal(response.body.code, 'CLASSROOM_FACT_PROVENANCE_INVALID');
+    assert.equal(state.saves.length, 0);
+
+    reset();
+    state.record = makeStoredRecord('present');
+    state.classLessonRecords[ids.otherClassReport] = {
+        ...state.classLessonRecord,
+        _id: ids.otherClassReport,
+        lessonKey: secondLessonKey,
+        trainingFocus: '同班另一课次不得重绑',
+    };
+    response = await invokeUpdate({
+        body: {
+            ...baseUpdateBody(),
+            classLessonRecordId: ids.otherClassReport,
+            lessonKey: secondLessonKey,
+        },
+    });
+    assert.equal(response.statusCode, 409, '同班另一课次不能重绑既有个人评价');
+    assert.equal(state.saves.length, 0);
+    assert.equal(String(state.record.classLessonRecordId), ids.classReport);
+
+    reset();
+    state.classLessonRecord.classroomFactContract = {
+        version: 'classroom-fact-v1',
+        scope: 'CLASS',
+        source: 'legacy_unversioned',
+        confirmedAt: new Date('2026-07-18T02:00:00.000Z'),
+    };
+    response = await invoke({ user: { id: ids.teacher, role: 'Teacher' }, authorization: 'Bearer test-token' });
+    assert.equal(response.statusCode, 409, '创建不能把损坏课堂来源链标为老师确认');
+    assert.equal(response.body.code, 'CLASSROOM_FACT_PROVENANCE_INVALID');
+    assert.equal(state.saves.length, 0);
+
+    reset();
+    state.record = makeStoredRecord('present');
+    state.classLessonRecord.classroomFactContract = {
+        version: 'classroom-fact-v1',
+        scope: 'CLASS',
+        source: 'teacher_confirmed',
+        confirmedAt: null,
+    };
+    response = await invokeUpdate({ body: baseUpdateBody() });
+    assert.equal(response.statusCode, 409, '更新不能继承缺少确认时间的课堂事实');
+    assert.equal(response.body.code, 'CLASSROOM_FACT_PROVENANCE_INVALID');
+    assert.equal(state.saves.length, 0);
+
+    reset();
+    state.record = makeStoredRecord('present');
     response = await invokeUpdate({ body: baseUpdateBody(), user: { id: ids.otherTeacher, role: 'Teacher' } });
     assert.equal(response.statusCode, 403, 'another teacher cannot edit the saved evaluation');
     assert.equal(state.saves.length, 0);
@@ -492,6 +641,7 @@ const baseUpdateBody = () => ({
             scores: { physical: 0, flexibility: 0, coordination: 0, technique: 0, performance: 0 },
             actionAssessments: baseUpdateBody().actionAssessments,
             parentWechatCopy: '不得保留',
+            ratingSuggestions: { physical: 99, flexibility: 98, rationale: '缺勤更新不能保留建议评分' },
         },
     });
     assert.equal(response.statusCode, 200);
@@ -499,6 +649,55 @@ const baseUpdateBody = () => ({
     assert.deepEqual(state.record.actionAssessments, []);
     assert.equal(state.record.parentWechatCopy, '');
     assert.equal(state.record.makeup.status, 'pending');
+    assert.deepEqual(state.record.ratingSuggestions, {
+        physical: null, flexibility: null, coordination: null, technique: null, performance: null,
+        rationale: '', source: 'rule_based',
+    });
+
+    const leaveReadback = normalizeProgressRecord({
+        ...makeStoredRecord('leave'),
+        ratingSuggestions: { physical: 99, performance: 98, rationale: '损坏旧数据不得回显为评分' },
+    });
+    assert.deepEqual(leaveReadback.ratingSuggestions, {
+        physical: null, flexibility: null, coordination: null, technique: null, performance: null,
+        rationale: '', source: 'rule_based',
+    });
+
+    assert.throws(() => normalizeProgressRecord({
+        ...makeStoredRecord('present'),
+        classroomFactContract: {
+            version: 'classroom-fact-v1',
+            scope: 'PERSONAL',
+            source: 'legacy_unversioned',
+            confirmedAt: new Date('2026-07-18T02:01:00.000Z'),
+            sourceClassLessonRecordId: ids.classReport,
+        },
+    }), { code: 'CLASSROOM_FACT_PROVENANCE_INVALID' });
+
+    const mismatchedReadback = makeStoredRecord('present');
+    mismatchedReadback.classLessonRecordId = ids.topLesson;
+    mismatchedReadback.inheritedLessonContent.classLessonRecordId = ids.mismatchedLesson;
+    mismatchedReadback.classroomFactContract.sourceClassLessonRecordId = ids.topLesson;
+    assert.throws(() => normalizeProgressRecord(mismatchedReadback), {
+        code: 'CLASSROOM_FACT_PROVENANCE_INVALID',
+    });
+
+    const missingInheritedVersionReadback = makeStoredRecord('present');
+    missingInheritedVersionReadback.classroomFactContract.inheritedClassFactVersion = '';
+    assert.throws(() => normalizeProgressRecord(missingInheritedVersionReadback), {
+        code: 'CLASSROOM_FACT_PROVENANCE_INVALID',
+    });
+
+    reset();
+    const listProvenanceMismatch = makeStoredRecord('present');
+    listProvenanceMismatch.classLessonRecordId = ids.topLesson;
+    listProvenanceMismatch.inheritedLessonContent.classLessonRecordId = ids.mismatchedLesson;
+    listProvenanceMismatch.classroomFactContract.sourceClassLessonRecordId = ids.topLesson;
+    state.listRecords = [listProvenanceMismatch];
+    state.listTotal = 1;
+    listResponse = await invokeTeacherList();
+    assert.equal(listResponse.statusCode, 409, '教师成长记录列表必须保留 provenance 拒绝状态');
+    assert.equal(listResponse.body.code, 'CLASSROOM_FACT_PROVENANCE_INVALID');
 
     reset();
     state.record = makeStoredRecord('absent');

@@ -1,5 +1,20 @@
 const mongoose = require("mongoose");
 
+const isValidClassroomFactContract = (contract = {}) => {
+    const confirmedAt = contract.confirmedAt instanceof Date
+        ? contract.confirmedAt.getTime()
+        : Date.parse(contract.confirmedAt || "");
+    if (contract.version === "classroom-fact-v1") {
+        return contract.scope === "CLASS"
+            && contract.source === "teacher_confirmed"
+            && Number.isFinite(confirmedAt);
+    }
+    return contract.version === "legacy-v0"
+        && contract.scope === "CLASS"
+        && contract.source === "legacy_unversioned"
+        && (contract.confirmedAt === null || contract.confirmedAt === undefined);
+};
+
 const classSessionReportSchema = new mongoose.Schema({
     danceClass: {
         type: mongoose.Schema.Types.ObjectId,
@@ -66,6 +81,12 @@ const classSessionReportSchema = new mongoose.Schema({
         default: "",
         maxlength: 1000,
     },
+    classroomFactContract: {
+        version: { type: String, default: "legacy-v0", maxlength: 40 },
+        scope: { type: String, enum: ["CLASS"], default: "CLASS" },
+        source: { type: String, enum: ["teacher_confirmed", "legacy_unversioned"], default: "legacy_unversioned" },
+        confirmedAt: { type: Date, default: null },
+    },
     classGroupCopy: {
         type: String,
         default: "",
@@ -94,6 +115,16 @@ classSessionReportSchema.index(
         partialFilterExpression: { lessonKey: { $type: "string", $gt: "" } },
     }
 );
+
+classSessionReportSchema.pre("validate", function validateClassroomFactProvenance(next) {
+    if (!isValidClassroomFactContract(this.classroomFactContract || {})) {
+        this.invalidate(
+            "classroomFactContract",
+            "课堂事实来源版本、范围、来源或确认时间不一致"
+        );
+    }
+    next();
+});
 
 classSessionReportSchema.index(
     { danceClass: 1, teacher: 1, reportDate: 1 },

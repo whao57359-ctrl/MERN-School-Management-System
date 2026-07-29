@@ -100,8 +100,8 @@
     <view wx:if="{{hasLessonContext}}" class="class-record-section">
       <view class="record-heading">
         <view>
-          <view class="panel-title">本节课班级记录</view>
-          <view class="record-date">{{classRecordDate}} · 班级共性只录一次</view>
+          <view class="panel-title">本节课班级事实</view>
+          <view class="record-date">{{classRecordDate}} · 教师确认一次，供个人评价可见继承</view>
         </view>
         <view class="record-status">{{classRecordLoaded ? '已保存' : '待填写'}}</view>
       </view>
@@ -116,7 +116,7 @@
 
         <view class="content-picker">
           <view class="content-flow-header">
-            <view><view class="content-flow-title">本节课堂内容</view><view class="content-flow-copy">按顺序选择训练方向、细分项目和具体动作。</view></view>
+            <view><view class="content-flow-title">本节课堂事实</view><view class="content-flow-copy">按顺序点选训练方向、细分项目和具体动作；这些字段才会成为班级事实。</view></view>
             <view class="content-path">{{selectedContentBranch === 'latin' ? '拉丁舞' : selectedContentBranch === 'foundation' ? '舞蹈基础' : '素质训练'}}<text wx:if="{{selectedContentBranch === 'latin'}}"> › {{selectedDance}}</text><text> › {{selectedCategory}}</text></view>
           </view>
 
@@ -185,24 +185,24 @@
         </view>
 
         <label class="record-field block-field">
-          <text class="field-label">班级整体观察</text>
+          <text class="field-label">班级整体事实观察</text>
           <textarea class="record-textarea" data-field="classObservationText" value="{{classRecordForm.classObservationText}}" maxlength="1000" placeholder="只记录全班整体状态，不点名单个学生。" disabled="{{classRecordSaving}}" bindinput="updateClassRecordField" />
         </label>
 
         <label class="record-field block-field">
-          <text class="field-label">班级群文案</text>
-          <textarea class="record-textarea copy-textarea" data-field="classGroupCopy" value="{{classRecordForm.classGroupCopy}}" maxlength="2000" placeholder="面向全班家长说明今天练了什么和接下来的方向。" disabled="{{classRecordSaving}}" bindinput="updateClassRecordField" />
+          <text class="field-label">班级群文案草稿（不作为课堂事实）</text>
+          <textarea class="record-textarea copy-textarea" data-field="classGroupCopy" value="{{classRecordForm.classGroupCopy}}" maxlength="2000" placeholder="仅页面内预览；外部复制当前由安全策略关闭。" disabled="{{classRecordSaving}}" bindinput="updateClassRecordField" />
         </label>
 
         <view wx:if="{{copyStatus}}" class="copy-status">{{copyStatus}}</view>
         <view class="record-actions">
-          <button class="copy-button" disabled="{{classRecordSaving}}" bindtap="generateClassGroupDraft">按事实生成群文案</button>
-          <button class="copy-button" disabled="{{classRecordSaving || !classRecordForm.classGroupCopy}}" bindtap="copyClassGroupCopy">复制班级群文案</button>
+          <button class="copy-button" disabled="{{classRecordSaving}}" bindtap="generateClassGroupDraft">按事实生成页面内草稿</button>
+          <button class="copy-button" disabled="{{classRecordSaving || !classRecordForm.classGroupCopy}}" bindtap="copyClassGroupCopy">尝试复制（安全策略关闭）</button>
           <button class="save-record-button" loading="{{classRecordSaving}}" disabled="{{classRecordSaving}}" bindtap="submitClassRecord">
             {{classRecordSaving ? '正在保存…' : classRecordLoaded ? '更新班级记录' : '保存班级记录'}}
           </button>
         </view>
-        <view class="record-scope-note">保存只作用于当前班级当天记录；不包含任何学生个人评价。</view>
+        <view class="record-scope-note">保存只作用于当前班级当天的教师确认事实；不包含任何学生个人评价，群文案草稿也不能代替事实。</view>
         <view wx:if="{{classRecordLoaded}}" class="review-next-card">
           <view class="review-next-copy-block">
             <view class="review-next-title">班级记录已就绪</view>
