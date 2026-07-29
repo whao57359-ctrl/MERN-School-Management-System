@@ -32,6 +32,7 @@ const {
     updateDraft: updateAiDraftTrace,
     confirmDraft: confirmAiDraftTrace,
 } = require('../controllers/aiDraftTrace-controller.js');
+const { rejectTeacherExternalOutput } = require('../controllers/externalOutput-controller.js');
 const { getTeacherPrivateLessonReports, getAdminPrivateLessonReports, createPrivateLessonReport, updatePrivateLessonReport, deletePrivateLessonReport } = require('../controllers/privateLessonReport-controller.js');
 const { getAdminPrivateLessonSchedules, getTeacherPrivateLessonSchedules, createPrivateLessonSchedule, updatePrivateLessonSchedule, deletePrivateLessonSchedule, createTeacherPrivateLessonSchedule, updateTeacherPrivateLessonSchedule, deleteTeacherPrivateLessonSchedule } = require('../controllers/privateLessonSchedule-controller.js');
 
@@ -178,6 +179,7 @@ router.post("/Teacher/InternalAIDraft/ClassGroup", authenticateToken, requireRol
 router.post("/Teacher/InternalAIDraft/IndividualParent", authenticateToken, requireRole("Teacher"), minorDataGate("PROGRESS_FROM_BODY"), createIndividualParentDraft)
 router.patch("/Teacher/InternalAIDraft/:traceId", authenticateToken, requireRole("Teacher"), minorDataGate("TRACE_PARAM"), updateAiDraftTrace)
 router.post("/Teacher/InternalAIDraft/:traceId/Confirm", authenticateToken, requireRole("Teacher"), minorDataGate("TRACE_PARAM"), confirmAiDraftTrace)
+router.post("/Teacher/ExternalOutputAttempt", authenticateToken, requireRole("Teacher"), rejectTeacherExternalOutput)
 router.get("/Teacher/ClassSessionReports/:teacherId", authenticateToken, requireRole("Teacher"), minorDataGate("WORKSPACE"), getTeacherClassSessionReports)
 router.put("/Teacher/ClassSessionReport", authenticateToken, requireRole("Teacher"), minorDataGate("CLASS_FROM_BODY"), upsertTeacherClassSessionReport)
 router.get("/Teacher/PrivateLessonReports/:teacherId", authenticateToken, requireRole("Teacher"), getTeacherPrivateLessonReports)
