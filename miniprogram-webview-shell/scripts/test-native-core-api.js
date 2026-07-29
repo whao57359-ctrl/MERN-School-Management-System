@@ -170,10 +170,14 @@ const testPageRequestGuards = () => {
   const safeUpdateMarkers = [
     "expectedUpdatedAt",
     "String(record.teacher?._id || record.teacher || '') !== teacherId",
+    "String(studentDoc.school) !== String(classDoc.school)",
     "buildInheritedLessonContent(classRecord)",
-    "record.actionAssessments = isAbsent(attendanceValue)",
+    "actionAssessments: isAbsent(attendanceValue)",
     "normalizeActionAssessments(req.body.actionAssessments, classRecord.actions || [])",
-    "record.classLessonRecordId = classRecord._id"
+    "classLessonRecordId: classRecord._id",
+    "StudentProgress.findOneAndUpdate(",
+    "updatedAt: new Date(expectedUpdatedAt)",
+    "该评价已被更新或归属已变化"
   ];
   const missingSafeUpdateMarkers = safeUpdateMarkers.filter((marker) => !progressControllerSource.includes(marker));
   if (missingSafeUpdateMarkers.length) {

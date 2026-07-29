@@ -23,6 +23,8 @@ const state = {
     listQuery: null,
     listRecords: [],
     listTotal: 0,
+    atomicConflict: false,
+    atomicUpdateQuery: null,
 };
 
 class FakeStudentProgress {
@@ -40,6 +42,24 @@ class FakeStudentProgress {
     }
 
     static async findById() {
+        return state.record;
+    }
+
+    static async findOneAndUpdate(query, update) {
+        state.atomicUpdateQuery = query;
+        if (state.atomicConflict || !state.record) return null;
+        const sameTimestamp = new Date(query.updatedAt).getTime() === new Date(state.record.updatedAt).getTime();
+        if (String(query._id) !== String(state.record._id)
+            || String(query.teacher) !== String(state.record.teacher)
+            || String(query.student) !== String(state.record.student)
+            || String(query.danceClass) !== String(state.record.danceClass)
+            || String(query.school) !== String(state.record.school)
+            || !sameTimestamp) {
+            return null;
+        }
+        Object.assign(state.record, update.$set);
+        state.record.updatedAt = new Date('2026-07-18T04:05:00.000Z');
+        state.saves.push(state.record);
         return state.record;
     }
 
@@ -216,6 +236,8 @@ const reset = () => {
     state.listQuery = null;
     state.listRecords = [];
     state.listTotal = 0;
+    state.atomicConflict = false;
+    state.atomicUpdateQuery = null;
     state.classDoc = { _id: ids.danceClass, teacher: ids.teacher, school: ids.school };
     state.studentDoc = { _id: ids.student, danceClass: ids.danceClass, school: ids.school };
     state.classLessonRecord = {
@@ -448,6 +470,21 @@ const baseUpdateBody = () => ({
 
     reset();
     state.record = makeStoredRecord('present');
+    state.atomicConflict = true;
+    response = await invokeUpdate({ body: baseUpdateBody() });
+    assert.equal(response.statusCode, 409, 'a concurrent update must fail at the atomic compare-and-set boundary');
+    assert.equal(state.saves.length, 0);
+    assert.equal(state.atomicUpdateQuery.updatedAt.toISOString(), baseUpdateBody().expectedUpdatedAt);
+
+    reset();
+    state.record = makeStoredRecord('present');
+    state.studentDoc.school = ids.spoofedSchool;
+    response = await invokeUpdate({ body: baseUpdateBody() });
+    assert.equal(response.statusCode, 403, 'student and class school ownership must remain aligned during an edit');
+    assert.equal(state.saves.length, 0);
+
+    reset();
+    state.record = makeStoredRecord('present');
     response = await invokeUpdate({
         body: {
             ...baseUpdateBody(),
@@ -482,6 +519,20 @@ const baseUpdateBody = () => ({
     state.record = makeStoredRecord('absent');
     response = await invokeMakeup({ user: { id: ids.otherTeacher, role: 'Teacher' } });
     assert.equal(response.statusCode, 403, 'another teacher cannot complete the makeup');
+    assert.equal(state.saves.length, 0);
+
+    reset();
+    state.record = makeStoredRecord('absent');
+    state.classDoc.teacher = ids.otherTeacher;
+    response = await invokeMakeup();
+    assert.equal(response.statusCode, 403, 'a former teacher cannot complete makeup after the class is reassigned');
+    assert.equal(state.saves.length, 0);
+
+    reset();
+    state.record = makeStoredRecord('absent');
+    state.classDoc.school = ids.spoofedSchool;
+    response = await invokeMakeup();
+    assert.equal(response.statusCode, 403, 'makeup cannot cross the current class school boundary');
     assert.equal(state.saves.length, 0);
 
     reset();

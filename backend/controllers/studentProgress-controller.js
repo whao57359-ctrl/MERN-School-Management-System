@@ -403,6 +403,9 @@ const updateTeacherStudentProgress = async (req, res) => {
         if (!studentDoc.danceClass || String(studentDoc.danceClass) !== recordClassId) {
             return res.status(403).send({ message: '该学生不属于目标班级' });
         }
+        if (!studentDoc.school || !classDoc.school || String(studentDoc.school) !== String(classDoc.school)) {
+            return res.status(403).send({ message: '该学生与目标班级校区不一致' });
+        }
 
         const requestedClassLessonRecordId = normalizeText(req.body.classLessonRecordId);
         if (!requestedClassLessonRecordId || !mongoose.Types.ObjectId.isValid(requestedClassLessonRecordId)) {
@@ -440,40 +443,55 @@ const updateTeacherStudentProgress = async (req, res) => {
             : normalizeText(req.body.parentWechatCopy || rawGrowthFeedback.parentMessage);
         const wasAbsent = isAbsent(record.attendance);
 
-        record.classLessonRecordId = classRecord._id;
-        record.lessonKey = recordLessonKey || trustedLessonKey;
-        record.inheritedLessonContent = buildInheritedLessonContent(classRecord);
-        record.attendance = attendanceValue;
-        record.scores = normalizedScoreData.scores;
-        record.scoreEvidence = normalizedScoreData.scoreEvidence;
-        record.actionAssessments = isAbsent(attendanceValue)
-            ? []
-            : normalizeActionAssessments(req.body.actionAssessments, classRecord.actions || []);
-        record.makeup = isAbsent(attendanceValue)
-            ? (wasAbsent && record.makeup?.status === 'completed'
-                ? { status: 'completed', completedAt: record.makeup.completedAt, note: normalizeText(record.makeup.note).slice(0, 500) }
-                : { status: 'pending', completedAt: null, note: normalizeText(req.body.makeup?.note).slice(0, 500) })
-            : { status: 'none', completedAt: null, note: '' };
-        record.ratingSuggestions = normalizeRatingSuggestions(req.body.ratingSuggestions);
-        record.actions = isAbsent(attendanceValue) ? [] : (Array.isArray(req.body.actions) ? req.body.actions : []);
-        record.teacherComment = isAbsent(attendanceValue) ? '' : normalizeText(req.body.teacherComment);
-        record.teacherObservationText = isAbsent(attendanceValue) ? '' : String(req.body.teacherObservationText || '');
-        record.internalAdviceCard = isAbsent(attendanceValue)
-            ? normalizeInternalAdviceCard({})
-            : normalizeInternalAdviceCard(req.body.internalAdviceCard, { confirmed: true });
-        record.growthFeedback = {
-            trainingContent: isAbsent(attendanceValue) ? '' : normalizeText(rawGrowthFeedback.trainingContent),
-            completion: isAbsent(attendanceValue) ? '' : normalizeText(rawGrowthFeedback.completion),
-            observedChange: isAbsent(attendanceValue) ? '' : normalizeText(rawGrowthFeedback.observedChange),
-            nextGoal: isAbsent(attendanceValue) ? '' : normalizeText(rawGrowthFeedback.nextGoal),
-            parentSupport: isAbsent(attendanceValue) ? '' : normalizeText(rawGrowthFeedback.parentSupport),
-            parentMessage: parentWechatCopy,
+        const updatePayload = {
+            classLessonRecordId: classRecord._id,
+            lessonKey: recordLessonKey || trustedLessonKey,
+            inheritedLessonContent: buildInheritedLessonContent(classRecord),
+            attendance: attendanceValue,
+            scores: normalizedScoreData.scores,
+            scoreEvidence: normalizedScoreData.scoreEvidence,
+            actionAssessments: isAbsent(attendanceValue)
+                ? []
+                : normalizeActionAssessments(req.body.actionAssessments, classRecord.actions || []),
+            makeup: isAbsent(attendanceValue)
+                ? (wasAbsent && record.makeup?.status === 'completed'
+                    ? { status: 'completed', completedAt: record.makeup.completedAt, note: normalizeText(record.makeup.note).slice(0, 500) }
+                    : { status: 'pending', completedAt: null, note: normalizeText(req.body.makeup?.note).slice(0, 500) })
+                : { status: 'none', completedAt: null, note: '' },
+            ratingSuggestions: normalizeRatingSuggestions(req.body.ratingSuggestions),
+            actions: isAbsent(attendanceValue) ? [] : (Array.isArray(req.body.actions) ? req.body.actions : []),
+            teacherComment: isAbsent(attendanceValue) ? '' : normalizeText(req.body.teacherComment),
+            teacherObservationText: isAbsent(attendanceValue) ? '' : String(req.body.teacherObservationText || ''),
+            internalAdviceCard: isAbsent(attendanceValue)
+                ? normalizeInternalAdviceCard({})
+                : normalizeInternalAdviceCard(req.body.internalAdviceCard, { confirmed: true }),
+            growthFeedback: {
+                trainingContent: isAbsent(attendanceValue) ? '' : normalizeText(rawGrowthFeedback.trainingContent),
+                completion: isAbsent(attendanceValue) ? '' : normalizeText(rawGrowthFeedback.completion),
+                observedChange: isAbsent(attendanceValue) ? '' : normalizeText(rawGrowthFeedback.observedChange),
+                nextGoal: isAbsent(attendanceValue) ? '' : normalizeText(rawGrowthFeedback.nextGoal),
+                parentSupport: isAbsent(attendanceValue) ? '' : normalizeText(rawGrowthFeedback.parentSupport),
+                parentMessage: parentWechatCopy,
+            },
+            parentWechatCopy,
+            saveStatus: 'saved',
+            school: classDoc.school,
         };
-        record.parentWechatCopy = parentWechatCopy;
-        record.saveStatus = 'saved';
-        record.school = classDoc.school;
-
-        const result = await record.save();
+        const result = await StudentProgress.findOneAndUpdate(
+            {
+                _id: id,
+                teacher: teacherId,
+                student: recordStudentId,
+                danceClass: recordClassId,
+                school: classDoc.school,
+                updatedAt: new Date(expectedUpdatedAt),
+            },
+            { $set: updatePayload },
+            { new: true, runValidators: true },
+        );
+        if (!result) {
+            return res.status(409).send({ message: '该评价已被更新或归属已变化，请重新进入页面后再修改' });
+        }
         return res.send(normalizeProgressRecord(result));
     } catch (err) {
         return res.status(500).json(err);
@@ -622,6 +640,18 @@ const updateMakeupStatus = async (req, res) => {
         }
         if (userRole === 'Admin' && String(record.school?._id || record.school || '') !== userId) {
             return res.status(403).send({ message: '只能更新本校缺勤记录' });
+        }
+        const recordClassId = String(record.danceClass?._id || record.danceClass || '');
+        if (!recordClassId || !mongoose.Types.ObjectId.isValid(recordClassId)) {
+            return res.status(409).send({ message: '缺勤记录缺少可核对的班级归属' });
+        }
+        const classDoc = await DanceClass.findById(recordClassId).select('_id teacher school');
+        if (!classDoc) return res.status(404).send({ message: '未找到目标班级' });
+        if (!classDoc.school || String(classDoc.school) !== String(record.school?._id || record.school || '')) {
+            return res.status(403).send({ message: '缺勤记录与当前班级校区不一致' });
+        }
+        if (userRole === 'Teacher' && (!classDoc.teacher || String(classDoc.teacher) !== userId)) {
+            return res.status(403).send({ message: '只能更新当前由本人负责班级的缺勤记录' });
         }
         if (!isAbsent(record.attendance)) return res.status(409).send({ message: '只有明确缺勤记录可以更新补课状态' });
         const status = normalizeText(req.body?.status);
