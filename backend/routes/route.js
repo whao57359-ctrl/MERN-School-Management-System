@@ -64,8 +64,11 @@ const {
     createInvitation: createFirstUseInvitation,
     enterExternalOutputGate: enterFirstUseExternalOutputGate,
     getState: getFirstUseState,
+    listInvitations: listFirstUseInvitations,
     linkClassroomFact: linkFirstUseClassroomFact,
     linkConfirmedTrace: linkFirstUseConfirmedTrace,
+    reissueInvitation: reissueFirstUseInvitation,
+    revokeInvitation: revokeFirstUseInvitation,
 } = require('../controllers/firstUseOnboarding-controller.js');
 const { createMinorDataProtectionGate } = require('../services/minorDataComplianceService.js');
 
@@ -178,7 +181,10 @@ router.patch('/Workspace/MinorData/Declaration', authenticateToken, requireRole(
 router.post('/Workspace/MinorData/Requests', authenticateToken, requireRole("Teacher"), recordProcessingRequest);
 router.patch('/Workspace/MinorData/Requests/:requestId', authenticateToken, requireRole("Teacher"), handleProcessingRequest);
 router.get('/Workspace/FirstUse/State', authenticateToken, requireRole("Teacher"), getFirstUseState);
+router.get('/Workspace/FirstUse/Invitations', authenticateToken, requireRole("Teacher"), listFirstUseInvitations);
 router.post('/Workspace/FirstUse/Invitations', authenticateToken, requireRole("Teacher"), createFirstUseInvitation);
+router.patch('/Workspace/FirstUse/Invitations/:inviteReference/Revoke', authenticateToken, requireRole("Teacher"), revokeFirstUseInvitation);
+router.post('/Workspace/FirstUse/Invitations/:inviteReference/Reissue', authenticateToken, requireRole("Teacher"), reissueFirstUseInvitation);
 router.post('/Workspace/FirstUse/Classes', authenticateToken, requireRole("Teacher"), createFirstUseClass);
 router.post('/Workspace/FirstUse/Steps/ClassroomFact', authenticateToken, requireRole("Teacher"), minorDataGate("CLASS_RECORD_FROM_BODY"), linkFirstUseClassroomFact);
 router.post('/Workspace/FirstUse/Steps/Trace/:traceId', authenticateToken, requireRole("Teacher"), minorDataGate("TRACE_PARAM"), linkFirstUseConfirmedTrace);

@@ -5,8 +5,11 @@ const {
     createMongooseRepository,
     enterExternalOutputGateWithRepository,
     getFirstUseStateWithRepository,
+    listFirstUseInvitationsWithRepository,
     linkConfirmedTraceWithRepository,
     linkFirstClassroomFactWithRepository,
+    reissueFirstUseInvitationWithRepository,
+    revokeFirstUseInvitationWithRepository,
 } = require("../services/firstUseOnboardingService.js");
 
 const sendFailure = (res, error) => {
@@ -35,6 +38,29 @@ const createController = ({ repository } = {}) => {
                 return res.status(201).json({ data: await createFirstUseInvitationWithRepository(getRepository(), {
                     context: req.workspaceContext,
                     payload: req.body || {},
+                }) });
+            } catch (error) { return sendFailure(res, error); }
+        },
+        listInvitations: async (req, res) => {
+            try {
+                return res.status(200).json({ data: await listFirstUseInvitationsWithRepository(getRepository(), {
+                    context: req.workspaceContext,
+                }) });
+            } catch (error) { return sendFailure(res, error); }
+        },
+        revokeInvitation: async (req, res) => {
+            try {
+                return res.status(200).json({ data: await revokeFirstUseInvitationWithRepository(getRepository(), {
+                    context: req.workspaceContext,
+                    inviteReference: req.params?.inviteReference,
+                }) });
+            } catch (error) { return sendFailure(res, error); }
+        },
+        reissueInvitation: async (req, res) => {
+            try {
+                return res.status(201).json({ data: await reissueFirstUseInvitationWithRepository(getRepository(), {
+                    context: req.workspaceContext,
+                    inviteReference: req.params?.inviteReference,
                 }) });
             } catch (error) { return sendFailure(res, error); }
         },

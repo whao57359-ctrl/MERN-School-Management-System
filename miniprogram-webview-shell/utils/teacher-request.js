@@ -1,6 +1,6 @@
-const { getProductionApiOrigin } = require("./runtime-config");
+const { getNativeApiOrigin } = require("./runtime-config");
 
-const API_BASE_URL = getProductionApiOrigin();
+const API_BASE_URL = getNativeApiOrigin();
 const API_PATH_PREFIX = "/api";
 const SESSION_KEY = "teacherNativeSession";
 const LESSON_CONTEXT_KEY = "teacherNativeLessonContext";
@@ -197,7 +197,7 @@ const request = ({ path, method = "GET", data, timeout = 8000, session = null } 
   } catch (error) {
     return Promise.reject(error);
   }
-  const apiBaseUrl = getProductionApiOrigin();
+  const apiBaseUrl = getNativeApiOrigin();
 
   return new Promise((resolve, reject) => {
     wx.request({

@@ -6,9 +6,8 @@ const mongoose = require('mongoose');
 
 const backendRoot = path.resolve(__dirname, '..');
 const envPath = path.join(backendRoot, '.env.authz.local');
-if (!fs.existsSync(envPath)) throw new Error('backend/.env.authz.local is required');
-
-const localEnv = dotenv.parse(fs.readFileSync(envPath));
+const staticOnly = process.argv.includes('--static-only');
+const localEnv = fs.existsSync(envPath) ? dotenv.parse(fs.readFileSync(envPath)) : {};
 const baseUrl = 'http://127.0.0.1:5102';
 const SYNTHETIC_PREFIX = 'AUTHZ_SYNTHETIC_';
 const routePath = path.join(backendRoot, 'routes', 'route.js');
@@ -98,24 +97,12 @@ const fillRouteParameters = (route, values) => route
     .replace(/:id/g, values.id);
 
 const main = async () => {
-    if (!localEnv.JWT_SECRET || !localEnv.AUTHZ_SANDBOX_TEST_PASSWORD) throw new Error('sandbox credentials are incomplete');
-    await mongoose.connect(localEnv.MONGO_URL, { serverSelectionTimeoutMS: 3000 });
-    if (mongoose.connection.name !== 'dance-school-authz-sandbox') throw new Error('unexpected database');
-
-    const [adminA, teacherA, studentA, classA] = await Promise.all([
-        Admin.findOne({ name: `${SYNTHETIC_PREFIX}ADMIN_A` }).lean(),
-        Teacher.findOne({ name: `${SYNTHETIC_PREFIX}TEACHER_A1` }).lean(),
-        Student.findOne({ name: `${SYNTHETIC_PREFIX}STUDENT_A1` }).lean(),
-        DanceClass.findOne({ danceClassName: `${SYNTHETIC_PREFIX}CLASS_A1` }).lean(),
-    ]);
-    if (![adminA, teacherA, studentA, classA].every(Boolean)) throw new Error('synthetic fixture is incomplete');
-
     const definitions = routeSourceDefinitions();
     assertTransitionPolicyCoversRoutes([...definitions, { method: 'GET', path: '/health' }]);
-    if (definitions.length !== 148) throw new Error(`expected 148 mounted business routes, received ${definitions.length}`);
+    if (definitions.length !== 151) throw new Error(`expected 151 mounted business routes, received ${definitions.length}`);
 
     const stats = getTransitionPolicyStatistics();
-    if (TRANSITION_PUBLIC_API_POLICY.length !== 149 || stats.PUBLIC_AUTH !== 3 || stats.SECURED_CORE !== 46 || stats.RETIRED_410 !== 21 || stats.BLOCKED_TRANSITION !== 79) {
+    if (TRANSITION_PUBLIC_API_POLICY.length !== 152 || stats.PUBLIC_AUTH !== 3 || stats.SECURED_CORE !== 49 || stats.RETIRED_410 !== 21 || stats.BLOCKED_TRANSITION !== 79) {
         throw new Error(`unexpected transition policy statistics: ${JSON.stringify(stats)}`);
     }
 
@@ -137,6 +124,27 @@ const main = async () => {
     if (indexSource.indexOf('app.use(createTransitionPublicApiGate())') >= indexSource.indexOf("app.use('/', Routes)")) {
         throw new Error('transition gate is not mounted before business routes');
     }
+    if (staticOnly) {
+        console.log(JSON.stringify({
+            pass: true,
+            mode: 'static-only',
+            routeStatistics: { total: TRANSITION_PUBLIC_API_POLICY.length, ...stats, unclassified: 0 },
+        }, null, 2));
+        return;
+    }
+
+    if (!fs.existsSync(envPath)) throw new Error('backend/.env.authz.local is required');
+    if (!localEnv.JWT_SECRET || !localEnv.AUTHZ_SANDBOX_TEST_PASSWORD) throw new Error('sandbox credentials are incomplete');
+    await mongoose.connect(localEnv.MONGO_URL, { serverSelectionTimeoutMS: 3000 });
+    if (mongoose.connection.name !== 'dance-school-authz-sandbox') throw new Error('unexpected database');
+
+    const [adminA, teacherA, studentA, classA] = await Promise.all([
+        Admin.findOne({ name: `${SYNTHETIC_PREFIX}ADMIN_A` }).lean(),
+        Teacher.findOne({ name: `${SYNTHETIC_PREFIX}TEACHER_A1` }).lean(),
+        Student.findOne({ name: `${SYNTHETIC_PREFIX}STUDENT_A1` }).lean(),
+        DanceClass.findOne({ danceClassName: `${SYNTHETIC_PREFIX}CLASS_A1` }).lean(),
+    ]);
+    if (![adminA, teacherA, studentA, classA].every(Boolean)) throw new Error('synthetic fixture is incomplete');
 
     const adminLogin = await login('Admin', adminA.email);
     const teacherLogin = await login('Teacher', teacherA.email);
@@ -197,7 +205,10 @@ const main = async () => {
     }
     const firstUseRoutes = [
         ['GET', '/Workspace/FirstUse/State'],
+        ['GET', '/Workspace/FirstUse/Invitations'],
         ['POST', '/Workspace/FirstUse/Invitations'],
+        ['PATCH', `/Workspace/FirstUse/Invitations/ONB_INV_${classA._id}/Revoke`],
+        ['POST', `/Workspace/FirstUse/Invitations/ONB_INV_${classA._id}/Reissue`],
         ['POST', '/Workspace/FirstUse/Classes'],
         ['POST', '/Workspace/FirstUse/Steps/ClassroomFact'],
         ['POST', `/Workspace/FirstUse/Steps/Trace/${classA._id}`],

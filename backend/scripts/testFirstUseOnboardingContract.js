@@ -9,10 +9,14 @@ const {
     enterExternalOutputGateWithRepository,
     hasPendingFirstUseInvitationWithRepository,
     getFirstUseStateWithRepository,
+    listFirstUseInvitationsWithRepository,
     linkConfirmedTraceWithRepository,
     linkFirstClassroomFactWithRepository,
+    reissueFirstUseInvitationWithRepository,
+    revokeFirstUseInvitationWithRepository,
 } = require("../services/firstUseOnboardingService.js");
 const FirstUseInvitation = require("../models/firstUseInvitationSchema.js");
+const FirstUseOnboardingAuditEvent = require("../models/firstUseOnboardingAuditEventSchema.js");
 const {
     TASK_TYPES,
     confirmAiDraftTraceWithRepository,
@@ -101,6 +105,9 @@ const createRepository = (box, inTransaction = false) => {
         hasPendingOwnershipTransfer: async (workspaceId) => data().transfers.some((item) => idOf(item.workspace) === idOf(workspaceId) && item.status === "PENDING_TARGET_CONFIRMATION"),
         getOpenInvitation: async (workspaceId, targetAccountId) => data().invitations.find((item) => item.kind === "TEACHER_INVITATION" && idOf(item.workspace) === idOf(workspaceId) && idOf(item.targetAccount) === idOf(targetAccountId) && item.status === "INVITED" && new Date(item.expiresAt).getTime() > Date.now()) || null,
         getAnyOpenInvitationForAccount: async (accountId) => data().invitations.find((item) => item.kind === "TEACHER_INVITATION" && idOf(item.targetAccount) === idOf(accountId) && item.status === "INVITED" && new Date(item.expiresAt).getTime() > Date.now()) || null,
+        listInvitationsByWorkspace: async (workspaceId) => data().invitations.filter((item) => (
+            item.kind === "TEACHER_INVITATION" && idOf(item.workspace) === idOf(workspaceId)
+        )),
         getInvitationByReference: async (reference) => data().invitations.find((item) => item.inviteReference === reference) || null,
         getOwnerSetup: async (reference) => data().invitations.find((item) => (
             item.inviteReference === reference
@@ -161,6 +168,21 @@ const createRepository = (box, inTransaction = false) => {
                 const error = new Error("synthetic invitation membership mismatch"); error.code = "FIRST_USE_INVITATION_MEMBERSHIP_INVALID"; throw error;
             }
             current.status = current.status === "REVOKED" ? "REVOKED" : "EXPIRED";
+            current.consumedAt = now;
+            current.terminalizedAt = now;
+            current.lifecycleVersion += 1;
+            membership.status = "REMOVED";
+            return { invitation: current, membership };
+        },
+        revokeInvitationMembership: async ({ invitation, accountId, workspaceId, lifecycleVersion, now = new Date() }) => {
+            const current = data().invitations.find((item) => idOf(item) === idOf(invitation));
+            const membership = findMembership(current?.membership);
+            if (!current || current.status !== "INVITED" || current.lifecycleVersion !== lifecycleVersion
+                || idOf(current.targetAccount) !== idOf(accountId) || idOf(current.workspace) !== idOf(workspaceId)
+                || new Date(current.expiresAt).getTime() <= new Date(now).getTime()) return null;
+            if (!membership || membership.status !== "INVITED" || membership.role !== "TEACHER"
+                || !sameMembership(membership, accountId, workspaceId)) return null;
+            current.status = "REVOKED";
             current.consumedAt = now;
             current.terminalizedAt = now;
             current.lifecycleVersion += 1;
@@ -244,6 +266,7 @@ const contextFor = (data, { accountId, membershipId }) => {
 const expectCode = async (work, code) => {
     const error = await Promise.resolve().then(work).catch((value) => value);
     assert.equal(error?.code, code, `expected ${code}, got ${error?.code || error}`);
+    return error;
 };
 
 const makeFixture = () => ({
@@ -304,7 +327,181 @@ const makeFixture = () => ({
     failAudit: false,
 });
 
+const seedAcceptedTeacherAssignment = (box, { withFirstClass = false } = {}) => {
+    box.data.memberships.push({
+        _id: "membership-overlap-teacher",
+        account: "account-invitee",
+        workspace: "workspace-org",
+        role: "TEACHER",
+        status: "ACTIVE",
+    });
+    box.data.invitations.push({
+        _id: "invitation-overlap-teacher",
+        kind: "TEACHER_INVITATION",
+        targetAccount: "account-invitee",
+        workspace: "workspace-org",
+        legacySchool: "school-org",
+        membership: "membership-overlap-teacher",
+        inviteReference: "ONB_INV_OVERLAP_00000001",
+        role: "TEACHER",
+        status: "ACCEPTED",
+        expiresAt: new Date("2099-01-01T00:00:00.000Z"),
+        lifecycleVersion: 1,
+    });
+    if (withFirstClass) {
+        box.data.classes.push({
+            _id: "class-overlap-existing",
+            danceClassName: "synthetic-overlap-class",
+            danceStyle: "拉丁舞",
+            level: "初级",
+            scheduleDays: ["周一"],
+            weeklyScheduleSlots: [{ dayOfWeek: "周一", startTime: "10:00", endTime: "11:00" }],
+            startTime: "10:00",
+            endTime: "11:00",
+            school: "school-org",
+            teacher: "teacher-invitee",
+        });
+    }
+    box.data.states.push({
+        _id: "onboarding-overlap",
+        workspace: "workspace-org",
+        legacySchool: "school-org",
+        initializedByAccount: "account-org-owner",
+        initializedByMembership: "membership-org-owner",
+        ownerFlow: "ORGANIZATION_OWNER",
+        status: withFirstClass ? "WAITING_FIRST_CLASSROOM_FACT" : "WAITING_CLASS_ASSIGNMENT",
+        lifecycleVersion: withFirstClass ? 1 : 0,
+        firstClass: withFirstClass ? "class-overlap-existing" : null,
+        assignedMembership: withFirstClass ? "membership-overlap-teacher" : null,
+        firstClassLessonRecord: null,
+        firstLessonKey: null,
+        confirmedTrace: null,
+    });
+    return {
+        owner: contextFor(box.data, {
+            accountId: "account-org-owner",
+            membershipId: "membership-org-owner",
+        }),
+        classInput: {
+            className: "synthetic-overlap-class",
+            danceStyle: "拉丁舞",
+            level: "初级",
+            dayOfWeek: "周一",
+            startTime: "10:00",
+            endTime: "11:00",
+            inviteReference: "ONB_INV_OVERLAP_00000001",
+        },
+    };
+};
+
+const createOverlappingClassCasRepository = (box) => {
+    const baseRepository = createRepository(box, true);
+    const metrics = {
+        activeTransactions: 0,
+        maxActiveTransactions: 0,
+        casAttempts: 0,
+        emptyFirstClassAtCas: 0,
+        rolledBackClassWrites: 0,
+    };
+    let releaseBothCas;
+    const bothCasReached = new Promise((resolve) => { releaseBothCas = resolve; });
+    let resolveWinnerCommitted;
+    let rejectWinnerCommitted;
+    const winnerCommitted = new Promise((resolve, reject) => {
+        resolveWinnerCommitted = resolve;
+        rejectWinnerCommitted = reject;
+    });
+    return {
+        metrics,
+        repository: {
+            ...baseRepository,
+            transaction: async (work) => {
+                metrics.activeTransactions += 1;
+                metrics.maxActiveTransactions = Math.max(metrics.maxActiveTransactions, metrics.activeTransactions);
+                const localBox = {
+                    ...box,
+                    data: clone(box.data),
+                    metrics: box.metrics,
+                    outputCalls: box.outputCalls,
+                };
+                const transaction = createRepository(localBox, true);
+                const createDanceClass = transaction.createDanceClass;
+                const updateOnboardingState = transaction.updateOnboardingState;
+                let winner = false;
+                let localClassWrites = 0;
+                transaction.createDanceClass = async (document) => {
+                    localClassWrites += 1;
+                    return createDanceClass(document);
+                };
+                transaction.updateOnboardingState = async (input) => {
+                    const observed = localBox.data.states.find((item) => idOf(item.workspace) === idOf(input.workspaceId));
+                    metrics.casAttempts += 1;
+                    if (!idOf(observed?.firstClass)) metrics.emptyFirstClassAtCas += 1;
+                    if (metrics.casAttempts === 1) {
+                        winner = true;
+                        await bothCasReached;
+                        return updateOnboardingState(input);
+                    }
+                    releaseBothCas();
+                    await winnerCommitted;
+                    return null;
+                };
+                try {
+                    const result = await work(transaction);
+                    if (winner) {
+                        box.data = localBox.data;
+                        resolveWinnerCommitted();
+                    }
+                    return result;
+                } catch (error) {
+                    if (winner) rejectWinnerCommitted(error);
+                    metrics.rolledBackClassWrites += localClassWrites;
+                    throw error;
+                } finally {
+                    metrics.activeTransactions -= 1;
+                }
+            },
+        },
+    };
+};
+
+const createConflictRecoveryRepository = (box, code = "FIRST_USE_CLASS_CONFLICT") => ({
+    ...createRepository(box, true),
+    transaction: async () => {
+        const error = new Error("synthetic first-class competition");
+        error.code = code;
+        error.statusCode = 409;
+        throw error;
+    },
+});
+
 const run = async () => {
+    const auditEventTypes = FirstUseOnboardingAuditEvent.FIRST_USE_ONBOARDING_AUDIT_EVENTS;
+    for (const eventType of ["TEACHER_INVITATION_REVOKED", "TEACHER_INVITATION_REISSUED"]) {
+        assert.ok(auditEventTypes.includes(eventType), `${eventType} must be an allowed persisted audit event`);
+        const auditEvent = new FirstUseOnboardingAuditEvent({
+            workspace: new mongoose.Types.ObjectId(),
+            legacySchool: new mongoose.Types.ObjectId(),
+            actorAccount: new mongoose.Types.ObjectId(),
+            actorMembership: new mongoose.Types.ObjectId(),
+            eventType,
+            controlledReference: `ONB_AUDIT_${eventType}`,
+            reasonCode: eventType === "TEACHER_INVITATION_REVOKED" ? "OWNER_REVOKED" : "OWNER_REISSUED",
+            occurredAt: new Date("2026-07-28T00:00:00.000Z"),
+        });
+        assert.equal(auditEvent.validateSync(), undefined, `${eventType} must pass the real Mongoose schema`);
+    }
+    const invalidAudit = new FirstUseOnboardingAuditEvent({
+        workspace: new mongoose.Types.ObjectId(),
+        legacySchool: new mongoose.Types.ObjectId(),
+        actorAccount: new mongoose.Types.ObjectId(),
+        eventType: "TEACHER_INVITATION_UNREVIEWED",
+        controlledReference: "ONB_AUDIT_INVALID",
+        reasonCode: "INVALID",
+        occurredAt: new Date("2026-07-28T00:00:00.000Z"),
+    });
+    assert.ok(invalidAudit.validateSync()?.errors?.eventType, "unknown audit events must fail the real Mongoose schema");
+
     const invalidOwnerSetup = new FirstUseInvitation({
         kind: "INDEPENDENT_TEACHER_OWNER_SETUP",
         targetAccount: "64a000000000000000000001",
@@ -333,6 +530,8 @@ const run = async () => {
             assert.equal(typeof transaction.listPendingOwnerSetupsForAccount, "function", "real repository must detect conflicting owner setup entitlements");
             assert.equal(typeof transaction.consumeOwnerSetup, "function", "real repository must expose owner setup CAS consumption");
             assert.equal(typeof transaction.terminalizeInvitationMembership, "function", "real repository must atomically terminalize stale invitation membership pairs");
+            assert.equal(typeof transaction.revokeInvitationMembership, "function", "real repository must atomically revoke invitation membership pairs");
+            assert.equal(typeof transaction.listInvitationsByWorkspace, "function", "real repository must expose Owner-scoped invitation reads");
             assert.equal(transaction.getAccount("64a000000000000000000001").getOptions().session, syntheticSession, "real repository account reads must bind the transaction session");
             assert.equal(transaction.getOnboardingState("64a000000000000000000001").getOptions().session, syntheticSession, "first-use state reads must bind the transaction session");
             assert.equal(transaction.getOwnerSetup("ONB_IND_SYNTHETIC_00000001").getOptions().session, syntheticSession, "owner setup reads must bind the transaction session");
@@ -345,6 +544,36 @@ const run = async () => {
     const box = makeFixture();
     const repository = createRepository(box);
     const orgOwner = contextFor(box.data, { accountId: "account-org-owner", membershipId: "membership-org-owner" });
+    const controller = createFirstUseOnboardingController({ repository });
+    const protectedMutationSnapshot = () => clone({
+        onboardingState: box.data.states[0] || null,
+        audits: box.data.audits,
+        outputCalls: box.outputCalls,
+    });
+    const expectOwnerServiceMutationRejected = async (work, label) => {
+        const before = protectedMutationSnapshot();
+        const error = await expectCode(work, "FIRST_USE_ASSIGNED_MEMBERSHIP_INVALID");
+        assert.equal(error.statusCode, 403, `${label} must reject the non-assigned Owner with 403`);
+        assert.deepEqual(protectedMutationSnapshot(), before, `${label} must not change state, lifecycleVersion, controlled audit references or output calls`);
+    };
+    const expectOwnerControllerMutationRejected = async (method, request, label) => {
+        const before = protectedMutationSnapshot();
+        const response = {
+            statusCode: 200,
+            body: null,
+            status(code) { this.statusCode = code; return this; },
+            json(body) { this.body = body; return this; },
+        };
+        await controller[method]({ workspaceContext: orgOwner, ...request }, response);
+        assert.equal(response.statusCode, 403, `${label} controller must return 403`);
+        assert.equal(response.body?.code, "FIRST_USE_ASSIGNED_MEMBERSHIP_INVALID", `${label} controller must expose the stable safe code`);
+        assert.deepEqual(
+            Object.keys(response.body || {}).sort(),
+            ["code", "message"],
+            `${label} controller failure must not disclose internal objects`
+        );
+        assert.deepEqual(protectedMutationSnapshot(), before, `${label} controller must not change state, lifecycleVersion, controlled audit references or output calls`);
+    };
 
     const independentResults = await Promise.allSettled([
         bootstrapFirstUseWorkspaceWithRepository(repository, {
@@ -430,8 +659,14 @@ const run = async () => {
         accountId: "account-foreign",
         payload: { inviteReference: invitation.inviteReference },
     }), "FIRST_USE_INVITATION_NOT_AVAILABLE");
-    const storedInvitation = box.data.invitations.find((item) => item.inviteReference === invitation.inviteReference);
-    storedInvitation.status = "REVOKED";
+    const invitationList = await listFirstUseInvitationsWithRepository(repository, { context: orgOwner });
+    assert.equal(invitationList.length, 1);
+    assert.equal(Object.prototype.hasOwnProperty.call(invitationList[0], "targetAccountId"), false, "invitation list must not disclose account identifiers");
+    const revoked = await revokeFirstUseInvitationWithRepository(repository, {
+        context: orgOwner,
+        inviteReference: invitation.inviteReference,
+    });
+    assert.equal(revoked.status, "REVOKED");
     await expectCode(() => acceptFirstUseInvitationWithRepository(repository, {
         accountId: "account-invitee",
         payload: { inviteReference: invitation.inviteReference },
@@ -439,10 +674,16 @@ const run = async () => {
     const revokedMembership = box.data.memberships.find((item) => idOf(item.account) === "account-invitee");
     assert.equal(revokedMembership.status, "REMOVED", "revoked invitations must terminalize their paired membership");
     assert.equal(await hasPendingFirstUseInvitationWithRepository(repository, { accountId: "account-invitee" }), false, "revoked invitation must no longer appear as an open login invitation");
-    invitation = await createFirstUseInvitationWithRepository(repository, {
+    const oldReference = invitation.inviteReference;
+    invitation = await reissueFirstUseInvitationWithRepository(repository, {
         context: orgOwner,
-        payload: { targetAccountId: "account-invitee" },
+        inviteReference: oldReference,
     });
+    assert.notEqual(invitation.inviteReference, oldReference, "reissue must produce a new opaque reference");
+    await expectCode(() => acceptFirstUseInvitationWithRepository(repository, {
+        accountId: "account-invitee",
+        payload: { inviteReference: oldReference },
+    }), "FIRST_USE_INVITATION_NOT_AVAILABLE");
     const expiredInvitation = box.data.invitations.find((item) => item.inviteReference === invitation.inviteReference);
     expiredInvitation.expiresAt = new Date("2000-01-01T00:00:00.000Z");
     await expectCode(() => acceptFirstUseInvitationWithRepository(repository, {
@@ -451,9 +692,9 @@ const run = async () => {
     }), "FIRST_USE_INVITATION_NOT_AVAILABLE");
     assert.equal(revokedMembership.status, "REMOVED", "expired invitations must not leave an INVITED membership behind");
     assert.equal(await hasPendingFirstUseInvitationWithRepository(repository, { accountId: "account-invitee" }), false, "expired invitation must no longer appear as an open login invitation");
-    invitation = await createFirstUseInvitationWithRepository(repository, {
+    invitation = await reissueFirstUseInvitationWithRepository(repository, {
         context: orgOwner,
-        payload: { targetAccountId: "account-invitee" },
+        inviteReference: expiredInvitation.inviteReference,
     });
     box.data.workspaces[0].status = "SUSPENDED";
     await expectCode(() => acceptFirstUseInvitationWithRepository(repository, {
@@ -500,14 +741,144 @@ const run = async () => {
         createFirstUseClassWithRepository(repository, { context: orgOwner, payload: classInput }),
         createFirstUseClassWithRepository(repository, { context: orgOwner, payload: classInput }),
     ]);
-    assert.equal(classResults.filter((result) => result.status === "fulfilled").length, 1, "concurrent class assignment must create only one first class");
-    assert.equal(classResults.filter((result) => result.status === "rejected").length, 1, "a stale Owner retry must fail after the class is assigned to the invited teacher");
+    assert.equal(
+        classResults.filter((result) => result.status === "fulfilled").length,
+        2,
+        `concurrent class assignment retries must resolve idempotently: ${classResults.map((result) => result.reason?.code || result.status).join(",")}`
+    );
+    assert.equal(classResults.filter((result) => result.status === "rejected").length, 0);
     const classState = classResults.find((result) => result.status === "fulfilled").value;
     assert.equal(classState.status, "WAITING_FIRST_CLASSROOM_FACT");
     assert.equal(box.data.classes.length, 1);
     assert.equal(idOf(box.data.classes[0].teacher), "teacher-invitee");
-    await expectCode(() => createFirstUseClassWithRepository(repository, { context: orgOwner, payload: classInput }), "FIRST_USE_ASSIGNED_MEMBERSHIP_INVALID");
+    assert.equal(classResults[0].value.firstClassId, classResults[1].value.firstClassId);
+    assert.equal(box.data.audits.filter((item) => item.eventType === "FIRST_CLASS_ASSIGNED").length, 1);
+    const repeatedClassSnapshot = clone({
+        state: box.data.states[0],
+        classes: box.data.classes,
+        assignmentAudits: box.data.audits.filter((item) => item.eventType === "FIRST_CLASS_ASSIGNED"),
+    });
+    assert.equal(
+        (await createFirstUseClassWithRepository(repository, { context: orgOwner, payload: classInput })).firstClassId,
+        idOf(box.data.classes[0])
+    );
+    assert.deepEqual(
+        {
+            state: box.data.states[0],
+            classes: box.data.classes,
+            assignmentAudits: box.data.audits.filter((item) => item.eventType === "FIRST_CLASS_ASSIGNED"),
+        },
+        repeatedClassSnapshot,
+        "Owner retry must return the existing class without advancing lifecycleVersion, creating another class or writing another assignment audit"
+    );
     assert.equal(box.data.classes.length, 1);
+
+    const overlappingBox = makeFixture();
+    const overlappingInput = seedAcceptedTeacherAssignment(overlappingBox);
+    const overlapping = createOverlappingClassCasRepository(overlappingBox);
+    const overlappingResults = await Promise.allSettled([
+        createFirstUseClassWithRepository(overlapping.repository, {
+            context: overlappingInput.owner,
+            payload: overlappingInput.classInput,
+        }),
+        createFirstUseClassWithRepository(overlapping.repository, {
+            context: overlappingInput.owner,
+            payload: overlappingInput.classInput,
+        }),
+    ]);
+    assert.equal(overlapping.metrics.maxActiveTransactions, 2, "the CAS test must overlap two transactions instead of using transactionTail");
+    assert.equal(overlapping.metrics.casAttempts, 2, "both overlapping transactions must reach the onboarding-state CAS");
+    assert.equal(overlapping.metrics.emptyFirstClassAtCas, 2, "both overlapping transactions must observe firstClass empty before CAS");
+    assert.equal(overlappingResults.filter((result) => result.status === "fulfilled").length, 2);
+    assert.equal(overlappingResults.filter((result) => result.status === "rejected").length, 0);
+    assert.equal(overlappingResults[0].value.firstClassId, overlappingResults[1].value.firstClassId);
+    assert.equal(overlappingBox.data.classes.length, 1, "the losing transaction class write must roll back");
+    assert.equal(overlapping.metrics.rolledBackClassWrites, 1, "the losing transaction must prove its local class write was discarded");
+    assert.equal(
+        overlappingBox.data.audits.filter((item) => item.eventType === "FIRST_CLASS_ASSIGNED").length,
+        1,
+        "overlapping CAS recovery must retain only the winner assignment audit"
+    );
+    assert.equal(overlappingBox.data.states[0].lifecycleVersion, 1);
+    assert.equal(overlappingBox.data.states[0].firstClass, overlappingBox.data.classes[0]._id);
+    assert.equal(overlappingBox.data.states[0].assignedMembership, "membership-overlap-teacher");
+
+    const noWinnerBox = makeFixture();
+    const noWinnerInput = seedAcceptedTeacherAssignment(noWinnerBox);
+    const noWinnerBase = createRepository(noWinnerBox, true);
+    const noWinnerRepository = {
+        ...noWinnerBase,
+        transaction: async (work) => {
+            const localBox = { ...noWinnerBox, data: clone(noWinnerBox.data) };
+            const transaction = createRepository(localBox, true);
+            transaction.updateOnboardingState = async () => null;
+            return work(transaction);
+        },
+    };
+    await expectCode(() => createFirstUseClassWithRepository(noWinnerRepository, {
+        context: noWinnerInput.owner,
+        payload: noWinnerInput.classInput,
+    }), "FIRST_USE_CLASS_CONFLICT");
+    assert.equal(noWinnerBox.data.classes.length, 0);
+    assert.equal(noWinnerBox.data.audits.length, 0);
+    assert.equal(noWinnerBox.data.states[0].firstClass, null);
+
+    const unrelatedConflictBox = makeFixture();
+    const unrelatedConflictInput = seedAcceptedTeacherAssignment(unrelatedConflictBox, { withFirstClass: true });
+    const unrelatedConflictRepository = createConflictRecoveryRepository(
+        unrelatedConflictBox,
+        "FIRST_USE_INVITATION_ASSIGNMENT_INVALID"
+    );
+    await expectCode(() => createFirstUseClassWithRepository(unrelatedConflictRepository, {
+        context: unrelatedConflictInput.owner,
+        payload: unrelatedConflictInput.classInput,
+    }), "FIRST_USE_INVITATION_ASSIGNMENT_INVALID");
+
+    const duplicateKeyBox = makeFixture();
+    const duplicateKeyInput = seedAcceptedTeacherAssignment(duplicateKeyBox, { withFirstClass: true });
+    const duplicateKeyRepository = {
+        ...createRepository(duplicateKeyBox, true),
+        transaction: async () => {
+            const error = new Error("synthetic duplicate key");
+            error.code = 11000;
+            throw error;
+        },
+    };
+    assert.equal(
+        (await createFirstUseClassWithRepository(duplicateKeyRepository, {
+            context: duplicateKeyInput.owner,
+            payload: duplicateKeyInput.classInput,
+        })).firstClassId,
+        "class-overlap-existing",
+        "runAtomically FIRST_USE_CONFLICT conversion may recover only after a valid authoritative firstClass exists"
+    );
+
+    const recoveryDrifts = [{
+        expectedCode: "FIRST_USE_WORKSPACE_CONTEXT_STALE",
+        mutate: (fixture) => { fixture.data.workspaces[0].status = "SUSPENDED"; },
+    }, {
+        expectedCode: "FIRST_USE_OWNER_TRANSFER_PENDING",
+        mutate: (fixture) => { fixture.data.transfers.push({ workspace: "workspace-org", status: "PENDING_TARGET_CONFIRMATION" }); },
+    }, {
+        expectedCode: "FIRST_USE_WORKSPACE_CONTEXT_STALE",
+        mutate: (fixture) => { fixture.data.mappings.push({ _id: "mapping-overlap-duplicate", workspace: "workspace-org", legacySchool: "school-org" }); },
+    }, {
+        expectedCode: "FIRST_USE_ASSIGNED_TEACHER_INVALID",
+        mutate: (fixture) => {
+            fixture.data.teachers.find((item) => idOf(item) === "teacher-invitee").school = "school-foreign";
+        },
+    }];
+    for (const scenario of recoveryDrifts) {
+        const driftBox = makeFixture();
+        const driftInput = seedAcceptedTeacherAssignment(driftBox, { withFirstClass: true });
+        scenario.mutate(driftBox);
+        const before = clone(driftBox.data);
+        await expectCode(() => createFirstUseClassWithRepository(
+            createConflictRecoveryRepository(driftBox),
+            { context: driftInput.owner, payload: driftInput.classInput }
+        ), scenario.expectedCode);
+        assert.deepEqual(driftBox.data, before, `${scenario.expectedCode} recovery rejection must remain read-only`);
+    }
 
     box.data.transfers.push({ workspace: "workspace-org", status: "PENDING_TARGET_CONFIRMATION" });
     await expectCode(() => getFirstUseStateWithRepository(repository, { context: orgOwner }), "FIRST_USE_OWNER_TRANSFER_PENDING");
@@ -566,6 +937,16 @@ const run = async () => {
         updatedAt: new Date("2026-01-01T00:00:00.000Z"),
     };
     box.data.reports.push(record);
+    await getFirstUseStateWithRepository(repository, { context: orgOwner });
+    await expectOwnerServiceMutationRejected(
+        () => linkFirstClassroomFactWithRepository(repository, { context: orgOwner, classLessonRecordId: record._id }),
+        "Owner classroom-fact mutation"
+    );
+    await expectOwnerControllerMutationRejected(
+        "linkClassroomFact",
+        { body: { classLessonRecordId: record._id } },
+        "Owner classroom-fact mutation"
+    );
     const factState = await linkFirstClassroomFactWithRepository(repository, { context: invitee, classLessonRecordId: record._id });
     assert.equal(factState.status, "WAITING_DRAFT_CONFIRMATION");
     assert.equal(box.data.states[0].firstLessonKey, record.lessonKey, "the first lesson identity must be fixed by the server");
@@ -593,6 +974,16 @@ const run = async () => {
         traceId: edited.id || edited._id,
     });
     assert.equal(confirmed.status, "CONFIRMED");
+    await getFirstUseStateWithRepository(repository, { context: orgOwner });
+    await expectOwnerServiceMutationRejected(
+        () => linkConfirmedTraceWithRepository(repository, { context: orgOwner, traceId: confirmed.id || confirmed._id }),
+        "Owner confirmed-trace mutation"
+    );
+    await expectOwnerControllerMutationRejected(
+        "linkConfirmedTrace",
+        { params: { traceId: confirmed.id || confirmed._id } },
+        "Owner confirmed-trace mutation"
+    );
     const traceState = await linkConfirmedTraceWithRepository(repository, { context: invitee, traceId: confirmed.id || confirmed._id });
     assert.equal(traceState.confirmedTraceId, confirmed.id || confirmed._id);
     assert.equal((await linkConfirmedTraceWithRepository(repository, { context: invitee, traceId: confirmed.id || confirmed._id })).confirmedTraceId, confirmed.id || confirmed._id);
@@ -601,6 +992,16 @@ const run = async () => {
     await expectCode(() => getFirstUseStateWithRepository(repository, { context: invitee }), "FIRST_USE_TRACE_CONTEXT_FORBIDDEN");
     trace.contextLevel = "NORMAL";
 
+    await getFirstUseStateWithRepository(repository, { context: orgOwner });
+    await expectOwnerServiceMutationRejected(
+        () => enterExternalOutputGateWithRepository(repository, { context: orgOwner, traceId: idOf(confirmed) }),
+        "Owner external-output-gate mutation"
+    );
+    await expectOwnerControllerMutationRejected(
+        "enterExternalOutputGate",
+        { params: { traceId: idOf(confirmed) } },
+        "Owner external-output-gate mutation"
+    );
     const externalState = await enterExternalOutputGateWithRepository(repository, { context: invitee, traceId: idOf(confirmed) });
     assert.equal(externalState.status, "WAITING_EXTERNAL_OUTPUT_GATE");
     assert.equal(externalState.directUseApproved, false);
@@ -631,7 +1032,59 @@ const run = async () => {
     assert.equal(isolated.data.classes.length, 0);
     assert.equal(isolated.data.states.length, 0);
 
-    const controller = createFirstUseOnboardingController({ repository });
+    const revokeRollback = makeFixture();
+    const revokeRollbackRepository = createRepository(revokeRollback);
+    const revokeRollbackOwner = contextFor(revokeRollback.data, {
+        accountId: "account-org-owner",
+        membershipId: "membership-org-owner",
+    });
+    const revokeRollbackInvitation = await createFirstUseInvitationWithRepository(revokeRollbackRepository, {
+        context: revokeRollbackOwner,
+        payload: { targetAccountId: "account-invitee" },
+    });
+    revokeRollback.failAudit = true;
+    await assert.rejects(() => revokeFirstUseInvitationWithRepository(revokeRollbackRepository, {
+        context: revokeRollbackOwner,
+        inviteReference: revokeRollbackInvitation.inviteReference,
+    }));
+    assert.equal(
+        revokeRollback.data.invitations.find((item) => item.inviteReference === revokeRollbackInvitation.inviteReference).status,
+        "INVITED",
+        "revoke audit failure must roll back the invitation transition"
+    );
+    assert.equal(
+        revokeRollback.data.memberships.find((item) => idOf(item.account) === "account-invitee").status,
+        "INVITED",
+        "revoke audit failure must roll back the paired membership"
+    );
+
+    const reissueRollback = makeFixture();
+    const reissueRollbackRepository = createRepository(reissueRollback);
+    const reissueRollbackOwner = contextFor(reissueRollback.data, {
+        accountId: "account-org-owner",
+        membershipId: "membership-org-owner",
+    });
+    const reissueRollbackInvitation = await createFirstUseInvitationWithRepository(reissueRollbackRepository, {
+        context: reissueRollbackOwner,
+        payload: { targetAccountId: "account-invitee" },
+    });
+    await revokeFirstUseInvitationWithRepository(reissueRollbackRepository, {
+        context: reissueRollbackOwner,
+        inviteReference: reissueRollbackInvitation.inviteReference,
+    });
+    const invitationCountBeforeReissue = reissueRollback.data.invitations.length;
+    reissueRollback.failAudit = true;
+    await assert.rejects(() => reissueFirstUseInvitationWithRepository(reissueRollbackRepository, {
+        context: reissueRollbackOwner,
+        inviteReference: reissueRollbackInvitation.inviteReference,
+    }));
+    assert.equal(reissueRollback.data.invitations.length, invitationCountBeforeReissue, "reissue audit failure must not persist a replacement invitation");
+    assert.equal(
+        reissueRollback.data.memberships.find((item) => idOf(item.account) === "account-invitee").status,
+        "REMOVED",
+        "reissue audit failure must roll back membership reinvitation"
+    );
+
     const response = { statusCode: 200, body: null, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
     await controller.createClass({ workspaceContext: invitee, body: classInput }, response);
     assert.equal(response.statusCode, 403);

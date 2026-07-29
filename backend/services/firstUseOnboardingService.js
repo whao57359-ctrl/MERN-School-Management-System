@@ -211,6 +211,7 @@ const viewInvitation = (invitation) => ({
     inviteReference: text(invitation?.inviteReference),
     status: text(invitation?.status),
     expiresAt: invitation?.expiresAt || null,
+    lifecycleVersion: Number(invitation?.lifecycleVersion || 0),
 });
 
 const viewState = (state, actor) => ({
@@ -375,6 +376,151 @@ const createFirstUseInvitationWithRepository = async (repository, { context, pay
     }
 };
 
+const normalizeInvitationReference = (inviteReference) => {
+    const normalized = text(inviteReference);
+    if (!INVITATION_REFERENCE.test(normalized)) {
+        fail("FIRST_USE_INVITATION_REFERENCE_INVALID", "邀请引用格式无效。", 400);
+    }
+    return normalized;
+};
+
+const listFirstUseInvitationsWithRepository = async (repository, { context } = {}) => {
+    const actor = assertOperationalContext(context);
+    assertOwner(actor);
+    return runAtomically(repository, async (transaction) => {
+        const currentActor = await assertCurrentWorkspaceContext(transaction, actor);
+        assertOwner(currentActor);
+        await assertOwnerTransferNotPending(transaction, currentActor);
+        if (typeof transaction?.listInvitationsByWorkspace !== "function") {
+            fail("FIRST_USE_INVITATION_REPOSITORY_REQUIRED", "首次使用缺少邀请列表查询能力。", 503);
+        }
+        const now = new Date();
+        const invitations = await transaction.listInvitationsByWorkspace(currentActor.workspaceId);
+        for (const invitation of invitations || []) {
+            if (invitation.kind !== INVITATION_KINDS.TEACHER
+                || !sameId(invitation.workspace, currentActor.workspaceId)
+                || !sameId(invitation.legacySchool, currentActor.schoolId)) {
+                fail("FIRST_USE_INVITATION_MAPPING_INVALID", "邀请列表包含不属于当前工作空间的记录。", 409);
+            }
+            if (invitation.status === "INVITED"
+                && invitation.expiresAt
+                && new Date(invitation.expiresAt).getTime() <= now.getTime()) {
+                await cleanupStaleInvitationsForAccount(transaction, idOf(invitation.targetAccount), now);
+            }
+        }
+        const current = await transaction.listInvitationsByWorkspace(currentActor.workspaceId);
+        return (current || []).map(viewInvitation);
+    });
+};
+
+const revokeFirstUseInvitationWithRepository = async (repository, { context, inviteReference } = {}) => {
+    const actor = assertOperationalContext(context);
+    assertOwner(actor);
+    const reference = normalizeInvitationReference(inviteReference);
+    return runAtomically(repository, async (transaction) => {
+        const currentActor = await assertCurrentWorkspaceContext(transaction, actor);
+        assertOwner(currentActor);
+        await assertOwnerTransferNotPending(transaction, currentActor);
+        if (typeof transaction?.revokeInvitationMembership !== "function") {
+            fail("FIRST_USE_INVITATION_REPOSITORY_REQUIRED", "首次使用缺少邀请终止能力。", 503);
+        }
+        const invitation = await transaction.getInvitationByReference(reference);
+        if (!invitation || invitation.kind !== INVITATION_KINDS.TEACHER
+            || invitation.role !== "TEACHER"
+            || invitation.status !== "INVITED"
+            || !sameId(invitation.workspace, currentActor.workspaceId)
+            || !sameId(invitation.legacySchool, currentActor.schoolId)) {
+            fail("FIRST_USE_INVITATION_NOT_REVOCABLE", "邀请不存在、已终止或不属于当前工作空间。", 409);
+        }
+        const now = new Date();
+        const revoked = await transaction.revokeInvitationMembership({
+            invitation,
+            accountId: idOf(invitation.targetAccount),
+            workspaceId: currentActor.workspaceId,
+            lifecycleVersion: invitation.lifecycleVersion || 0,
+            now,
+        });
+        if (!revoked?.invitation || !revoked?.membership) {
+            fail("FIRST_USE_INVITATION_CONFLICT", "邀请状态已变化，请刷新后重试。", 409);
+        }
+        await transaction.createAuditEvent({
+            workspace: currentActor.workspaceId,
+            legacySchool: currentActor.schoolId,
+            actorAccount: currentActor.accountId,
+            actorMembership: currentActor.membershipId,
+            eventType: "TEACHER_INVITATION_REVOKED",
+            controlledReference: reference,
+            reasonCode: "OWNER_REVOKED",
+            occurredAt: now,
+        });
+        return viewInvitation(revoked.invitation);
+    });
+};
+
+const reissueFirstUseInvitationWithRepository = async (repository, { context, inviteReference } = {}) => {
+    const actor = assertOperationalContext(context);
+    assertOwner(actor);
+    const reference = normalizeInvitationReference(inviteReference);
+    return runAtomically(repository, async (transaction) => {
+        const currentActor = await assertCurrentWorkspaceContext(transaction, actor);
+        assertOwner(currentActor);
+        await assertOwnerTransferNotPending(transaction, currentActor);
+        let previous = await transaction.getInvitationByReference(reference);
+        if (!previous || previous.kind !== INVITATION_KINDS.TEACHER
+            || previous.role !== "TEACHER"
+            || !sameId(previous.workspace, currentActor.workspaceId)
+            || !sameId(previous.legacySchool, currentActor.schoolId)) {
+            fail("FIRST_USE_INVITATION_NOT_REISSUABLE", "邀请不存在或不属于当前工作空间。", 409);
+        }
+        await cleanupStaleInvitationsForAccount(transaction, idOf(previous.targetAccount));
+        previous = await transaction.getInvitationByReference(reference);
+        if (!["REVOKED", "EXPIRED"].includes(text(previous?.status))) {
+            fail("FIRST_USE_INVITATION_NOT_REISSUABLE", "只有已终止或已过期的邀请可以重新签发。", 409);
+        }
+        const targetAccountId = idOf(previous.targetAccount);
+        await assertAccountEligible(transaction, targetAccountId, currentActor.schoolId);
+        if (await transaction.getOpenInvitation(currentActor.workspaceId, targetAccountId)) {
+            fail("FIRST_USE_INVITATION_CONFLICT", "该账号已有新的有效邀请。", 409);
+        }
+        const membership = await transaction.getMembership(idOf(previous.membership));
+        if (!membership || membership.status !== "REMOVED" || membership.role !== "TEACHER"
+            || !sameId(membership.account, targetAccountId)
+            || !sameId(membership.workspace, currentActor.workspaceId)) {
+            fail("FIRST_USE_INVITATION_MEMBERSHIP_INVALID", "邀请成员状态不允许重新签发。", 409);
+        }
+        const invitedMembership = await transaction.reinviteMembership({
+            membershipId: idOf(membership),
+            accountId: targetAccountId,
+            workspaceId: currentActor.workspaceId,
+        });
+        if (!invitedMembership) fail("FIRST_USE_INVITATION_CONFLICT", "邀请成员状态已变化。", 409);
+        const invitation = await transaction.createInvitation({
+            workspace: currentActor.workspaceId,
+            legacySchool: currentActor.schoolId,
+            targetAccount: targetAccountId,
+            membership: idOf(invitedMembership),
+            inviteReference: opaqueReference("ONB_INV"),
+            kind: INVITATION_KINDS.TEACHER,
+            role: "TEACHER",
+            status: "INVITED",
+            createdByAccount: currentActor.accountId,
+            issuedBy: "WORKSPACE_OWNER",
+            expiresAt: new Date(Date.now() + INVITATION_TTL_MS),
+        });
+        await transaction.createAuditEvent({
+            workspace: currentActor.workspaceId,
+            legacySchool: currentActor.schoolId,
+            actorAccount: currentActor.accountId,
+            actorMembership: currentActor.membershipId,
+            eventType: "TEACHER_INVITATION_REISSUED",
+            controlledReference: text(invitation.inviteReference),
+            reasonCode: "OWNER_REISSUED",
+            occurredAt: new Date(),
+        });
+        return viewInvitation(invitation);
+    });
+};
+
 const acceptFirstUseInvitationWithRepository = async (repository, { accountId, payload } = {}) => {
     const input = normalizeInvitationAcceptance(payload);
     const result = await runAtomically(repository, async (transaction) => {
@@ -429,16 +575,20 @@ const acceptFirstUseInvitationWithRepository = async (repository, { accountId, p
     return result;
 };
 
-const assertAssignedMembership = async (repository, state, actor) => {
+const assertAssignedMembership = async (repository, state, actor, { allowOwnerRead = false } = {}) => {
     const currentActor = await assertCurrentWorkspaceContext(repository, actor);
     if (!idOf(state?.assignedMembership)) {
         fail("FIRST_USE_ASSIGNMENT_REQUIRED", "首次使用尚未完成服务端班级与老师分配。", 409);
     }
     const assignedMembership = await repository.getMembership(idOf(state.assignedMembership));
     if (!assignedMembership || assignedMembership.status !== "ACTIVE"
-        || !sameId(assignedMembership.workspace, currentActor.workspaceId)
-        || !sameId(assignedMembership.account, currentActor.accountId)
-        || !sameId(assignedMembership, currentActor.membershipId)) {
+        || !sameId(assignedMembership.workspace, currentActor.workspaceId)) {
+        fail("FIRST_USE_ASSIGNED_MEMBERSHIP_INVALID", "当前成员不再是首次使用班级的有效分配老师。", 403);
+    }
+    const actorOwnsAssignment = sameId(assignedMembership.account, currentActor.accountId)
+        && sameId(assignedMembership, currentActor.membershipId);
+    const ownerReadAllowed = allowOwnerRead && currentActor.membershipRole === "OWNER";
+    if (!actorOwnsAssignment && !ownerReadAllowed) {
         fail("FIRST_USE_ASSIGNED_MEMBERSHIP_INVALID", "当前成员不再是首次使用班级的有效分配老师。", 403);
     }
     const assignedAccount = await repository.getAccount(idOf(assignedMembership.account));
@@ -446,20 +596,38 @@ const assertAssignedMembership = async (repository, state, actor) => {
     const assignedTeacher = await repository.getTeacher(idOf(assignedAccount?.legacyTeacher));
     if (!assignedAccount || assignedAccount.status !== "ACTIVE" || !assignedVerification
         || assignedVerification.status !== "APPROVED" || !assignedTeacher
-        || !sameId(assignedTeacher, currentActor.teacherId) || !sameId(assignedTeacher.school, currentActor.schoolId)) {
+        || !sameId(assignedTeacher.school, currentActor.schoolId)
+        || (!sameId(assignedTeacher, currentActor.teacherId) && !ownerReadAllowed)) {
         fail("FIRST_USE_ASSIGNED_TEACHER_INVALID", "首次使用老师、校区或账号归属已变化。", 409);
     }
-    return assignedMembership;
+    return { assignedMembership, assignedTeacher };
 };
 
-const assertOnboardingClass = async (repository, state, actor) => {
+const assertOnboardingClass = async (repository, state, actor, options) => {
     if (!idOf(state?.firstClass)) fail("FIRST_USE_CLASS_REQUIRED", "首次使用尚未完成受控班级分配。", 409);
-    await assertAssignedMembership(repository, state, actor);
+    const assignment = await assertAssignedMembership(repository, state, actor, options);
     const danceClass = await repository.getDanceClass(idOf(state.firstClass));
-    if (!danceClass || !sameId(danceClass.school, actor.schoolId) || !sameId(danceClass.teacher, actor.teacherId)) {
+    if (!danceClass || !sameId(danceClass.school, actor.schoolId)
+        || !sameId(danceClass.teacher, assignment.assignedTeacher)) {
         fail("FIRST_USE_CLASS_SOURCE_STALE", "首次使用班级已变化或不可访问。", 409);
     }
     return danceClass;
+};
+
+const readFirstUseStateWithCurrentActor = async (repository, currentActor) => {
+    const state = await repository.getOnboardingState(currentActor.workspaceId);
+    if (!state) return viewState(null, currentActor);
+    const danceClass = idOf(state.firstClass)
+        ? await assertOnboardingClass(repository, state, currentActor, { allowOwnerRead: true })
+        : null;
+    if (idOf(state.firstClassLessonRecord)) {
+        await assertCurrentFirstClassroomFact(repository, state, currentActor, danceClass);
+    }
+    if (idOf(state.confirmedTrace)) {
+        const trace = await repository.getTrace(idOf(state.confirmedTrace));
+        assertConfirmedTrace(trace, currentActor, state, danceClass);
+    }
+    return viewState(state, currentActor);
 };
 
 const getOrCreateState = async (repository, actor) => {
@@ -486,8 +654,7 @@ const createFirstUseClassWithRepository = async (repository, { context, payload 
             await assertOwnerTransferNotPending(transaction, currentActor);
             const state = await getOrCreateState(transaction, currentActor);
             if (idOf(state.firstClass)) {
-                await assertOnboardingClass(transaction, state, currentActor);
-                return viewState(state, currentActor);
+                return readFirstUseStateWithCurrentActor(transaction, currentActor);
             }
             let assignedMembership = { _id: currentActor.membershipId, account: currentActor.accountId, status: "ACTIVE", role: "OWNER" };
             let assignedTeacherId = currentActor.teacherId;
@@ -550,16 +717,19 @@ const createFirstUseClassWithRepository = async (repository, { context, payload 
             return viewState(updated, currentActor);
         });
     } catch (error) {
-        if (error?.code !== 11000) throw error;
-        const state = await repository.getOnboardingState(actor.workspaceId);
-        if (state?.firstClass) return viewState(state, actor);
-        fail("FIRST_USE_CLASS_CONFLICT", "首次班级创建状态冲突，请刷新后重试。", 409);
+        if (!["FIRST_USE_CLASS_CONFLICT", "FIRST_USE_CONFLICT"].includes(error?.code)) throw error;
+        const currentActor = await assertCurrentWorkspaceContext(repository, actor);
+        assertOwner(currentActor);
+        await assertOwnerTransferNotPending(repository, currentActor);
+        const state = await repository.getOnboardingState(currentActor.workspaceId);
+        if (!idOf(state?.firstClass)) throw error;
+        return readFirstUseStateWithCurrentActor(repository, currentActor);
     }
 };
 
 const assertClassroomFactRecord = (record, actor, danceClass) => {
     if (!record || !sameId(record.school, actor.schoolId) || !sameId(record.danceClass, danceClass)
-        || !sameId(record.teacher, actor.teacherId) || !text(record.lessonKey)) {
+        || !sameId(record.teacher, danceClass?.teacher) || !text(record.lessonKey)) {
         fail("FIRST_USE_FACT_FORBIDDEN", "课堂事实不属于当前工作空间班级。", 403);
     }
     if (actor.membershipRole !== "OWNER" && !sameId(record.teacher, actor.teacherId)) {
@@ -632,13 +802,16 @@ const linkFirstClassroomFactWithRepository = async (repository, { context, class
     });
 };
 
-const assertConfirmedTrace = (trace, actor, state) => {
+const assertConfirmedTrace = (trace, actor, state, danceClass = null) => {
+    const expectedTeacherId = actor.membershipRole === "OWNER"
+        ? idOf(danceClass?.teacher)
+        : actor.teacherId;
     if (!trace || !sameId(trace.workspace, actor.workspaceId) || !sameId(trace.school, actor.schoolId)
-        || !sameId(trace.teacher, actor.teacherId) || !sameId(trace.danceClass, state.firstClass)
+        || !expectedTeacherId || !sameId(trace.teacher, expectedTeacherId) || !sameId(trace.danceClass, state.firstClass)
         || !sameId(trace.classLessonRecordId, state.firstClassLessonRecord)) {
         fail("FIRST_USE_TRACE_FORBIDDEN", "内部草稿不属于当前首次使用课堂事实。", 403);
     }
-    if (trace.status !== "CONFIRMED" || !sameId(trace.confirmedBy, actor.teacherId) || !trace.confirmedAt || !text(trace.confirmedDraft)) {
+    if (trace.status !== "CONFIRMED" || !sameId(trace.confirmedBy, expectedTeacherId) || !trace.confirmedAt || !text(trace.confirmedDraft)) {
         fail("FIRST_USE_TRACE_NOT_CONFIRMED", "首次使用需要当前老师原子确认的内部草稿。", 409);
     }
     if (trace.contextLevel !== "NORMAL" || trace.externalOutputPolicy !== EXTERNAL_OUTPUT_POLICY) {
@@ -658,7 +831,7 @@ const linkConfirmedTraceWithRepository = async (repository, { context, traceId }
         const danceClass = await assertOnboardingClass(transaction, state, currentActor);
         await assertCurrentFirstClassroomFact(transaction, state, currentActor, danceClass);
         const trace = await transaction.getTrace(normalizedTraceId);
-        assertConfirmedTrace(trace, currentActor, state);
+        assertConfirmedTrace(trace, currentActor, state, danceClass);
         if (idOf(state.confirmedTrace)) {
             if (sameId(state.confirmedTrace, trace)) return viewState(state, currentActor);
             fail("FIRST_USE_TRACE_REBIND_FORBIDDEN", "首次使用不能改绑到另一条草稿。", 409);
@@ -699,7 +872,7 @@ const enterExternalOutputGateWithRepository = async (repository, { context, trac
         const danceClass = await assertOnboardingClass(transaction, current, currentActor);
         await assertCurrentFirstClassroomFact(transaction, current, currentActor, danceClass);
         const currentTrace = await transaction.getTrace(normalizedTraceId);
-        assertConfirmedTrace(currentTrace, currentActor, current);
+        assertConfirmedTrace(currentTrace, currentActor, current, danceClass);
         try {
             await transaction.rejectExternalOutput({
                 context,
@@ -733,15 +906,7 @@ const getFirstUseStateWithRepository = async (repository, { context } = {}) => {
     const actor = assertOperationalContext(context);
     const currentActor = await assertCurrentWorkspaceContext(repository, actor);
     await assertOwnerTransferNotPending(repository, currentActor);
-    const state = await repository.getOnboardingState(currentActor.workspaceId);
-    if (!state) return viewState(null, currentActor);
-    if (idOf(state.firstClass)) await assertOnboardingClass(repository, state, currentActor);
-    if (idOf(state.firstClassLessonRecord)) await assertCurrentFirstClassroomFact(repository, state, currentActor, idOf(state.firstClass));
-    if (idOf(state.confirmedTrace)) {
-        const trace = await repository.getTrace(idOf(state.confirmedTrace));
-        assertConfirmedTrace(trace, currentActor, state);
-    }
-    return viewState(state, currentActor);
+    return readFirstUseStateWithCurrentActor(repository, currentActor);
 };
 
 const getAvailableOwnerSetupWithRepository = async (repository, { accountId } = {}) => runAtomically(repository, async (transaction) => {
@@ -824,6 +989,10 @@ const createMongooseRepository = ({ session = null } = {}) => {
             status: "INVITED",
             expiresAt: { $gt: new Date() },
         })).lean(),
+        listInvitationsByWorkspace: (workspaceId) => withSession(FirstUseInvitation.find({
+            kind: INVITATION_KINDS.TEACHER,
+            workspace: workspaceId,
+        }).sort({ createdAt: -1 })).lean(),
         getAnyOpenInvitationForAccount: (accountId) => withSession(FirstUseInvitation.findOne({
             kind: INVITATION_KINDS.TEACHER,
             targetAccount: accountId,
@@ -912,6 +1081,41 @@ const createMongooseRepository = ({ session = null } = {}) => {
             }
             return { invitation: terminal, membership };
         },
+        revokeInvitationMembership: async ({ invitation, accountId, workspaceId, lifecycleVersion, now = new Date() }) => {
+            const terminal = await withSession(FirstUseInvitation.findOneAndUpdate(
+                {
+                    _id: idOf(invitation),
+                    kind: INVITATION_KINDS.TEACHER,
+                    targetAccount: accountId,
+                    workspace: workspaceId,
+                    membership: idOf(invitation.membership),
+                    lifecycleVersion,
+                    status: "INVITED",
+                    expiresAt: { $gt: now },
+                },
+                {
+                    $set: { status: "REVOKED", consumedAt: now, terminalizedAt: now },
+                    $inc: { lifecycleVersion: 1 },
+                },
+                { new: true, runValidators: true }
+            )).lean();
+            if (!terminal) return null;
+            const membership = await withSession(WorkspaceMembership.findOneAndUpdate(
+                {
+                    _id: idOf(invitation.membership),
+                    account: accountId,
+                    workspace: workspaceId,
+                    role: "TEACHER",
+                    status: "INVITED",
+                },
+                { $set: { status: "REMOVED" } },
+                { new: true, runValidators: true }
+            )).lean();
+            if (!membership) {
+                fail("FIRST_USE_INVITATION_MEMBERSHIP_INVALID", "邀请终止时成员状态不一致，已回滚。", 409);
+            }
+            return { invitation: terminal, membership };
+        },
         getOnboardingState: (workspaceId) => withSession(FirstUseOnboarding.findOne({ workspace: workspaceId })).lean(),
         createOnboardingState: (document) => create(FirstUseOnboarding, document),
         updateOnboardingState: ({ workspaceId, lifecycleVersion, patch }) => withSession(FirstUseOnboarding.findOneAndUpdate(
@@ -950,6 +1154,9 @@ module.exports = {
     getFirstUseStateWithRepository,
     hasPendingFirstUseInvitation,
     hasPendingFirstUseInvitationWithRepository,
+    listFirstUseInvitationsWithRepository,
     linkConfirmedTraceWithRepository,
     linkFirstClassroomFactWithRepository,
+    reissueFirstUseInvitationWithRepository,
+    revokeFirstUseInvitationWithRepository,
 };

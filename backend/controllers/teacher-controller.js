@@ -13,6 +13,7 @@ const {
     WechatIdentityError,
     exchangeWechatCode,
 } = require('../services/wechatIdentityService.js');
+const { ensureStagingAcceptanceIdentity } = require('../services/stagingAcceptanceProvisioningService.js');
 const {
     FirstUseOnboardingError,
     acceptFirstUseInvitation,
@@ -66,7 +67,8 @@ const teacherLogIn = async (req, res) => {
         if (Object.prototype.hasOwnProperty.call(req.body || {}, 'wxCode')) {
             assertNoTrustedContextFields(req.body);
             const identity = await exchangeWechatCode(req.body.wxCode);
-            const { account, verification } = await ensureWechatAccount(identity);
+            let { account, verification } = await ensureWechatAccount(identity);
+            ({ account, verification } = await ensureStagingAcceptanceIdentity({ account, verification }));
             const safeStatus = {
                 account: { id: String(account._id), status: account.status },
                 verification: {
@@ -113,9 +115,14 @@ const teacherLogIn = async (req, res) => {
                         && error.code === 'ACTIVE_MEMBERSHIP_NOT_FOUND') {
                         const hasInvitation = await hasPendingFirstUseInvitation({ accountId: account._id });
                         const ownerSetup = hasInvitation ? null : await getAvailableOwnerSetup({ accountId: account._id });
+                        const stagingJoinRequired = process.env.NODE_ENV === 'staging'
+                            && process.env.STAGING_REAL_DEVICE_ACCEPTANCE === 'true'
+                            && !ownerSetup;
                         return res.send({
                             authorized: false,
-                            code: hasInvitation ? 'WORKSPACE_INVITATION_REQUIRED' : 'WORKSPACE_BOOTSTRAP_REQUIRED',
+                            code: hasInvitation || stagingJoinRequired
+                                ? 'WORKSPACE_INVITATION_REQUIRED'
+                                : 'WORKSPACE_BOOTSTRAP_REQUIRED',
                             ownerSetup,
                             ...safeStatus,
                         });

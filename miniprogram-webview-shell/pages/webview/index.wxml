@@ -14,6 +14,7 @@
     <view wx:if="{{identityStatusMessage}}" class="identity-status">
       <view class="identity-status-title">账号与工作空间状态</view>
       <view class="identity-status-copy">{{identityStatusMessage}}</view>
+      <view wx:if="{{identityAccountReference}}" class="identity-account-reference">本微信账号引用：{{identityAccountReference}}</view>
     </view>
 
     <view wx:if="{{canBootstrapWorkspace}}" class="workspace-bootstrap">
@@ -63,10 +64,36 @@
       <view wx:elif="{{firstUseNotice}}" class="first-use-notice">{{firstUseNotice}}</view>
       <view wx:elif="{{firstUse}}" class="first-use-copy">
         <view>当前步骤：{{firstUse.status}}</view>
+        <view>当前角色：{{firstUse.membershipRole}}</view>
+        <view>directUseApproved={{firstUse.directUseApproved}}</view>
         <view wx:if="{{firstUse.status === 'WAITING_EXTERNAL_OUTPUT_GATE'}}" class="first-use-blocked">课堂事实和内部草稿确认已由服务器记录；复制、发送和外部 AI 仍保持关闭，流程不会显示为完成。</view>
         <view wx:else class="first-use-muted">继续按服务端分配的班级、课次与课堂记录完成内部教学链。</view>
       </view>
       <view wx:else class="first-use-muted">首次使用状态尚未生成；请由当前工作空间 Owner 在服务端完成受控配置。</view>
+
+      <view wx:if="{{firstUse && firstUse.membershipRole === 'OWNER'}}" class="first-use-actions">
+        <view class="first-use-action-title">邀请真实微信老师</view>
+        <view class="first-use-muted">让另一位老师先用微信登录，将页面显示的账号引用填在这里。</view>
+        <input class="first-use-input" value="{{invitationTargetAccountReference}}" placeholder="老师账号引用" disabled="{{firstUseActionLoading}}" bindinput="onInvitationTargetAccountInput" />
+        <button class="first-use-action-button" loading="{{firstUseActionLoading}}" disabled="{{firstUseActionLoading || !invitationTargetAccountReference}}" bindtap="createFirstUseInvitation">创建邀请</button>
+        <view wx:for="{{firstUseInvitations}}" wx:key="inviteReference" class="invitation-row">
+          <view class="invitation-reference">{{item.inviteReference}}</view>
+          <view class="invitation-status">状态：{{item.status}}</view>
+          <view class="invitation-actions">
+            <button wx:if="{{item.status === 'INVITED'}}" class="first-use-small-button warning-button" data-reference="{{item.inviteReference}}" bindtap="revokeFirstUseInvitation">撤销旧邀请</button>
+            <button wx:if="{{item.status === 'REVOKED' || item.status === 'EXPIRED'}}" class="first-use-small-button" data-reference="{{item.inviteReference}}" bindtap="reissueFirstUseInvitation">重新签发</button>
+          </view>
+        </view>
+        <view class="first-use-action-title first-class-title">创建验收班级</view>
+        <input class="first-use-input" value="{{firstClassName}}" placeholder="班级名称" disabled="{{firstUseActionLoading}}" bindinput="onFirstClassNameInput" />
+        <view class="first-use-muted">固定课次：每周一 18:30–19:30；已接受邀请时自动分配给该老师。</view>
+        <button wx:if="{{firstUse.status === 'WAITING_CLASS_ASSIGNMENT'}}" class="first-use-action-button" loading="{{firstUseActionLoading}}" disabled="{{firstUseActionLoading || !firstClassName}}" bindtap="createFirstUseClass">创建班级与固定课次</button>
+      </view>
+      <view wx:if="{{firstUse && firstUse.membershipRole === 'TEACHER'}}" class="first-use-actions">
+        <view class="first-use-action-title">老师首次教学链</view>
+        <view class="first-use-muted">从下方课表进入验收班级，保存课堂事实和学生评价；系统会把服务端记录自动接入首次使用状态。</view>
+      </view>
+      <view wx:if="{{firstUseActionNotice}}" class="first-use-action-notice">{{firstUseActionNotice}}</view>
     </view>
     <view class="week-calendar">
       <view class="calendar-toolbar">

@@ -24,6 +24,10 @@ const {
 const {
     exchangeWechatCode,
 } = require("../services/wechatIdentityService.js");
+const {
+    STAGING_ACCEPTANCE_OWNER_SETUP_REFERENCE,
+    enabled: getStagingAcceptanceProvisioningEnabled,
+} = require("../services/stagingAcceptanceProvisioningService.js");
 
 const expectCode = async (code, operation) => {
     await assert.rejects(operation, (error) => {
@@ -163,6 +167,15 @@ const run = async () => {
     assert.deepEqual(activeWorkspaceIndex[1].partialFilterExpression, { status: "ACTIVE" });
     assert(indexByName(WorkspaceLegacySchoolMapping, "uniq_mapping_workspace"));
     assert(indexByName(WorkspaceLegacySchoolMapping, "uniq_mapping_legacy_school"));
+    assert.equal(getStagingAcceptanceProvisioningEnabled({
+        NODE_ENV: "staging",
+        STAGING_REAL_DEVICE_ACCEPTANCE: "true",
+    }), true);
+    assert.equal(getStagingAcceptanceProvisioningEnabled({
+        NODE_ENV: "production",
+        STAGING_REAL_DEVICE_ACCEPTANCE: "true",
+    }), false);
+    assert.match(STAGING_ACCEPTANCE_OWNER_SETUP_REFERENCE, /^ONB_IND_[A-Z0-9_-]{16,96}$/);
 
     assert.throws(
         () => assertNoTrustedContextFields({ workspaceId: "forged" }),
@@ -210,6 +223,41 @@ const run = async () => {
     });
     assert.equal(syntheticIdentity.identityProvider, "WECHAT");
     assert.match(syntheticIdentity.providerSubjectHash, /^[a-f0-9]{64}$/);
+    let realProviderRequest = "";
+    const realIdentity = await exchangeWechatCode("real-wechat-code", {
+        NODE_ENV: "staging",
+        WECHAT_IDENTITY_PROVIDER_MODE: "wechat-jscode2session",
+        WECHAT_APP_ID: "wx-staging-app-id",
+        WECHAT_APP_SECRET: "staging-secret",
+    }, async (url) => {
+        realProviderRequest = String(url);
+        return {
+            ok: true,
+            json: async () => ({ openid: "real-openid-a" }),
+        };
+    });
+    assert.equal(realIdentity.identityProvider, "WECHAT");
+    assert.equal(realIdentity.synthetic, false);
+    assert.match(realIdentity.providerSubjectHash, /^[a-f0-9]{64}$/);
+    assert.match(realProviderRequest, /^https:\/\/api\.weixin\.qq\.com\/sns\/jscode2session\?/);
+    assert(realProviderRequest.includes("appid=wx-staging-app-id"));
+    await assert.rejects(
+        () => exchangeWechatCode("real-wechat-code", {
+            NODE_ENV: "staging",
+            WECHAT_IDENTITY_PROVIDER_MODE: "wechat-jscode2session",
+            WECHAT_APP_ID: "wx-staging-app-id",
+        }, async () => ({ ok: true, json: async () => ({ openid: "unexpected" }) })),
+        (error) => error.code === "WECHAT_PROVIDER_CONFIGURATION_INCOMPLETE"
+    );
+    await assert.rejects(
+        () => exchangeWechatCode("real-wechat-code", {
+            NODE_ENV: "staging",
+            WECHAT_IDENTITY_PROVIDER_MODE: "wechat-jscode2session",
+            WECHAT_APP_ID: "wx-staging-app-id",
+            WECHAT_APP_SECRET: "staging-secret",
+        }, async () => ({ ok: true, json: async () => ({ errcode: 40029 }) })),
+        (error) => error.code === "WECHAT_CODE_EXCHANGE_REJECTED"
+    );
 
     const first = createRepository();
     const firstContext = await bootstrapWorkspaceWithRepository(first.repository, {

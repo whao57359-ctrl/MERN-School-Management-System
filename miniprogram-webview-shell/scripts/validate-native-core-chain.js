@@ -67,6 +67,7 @@ const privateLessonWxss = read("pages/private-lessons/index.wxss");
 const appConfig = JSON.parse(read("app.json"));
 const projectConfig = JSON.parse(read("project.config.json"));
 const productionApiOrigin = "https://api.orpheusclass.cn";
+const stagingApiOrigin = "https://staging-api.orpheusclass.cn";
 const packageIgnoreEntries = Array.isArray(projectConfig.packOptions?.ignore)
   ? projectConfig.packOptions.ignore
   : [];
@@ -77,11 +78,14 @@ check("historical shell name absent from runtime source", !/miniprogram-webview-
 check("login copy presents V1 native teacher product", homeWxml.includes("本人班级课与学生成长记录")
   && !/H5|web-view/.test(homeWxml));
 const urls = [...allSource.matchAll(/https?:\/\/[^\s"'`]+/g)].map((match) => match[0]);
-check("production API origin is the only runtime URL", urls.length === 1 && urls[0] === productionApiOrigin, urls.join(", "));
-check("production config is immutable local source", runtimeConfigSource.includes(`const PRODUCTION_API_ORIGIN = "${productionApiOrigin}"`)
+check("production and staging API origins are the only runtime URLs", urls.length === 2
+  && urls.includes(productionApiOrigin) && urls.includes(stagingApiOrigin), urls.join(", "));
+check("runtime config is immutable local source", runtimeConfigSource.includes(`const PRODUCTION_API_ORIGIN = "${productionApiOrigin}"`)
+  && runtimeConfigSource.includes(`const STAGING_API_ORIGIN = "${stagingApiOrigin}"`)
+  && runtimeConfigSource.includes('const NATIVE_RUNTIME_PROFILE = "staging-real-device-acceptance"')
   && !/\bwx\.|process\.env|getStorageSync|setStorageSync|removeStorageSync|remoteConfig/i.test(runtimeConfigSource));
 check("runtime URL literals have no local host fallback", !urls.some((url) => /(?:127\.0\.0\.1|0\.0\.0\.0|localhost|\[?::1\]?)/i.test(url)));
-check("runtime URL literals have no cpolar or staging fallback", !urls.some((url) => /cpolar|staging|(?:^|[.-])test(?:[.-]|$)/i.test(url)));
+check("runtime URL literals have no cpolar or test fallback", !urls.some((url) => /cpolar|(?:^|[.-])test(?:[.-]|$)/i.test(url)));
 check("runtime URL literals require HTTPS", urls.every((url) => url.startsWith("https://")));
 check("protected services absent", !/127\.0\.0\.1:(?:5001|27017)|localhost:(?:5001|27017)/.test(allSource));
 check("blocked lesson snapshot route absent", !/LessonSnapshots/.test(allSource));
@@ -179,7 +183,7 @@ check("business pages with API paths import unified request layer", pageJavaScri
 }));
 check("unified request layer adds production API path prefix", teacherRequestSource.includes('const API_PATH_PREFIX = "/api"')
   && teacherRequestSource.includes("`${apiBaseUrl}${API_PATH_PREFIX}${requestPath}`"));
-check("request validates production origin before wx.request", /const apiBaseUrl = getProductionApiOrigin\(\);[\s\S]*new Promise[\s\S]*wx\.request\(/.test(teacherRequestSource));
+check("request validates selected remote HTTPS origin before wx.request", /const apiBaseUrl = getNativeApiOrigin\(\);[\s\S]*new Promise[\s\S]*wx\.request\(/.test(teacherRequestSource));
 check("Bearer header centralized", /Authorization:\s*`Bearer \$\{session\.token\}`/.test(teacherRequestSource));
 check("401 403 410 and 503 remain fail-closed states", [
   "401: [ERROR_CODES.SESSION_EXPIRED",
@@ -288,6 +292,9 @@ delete require.cache[require.resolve(runtimeConfigModulePath)];
 const runtimeConfigModule = require(runtimeConfigModulePath);
 check("valid production origin accepted", runtimeConfigModule.assertProductionApiOrigin(productionApiOrigin) === productionApiOrigin
   && runtimeConfigModule.getProductionApiOrigin() === productionApiOrigin);
+check("staging real-device origin selected", runtimeConfigModule.assertStagingApiOrigin(stagingApiOrigin) === stagingApiOrigin
+  && runtimeConfigModule.getNativeApiOrigin() === stagingApiOrigin
+  && runtimeConfigModule.NATIVE_RUNTIME_PROFILE === "staging-real-device-acceptance");
 
 const rejectedOrigins = [
   ["missing configuration", undefined],

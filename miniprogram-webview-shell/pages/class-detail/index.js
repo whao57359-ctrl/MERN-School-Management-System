@@ -606,6 +606,7 @@ Page({
         }),
         classRecordSuccess: "本节班级事实已保存，可供学员个人评价可见继承。"
       });
+      await this.linkFirstUseClassroomFactIfApplicable(getEntityId(savedRecord));
       await this.loadLessonProgressStatus();
     } catch (error) {
       const serverMessage = typeof error?.payload?.message === "string" ? error.payload.message : "";
@@ -620,6 +621,24 @@ Page({
         [ERROR_CODES.NETWORK_ERROR]: "班级课后记录暂时无法保存，请检查网络后重试。"
       }[error?.code] || serverMessage || statusMessage || "班级课后记录暂时无法保存，请稍后重试。";
       this.setData({ classRecordSaving: false, classRecordError: message });
+    }
+  },
+
+  async linkFirstUseClassroomFactIfApplicable(classLessonRecordId) {
+    if (!classLessonRecordId || !this.data.classId) return;
+    try {
+      const stateResponse = await teacherRequest({ path: "/Workspace/FirstUse/State" });
+      const state = stateResponse.data?.data || stateResponse.data || {};
+      if (state.status !== "WAITING_FIRST_CLASSROOM_FACT"
+        || String(state.firstClassId || "") !== String(this.data.classId)) return;
+      await teacherRequest({
+        path: "/Workspace/FirstUse/Steps/ClassroomFact",
+        method: "POST",
+        data: { classLessonRecordId }
+      });
+      this.setData({ classRecordSuccess: "本节班级事实已保存，并已接入首次使用教学链。" });
+    } catch (_error) {
+      this.setData({ classRecordSuccess: "本节班级事实已保存；首次使用状态可返回首页刷新确认。" });
     }
   },
 

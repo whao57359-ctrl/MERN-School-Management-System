@@ -663,6 +663,8 @@ Page({
     parentDraftSource: "",
     parentDraftNotice: "",
     parentDraftGeneration: 0,
+    firstUseExternalGateReady: false,
+    firstUseConfirmedTraceId: "",
     parentDraftTrace: null,
     makeupStatus: "none",
     makeupCompletedAt: null,
@@ -1214,8 +1216,61 @@ Page({
         parentWechatCopy: confirmedTrace.confirmedDraft || editedTrace.teacherEditedDraft || teacherEditedDraft,
         parentDraftNotice: "老师确认稿已在内部留痕；复制、导出、微信外发和图片/PDF 输出仍关闭。"
       });
+      await this.syncFirstUseConfirmedTrace(confirmedTrace.id || editedTrace.id || trace.id);
     } catch (error) {
       this.setData({ parentDraftLoading: false, parentDraftNotice: getErrorMessage(error, "内部草稿确认失败；当前页面文本未外发。") });
+    }
+  },
+
+  async syncFirstUseConfirmedTrace(traceId) {
+    if (!traceId || !this.data.classId) return;
+    try {
+      const stateResponse = await teacherRequest({ path: "/Workspace/FirstUse/State" });
+      const state = stateResponse.data?.data || stateResponse.data || {};
+      if (String(state.firstClassId || "") !== String(this.data.classId)) return;
+      let current = state;
+      if (!state.confirmedTraceId && state.status === "WAITING_DRAFT_CONFIRMATION") {
+        const linkedResponse = await teacherRequest({
+          path: `/Workspace/FirstUse/Steps/Trace/${encodeURIComponent(traceId)}`,
+          method: "POST",
+          data: {}
+        });
+        current = linkedResponse.data?.data || linkedResponse.data || state;
+      }
+      if (String(current.confirmedTraceId || "") !== String(traceId)) return;
+      this.setData({
+        firstUseConfirmedTraceId: String(traceId),
+        firstUseExternalGateReady: ["WAITING_DRAFT_CONFIRMATION", "WAITING_EXTERNAL_OUTPUT_GATE"].includes(current.status),
+        parentDraftNotice: "老师确认稿已内部留痕，并已接入首次使用链；外部输出仍关闭。"
+      });
+    } catch (_error) {
+      // The confirmed internal draft remains valid when it is not the first-use acceptance record.
+    }
+  },
+
+  async verifyFirstUseExternalOutputGate() {
+    const traceId = String(this.data.firstUseConfirmedTraceId || "");
+    if (!traceId || this.data.parentDraftLoading) return;
+    this.setData({ parentDraftLoading: true, parentDraftNotice: "" });
+    try {
+      const response = await teacherRequest({
+        path: `/Workspace/FirstUse/Steps/ExternalOutput/${encodeURIComponent(traceId)}`,
+        method: "POST",
+        data: {}
+      });
+      const state = response.data?.data || response.data || {};
+      this.setData({
+        parentDraftLoading: false,
+        firstUseExternalGateReady: true,
+        parentDraftNotice: state.status === "WAITING_EXTERNAL_OUTPUT_GATE" && state.directUseApproved === false
+          ? "外部输出门已验证：directUseApproved=false，未发生复制、发送或外部 AI 调用。"
+          : "外部输出门返回异常状态，请返回首页刷新核验。"
+      });
+    } catch (error) {
+      this.setData({
+        parentDraftLoading: false,
+        parentDraftNotice: getErrorMessage(error, "外部输出门验证失败；未发生任何外部发送。")
+      });
     }
   },
 

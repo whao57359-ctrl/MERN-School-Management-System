@@ -90,13 +90,21 @@ mongoose
         useNewUrlParser: true,
         useUnifiedTopology: true
     })
-    .then(console.log("Connected to MongoDB"))
-    .catch((err) => console.log("NOT CONNECTED TO NETWORK", err))
+    .then(() => console.log("Connected to MongoDB"))
+    .catch((err) => console.error("MongoDB connection failed", err?.name || "Error"))
 
 app.get('/health', (req, res) => {
-    res.status(200).json({
-        status: 'ok',
-        environment: NODE_ENV
+    const databaseReady = mongoose.connection.readyState === 1
+    const readyStateLabels = ["disconnected", "connected", "connecting", "disconnecting"]
+    const databaseState = readyStateLabels[mongoose.connection.readyState] || "unknown"
+    res.status(databaseReady ? 200 : 503).json({
+        status: databaseReady ? 'ok' : 'unavailable',
+        environment: NODE_ENV,
+        database: {
+            ready: databaseReady,
+            state: databaseState,
+        },
+        releaseCommit: process.env.RELEASE_COMMIT || "",
     })
 })
 

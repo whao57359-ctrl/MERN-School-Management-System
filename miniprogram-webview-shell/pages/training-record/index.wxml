@@ -173,6 +173,7 @@
         <textarea class="parent-copy-input" data-field="parentWechatCopy" value="{{parentWechatCopy}}" maxlength="2000" placeholder="仅内部草稿；老师可修改后确认，不能外发。" disabled="{{saving || (saved && !editingSavedRecord && !(parentDraftTrace && parentDraftTrace.status === 'DRAFT'))}}" bindinput="updateTextField" />
         <view wx:if="{{parentDraftNotice}}" class="draft-status">{{parentDraftNotice}}</view>
         <button class="draft-button" wx:if="{{parentDraftTrace && parentDraftTrace.status === 'DRAFT'}}" disabled="{{parentDraftLoading || !parentWechatCopy}}" bindtap="confirmParentDraft">老师确认内部草稿</button>
+        <button class="draft-button external-gate-button" wx:if="{{firstUseExternalGateReady}}" loading="{{parentDraftLoading}}" disabled="{{parentDraftLoading}}" bindtap="verifyFirstUseExternalOutputGate">验证外部输出仍关闭</button>
         <button class="copy-button" disabled="{{!parentWechatCopy}}" bindtap="copyParentWechatCopy">复制家长文案</button>
       </view>
 

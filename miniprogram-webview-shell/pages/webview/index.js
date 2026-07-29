@@ -17,6 +17,30 @@ const { getCardPalette } = require("../../utils/card-preferences");
 const { buildTeacherGuidance } = require("../../utils/teacher-guidance");
 const WEEKDAY_LABELS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 const PRIVATE_STATUS_LABELS = { scheduled: "已排课", report_pending: "待填写记录", review_pending: "待审核", approved: "已确认" };
+const hasOwn = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
+const isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+
+const normalizeFirstUseResponsePayload = (response) => {
+  const isRequestResponse = isPlainObject(response)
+    && Number.isInteger(response.statusCode)
+    && response.statusCode >= 200
+    && response.statusCode < 300
+    && hasOwn(response, "data")
+    && Object.keys(response).every((key) => ["data", "statusCode", "session"].includes(key));
+  const body = isRequestResponse ? response.data : response;
+  const isStandardEnvelope = isPlainObject(body)
+    && Object.keys(body).length === 1
+    && hasOwn(body, "data");
+  return isStandardEnvelope ? body.data : body;
+};
+
+const firstUsePublicRequest = async (options) => (
+  normalizeFirstUseResponsePayload(await publicRequest(options))
+);
+
+const firstUseTeacherRequest = async (options) => (
+  normalizeFirstUseResponsePayload(await teacherRequest(options))
+);
 
 const navigateOnce = (page, method, url) => {
   if (page._navigationLocked || typeof wx[method] !== "function") return false;
@@ -242,6 +266,7 @@ Page({
     identityCode: "",
     identityStatus: "",
     identityStatusMessage: "",
+    identityAccountReference: "",
     canBootstrapWorkspace: false,
     ownerSetupReference: "",
     ownerSetupPersona: "",
@@ -250,6 +275,11 @@ Page({
     firstUseLoading: false,
     firstUseNotice: "",
     firstUse: null,
+    firstUseInvitations: [],
+    firstUseActionLoading: false,
+    firstUseActionNotice: "",
+    invitationTargetAccountReference: "",
+    firstClassName: "Staging 验收拉丁舞班",
     teacher: null,
     teacherInitial: "师",
     danceClasses: [],
@@ -347,6 +377,20 @@ Page({
     });
   },
 
+  onInvitationTargetAccountInput(event) {
+    this.setData({
+      invitationTargetAccountReference: String(event?.detail?.value || "").trim(),
+      firstUseActionNotice: ""
+    });
+  },
+
+  onFirstClassNameInput(event) {
+    this.setData({
+      firstClassName: String(event?.detail?.value || ""),
+      firstUseActionNotice: ""
+    });
+  },
+
   async activateWorkspaceSession(data) {
     const teacher = normalizeTeacher(data);
     const school = normalizeSchool(data.school);
@@ -367,10 +411,10 @@ Page({
       workspace,
       membership
     });
-    const profileResponse = await teacherRequest({ path: "/Teacher/Profile" });
+    const profileData = await firstUseTeacherRequest({ path: "/Teacher/Profile" });
     if (this._destroyed || !this._pageVisible) return;
-    const profileTeacher = normalizeTeacher(profileResponse.data);
-    const profileSchool = normalizeSchool(profileResponse.data?.school);
+    const profileTeacher = normalizeTeacher(profileData);
+    const profileSchool = normalizeSchool(profileData?.school);
     const session = saveTeacherSession({
       token: data.token,
       sessionKind: data.sessionKind,
@@ -387,6 +431,7 @@ Page({
       identityCode: "",
       identityStatus: "",
       identityStatusMessage: "",
+      identityAccountReference: "",
       canBootstrapWorkspace: false,
       ownerSetupReference: "",
       ownerSetupPersona: "",
@@ -395,6 +440,10 @@ Page({
       firstUseLoading: false,
       firstUseNotice: "",
       firstUse: null,
+      firstUseInvitations: [],
+      firstUseActionLoading: false,
+      firstUseActionNotice: "",
+      invitationTargetAccountReference: "",
       teacher: session.teacher,
       teacherInitial: session.teacher.name.slice(0, 1),
       danceClasses: [],
@@ -410,7 +459,7 @@ Page({
     this.setData({ submitting: true, error: "" });
     try {
       const wxCode = await requestWechatCode();
-      const { data } = await publicRequest({
+      const data = await firstUsePublicRequest({
         path: "/TeacherLogin",
         method: "POST",
         data: { wxCode }
@@ -426,6 +475,7 @@ Page({
             && Boolean(data?.ownerSetup?.organizationOwnerSetupReference),
           ownerSetupReference: String(data?.ownerSetup?.organizationOwnerSetupReference || ""),
           ownerSetupPersona: String(data?.ownerSetup?.persona || ""),
+          identityAccountReference: String(data?.account?.id || ""),
           error: ""
         });
         return;
@@ -458,7 +508,7 @@ Page({
     this.setData({ submitting: true, error: "" });
     try {
       const wxCode = await requestWechatCode();
-      const { data } = await publicRequest({
+      const data = await firstUsePublicRequest({
         path: "/TeacherLogin",
         method: "POST",
         data: {
@@ -493,7 +543,7 @@ Page({
     this.setData({ submitting: true, error: "" });
     try {
       const wxCode = await requestWechatCode();
-      const { data } = await publicRequest({
+      const data = await firstUsePublicRequest({
         path: "/TeacherLogin",
         method: "POST",
         data: { wxCode, firstUseInvitationReference }
@@ -536,7 +586,7 @@ Page({
     this._restoreReloadAfterPending = false;
     const restore = (async () => {
       try {
-      const { data } = await teacherRequest({ path: "/Teacher/Profile" });
+      const data = await firstUseTeacherRequest({ path: "/Teacher/Profile" });
       if (this._destroyed || !this._pageVisible || restoreGeneration !== this._restoreGeneration) return;
       const previous = getTeacherSession();
       const session = saveTeacherSession({
@@ -665,13 +715,14 @@ Page({
     this.setData({ firstUseLoading: true, firstUseNotice: "" });
     const load = (async () => {
       try {
-        const { data } = await teacherRequest({ path: "/Workspace/FirstUse/State" });
+        const data = await firstUseTeacherRequest({ path: "/Workspace/FirstUse/State" });
         if (this._destroyed || !this._pageVisible) return;
         this.setData({
           firstUse: data || null,
           firstUseLoading: false,
           firstUseNotice: ""
         });
+        if (data?.membershipRole === "OWNER") await this.loadFirstUseInvitations();
       } catch (error) {
         if (this._destroyed || !this._pageVisible) return;
         this.setData({
@@ -692,6 +743,111 @@ Page({
 
   retryFirstUseState() {
     this.loadFirstUseState();
+  },
+
+  async loadFirstUseInvitations() {
+    try {
+      const data = await firstUseTeacherRequest({ path: "/Workspace/FirstUse/Invitations" });
+      if (this._destroyed || !this._pageVisible) return;
+      this.setData({ firstUseInvitations: Array.isArray(data) ? data : [] });
+    } catch (error) {
+      if (error?.code === "FIRST_USE_OWNER_REQUIRED") return;
+      this.setData({ firstUseActionNotice: error?.message || "邀请列表暂时无法读取。" });
+    }
+  },
+
+  async createFirstUseInvitation() {
+    if (this.data.firstUseActionLoading) return;
+    const targetAccountId = String(this.data.invitationTargetAccountReference || "").trim();
+    if (!targetAccountId) {
+      this.setData({ firstUseActionNotice: "请填写另一位真实微信老师登录后显示的账号引用。" });
+      return;
+    }
+    this.setData({ firstUseActionLoading: true, firstUseActionNotice: "" });
+    try {
+      const data = await firstUseTeacherRequest({
+        path: "/Workspace/FirstUse/Invitations",
+        method: "POST",
+        data: { targetAccountId }
+      });
+      await this.loadFirstUseInvitations();
+      this.setData({
+        firstUseActionLoading: false,
+        invitationTargetAccountReference: "",
+        firstUseActionNotice: `邀请已创建：${data?.inviteReference || ""}`
+      });
+    } catch (error) {
+      this.setData({ firstUseActionLoading: false, firstUseActionNotice: error?.message || "邀请创建失败。" });
+    }
+  },
+
+  async revokeFirstUseInvitation(event) {
+    if (this.data.firstUseActionLoading) return;
+    const reference = String(event?.currentTarget?.dataset?.reference || "");
+    if (!reference) return;
+    this.setData({ firstUseActionLoading: true, firstUseActionNotice: "" });
+    try {
+      await firstUseTeacherRequest({
+        path: `/Workspace/FirstUse/Invitations/${encodeURIComponent(reference)}/Revoke`,
+        method: "PATCH",
+        data: {}
+      });
+      await this.loadFirstUseInvitations();
+      this.setData({ firstUseActionLoading: false, firstUseActionNotice: "旧邀请已撤销并永久失效。" });
+    } catch (error) {
+      this.setData({ firstUseActionLoading: false, firstUseActionNotice: error?.message || "邀请撤销失败。" });
+    }
+  },
+
+  async reissueFirstUseInvitation(event) {
+    if (this.data.firstUseActionLoading) return;
+    const reference = String(event?.currentTarget?.dataset?.reference || "");
+    if (!reference) return;
+    this.setData({ firstUseActionLoading: true, firstUseActionNotice: "" });
+    try {
+      const data = await firstUseTeacherRequest({
+        path: `/Workspace/FirstUse/Invitations/${encodeURIComponent(reference)}/Reissue`,
+        method: "POST",
+        data: {}
+      });
+      await this.loadFirstUseInvitations();
+      this.setData({
+        firstUseActionLoading: false,
+        firstUseActionNotice: `新邀请已签发：${data?.inviteReference || ""}`
+      });
+    } catch (error) {
+      this.setData({ firstUseActionLoading: false, firstUseActionNotice: error?.message || "邀请重新签发失败。" });
+    }
+  },
+
+  async createFirstUseClass() {
+    if (this.data.firstUseActionLoading) return;
+    const className = String(this.data.firstClassName || "").trim();
+    const accepted = this.data.firstUseInvitations.find((item) => item.status === "ACCEPTED");
+    if (!className) {
+      this.setData({ firstUseActionNotice: "请填写验收班级名称。" });
+      return;
+    }
+    this.setData({ firstUseActionLoading: true, firstUseActionNotice: "" });
+    try {
+      await firstUseTeacherRequest({
+        path: "/Workspace/FirstUse/Classes",
+        method: "POST",
+        data: {
+          className,
+          danceStyle: "拉丁舞",
+          level: "初级",
+          dayOfWeek: "周一",
+          startTime: "18:30",
+          endTime: "19:30",
+          inviteReference: accepted?.inviteReference || ""
+        }
+      });
+      await Promise.all([this.loadFirstUseState(), this.loadPlannedLessons()]);
+      this.setData({ firstUseActionLoading: false, firstUseActionNotice: "验收班级和每周一 18:30 固定课次已创建。" });
+    } catch (error) {
+      this.setData({ firstUseActionLoading: false, firstUseActionNotice: error?.message || "验收班级创建失败。" });
+    }
   },
 
   selectScheduleDate(event) {
@@ -749,6 +905,7 @@ Page({
       identityCode: "",
       identityStatus: "",
       identityStatusMessage: "",
+      identityAccountReference: "",
       canBootstrapWorkspace: false,
       ownerSetupReference: "",
       ownerSetupPersona: "",
@@ -757,6 +914,10 @@ Page({
       firstUseLoading: false,
       firstUseNotice: "",
       firstUse: null,
+      firstUseInvitations: [],
+      firstUseActionLoading: false,
+      firstUseActionNotice: "",
+      invitationTargetAccountReference: "",
       teacherInitial: "师",
       danceClasses: [],
       privateSchedules: [],

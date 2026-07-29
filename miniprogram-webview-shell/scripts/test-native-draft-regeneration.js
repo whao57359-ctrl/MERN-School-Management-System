@@ -133,6 +133,9 @@ const run = async () => {
   generatedPage.updateTextField({ currentTarget: { dataset: { field: "parentWechatCopy" } }, detail: { value: "老师修改后的草稿" } });
   const confirmationRequests = [];
   requestHandler = async (request) => {
+    if (request.path === "/Workspace/FirstUse/State") {
+      return { data: { data: { status: "WAITING_CLASS_ASSIGNMENT", firstClassId: "another-class" } } };
+    }
     confirmationRequests.push(request);
     if (request.method === "PATCH") return { data: syntheticTrace({ teacherEditedDraft: request.data.teacherEditedDraft }) };
     return { data: syntheticTrace({ status: "CONFIRMED", teacherEditedDraft: "老师修改后的草稿", confirmedDraft: "老师修改后的草稿" }) };
