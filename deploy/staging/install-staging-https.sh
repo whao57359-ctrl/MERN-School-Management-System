@@ -91,10 +91,21 @@ systemctl is-active --quiet nginx
 systemctl is-active --quiet dance-school.service
 systemctl is-active --quiet dance-school-staging.service
 
-curl --fail --silent --show-error --max-time 10 \
-  --resolve "staging-api.orpheusclass.cn:443:127.0.0.1" \
-  https://staging-api.orpheusclass.cn/api/health \
-  | grep -F "\"releaseCommit\":\"$release_commit\"" >/dev/null
+health_ok=false
+for attempt in 1 2 3 4 5 6 7 8 9 10; do
+  if curl --fail --silent --show-error --max-time 10 \
+    --resolve "staging-api.orpheusclass.cn:443:127.0.0.1" \
+    https://staging-api.orpheusclass.cn/api/health \
+    | grep -F "\"releaseCommit\":\"$release_commit\"" >/dev/null; then
+    health_ok=true
+    break
+  fi
+  sleep 1
+done
+if [[ "$health_ok" != true ]]; then
+  echo "staging HTTPS listener did not become healthy after Nginx reload" >&2
+  false
+fi
 
 trap - ERR
 printf 'staging_https=installed\n'

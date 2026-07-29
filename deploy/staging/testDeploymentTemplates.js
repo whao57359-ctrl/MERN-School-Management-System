@@ -129,6 +129,8 @@ assert(!/dropDatabase|deleteMany|mongorestore|mongodump/.test(provision));
 
 assert(installHttps.includes("staging-api.orpheusclass.cn/api/health"));
 assert(installHttps.includes('--resolve "staging-api.orpheusclass.cn:443:127.0.0.1"'));
+assert(installHttps.includes("for attempt in 1 2 3 4 5 6 7 8 9 10"));
+assert(installHttps.includes('if [[ "$health_ok" != true ]]'));
 assert(installHttps.includes("releaseCommit"));
 assert(installHttps.includes("nginx -t"));
 assert(installHttps.includes("trap rollback ERR"));
