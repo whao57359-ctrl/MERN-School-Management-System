@@ -27,6 +27,12 @@ const workspaceSchema = new mongoose.Schema({
         required: true,
         default: "ACTIVE",
     },
+    lifecycleVersion: {
+        type: Number,
+        required: true,
+        default: 0,
+        min: 0,
+    },
 }, { timestamps: true });
 
 module.exports = mongoose.model("Workspace", workspaceSchema);

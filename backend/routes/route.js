@@ -39,6 +39,13 @@ const { progressCreate, updateTeacherStudentProgress, progressReport, progressLi
 const { parentAuth, requireRole, authenticateToken } = require('../middleware/auth.js');
 const { requireParent, requireParentOwnedStudent } = require('../middleware/miniappParentAuth.js');
 const { quarantineLegacyDestructiveRoute } = require('./legacyDestructiveRouteQuarantine.js');
+const {
+    confirmOwnershipTransferByTarget,
+    createOwnershipTransfer,
+    leaveCurrentWorkspace,
+    updateCurrentAccountLifecycle,
+    updateWorkspaceMembershipStatus,
+} = require('../controllers/workspace-lifecycle-controller.js');
 
 const isStaging = process.env.NODE_ENV === 'staging';
 const isPublicRegisterDisabled = isStaging && process.env.STAGING_DISABLE_PUBLIC_REGISTER === 'true';
@@ -138,6 +145,11 @@ router.post('/TeacherReg', rejectPublicRegister, teacherRegister);
 router.post('/TeacherLogin', rejectGuestLogin('Teacher'), teacherLogIn)
 router.get('/Teacher/Profile', authenticateToken, requireRole("Teacher"), getTeacherProfile);
 router.patch('/Teacher/Profile/Preferences', authenticateToken, requireRole("Teacher"), updateTeacherPreferences);
+router.post('/Workspace/Members/Leave', authenticateToken, requireRole("Teacher"), leaveCurrentWorkspace);
+router.patch('/Workspace/Members/:membershipId/Status', authenticateToken, requireRole("Teacher"), updateWorkspaceMembershipStatus);
+router.post('/Workspace/OwnershipTransfers', authenticateToken, requireRole("Teacher"), createOwnershipTransfer);
+router.post('/Workspace/OwnershipTransfers/:transferId/Confirm', authenticateToken, requireRole("Teacher"), confirmOwnershipTransferByTarget);
+router.patch('/Account/Lifecycle', authenticateToken, requireRole("Teacher"), updateCurrentAccountLifecycle);
 
 router.get("/TeacherList", authenticateToken, requireRole("Admin"), teacherList)
 router.post("/Teacher", createTeacher)
