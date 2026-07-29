@@ -8,23 +8,38 @@
       </view>
     </view>
     <view class="eyebrow">每一节课，都留下成长轨迹。</view>
-    <view class="title">欢迎回来</view>
-    <view class="description">登录后查看本人班级课与学生成长记录。</view>
+    <view class="title">微信身份登录</view>
+    <view class="description">使用当前微信身份进入已核验的老师工作空间，查看本人班级课与学生成长记录。</view>
 
-    <view class="field">
-      <text class="label">账号 / 邮箱</text>
-      <input value="{{account}}" data-field="account" bindinput="onFieldInput" placeholder="请输入账号或邮箱" maxlength="80" />
+    <view wx:if="{{identityStatusMessage}}" class="identity-status">
+      <view class="identity-status-title">账号与工作空间状态</view>
+      <view class="identity-status-copy">{{identityStatusMessage}}</view>
     </view>
-    <view class="field">
-      <view class="password-label-row">
-        <text class="label">密码</text>
-        <button class="visibility-button" bindtap="togglePasswordVisibility">{{showPassword ? '隐藏密码' : '显示密码'}}</button>
+
+    <view wx:if="{{canBootstrapWorkspace}}" class="workspace-bootstrap">
+      <view class="field">
+        <text class="label">工作空间类型</text>
+        <view class="workspace-type-row">
+          <button
+            class="workspace-type-button {{workspaceType === 'INDEPENDENT_TEACHER' ? 'selected' : ''}}"
+            data-type="INDEPENDENT_TEACHER"
+            bindtap="selectWorkspaceType"
+          >独立教师</button>
+          <button
+            class="workspace-type-button {{workspaceType === 'ORGANIZATION' ? 'selected' : ''}}"
+            data-type="ORGANIZATION"
+            bindtap="selectWorkspaceType"
+          >机构</button>
+        </view>
       </view>
-      <input value="{{password}}" data-field="password" bindinput="onFieldInput" password="{{!showPassword}}" placeholder="请输入密码" maxlength="80" />
-      <view class="field-hint">请使用英文输入法，并检查大小写及末尾符号。</view>
+      <view class="field">
+        <text class="label">工作空间名称</text>
+        <input value="{{workspaceName}}" bindinput="onWorkspaceNameInput" placeholder="例如：我的拉丁舞工作室" maxlength="80" />
+      </view>
+      <button class="primary-button" loading="{{submitting}}" disabled="{{submitting}}" bindtap="handleWorkspaceBootstrap">创建并进入工作空间</button>
     </view>
     <view wx:if="{{error}}" class="notice error">{{error}}</view>
-    <button class="primary-button" loading="{{submitting}}" disabled="{{submitting}}" bindtap="handleLogin">登录</button>
+    <button wx:if="{{!canBootstrapWorkspace}}" class="primary-button" loading="{{submitting}}" disabled="{{submitting}}" bindtap="handleWechatLogin">微信登录</button>
   </view>
 
   <view wx:else class="schedule-card">

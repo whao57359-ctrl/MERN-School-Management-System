@@ -346,8 +346,18 @@ const requestModule = require(requestModulePath);
 const syntheticToken = ["synthetic", "test", "token"].join("-");
 const validSession = {
   token: syntheticToken,
+  sessionKind: "WORKSPACE_TEACHER",
   teacher: { id: "teacher-a", name: "Synthetic Teacher", email: "teacher@example.invalid" },
-  school: { id: "school-a", name: "Synthetic School" }
+  school: { id: "school-a", name: "Synthetic School" },
+  account: { id: "account-a", status: "ACTIVE" },
+  verification: { id: "verification-a", status: "APPROVED" },
+  workspace: {
+    id: "workspace-a",
+    name: "Synthetic Workspace",
+    type: "INDEPENDENT_TEACHER",
+    status: "ACTIVE"
+  },
+  membership: { id: "membership-a", role: "OWNER", status: "ACTIVE" }
 };
 const validContext = {
   classId: "class-a",
@@ -359,8 +369,14 @@ const validContext = {
 
 const runBehaviorChecks = async () => {
   const savedSession = requestModule.saveTeacherSession(validSession);
-  check("session stores only safe identity summary", savedSession.teacher.id === "teacher-a"
-    && savedSession.school.id === "school-a" && !Object.prototype.hasOwnProperty.call(savedSession, "password"));
+  check("session stores complete safe workspace identity", savedSession.teacher.id === "teacher-a"
+    && savedSession.school.id === "school-a"
+    && savedSession.sessionKind === "WORKSPACE_TEACHER"
+    && savedSession.account.status === "ACTIVE"
+    && savedSession.verification.status === "APPROVED"
+    && savedSession.workspace.status === "ACTIVE"
+    && savedSession.membership.status === "ACTIVE"
+    && !Object.prototype.hasOwnProperty.call(savedSession, "password"));
 
   let incompleteSessionRejected = false;
   try {

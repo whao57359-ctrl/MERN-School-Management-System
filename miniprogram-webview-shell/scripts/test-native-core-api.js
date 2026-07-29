@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 
@@ -15,6 +16,32 @@ const selectedContext = {
   startTime: "10:00",
   endTime: "11:00"
 };
+
+const createWorkspaceTeacherSession = ({
+  token,
+  teacherId,
+  teacherName,
+  schoolId,
+  schoolName,
+}) => ({
+  token,
+  sessionKind: "WORKSPACE_TEACHER",
+  teacher: { id: teacherId, name: teacherName },
+  school: { id: schoolId, name: schoolName },
+  account: { id: `account-${teacherId}`, status: "ACTIVE" },
+  verification: { id: `verification-${teacherId}`, status: "APPROVED" },
+  workspace: {
+    id: `workspace-${teacherId}`,
+    name: `${teacherName} Workspace`,
+    type: "INDEPENDENT_TEACHER",
+    status: "ACTIVE",
+  },
+  membership: {
+    id: `membership-${teacherId}`,
+    role: "OWNER",
+    status: "ACTIVE",
+  },
+});
 
 const testTeacherRequestRedirectLock = async () => {
   const storage = new Map();
@@ -46,11 +73,13 @@ const testTeacherRequestRedirectLock = async () => {
   if (relaunchCount !== 1) throw new Error(`missing-session redirects: expected 1, received ${relaunchCount}`);
   if (sessionClearCount !== 1) throw new Error(`missing-session clears: expected 1, received ${sessionClearCount}`);
 
-  requestModule.saveTeacherSession({
+  requestModule.saveTeacherSession(createWorkspaceTeacherSession({
     token: "synthetic-token-a",
-    teacher: { id: "teacher-a", name: "Teacher A" },
-    school: { id: "school-a", name: "School A" }
-  });
+    teacherId: "teacher-a",
+    teacherName: "Teacher A",
+    schoolId: "school-a",
+    schoolName: "School A",
+  }));
   const concurrentRequests = [];
   requestHandler = (options) => concurrentRequests.push(options);
   const concurrent401 = [1, 2, 3].map(() => requestModule.teacherRequest({ path: "/Teacher/Profile" }));
@@ -62,11 +91,13 @@ const testTeacherRequestRedirectLock = async () => {
   if (relaunchCount !== 2) throw new Error(`concurrent-401 redirects: expected 2 total, received ${relaunchCount}`);
   if (sessionClearCount !== 2) throw new Error(`concurrent-401 clears: expected 2 total, received ${sessionClearCount}`);
 
-  requestModule.saveTeacherSession({
+  requestModule.saveTeacherSession(createWorkspaceTeacherSession({
     token: "synthetic-token-b",
-    teacher: { id: "teacher-a", name: "Teacher A" },
-    school: { id: "school-a", name: "School A" }
-  });
+    teacherId: "teacher-a",
+    teacherName: "Teacher A",
+    schoolId: "school-a",
+    schoolName: "School A",
+  }));
   requestHandler = ({ success }) => success({ statusCode: 404, data: { message: "missing" } });
   const notFound = await requestModule.teacherRequest({ path: "/Teacher/Missing" }).catch((error) => error);
   if (notFound?.code !== "SERVER_ERROR" || notFound?.statusCode !== 404) {
@@ -84,11 +115,13 @@ const testTeacherRequestRedirectLock = async () => {
   const delayed = [];
   requestHandler = (options) => delayed.push(options);
   const oldTokenRequest = requestModule.teacherRequest({ path: "/Teacher/Profile" });
-  requestModule.saveTeacherSession({
+  requestModule.saveTeacherSession(createWorkspaceTeacherSession({
     token: "synthetic-token-c",
-    teacher: { id: "teacher-c", name: "Teacher C" },
-    school: { id: "school-c", name: "School C" }
-  });
+    teacherId: "teacher-c",
+    teacherName: "Teacher C",
+    schoolId: "school-c",
+    schoolName: "School C",
+  }));
   delayed[0].success({ statusCode: 401, data: { message: "old token expired" } });
   const oldTokenResult = await oldTokenRequest.catch((error) => error);
   if (oldTokenResult?.code !== "SESSION_EXPIRED"
@@ -285,11 +318,13 @@ const testPageSingleFlightQueues = async () => {
   const unhandledRejections = [];
   const collectUnhandledRejection = (error) => { unhandledRejections.push(error); };
   process.on("unhandledRejection", collectUnhandledRejection);
-  const session = {
+  const session = createWorkspaceTeacherSession({
     token: "synthetic-page-token",
-    teacher: { id: "teacher-page", name: "Page Teacher" },
-    school: { id: "school-page", name: "Page School" }
-  };
+    teacherId: "teacher-page",
+    teacherName: "Page Teacher",
+    schoolId: "school-page",
+    schoolName: "Page School",
+  });
   const deferred = () => {
     let resolve;
     let reject;
@@ -522,6 +557,7 @@ const parseEnv = (source) => Object.fromEntries(source
 
 let password = "";
 let sandboxMongoUrl = "";
+let sandboxJwtSecret = "";
 
 const cleanupSyntheticLesson = async ({ studentId, teacherId, lessonKey }) => {
   if (!sandboxMongoUrl || !backendRootArgument) throw new Error("synthetic cleanup database is unavailable");
@@ -581,14 +617,135 @@ const buildLessonKey = (classId) => (
   ["native-v1", classId, selectedContext.lessonDate, selectedContext.startTime, selectedContext.endTime].join("|")
 );
 
+const buildWorkspaceTeacherLogin = async (legacyLogin, email) => {
+  if (!sandboxMongoUrl || !sandboxJwtSecret || !backendRootArgument) {
+    throw new Error("workspace identity fixture environment is unavailable");
+  }
+  const mongoose = require("mongoose");
+  const jwt = require("jsonwebtoken");
+  const connection = await mongoose.createConnection(sandboxMongoUrl).asPromise();
+  try {
+    if (connection.name !== "dance-school-authz-sandbox") {
+      throw new Error("refusing workspace fixture outside dance-school-authz-sandbox");
+    }
+    const teacherId = new mongoose.Types.ObjectId(entityId(legacyLogin));
+    const schoolId = new mongoose.Types.ObjectId(entityId(legacyLogin.school));
+    const providerSubjectHash = crypto
+      .createHash("sha256")
+      .update(`task3-native-core:${email}`)
+      .digest("hex");
+    const now = new Date();
+    const accounts = connection.collection("accounts");
+    await accounts.updateOne(
+      { identityProvider: "WECHAT", providerSubjectHash },
+      {
+        $set: {
+          status: "ACTIVE",
+          legacyTeacher: teacherId,
+          updatedAt: now,
+        },
+        $setOnInsert: {
+          identityProvider: "WECHAT",
+          providerSubjectHash,
+          createdAt: now,
+        },
+      },
+      { upsert: true }
+    );
+    const account = await accounts.findOne({ identityProvider: "WECHAT", providerSubjectHash });
+    if (!account) throw new Error("workspace account fixture was not created");
+
+    const verificationId = account._id;
+    const workspaceId = account._id;
+    const membershipId = account._id;
+    await connection.collection("accountverifications").updateOne(
+      { account: account._id },
+      {
+        $set: { status: "APPROVED", verifiedAt: now, updatedAt: now },
+        $setOnInsert: { _id: verificationId, account: account._id, createdAt: now },
+      },
+      { upsert: true }
+    );
+    await connection.collection("workspaces").updateOne(
+      { _id: workspaceId },
+      {
+        $set: {
+          name: `TASK3_SYNTHETIC_${email.split("@")[0]}`,
+          type: "INDEPENDENT_TEACHER",
+          status: "ACTIVE",
+          updatedAt: now,
+        },
+        $setOnInsert: { createdAt: now },
+      },
+      { upsert: true }
+    );
+    await connection.collection("workspacememberships").updateOne(
+      { account: account._id },
+      {
+        $set: {
+          workspace: workspaceId,
+          role: "OWNER",
+          status: "ACTIVE",
+          updatedAt: now,
+        },
+        $setOnInsert: { _id: membershipId, account: account._id, createdAt: now },
+      },
+      { upsert: true }
+    );
+    await connection.collection("workspacelegacyschoolmappings").updateOne(
+      { workspace: workspaceId },
+      {
+        $set: { legacySchool: schoolId, updatedAt: now },
+        $setOnInsert: { workspace: workspaceId, createdAt: now },
+      },
+      { upsert: true }
+    );
+
+    const token = jwt.sign({
+      id: String(teacherId),
+      role: "Teacher",
+      school: String(schoolId),
+      sessionKind: "WORKSPACE_TEACHER",
+      accountId: String(account._id),
+      workspaceId: String(workspaceId),
+      membershipId: String(membershipId),
+      workspaceRole: "OWNER",
+    }, sandboxJwtSecret, { expiresIn: "24h" });
+    return {
+      ...legacyLogin,
+      token,
+      sessionKind: "WORKSPACE_TEACHER",
+      account: { id: String(account._id), status: "ACTIVE" },
+      verification: { id: String(verificationId), status: "APPROVED" },
+      workspace: {
+        id: String(workspaceId),
+        name: `TASK3_SYNTHETIC_${email.split("@")[0]}`,
+        type: "INDEPENDENT_TEACHER",
+        status: "ACTIVE",
+      },
+      membership: { id: String(membershipId), role: "OWNER", status: "ACTIVE" },
+    };
+  } finally {
+    await connection.close();
+  }
+};
+
 const loginTeacher = async (email) => {
   const response = await expectStatus(`login ${email.split("@")[0]}`, 200, () => request("POST", "/TeacherLogin", {
     body: { email, password }
   }));
   if (response.data?.role !== "Teacher" || !response.data?.token || !entityId(response.data)) {
-    throw new Error("teacher login did not return a trusted teacher token");
+    throw new Error("legacy synthetic teacher login did not return its compatibility token");
   }
-  return response.data;
+  const legacyRejected = await expectStatus(
+    `legacy token rejected ${email.split("@")[0]}`,
+    401,
+    () => request("GET", "/Teacher/Profile", { token: response.data.token })
+  );
+  if (legacyRejected.data?.code !== "WORKSPACE_SESSION_REQUIRED") {
+    throw new Error("legacy teacher token did not fail closed at the workspace gate");
+  }
+  return buildWorkspaceTeacherLogin(response.data, email);
 };
 
 const getOwnClass = async (login) => {
@@ -617,7 +774,10 @@ const main = async () => {
   const localEnv = parseEnv(fs.readFileSync(envPath, "utf8"));
   password = String(localEnv.AUTHZ_SANDBOX_TEST_PASSWORD || "");
   sandboxMongoUrl = String(localEnv.MONGO_URL || "");
-  if (password.length < 16) throw new Error("synthetic password is unavailable");
+  sandboxJwtSecret = String(localEnv.JWT_SECRET || "");
+  if (password.length < 16 || sandboxJwtSecret.length < 32) {
+    throw new Error("synthetic auth fixture secrets are unavailable");
+  }
   if (localEnv.NODE_ENV !== "authz-sandbox" || localEnv.AUTHZ_SANDBOX !== "true" || !sandboxMongoUrl) {
     throw new Error("synthetic cleanup is not bound to the authz sandbox");
   }

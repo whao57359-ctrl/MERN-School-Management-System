@@ -117,33 +117,6 @@
   font-weight: 600;
 }
 
-.password-label-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.visibility-button {
-  margin: 0;
-  padding: 0 8rpx;
-  border: 0;
-  background: transparent;
-  color: #237f9e;
-  font-size: 24rpx;
-  line-height: 1.5;
-}
-
-.visibility-button::after {
-  border: 0;
-}
-
-.field-hint {
-  margin: 10rpx 8rpx 0;
-  color: #667085;
-  font-size: 23rpx;
-  line-height: 1.5;
-}
-
 input {
   height: 96rpx;
   box-sizing: border-box;
@@ -152,6 +125,54 @@ input {
   border-radius: 18rpx;
   background: #ffffff;
   font-size: 30rpx;
+}
+
+.identity-status,
+.workspace-bootstrap {
+  margin-top: 28rpx;
+  padding: 24rpx;
+  border: 1rpx solid #cfe5ec;
+  border-radius: 20rpx;
+  background: #f2fafc;
+}
+
+.identity-status-title {
+  color: #236f86;
+  font-size: 26rpx;
+  font-weight: 800;
+}
+
+.identity-status-copy {
+  margin-top: 10rpx;
+  color: #475467;
+  font-size: 25rpx;
+  line-height: 1.6;
+}
+
+.workspace-bootstrap .field:first-child {
+  margin-top: 0;
+}
+
+.workspace-type-row {
+  display: flex;
+  gap: 16rpx;
+}
+
+.workspace-type-button {
+  flex: 1;
+  margin: 0;
+  border: 2rpx solid #d8e5ea;
+  border-radius: 16rpx;
+  background: #ffffff;
+  color: #475467;
+  font-size: 25rpx;
+}
+
+.workspace-type-button.selected {
+  border-color: #2992b5;
+  background: #e8f6fa;
+  color: #237f9e;
+  font-weight: 800;
 }
 
 .notice {

@@ -3,6 +3,17 @@ const generateToken = require('../utils/generateToken');
 const Teacher = require('../models/teacherSchema.js');
 const Subject = require('../models/subjectSchema.js');
 const DanceClass = require('../models/danceClassSchema.js');
+const {
+    WorkspaceContextError,
+    assertNoTrustedContextFields,
+    bootstrapWorkspace,
+    ensureWechatAccount,
+    resolveWorkspaceContext,
+} = require('../services/workspaceContextService.js');
+const {
+    WechatIdentityError,
+    exchangeWechatCode,
+} = require('../services/wechatIdentityService.js');
 
 const sanitizeTeacher = (teacher) => {
     const teacherObj = teacher.toObject ? teacher.toObject() : { ...teacher };
@@ -15,6 +26,10 @@ const normalizeTeacherColor = (value) => {
     const color = value.trim();
     return /^#[0-9a-fA-F]{6}$/.test(color) ? color : '';
 };
+
+const getLegacyTeacherLoginEnabled = (env = process.env) => (
+    env.NODE_ENV === 'authz-sandbox' && env.AUTHZ_SANDBOX === 'true'
+);
 
 const teacherRegister = async (req, res) => {
     const { name, email, password, role, school, teachSubject, teachSclass } = req.body;
@@ -42,6 +57,81 @@ const teacherRegister = async (req, res) => {
 
 const teacherLogIn = async (req, res) => {
     try {
+        if (Object.prototype.hasOwnProperty.call(req.body || {}, 'wxCode')) {
+            assertNoTrustedContextFields(req.body);
+            const identity = await exchangeWechatCode(req.body.wxCode);
+            const { account, verification } = await ensureWechatAccount(identity);
+            const safeStatus = {
+                account: { id: String(account._id), status: account.status },
+                verification: {
+                    id: String(verification._id),
+                    status: verification.status,
+                },
+            };
+            if (account.status !== 'ACTIVE' || verification.status !== 'APPROVED') {
+                return res.send({
+                    authorized: false,
+                    code: account.status !== 'ACTIVE'
+                        ? 'ACCOUNT_NOT_ACTIVE'
+                        : 'VERIFICATION_NOT_APPROVED',
+                    ...safeStatus,
+                });
+            }
+
+            let workspaceContext;
+            if (req.body.bootstrap) {
+                workspaceContext = await bootstrapWorkspace({
+                    accountId: account._id,
+                    payload: req.body.bootstrap,
+                });
+            } else {
+                try {
+                    workspaceContext = await resolveWorkspaceContext({
+                        accountId: account._id,
+                    });
+                } catch (error) {
+                    if (error instanceof WorkspaceContextError
+                        && error.code === 'ACTIVE_MEMBERSHIP_NOT_FOUND') {
+                        return res.send({
+                            authorized: false,
+                            code: 'WORKSPACE_BOOTSTRAP_REQUIRED',
+                            ...safeStatus,
+                        });
+                    }
+                    throw error;
+                }
+            }
+
+            const teacher = await Teacher.findOne({
+                _id: workspaceContext.legacy.teacherId,
+                role: 'Teacher',
+            }).populate("school", "schoolName");
+            if (!teacher) {
+                throw new WorkspaceContextError(
+                    'LEGACY_TEACHER_MAPPING_CONFLICT',
+                    '工作空间未映射到可用老师身份。'
+                );
+            }
+            const token = generateToken(teacher, 'Teacher', workspaceContext);
+            return res.send({
+                ...sanitizeTeacher(teacher),
+                token,
+                authorized: true,
+                sessionKind: 'WORKSPACE_TEACHER',
+                account: workspaceContext.account,
+                verification: workspaceContext.verification,
+                workspace: workspaceContext.workspace,
+                membership: workspaceContext.membership,
+            });
+        }
+
+        if (!getLegacyTeacherLoginEnabled()) {
+            return res.status(410).send({
+                code: 'LEGACY_TEACHER_LOGIN_DISABLED',
+                message: '老师端已切换为微信身份登录。',
+            });
+        }
+
         let teacher = await Teacher.findOne({ email: req.body.email });
         if (teacher) {
             const validated = await bcrypt.compare(req.body.password, teacher.password);
@@ -59,6 +149,12 @@ const teacherLogIn = async (req, res) => {
             res.send({ message: "Teacher not found" });
         }
     } catch (err) {
+        if (err instanceof WechatIdentityError || err instanceof WorkspaceContextError) {
+            return res.status(err.statusCode || 403).send({
+                code: err.code,
+                message: err.message,
+            });
+        }
         res.status(500).json(err);
     }
 };
@@ -354,4 +450,5 @@ module.exports = {
     teacherAttendance,
     getTeacherProfile,
     updateTeacherPreferences,
+    getLegacyTeacherLoginEnabled,
 };

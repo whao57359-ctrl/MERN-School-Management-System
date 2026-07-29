@@ -2,6 +2,10 @@ const {
   ERROR_CODES,
   normalizeTeacher,
   normalizeSchool,
+  normalizeAccount,
+  normalizeVerification,
+  normalizeWorkspace,
+  normalizeMembership,
   getTeacherSession,
   saveTeacherSession,
   clearTeacherSession,
@@ -29,12 +33,29 @@ const navigateOnce = (page, method, url) => {
   return true;
 };
 
-const readableError = (payload) => {
-  const message = payload?.message;
-  if (message === "Invalid password") return "密码不正确，请确认英文大小写和末尾符号。";
-  if (message === "Teacher not found") return "未找到该老师账号，请检查账号是否完整。";
-  return message || "暂时无法连接老师端服务，请稍后重试。";
-};
+const IDENTITY_STATUS_MESSAGES = Object.freeze({
+  ACCOUNT_NOT_ACTIVE: "账号当前不可用，请联系工作空间负责人处理。",
+  VERIFICATION_NOT_APPROVED: "微信身份已建立，账号核验通过后才能进入工作空间。",
+  WORKSPACE_BOOTSTRAP_REQUIRED: "身份核验已通过，请创建你的首个工作空间。"
+});
+
+const requestWechatCode = () => new Promise((resolve, reject) => {
+  if (typeof wx.login !== "function") {
+    reject(new Error("当前微信环境不支持身份登录。"));
+    return;
+  }
+  wx.login({
+    success: ({ code }) => {
+      const normalized = String(code || "").trim();
+      if (!normalized) {
+        reject(new Error("微信没有返回可用的登录凭证。"));
+        return;
+      }
+      resolve(normalized);
+    },
+    fail: () => reject(new Error("微信身份登录失败，请稍后重试。"))
+  });
+});
 
 const toDateKey = (date) => (
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
@@ -215,11 +236,14 @@ const buildSelectedSchedule = (danceClasses, privateSchedules, selectedDate = ne
 
 Page({
   data: {
-    account: "",
-    password: "",
-    showPassword: false,
     submitting: false,
     error: "",
+    identityCode: "",
+    identityStatus: "",
+    identityStatusMessage: "",
+    canBootstrapWorkspace: false,
+    workspaceType: "INDEPENDENT_TEACHER",
+    workspaceName: "",
     teacher: null,
     teacherInitial: "师",
     danceClasses: [],
@@ -299,71 +323,139 @@ Page({
     this._restoreReloadAfterPending = false;
   },
 
-  onFieldInput(event) {
+  onWorkspaceNameInput(event) {
     this.setData({
-      [event.currentTarget.dataset.field]: event.detail.value,
+      workspaceName: event.detail.value,
       error: ""
     });
   },
 
-  togglePasswordVisibility() {
-    this.setData({ showPassword: !this.data.showPassword });
+  selectWorkspaceType(event) {
+    const type = String(event.currentTarget.dataset.type || "");
+    if (!["INDEPENDENT_TEACHER", "ORGANIZATION"].includes(type)) return;
+    this.setData({ workspaceType: type, error: "" });
   },
 
-  handleLogin() {
-    const { account, password, submitting } = this.data;
-    if (submitting) return;
-    if (!account.trim() || !password) {
-      this.setData({ error: "请填写账号和密码。" });
-      return;
+  async activateWorkspaceSession(data) {
+    const teacher = normalizeTeacher(data);
+    const school = normalizeSchool(data.school);
+    const account = normalizeAccount(data.account);
+    const verification = normalizeVerification(data.verification);
+    const workspace = normalizeWorkspace(data.workspace);
+    const membership = normalizeMembership(data.membership);
+    if (!teacher.id || !school.id || data?.sessionKind !== "WORKSPACE_TEACHER") {
+      throw new Error("工作空间身份信息不完整，请稍后重试。");
     }
+    saveTeacherSession({
+      token: data.token,
+      sessionKind: data.sessionKind,
+      teacher,
+      school,
+      account,
+      verification,
+      workspace,
+      membership
+    });
+    const profileResponse = await teacherRequest({ path: "/Teacher/Profile" });
+    if (this._destroyed || !this._pageVisible) return;
+    const profileTeacher = normalizeTeacher(profileResponse.data);
+    const profileSchool = normalizeSchool(profileResponse.data?.school);
+    const session = saveTeacherSession({
+      token: data.token,
+      sessionKind: data.sessionKind,
+      teacher: profileTeacher,
+      school: profileSchool,
+      account,
+      verification,
+      workspace,
+      membership
+    });
+    wx.showTabBar({ animation: true });
+    this.setData({
+      submitting: false,
+      identityCode: "",
+      identityStatus: "",
+      identityStatusMessage: "",
+      canBootstrapWorkspace: false,
+      workspaceName: "",
+      teacher: session.teacher,
+      teacherInitial: session.teacher.name.slice(0, 1),
+      danceClasses: [],
+      privateSchedules: [],
+      selectedLessons: [],
+      scheduleError: ""
+    });
+    this.loadPlannedLessons();
+  },
 
+  async handleWechatLogin() {
+    if (this.data.submitting) return;
     this.setData({ submitting: true, error: "" });
-    publicRequest({
-      path: "/TeacherLogin",
-      method: "POST",
-      data: { email: account.trim(), password }
-    }).then(async ({ data }) => {
-        if (this._destroyed || !this._pageVisible) return;
-        if (data?.role !== "Teacher" || !data?.token) {
-          this.setData({ submitting: false, error: readableError(data) });
-          return;
-        }
-        const teacher = normalizeTeacher(data);
-        const school = normalizeSchool(data.school);
-        if (!teacher.id || !school.id) {
-          this.setData({ submitting: false, error: "老师身份信息不完整，请稍后重试。" });
-          return;
-        }
-        saveTeacherSession({ token: data.token, teacher, school });
-        const profileResponse = await teacherRequest({ path: "/Teacher/Profile" });
-        if (this._destroyed || !this._pageVisible) return;
-        const profileTeacher = normalizeTeacher(profileResponse.data);
-        const profileSchool = normalizeSchool(profileResponse.data?.school);
-        const session = saveTeacherSession({ token: data.token, teacher: profileTeacher, school: profileSchool });
-        wx.showTabBar({ animation: true });
+    try {
+      const wxCode = await requestWechatCode();
+      const { data } = await publicRequest({
+        path: "/TeacherLogin",
+        method: "POST",
+        data: { wxCode }
+      });
+      if (this._destroyed || !this._pageVisible) return;
+      if (!data?.authorized) {
         this.setData({
           submitting: false,
-          password: "",
-          showPassword: false,
-          teacher: session.teacher,
-          teacherInitial: session.teacher.name.slice(0, 1),
-          danceClasses: [],
-          privateSchedules: [],
-          selectedLessons: [],
-          scheduleError: ""
+          identityStatus: String(data?.code || ""),
+          identityStatusMessage: IDENTITY_STATUS_MESSAGES[data?.code]
+            || "当前身份尚不能进入老师工作空间。",
+          canBootstrapWorkspace: data?.code === "WORKSPACE_BOOTSTRAP_REQUIRED",
+          error: ""
         });
-        this.loadPlannedLessons();
-    }).catch((error) => {
+        return;
+      }
+      await this.activateWorkspaceSession(data);
+    } catch (error) {
       if (this._destroyed || !this._pageVisible) return;
       clearTeacherSession();
       this.setData({
         submitting: false,
         error: error?.code === ERROR_CODES.NETWORK_ERROR
           ? "连接服务失败，请检查网络后重试。"
-          : (error?.message || "老师身份验证失败，请稍后重试。")
+          : (error?.message || "微信身份验证失败，请稍后重试。")
       });
-    });
+    }
+  },
+
+  async handleWorkspaceBootstrap() {
+    if (this.data.submitting) return;
+    const name = String(this.data.workspaceName || "").trim();
+    if (!name) {
+      this.setData({ error: "请填写工作空间名称。" });
+      return;
+    }
+    this.setData({ submitting: true, error: "" });
+    try {
+      const wxCode = await requestWechatCode();
+      const { data } = await publicRequest({
+        path: "/TeacherLogin",
+        method: "POST",
+        data: {
+          wxCode,
+          bootstrap: {
+            name,
+            type: this.data.workspaceType
+          }
+        }
+      });
+      if (!data?.authorized) {
+        throw new Error(IDENTITY_STATUS_MESSAGES[data?.code] || "工作空间创建未完成。");
+      }
+      await this.activateWorkspaceSession(data);
+    } catch (error) {
+      if (this._destroyed || !this._pageVisible) return;
+      clearTeacherSession();
+      this.setData({
+        submitting: false,
+        error: error?.message || "工作空间创建失败，请稍后重试。"
+      });
+    }
   },
 
   async restoreSession() {
@@ -383,6 +475,7 @@ Page({
       if (this._destroyed || !this._pageVisible || restoreGeneration !== this._restoreGeneration) return;
       const previous = getTeacherSession();
       const session = saveTeacherSession({
+        ...previous,
         token: previous.token,
         teacher: normalizeTeacher(data),
         school: normalizeSchool(data?.school)
@@ -553,10 +646,13 @@ Page({
     clearTeacherSession();
     wx.hideTabBar({ animation: true });
     this.setData({
-      account: "",
-      password: "",
-      showPassword: false,
       teacher: null,
+      identityCode: "",
+      identityStatus: "",
+      identityStatusMessage: "",
+      canBootstrapWorkspace: false,
+      workspaceType: "INDEPENDENT_TEACHER",
+      workspaceName: "",
       teacherInitial: "师",
       danceClasses: [],
       privateSchedules: [],
