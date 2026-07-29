@@ -112,10 +112,10 @@ const main = async () => {
 
     const definitions = routeSourceDefinitions();
     assertTransitionPolicyCoversRoutes([...definitions, { method: 'GET', path: '/health' }]);
-    if (definitions.length !== 137) throw new Error(`expected 137 mounted business routes, received ${definitions.length}`);
+    if (definitions.length !== 141) throw new Error(`expected 141 mounted business routes, received ${definitions.length}`);
 
     const stats = getTransitionPolicyStatistics();
-    if (TRANSITION_PUBLIC_API_POLICY.length !== 138 || stats.PUBLIC_AUTH !== 3 || stats.SECURED_CORE !== 35 || stats.RETIRED_410 !== 21 || stats.BLOCKED_TRANSITION !== 79) {
+    if (TRANSITION_PUBLIC_API_POLICY.length !== 142 || stats.PUBLIC_AUTH !== 3 || stats.SECURED_CORE !== 39 || stats.RETIRED_410 !== 21 || stats.BLOCKED_TRANSITION !== 79) {
         throw new Error(`unexpected transition policy statistics: ${JSON.stringify(stats)}`);
     }
 
@@ -183,6 +183,17 @@ const main = async () => {
         findTransitionPublicApiPolicy(method, route)?.status === TRANSITION_PUBLIC_API_STATUSES.SECURED_CORE
     ))) {
         throw new Error('workspace lifecycle routes must remain secured core');
+    }
+    const minorDataRoutes = [
+        ['GET', '/Workspace/MinorData/Declaration'],
+        ['PATCH', '/Workspace/MinorData/Declaration'],
+        ['POST', '/Workspace/MinorData/Requests'],
+        ['PATCH', `/Workspace/MinorData/Requests/${classA._id}`],
+    ];
+    if (!minorDataRoutes.every(([method, route]) => (
+        findTransitionPublicApiPolicy(method, route)?.status === TRANSITION_PUBLIC_API_STATUSES.SECURED_CORE
+    ))) {
+        throw new Error('minor-data compliance routes must remain secured core');
     }
     const internalAiDraftRoutes = [
         ['POST', '/Teacher/InternalAIDraft/ClassGroup'],

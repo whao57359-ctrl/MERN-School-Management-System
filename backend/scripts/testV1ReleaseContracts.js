@@ -8,12 +8,12 @@ const read = (relativePath) => fs.readFileSync(path.join(repoRoot, relativePath)
 
 const routeSource = read('backend/routes/route.js');
 assert(
-    /router\.patch\('\/Teacher\/StudentProgress\/:id',\s*authenticateToken,\s*requireRole\("Teacher"\),\s*updateTeacherStudentProgress\)/.test(routeSource),
-    'saved evaluation PATCH must require a bearer token and Teacher role',
+    /router\.patch\('\/Teacher\/StudentProgress\/:id',\s*authenticateToken,\s*requireRole\("Teacher"\),\s*minorDataGate\("PROGRESS_PARAM"\),\s*updateTeacherStudentProgress\)/.test(routeSource),
+    'saved evaluation PATCH must require a bearer token, Teacher role and minor-data gate',
 );
 assert(
-    /router\.patch\('\/Progress\/:id\/Makeup',\s*authenticateToken,\s*requireRole\("Admin",\s*"Teacher"\),\s*updateMakeupStatus\)/.test(routeSource),
-    'makeup PATCH must require a bearer token before role authorization',
+    /router\.patch\('\/Progress\/:id\/Makeup',\s*authenticateToken,\s*requireRole\("Teacher"\),\s*minorDataGate\("PROGRESS_PARAM"\),\s*updateMakeupStatus\)/.test(routeSource),
+    'makeup PATCH must require a bearer token, Teacher role and minor-data gate',
 );
 
 const {

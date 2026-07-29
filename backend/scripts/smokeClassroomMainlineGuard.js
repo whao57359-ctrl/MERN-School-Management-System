@@ -56,7 +56,7 @@ addIncludesCheck(
 addIncludesCheck(
   "backend dance class students route",
   "backend/routes/route.js",
-  "router.get('/DanceClass/Students/:id', authenticateToken, requireRole(\"Teacher\", \"Admin\"), getDanceClassStudents)"
+  "router.get('/DanceClass/Students/:id', authenticateToken, requireRole(\"Teacher\", \"Admin\"), minorDataGate(\"DANCE_CLASS_PARAM\"), getDanceClassStudents)"
 );
 addIncludesCheck(
   "backend teacher dance classes route",

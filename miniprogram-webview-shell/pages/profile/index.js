@@ -84,6 +84,25 @@ Page({
     toneIndex: 0,
     preferenceSaving: false,
     preferenceNotice: "",
+    complianceLoading: false,
+    complianceSaving: false,
+    complianceNotice: "",
+    compliance: null,
+    complianceBasisOptions: [
+      { label: "纸质监护授权依据", value: "PAPER_GUARDIAN_AUTHORIZATION" },
+      { label: "电子监护授权依据", value: "ELECTRONIC_GUARDIAN_AUTHORIZATION" },
+      { label: "其他可核验授权依据", value: "OTHER_VERIFIABLE_GUARDIAN_AUTHORIZATION" }
+    ],
+    complianceBasisIndex: 0,
+    complianceExpiresAt: "",
+    processingStudentId: "",
+    processingRequestOptions: [
+      { label: "停止处理请求", value: "STOP_PROCESSING" },
+      { label: "更正请求", value: "CORRECTION" },
+      { label: "删除请求", value: "DELETE" }
+    ],
+    processingRequestIndex: 0,
+    processingSaving: false,
     guidanceText: ""
   },
 
@@ -155,7 +174,10 @@ Page({
       const profile = buildProfile(data, session);
       const toneIndex = Math.max(this.data.toneOptions.findIndex((item) => item.value === profile.parentCopyTone), 0);
       this.setData({ loading: false, profile, toneIndex });
-      await this.loadStats(session, generation);
+      await Promise.all([
+        this.loadStats(session, generation),
+        this.loadMinorDataCompliance(generation)
+      ]);
       } catch (error) {
       if (this._destroyed || !this._pageVisible || generation !== this._profileLoadGeneration) return;
       const errorCode = error?.code || ERROR_CODES.SERVER_ERROR;
@@ -222,8 +244,36 @@ Page({
     }
   },
 
+  async loadMinorDataCompliance(generation = this._profileLoadGeneration) {
+    this.setData({ complianceLoading: true, complianceNotice: "" });
+    try {
+      const { data } = await teacherRequest({ path: "/Workspace/MinorData/Declaration" });
+      if (this._destroyed || !this._pageVisible || generation !== this._profileLoadGeneration) return;
+      const declarations = Array.isArray(data?.declarations) ? data.declarations : [];
+      const activeDeclaration = declarations.find((item) => item?.status === "ACTIVE") || null;
+      this.setData({
+        complianceLoading: false,
+        compliance: {
+          canConfirmOrHandle: Boolean(data?.canConfirmOrHandle),
+          activeDeclaration,
+          activeDeclarationCount: Number(data?.activeDeclarationCount || 0)
+        }
+      });
+    } catch (error) {
+      if (this._destroyed || !this._pageVisible || generation !== this._profileLoadGeneration) return;
+      const message = error?.code === ERROR_CODES.FORBIDDEN
+        ? "当前账号无权读取学生数据声明状态。"
+        : "学生数据声明状态暂时无法读取，请稍后重试。";
+      this.setData({ complianceLoading: false, compliance: null, complianceNotice: message });
+    }
+  },
+
   retryStats() {
     this.loadStats();
+  },
+
+  retryCompliance() {
+    this.loadMinorDataCompliance();
   },
 
   retryLoad() {
@@ -232,6 +282,112 @@ Page({
 
   goTeacherHome() {
     navigateOnce(this, "reLaunch", "/pages/webview/index");
+  },
+
+  updateComplianceBasis(event) {
+    this.setData({ complianceBasisIndex: Number(event.detail.value || 0), complianceNotice: "" });
+  },
+
+  updateComplianceExpiresAt(event) {
+    this.setData({ complianceExpiresAt: String(event.detail.value || "").trim(), complianceNotice: "" });
+  },
+
+  updateProcessingStudentId(event) {
+    this.setData({ processingStudentId: String(event.detail.value || "").trim(), complianceNotice: "" });
+  },
+
+  updateProcessingRequestType(event) {
+    this.setData({ processingRequestIndex: Number(event.detail.value || 0), complianceNotice: "" });
+  },
+
+  async confirmMinorDataDeclaration() {
+    if (this.data.complianceSaving) return;
+    if (!this.data.compliance?.canConfirmOrHandle) {
+      this.setData({ complianceNotice: "仅当前工作空间 Owner 可以确认或撤回声明。" });
+      return;
+    }
+    const basis = this.data.complianceBasisOptions[this.data.complianceBasisIndex];
+    const expiresAt = this.data.complianceExpiresAt;
+    if (!basis?.value || !expiresAt) {
+      this.setData({ complianceNotice: "请选择已有授权依据类型并填写有效期；系统不会收集授权原件或个人信息。" });
+      return;
+    }
+    this.setData({ complianceSaving: true, complianceNotice: "" });
+    try {
+      await teacherRequest({
+        path: "/Workspace/MinorData/Declaration",
+        method: "PATCH",
+        data: {
+          action: "CONFIRM",
+          evidenceType: basis.value,
+          scopeType: "WORKSPACE",
+          expiresAt
+        }
+      });
+      if (this._destroyed || !this._pageVisible) return;
+      this.setData({ complianceNotice: "学生数据声明已记录。", complianceExpiresAt: "" });
+      await this.loadMinorDataCompliance();
+    } catch (error) {
+      if (this._destroyed || !this._pageVisible) return;
+      this.setData({ complianceNotice: error?.payload?.message || "学生数据声明暂时无法保存。" });
+    } finally {
+      if (!this._destroyed && this._pageVisible) this.setData({ complianceSaving: false });
+    }
+  },
+
+  revokeMinorDataDeclaration() {
+    const declarationId = this.data.compliance?.activeDeclaration?.id;
+    if (!declarationId || !this.data.compliance?.canConfirmOrHandle || this.data.complianceSaving) return;
+    wx.showModal({
+      title: "撤回学生数据声明",
+      content: "撤回后，相关学生数据处理会立即受限。确认继续吗？",
+      confirmText: "确认撤回",
+      confirmColor: COLORS.danger,
+      success: async ({ confirm }) => {
+        if (!confirm) return;
+        this.setData({ complianceSaving: true, complianceNotice: "" });
+        try {
+          await teacherRequest({
+            path: "/Workspace/MinorData/Declaration",
+            method: "PATCH",
+            data: { action: "REVOKE", declarationId }
+          });
+          if (this._destroyed || !this._pageVisible) return;
+          this.setData({ complianceNotice: "学生数据声明已撤回。" });
+          await this.loadMinorDataCompliance();
+        } catch (error) {
+          if (this._destroyed || !this._pageVisible) return;
+          this.setData({ complianceNotice: error?.payload?.message || "学生数据声明暂时无法撤回。" });
+        } finally {
+          if (!this._destroyed && this._pageVisible) this.setData({ complianceSaving: false });
+        }
+      }
+    });
+  },
+
+  async submitProcessingRequest() {
+    if (this.data.processingSaving) return;
+    const option = this.data.processingRequestOptions[this.data.processingRequestIndex];
+    const studentId = this.data.processingStudentId;
+    if (!option?.value || !studentId) {
+      this.setData({ complianceNotice: "请填写受控业务页面提供的学生系统 ID，并选择处理请求类型。" });
+      return;
+    }
+    this.setData({ processingSaving: true, complianceNotice: "" });
+    try {
+      await teacherRequest({
+        path: "/Workspace/MinorData/Requests",
+        method: "POST",
+        data: { studentId, requestType: option.value }
+      });
+      if (this._destroyed || !this._pageVisible) return;
+      this.setData({ processingStudentId: "", complianceNotice: "处理请求已登记，相关限制会由服务端执行。" });
+    } catch (error) {
+      if (this._destroyed || !this._pageVisible) return;
+      this.setData({ complianceNotice: error?.payload?.message || "处理请求暂时无法登记。" });
+    } finally {
+      if (!this._destroyed && this._pageVisible) this.setData({ processingSaving: false });
+    }
   },
 
   handleLogout() {

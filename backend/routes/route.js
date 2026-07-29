@@ -52,10 +52,18 @@ const {
     updateCurrentAccountLifecycle,
     updateWorkspaceMembershipStatus,
 } = require('../controllers/workspace-lifecycle-controller.js');
+const {
+    changeDeclaration,
+    getOverview: getMinorDataComplianceOverview,
+    handleProcessingRequest,
+    recordProcessingRequest,
+} = require('../controllers/minorDataCompliance-controller.js');
+const { createMinorDataProtectionGate } = require('../services/minorDataComplianceService.js');
 
 const isStaging = process.env.NODE_ENV === 'staging';
 const isPublicRegisterDisabled = isStaging && process.env.STAGING_DISABLE_PUBLIC_REGISTER === 'true';
 const isGuestLoginDisabled = isStaging && process.env.STAGING_DISABLE_GUEST_LOGIN === 'true';
+const minorDataGate = (target) => createMinorDataProtectionGate({ target });
 
 const rejectPublicRegister = (req, res, next) => {
     if (!isPublicRegisterDisabled) {
@@ -123,7 +131,7 @@ router.post('/StudentReg', rejectPublicRegister, studentRegister);
 router.post('/StudentLogin', rejectGuestLogin('Student'), studentLogIn)
 
 router.get("/Students/:id", quarantineLegacyDestructiveRoute)
-router.get("/DanceStudents", authenticateToken, requireRole("Admin"), getDanceStudents)
+router.get("/DanceStudents", authenticateToken, requireRole("Admin"), minorDataGate("WORKSPACE"), getDanceStudents)
 router.post("/DanceStudent", requireRole("Admin"), createDanceStudent)
 router.put("/DanceStudent/:id", requireRole("Admin"), updateDanceStudent)
 router.delete("/DanceStudent/:id", requireRole("Admin"), deleteDanceStudent)
@@ -156,23 +164,27 @@ router.patch('/Workspace/Members/:membershipId/Status', authenticateToken, requi
 router.post('/Workspace/OwnershipTransfers', authenticateToken, requireRole("Teacher"), createOwnershipTransfer);
 router.post('/Workspace/OwnershipTransfers/:transferId/Confirm', authenticateToken, requireRole("Teacher"), confirmOwnershipTransferByTarget);
 router.patch('/Account/Lifecycle', authenticateToken, requireRole("Teacher"), updateCurrentAccountLifecycle);
+router.get('/Workspace/MinorData/Declaration', authenticateToken, requireRole("Teacher"), getMinorDataComplianceOverview);
+router.patch('/Workspace/MinorData/Declaration', authenticateToken, requireRole("Teacher"), changeDeclaration);
+router.post('/Workspace/MinorData/Requests', authenticateToken, requireRole("Teacher"), recordProcessingRequest);
+router.patch('/Workspace/MinorData/Requests/:requestId', authenticateToken, requireRole("Teacher"), handleProcessingRequest);
 
 router.get("/TeacherList", authenticateToken, requireRole("Admin"), teacherList)
 router.post("/Teacher", createTeacher)
 router.get("/Teachers/:id", quarantineLegacyDestructiveRoute)
 router.get("/Teacher/LessonSnapshots", authenticateToken, requireRole("Teacher"), getTeacherLessonSnapshots)
 router.post("/Teacher/ParentFeedbackDraft", authenticateToken, requireRole("Teacher"), generateTeacherParentFeedbackDraft)
-router.post("/Teacher/InternalAIDraft/ClassGroup", authenticateToken, requireRole("Teacher"), createClassGroupDraft)
-router.post("/Teacher/InternalAIDraft/IndividualParent", authenticateToken, requireRole("Teacher"), createIndividualParentDraft)
-router.patch("/Teacher/InternalAIDraft/:traceId", authenticateToken, requireRole("Teacher"), updateAiDraftTrace)
-router.post("/Teacher/InternalAIDraft/:traceId/Confirm", authenticateToken, requireRole("Teacher"), confirmAiDraftTrace)
-router.get("/Teacher/ClassSessionReports/:teacherId", authenticateToken, requireRole("Teacher"), getTeacherClassSessionReports)
-router.put("/Teacher/ClassSessionReport", authenticateToken, requireRole("Teacher"), upsertTeacherClassSessionReport)
+router.post("/Teacher/InternalAIDraft/ClassGroup", authenticateToken, requireRole("Teacher"), minorDataGate("CLASS_RECORD_FROM_BODY"), createClassGroupDraft)
+router.post("/Teacher/InternalAIDraft/IndividualParent", authenticateToken, requireRole("Teacher"), minorDataGate("PROGRESS_FROM_BODY"), createIndividualParentDraft)
+router.patch("/Teacher/InternalAIDraft/:traceId", authenticateToken, requireRole("Teacher"), minorDataGate("TRACE_PARAM"), updateAiDraftTrace)
+router.post("/Teacher/InternalAIDraft/:traceId/Confirm", authenticateToken, requireRole("Teacher"), minorDataGate("TRACE_PARAM"), confirmAiDraftTrace)
+router.get("/Teacher/ClassSessionReports/:teacherId", authenticateToken, requireRole("Teacher"), minorDataGate("WORKSPACE"), getTeacherClassSessionReports)
+router.put("/Teacher/ClassSessionReport", authenticateToken, requireRole("Teacher"), minorDataGate("CLASS_FROM_BODY"), upsertTeacherClassSessionReport)
 router.get("/Teacher/PrivateLessonReports/:teacherId", authenticateToken, requireRole("Teacher"), getTeacherPrivateLessonReports)
 router.get("/Teacher/PrivateLessonSchedules/:teacherId", authenticateToken, requireRole("Teacher"), getTeacherPrivateLessonSchedules)
-router.get('/Teacher/StudentProgress', authenticateToken, requireRole("Teacher"), progressListByTeacher);
-router.post('/Teacher/StudentProgress', authenticateToken, requireRole("Teacher"), progressCreate);
-router.patch('/Teacher/StudentProgress/:id', authenticateToken, requireRole("Teacher"), updateTeacherStudentProgress);
+router.get('/Teacher/StudentProgress', authenticateToken, requireRole("Teacher"), minorDataGate("STUDENT_QUERY_OR_WORKSPACE"), progressListByTeacher);
+router.post('/Teacher/StudentProgress', authenticateToken, requireRole("Teacher"), minorDataGate("STUDENT_FROM_BODY"), progressCreate);
+router.patch('/Teacher/StudentProgress/:id', authenticateToken, requireRole("Teacher"), minorDataGate("PROGRESS_PARAM"), updateTeacherStudentProgress);
 router.post("/Teacher/PrivateLessonSchedule", authenticateToken, requireRole("Teacher"), createTeacherPrivateLessonSchedule)
 router.put("/Teacher/PrivateLessonSchedule/:id", authenticateToken, requireRole("Teacher"), updateTeacherPrivateLessonSchedule)
 router.delete("/Teacher/PrivateLessonSchedule/:id", authenticateToken, requireRole("Teacher"), deleteTeacherPrivateLessonSchedule)
@@ -243,9 +255,9 @@ router.get('/Teacher/DanceClasses/:teacherId', authenticateToken, requireRole("T
 router.post('/Teacher/DanceClasses', authenticateToken, requireRole("Teacher"), teacherDanceClassCreate);
 router.put('/Teacher/DanceClasses/:id/schedule', authenticateToken, requireRole("Teacher"), teacherUpdateDanceClassSchedule);
 router.delete('/Teacher/DanceClasses/:id', authenticateToken, requireRole("Teacher"), teacherDeleteDanceClass);
-router.post('/Teacher/DanceClass/Students/:id', authenticateToken, requireRole("Teacher"), createTeacherDanceClassStudent);
-router.patch('/Teacher/DanceClasses/students/:id', authenticateToken, requireRole("Teacher"), teacherUpdateDanceStudent);
-router.get('/DanceClass/Students/:id', authenticateToken, requireRole("Teacher", "Admin"), getDanceClassStudents);
+router.post('/Teacher/DanceClass/Students/:id', authenticateToken, requireRole("Teacher"), minorDataGate("DANCE_CLASS_PARAM"), createTeacherDanceClassStudent);
+router.patch('/Teacher/DanceClasses/students/:id', authenticateToken, requireRole("Teacher"), minorDataGate("STUDENT_PARAM"), teacherUpdateDanceStudent);
+router.get('/DanceClass/Students/:id', authenticateToken, requireRole("Teacher", "Admin"), minorDataGate("DANCE_CLASS_PARAM"), getDanceClassStudents);
 router.post('/DanceClass/Students/:id', requireRole("Admin"), createDanceClassStudent);
 router.get('/DanceClass/:id', authenticateToken, requireRole("Admin", "Teacher"), getDanceClassDetail);
 router.put('/DanceClass/:id/basic', requireRole("Admin"), updateDanceClassBasicInfo);
@@ -287,10 +299,10 @@ router.get('/miniapp/dance/actions', requireParent, getMiniappDanceActions);
 // StudentProgress
 router.post('/ProgressCreate', requireRole("Admin", "Teacher"), progressCreate);
 router.get('/Progress/Student/:studentId', quarantineLegacyDestructiveRoute);
-router.get('/Teacher/DanceClass/:classId/StudentProgress', authenticateToken, requireRole("Teacher"), progressListByClass);
-router.get('/Admin/DanceClass/:classId/StudentProgress', requireRole("Admin"), progressListByClass);
+router.get('/Teacher/DanceClass/:classId/StudentProgress', authenticateToken, requireRole("Teacher"), minorDataGate("DANCE_CLASS_PARAM"), progressListByClass);
+router.get('/Admin/DanceClass/:classId/StudentProgress', requireRole("Admin"), minorDataGate("DANCE_CLASS_PARAM"), progressListByClass);
 router.patch('/Progress/:id/InternalAdviceCard', requireRole("Admin", "Teacher"), updateInternalAdviceCard);
-router.patch('/Progress/:id/Makeup', authenticateToken, requireRole("Admin", "Teacher"), updateMakeupStatus);
+router.patch('/Progress/:id/Makeup', authenticateToken, requireRole("Teacher"), minorDataGate("PROGRESS_PARAM"), updateMakeupStatus);
 router.delete('/Progress/:id', requireRole("Admin", "Teacher"), deleteStudentProgress);
 router.get('/Progress/Report/:studentId/:parentId', parentAuth, progressReport);
 module.exports = router;

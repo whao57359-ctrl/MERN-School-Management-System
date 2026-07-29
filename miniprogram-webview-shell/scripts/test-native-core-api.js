@@ -166,8 +166,14 @@ const testPageRequestGuards = () => {
     throw new Error("home page does not guard or restart session restoration");
   }
   const profileSource = fs.readFileSync(path.join(__dirname, "../pages/profile/index.js"), "utf8");
-  if (!profileSource.includes("await this.loadStats(session, generation)")) {
-    throw new Error("profile statistics are not part of the profile single-flight request");
+  if (!profileSource.includes("this.loadStats(session, generation)")
+    || !profileSource.includes("this.loadMinorDataCompliance(generation)")
+    || !profileSource.includes("/Workspace/MinorData/Declaration")
+    || !profileSource.includes("evidenceType: basis.value")) {
+    throw new Error("profile statistics and minor-data status are not part of the profile single-flight request");
+  }
+  if (profileSource.includes("controlledEvidenceReference") || profileSource.includes("complianceEvidenceReference")) {
+    throw new Error("profile must not collect or submit a client-controlled evidence reference");
   }
   if (!profileSource.includes("_preferenceSavePromise")) {
     throw new Error("profile preference save is not protected across tab switches");
@@ -196,7 +202,7 @@ const testPageRequestGuards = () => {
     "utf8"
   );
   if (!progressRouteSource.includes(
-    "router.patch('/Teacher/StudentProgress/:id', authenticateToken, requireRole(\"Teacher\"), updateTeacherStudentProgress)"
+    "router.patch('/Teacher/StudentProgress/:id', authenticateToken, requireRole(\"Teacher\"), minorDataGate(\"PROGRESS_PARAM\"), updateTeacherStudentProgress)"
   )) {
     throw new Error("saved evaluation update route is missing teacher authentication or role protection");
   }
@@ -506,10 +512,11 @@ const testPageSingleFlightQueues = async () => {
     }
     requests[1].resolve({ data: { name: "Current Profile" } });
     await flush();
-    if (requests.length !== 3) throw new Error("profile statistics did not remain in the composite single-flight");
+    if (requests.length !== 4) throw new Error("profile statistics and minor-data status did not remain in the composite single-flight");
     page.onShow();
-    if (requests.length !== 3) throw new Error("profile restarted while statistics were still pending");
+    if (requests.length !== 4) throw new Error("profile restarted while its composite reads were still pending");
     requests[2].resolve({ data: [] });
+    requests[3].resolve({ data: { canConfirmOrHandle: false, declarations: [], activeDeclarationCount: 0 } });
     await flush();
     if (page.data.profile?.name !== "Current Profile") {
       throw new Error("profile current response was not applied after the stale response was ignored");
@@ -520,10 +527,10 @@ const testPageSingleFlightQueues = async () => {
     }
     page.onHide();
     page.onShow();
-    if (requests.length !== 4) throw new Error("profile unload setup did not start one final read");
+    if (requests.length !== 5) throw new Error("profile unload setup did not start one final read");
     page.onUnload();
     const profileSetDataCount = page._setDataCount || 0;
-    requests[3].resolve({ data: { name: "Unloaded Profile" } });
+    requests[4].resolve({ data: { name: "Unloaded Profile" } });
     await flush();
     if ((page._setDataCount || 0) !== profileSetDataCount) {
       throw new Error("profile page wrote state after unload");
@@ -697,6 +704,29 @@ const buildWorkspaceTeacherLogin = async (legacyLogin, email) => {
       {
         $set: { legacySchool: schoolId, updatedAt: now },
         $setOnInsert: { workspace: workspaceId, createdAt: now },
+      },
+      { upsert: true }
+    );
+    await connection.collection("minordataauthorizationdeclarations").updateOne(
+      { workspace: workspaceId, legacySchool: schoolId, scopeType: "WORKSPACE" },
+      {
+        $set: {
+          workspace: workspaceId,
+          legacySchool: schoolId,
+          scopeType: "WORKSPACE",
+          danceClass: null,
+          purpose: "TEACHING_AND_AFTER_CLASS_SERVICE",
+          basisType: "PAPER_GUARDIAN_AUTHORIZATION",
+          controlledEvidenceReference: `AUTHREF_NATIVE_CORE_${String(account._id).slice(-8).toUpperCase()}`,
+          expiresAt: new Date("2030-01-01T00:00:00.000Z"),
+          status: "ACTIVE",
+          confirmedByAccount: account._id,
+          confirmedByMembership: membershipId,
+          confirmedAt: now,
+          lifecycleVersion: 0,
+          updatedAt: now,
+        },
+        $setOnInsert: { createdAt: now },
       },
       { upsert: true }
     );

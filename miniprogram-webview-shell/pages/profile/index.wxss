@@ -505,3 +505,96 @@ page {
   font-size: 24rpx;
   line-height: 1.65;
 }
+
+.compliance-copy,
+.compliance-owner-note,
+.compliance-meta {
+  color: var(--orpheus-text-secondary);
+  font-size: 24rpx;
+  line-height: 1.65;
+}
+
+.compliance-status {
+  margin: var(--orpheus-space-3) 0;
+  padding: var(--orpheus-space-3);
+  border: 1rpx solid var(--orpheus-border);
+  border-radius: var(--orpheus-radius-medium);
+  font-size: 25rpx;
+  line-height: 1.6;
+}
+
+.compliance-active {
+  background: var(--orpheus-brand-primary-soft);
+  color: var(--orpheus-brand-primary);
+}
+
+.compliance-pending {
+  background: #fff7ed;
+  color: #9a3412;
+}
+
+.compliance-meta,
+.compliance-owner-note,
+.compliance-notice {
+  margin-top: var(--orpheus-space-2);
+}
+
+.compliance-input,
+.compliance-picker {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: var(--orpheus-touch-min);
+  margin-top: var(--orpheus-space-2);
+  padding: 0 var(--orpheus-space-3);
+  border: 1rpx solid var(--orpheus-border);
+  border-radius: var(--orpheus-radius-medium);
+  background: var(--orpheus-surface);
+  color: var(--orpheus-text-primary);
+  font-size: 25rpx;
+  line-height: var(--orpheus-touch-min);
+}
+
+.compliance-button,
+.compliance-revoke-button {
+  min-height: var(--orpheus-touch-min);
+  margin-top: var(--orpheus-space-3);
+  border: 1rpx solid var(--orpheus-brand-primary);
+  border-radius: var(--orpheus-radius-medium);
+  background: var(--orpheus-brand-primary);
+  color: var(--orpheus-surface);
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.secondary-compliance-button {
+  border-color: var(--orpheus-border);
+  background: var(--orpheus-surface);
+  color: var(--orpheus-brand-primary);
+}
+
+.compliance-revoke-button {
+  border-color: var(--orpheus-danger);
+  background: var(--orpheus-surface);
+  color: var(--orpheus-danger);
+}
+
+.processing-request-title {
+  margin-top: var(--orpheus-space-4);
+  padding-top: var(--orpheus-space-3);
+  border-top: 1rpx solid var(--orpheus-border);
+  color: var(--orpheus-text-primary);
+  font-size: 27rpx;
+  font-weight: 600;
+}
+
+.compliance-notice {
+  color: var(--orpheus-brand-primary);
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
+.compliance-button::after,
+.compliance-revoke-button::after {
+  border: 0;
+}
