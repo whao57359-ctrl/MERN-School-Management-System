@@ -224,9 +224,11 @@ systemctl start mongod-staging.service
 
 mongo_ready=false
 for _ in $(seq 1 30); do
-  if mongosh --nodb --norc --quiet \
-      "mongodb://127.0.0.1:${staging_mongo_port}/admin" \
-      --eval 'quit(db.adminCommand({ ping: 1 }).ok ? 0 : 1)' \
+  if STAGING_MONGO_BOOTSTRAP_URI="mongodb://127.0.0.1:${staging_mongo_port}/admin" \
+      mongosh --nodb --norc --quiet --eval '
+        const admin = connect(process.env.STAGING_MONGO_BOOTSTRAP_URI);
+        quit(admin.adminCommand({ ping: 1 }).ok ? 0 : 1);
+      ' \
       >/dev/null 2>&1; then
     mongo_ready=true
     break
@@ -235,18 +237,16 @@ for _ in $(seq 1 30); do
 done
 if [[ "$mongo_ready" != true ]]; then
   echo "isolated staging Mongo did not become ready" >&2
-  exit 1
+  false
 fi
 
 STAGING_MONGO_ADMIN_USER="$staging_mongo_admin_user" \
 STAGING_MONGO_ADMIN_PASSWORD="$staging_mongo_admin_password" \
 STAGING_MONGO_PORT="$staging_mongo_port" \
+STAGING_MONGO_BOOTSTRAP_URI="mongodb://127.0.0.1:${staging_mongo_port}/admin" \
   mongosh --nodb --norc --quiet \
-    "mongodb://127.0.0.1:${staging_mongo_port}/admin" \
     --eval '
-      const admin = connect(
-        `mongodb://127.0.0.1:${process.env.STAGING_MONGO_PORT || "27018"}/admin`
-      );
+      const admin = connect(process.env.STAGING_MONGO_BOOTSTRAP_URI);
       admin.createUser({
         user: process.env.STAGING_MONGO_ADMIN_USER,
         pwd: process.env.STAGING_MONGO_ADMIN_PASSWORD,
