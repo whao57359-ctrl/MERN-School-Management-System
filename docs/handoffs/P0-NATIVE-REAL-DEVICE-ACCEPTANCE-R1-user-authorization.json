@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "kind": "user-authorization",
+  "task_id": "P0-NATIVE-REAL-DEVICE-ACCEPTANCE-R1",
+  "recorded_at": "2026-07-29T23:59:00+08:00",
+  "authorized_actions": [
+    "deploy"
+  ],
+  "scope": "Remote staging backend, isolated staging database, staging-only service restart, staging DNS and HTTPS preparation",
+  "source": "/Users/wanghao/.codex/attachments/7d3f62a2-b0ab-467c-ac87-bd84b898267f/pasted-text-1.txt",
+  "forbidden": [
+    "production deploy",
+    "production database changes",
+    "WeChat review or release",
+    "real external output"
+  ]
+}
