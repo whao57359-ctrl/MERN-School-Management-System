@@ -128,6 +128,7 @@ assert(!provision.includes("systemctl restart dance-school.service"));
 assert(!/dropDatabase|deleteMany|mongorestore|mongodump/.test(provision));
 
 assert(installHttps.includes("staging-api.orpheusclass.cn/api/health"));
+assert(installHttps.includes('--resolve "staging-api.orpheusclass.cn:443:127.0.0.1"'));
 assert(installHttps.includes("releaseCommit"));
 assert(installHttps.includes("nginx -t"));
 assert(installHttps.includes("trap rollback ERR"));

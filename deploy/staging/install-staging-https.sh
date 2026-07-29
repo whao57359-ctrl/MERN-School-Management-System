@@ -92,6 +92,7 @@ systemctl is-active --quiet dance-school.service
 systemctl is-active --quiet dance-school-staging.service
 
 curl --fail --silent --show-error --max-time 10 \
+  --resolve "staging-api.orpheusclass.cn:443:127.0.0.1" \
   https://staging-api.orpheusclass.cn/api/health \
   | grep -F "\"releaseCommit\":\"$release_commit\"" >/dev/null
 
