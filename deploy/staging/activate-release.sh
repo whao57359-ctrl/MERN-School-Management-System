@@ -66,11 +66,11 @@ for required_line in "${required_exact_lines[@]}"; do
     exit 1
   fi
 done
-if ! grep -Eq '^MONGODB_URI=.*\/dance-school-staging-acceptance(\?|$)' "$env_file"; then
+if ! grep -Eq '^MONGO_URL=.*\/dance-school-staging-acceptance(\?|$)' "$env_file"; then
   echo "staging.env must target the dedicated staging acceptance database" >&2
   exit 1
 fi
-for secret_key in JWT_KEY WECHAT_APP_SECRET; do
+for secret_key in JWT_SECRET WECHAT_APP_SECRET; do
   if ! grep -Eq "^${secret_key}=.+" "$env_file"; then
     echo "staging.env is missing a required secret" >&2
     exit 1
