@@ -17,7 +17,9 @@ const installHttps = fs.readFileSync(path.join(root, "install-staging-https.sh")
 
 assert(nginx.includes("server_name staging-api.orpheusclass.cn"));
 assert(nginx.includes("listen 80"));
-assert(nginx.includes("listen 443 ssl"));
+assert(nginx.includes("listen 443 ssl http2"));
+assert(nginx.includes("listen [::]:443 ssl http2"));
+assert(!nginx.includes("http2 on;"));
 assert(nginx.includes("server 127.0.0.1:5002"));
 assert(nginx.includes("location /.well-known/acme-challenge/"));
 assert(nginx.includes("location /api/"));
