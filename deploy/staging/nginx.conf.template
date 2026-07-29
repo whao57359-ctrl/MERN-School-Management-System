@@ -9,8 +9,7 @@ log_format orpheus_staging_privacy '$time_iso8601 request_id=$request_id '
     '"$request_method $uri $server_protocol" status=$status bytes=$body_bytes_sent';
 
 server {
-    listen 80;
-    listen [::]:80;
+    listen 172.25.52.117:80;
     server_name staging-api.orpheusclass.cn;
 
     location /.well-known/acme-challenge/ {

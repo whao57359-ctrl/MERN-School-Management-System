@@ -16,7 +16,8 @@ const provision = fs.readFileSync(path.join(root, "provision-staging-runtime.sh"
 const installHttps = fs.readFileSync(path.join(root, "install-staging-https.sh"), "utf8");
 
 assert(nginx.includes("server_name staging-api.orpheusclass.cn"));
-assert(nginx.includes("listen 80"));
+assert(nginx.includes("listen 172.25.52.117:80"));
+assert(!nginx.includes("listen [::]:80"));
 assert(nginx.includes("listen 172.25.52.117:443 ssl http2"));
 assert(!nginx.includes("listen [::]:443"));
 assert(!nginx.includes("http2 on;"));
@@ -34,7 +35,8 @@ assert(!nginx.includes("27017"));
 assert(!nginx.includes("server_name api.orpheusclass.cn;"));
 
 assert(nginxBootstrap.includes("server_name staging-api.orpheusclass.cn"));
-assert(nginxBootstrap.includes("listen 80"));
+assert(nginxBootstrap.includes("listen 172.25.52.117:80"));
+assert(!nginxBootstrap.includes("listen [::]:80"));
 assert(nginxBootstrap.includes("location /.well-known/acme-challenge/"));
 assert(!nginxBootstrap.includes("listen 443"));
 assert(!nginxBootstrap.includes("ssl_certificate"));
