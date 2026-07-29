@@ -1,136 +1,148 @@
 # 当前唯一任务
 
-## P0-NATIVE-V1-RELEASE-CANDIDATE-R1
+## P0-NATIVE-REAL-DEVICE-ACCEPTANCE-R1
 
-- 人话任务名：ORPHEUS Class V1.0 独立本地发布候选集成与验证
-- 当前状态：`GPT_REVIEW`
-- 目标状态：`GPT_REVIEW`
-- Starting HEAD：`72908676b52b1563cd83588fadf47d4c012e2481`
-- Branch：`codex/p0-native-v1-release-candidate-r1`
-- Worktree：`/Users/wanghao/Documents/舞蹈老师教务系统-native-v1-release-candidate-r1`
-- Native accepted input：`2237db541981644825dc045e14c839201e65ef24`
-- Backend accepted input：`105eb1b72933bcb35b21a774c9dce1edb26612f3`
-- Production endpoint guard input：`c43946e7fa58bf7b4b7bd74eb5e3ed2aecfebb2c`
-- 明确排除：Task 9 `eb9ecad5940e212da73e8877d565367e8d9f76d8`、Task 10 `6aaaabdaa2e2da7cce5a561f7f013ed86764ed02`
-- 当前日期：`2026-07-29`
-- 授权来源：用户明确启动本地 V1 RC，授权独立 branch/worktree、独立任务卡、本地代码、测试、发布证据和候选提交；另明确授权一次性替换继承的旧生产任务卡以解除 branch/worktree drift。
+- 人话任务名：ORPHEUS Class 正式 AppID 远程 staging 真机验收准备
+- 当前状态：`IMPLEMENTING`
+- 最终人工门：`WAITING_REAL_DEVICE_ACCEPTANCE`
+- Starting HEAD：`eb4194fd6f94becd3088e7029ac0a0bdfcaf2b38`
+- Branch：`codex/p0-native-real-device-acceptance-r1`
+- Worktree：`/Users/wanghao/Documents/舞蹈老师教务系统-native-real-device-acceptance-r1`
+- 统一 RC 参考：`c0fd33a617d7d8d598b5fd3df065faa6ae112c52`
+- RC Review 修复输入：`eb4194fd6f94becd3088e7029ac0a0bdfcaf2b38`
+- 首次使用实现参考：`7210537afe154314b03973f476e53cfd622f7c89`
+- 首次使用治理登记参考：`e06114c471e53f6f565d2718b83302c9cb5b1304`
+- Backend 部署参考：`79a0c52d5bc6e51fe38c9e570a78daca38c0eca7`
+- 授权来源：用户于 `2026-07-29` 明确启动本目标模式长任务，并授权独立 worktree/branch、范围内代码与测试修复、scoped commits、远程 staging 部署与数据、正式 AppID DevTools 编译及预览；production、真实外部发送、微信提审和正式发布继续禁止。
 
-### 唯一目标
+## 唯一目标
 
-以 `7290867` 为起点，精确集成已真机验收的 Native 输入 `2237db5`、已 accepted 的 Backend 输入 `105eb1b` 与 production endpoint 守卫 `c43946e`，形成不包含 Task 9/10 及后继功能的本地 V1.0 release candidate。补齐并验证评价修改与完成补课两个 PATCH 合同，保留鉴权、租户隔离、成员状态和 default-deny；外部输出默认关闭；首发只暴露已验收核心教学闭环；完成自动验证、candidate manifest、release checklist、handoff validator 和本地候选提交后停在 GPT Review。
+将 ORPHEUS Class 推进到：使用正式 AppID、真实微信授权、远程 HTTPS staging Backend 和持久化 staging 数据库，在至少一台真实手机上可以直接完成最终人工验收。
 
-### V1.0 产品 allowlist
+在代码、自动验证、staging 部署、DevTools 编译和手机入口全部准备完成前，不停在中间计划、Review、自动测试失败或本地模拟门；仅在无法通过本机、代码、服务器或现有登录状态解决的外部条件下使用 `HARD_EXTERNAL_BLOCKER`，否则持续推进到最终人工门 `WAITING_REAL_DEVICE_ACCEPTANCE`。
 
-- 老师登录与退出。
-- 今日/本周课表。
-- 班级、学员和精确课次。
-- 班级课堂记录和学员评价。
-- 修改已保存评价。
-- 缺勤与完成补课。
-- 成长记录回读。
-- 家长文案草稿或成长图片的安全受控入口；无法满足关闭条件时直接隐藏。
+## 已冻结背景结论
 
-### 允许修改
+- `production-data-reconciliation`、`production-data-classification` 和 143 条 `PROBABLE_BUSINESS` 权威确认不属于本任务。
+- `MIGRATION_AUTHORIZATION=NOT_GRANTED`。
+- `PRODUCTION_WRITE=PROHIBITED`。
+- 25 条异常成长记录与 2 个 parent 关联继续隔离。
+- 不迁移本机 181 条历史数据到 staging 或 production。
+- 不修改 production 数据库，不进行 production deploy。
 
-- 本任务全部自检通过后创建一个本地候选 commit；不得 amend、tag 或 Push。
+## 允许修改
+
+- 本任务允许为已验证的精确范围创建 scoped 提交（commit）；不得 amend，tag 仍需另行授权。
 - `CURRENT-TASK.md`
-- `backend/controllers/miniappParentController.js`
-- `backend/controllers/studentProgress-controller.js`
-- `backend/models/studentProgressSchema.js`
-- `backend/routes/route.js`
-- `backend/security/transitionPublicApiPolicy.js`
-- `backend/services/parentFeedbackDraftService.js`
-- `backend/scripts/testProgressCreateOwnership.js`
-- `backend/scripts/testTransitionPublicApiGate.js`
-- `backend/scripts/testV1ReleaseContracts.js`
-- `design-qa.md`
+- `backend/.env.example`
+- `backend/index.js`
+- `backend/package.json`
+- `backend/package-lock.json`
+- `backend/controllers/**`
+- `backend/fixtures/**`（仅明确标记、去标识化的 staging acceptance 数据；不得复制本机 181 条历史数据）
+- `backend/middleware/**`
+- `backend/models/**`
+- `backend/routes/**`
+- `backend/scripts/**`
+- `backend/security/**`
+- `backend/services/**`
+- `backend/utils/generateToken.js`
+- `miniprogram-webview-shell/app.js`
 - `miniprogram-webview-shell/app.json`
-- `miniprogram-webview-shell/pages/class-detail/**`
-- `miniprogram-webview-shell/pages/classes/**`
-- `miniprogram-webview-shell/pages/growth/**`
-- `miniprogram-webview-shell/pages/profile/**`
-- `miniprogram-webview-shell/pages/training-record/**`
-- `miniprogram-webview-shell/pages/webview/**`
-- `miniprogram-webview-shell/scripts/test-native-core-api.js`
-- `miniprogram-webview-shell/scripts/test-native-draft-regeneration.js`
-- `miniprogram-webview-shell/scripts/test-native-growth-analysis.js`
-- `miniprogram-webview-shell/scripts/test-native-growth-preview.js`
-- `miniprogram-webview-shell/scripts/test-native-orpheus-ui.js`
-- `miniprogram-webview-shell/scripts/test-native-parent-image.js`
-- `miniprogram-webview-shell/scripts/test-native-preclass-memory.js`
-- `miniprogram-webview-shell/scripts/test-native-r7-ui.js`
-- `miniprogram-webview-shell/scripts/test-native-slider-draft.js`
-- `miniprogram-webview-shell/scripts/validate-native-core-chain.js`
-- `miniprogram-webview-shell/scripts/validate-native-pages.js`
-- `miniprogram-webview-shell/scripts/validate-v1-release-candidate.js`
-- `miniprogram-webview-shell/utils/growth-analysis.js`
-- `miniprogram-webview-shell/utils/growth.js`
-- `miniprogram-webview-shell/utils/lesson-content.js`
-- `miniprogram-webview-shell/utils/lesson.js`
-- `miniprogram-webview-shell/utils/preclass-memory.js`
-- `miniprogram-webview-shell/utils/runtime-config.js`
-- `miniprogram-webview-shell/utils/teacher-request.js`
-- `miniprogram-webview-shell/utils/teaching-memory.js`
-- `miniprogram-webview-shell/utils/teaching-ui.js`
-- `docs/release/**`
-- `docs/handoffs/**`
+- `miniprogram-webview-shell/project.config.json`
+- `miniprogram-webview-shell/components/**`
+- `miniprogram-webview-shell/pages/**`
+- `miniprogram-webview-shell/scripts/**`
+- `miniprogram-webview-shell/utils/**`
+- `deploy/staging/**`
+- `docs/handoffs/P0-NATIVE-REAL-DEVICE-ACCEPTANCE-R1*`
+- `docs/release/P0-NATIVE-REAL-DEVICE-ACCEPTANCE-R1*`
+- `docs/testing/P0-NATIVE-REAL-DEVICE-ACCEPTANCE-R1*`
 
-### 禁止修改与禁止动作
+## 已授权运行与外部副作用
 
-- 不引入 Owner bootstrap、Workspace/School 首次使用 UX、教师邀请/终止/重邀、synthetic review runtime、裂变奖励分享、未完成管理员功能或其他未经人工验收的新功能。
-- 不修改其他 schema、API、依赖、package、构建配置、部署脚本或外部平台配置。
-- 不读取、记录或提交 secret、真实账号、真实学生/家长隐私数据。
-- 不 Push、tag、部署、写 production/staging、写真实数据库、微信上传、提审或发布。
-- 不写 DNS、TLS、备案或微信后台；不创建真实审核账号。
-- 不宣称 `DEVTOOLS_PASS`、`REAL_DEVICE_PASS`、`WECHAT_UPLOAD_READY` 或 `PRODUCTION_READY`。
+- 在本 worktree 内小步实现、运行最小相关自动测试并修复普通工程阻断。
+- 建立明确标记的 staging acceptance 数据；修改前做可恢复备份。
+- 部署及重启远程 staging Backend；仅连接 staging 数据库。
+- 打开微信开发者工具，使用正式 AppID 编译并生成预览入口。
+- 创建精确 scoped commits；不得 amend。
+- 只有部署流程确实依赖远端分支时，才 Push 当前验收分支；Push 前必须复核 exact branch、exact commit、目标 remote 和 staging 依赖。
+- 可安装本任务确实缺失且已在项目清单声明的依赖；不得升级或替换无关依赖。
 
-### 强制安全条件
+## 禁止修改与禁止动作
 
-- `EXTERNAL_AUTO_SEND=false`
-- `TEACHER_CONFIRMATION_REQUIRED=true`
-- `FEATURE_FLAG_DEFAULT=false`
-- `PROVIDER_FAILURE_FAIL_CLOSED=true`
-- production API 仅允许 `https://api.orpheusclass.cn`；缺失、localhost、staging、非 HTTPS、错误 host/path/query/port 必须在请求前失败。
-- Provider 缺失或开关关闭不得影响已保存教学记录，不得自动发送或绕过教师确认。
-- Backend 必须兼容 V1 客户端既有字段语义。
+- 禁止修改 production 配置、production 数据库或 production 数据。
+- 禁止把本机 181 条历史数据迁入 staging 或 production。
+- 禁止切换 production 数据库、production deploy、微信提审、正式发布或上线。
+- 禁止开启真实外部发送、调用真实外部 provider、向家长或第三方发送消息。
+- 禁止修改真实用户密码、删除历史数据或把 fixture 伪装为真实业务数据。
+- 禁止读取、回显、写入文档或提交 secret、token、cookie、私钥、真实学生或家长隐私数据。
+- 禁止修改 `miniprogram-webview-shell/project.private.config.json`、无关 frontend、无关项目、全局配置、accepted tag 或其他 worktree。
+- 禁止整体 merge 不相关历史分支、强制 Push、改写历史、broad staging 或 `git add .`。
 
-### 验证要求
+## 验收环境硬条件
 
-- Native 与 Backend 语法检查。
-- 全部相关自动测试。
-- 两个 PATCH API 合同、鉴权和跨租户拒绝测试。
-- production endpoint 守卫测试。
-- 外部输出关闭测试。
-- 首发页面 allowlist 检查。
-- Task 9/10 ancestry 与代码排除检查。
-- `git diff --check`。
-- 相关 build。
-- candidate manifest 与 handoff validator。
+1. 正式 AppID，不使用 `touristappid`。
+2. 真实 `wx.login` / 微信身份链，不使用合成 Owner/Teacher 选择代替真实身份。
+3. 手机只连接远程 HTTPS staging API，不依赖 `127.0.0.1`、localhost 或 5102 loopback。
+4. 微信 request 合法域名真实生效。
+5. staging Backend、数据库和登录状态持久化；刷新、重进和 Backend 正常重启后关键状态可恢复。
+6. 外部输出保持关闭：`directUseApproved=false`，不真实发送，不调用真实 provider。
+7. 验收数据明确标记为 staging acceptance 数据。
 
-### 外部发布条件登记
+## 必须准备的手机主链
 
-只在本地 release checklist 记录、不得写外部平台：`api.orpheusclass.cn` DNS、TLS、ICP 备案、小程序备案、正式 AppID、服务类目、隐私指引、request 合法域名、synthetic 审核教师账号、微信提审资料与截图。
+### A. 真实身份和环境
 
-### 当前证据与停止点
+- 正式 AppID 小程序通过预览或体验入口打开。
+- 真实微信身份完成授权/登录；服务端决定账号、workspace 和 membership。
+- 不出现合成 Owner/Teacher 身份选择页；不依赖 loopback。
 
-- `c0fd33a617d7d8d598b5fd3df065faa6ae112c52` 已完成第一阶段提交身份、parent、范围、Task 9/10 ancestry、production endpoint guard 与 schema/API 冲突核验。
-- `c0fd33a` 已完成 Native/Backend 精确集成、两个 PATCH 合同、production endpoint fail-closed、外部输出默认关闭与 7 页 V1 allowlist；其原始 JS syntax、Native 页面/核心链/相关回归、Backend 合同/47 项 smoke、Frontend production build 和 `git diff --check` 证据保持为历史候选自检。
-- Candidate manifest：`docs/release/V1_RELEASE_CANDIDATE_MANIFEST.json`。
-- Release checklist：`docs/release/V1_RELEASE_CHECKLIST.md`。
-- Review 修复自检证据：`docs/release/P0-NATIVE-V1-RC-REPAIR-SELF-CHECK-20260729.md`。
-- GPT Review handoff：`docs/handoffs/P0-NATIVE-V1-RELEASE-CANDIDATE-R1.md`。
-- 依赖真实 authz 环境文件的 transition/legacy/web-authz 动态脚本未运行；未读取 secret、未连接真实数据库。
-- 2026-07-29 独立只读 Review 结论：`CHANGES_REQUIRED / P0=0 / P1=2`。P1-1：完成补课 PATCH 只校验历史记录老师，没有复核当前班级负责人和校区；班级改派后原老师仍可能推进状态。P1-2：修改评价只在内存比较 `expectedUpdatedAt` 后执行普通 `save()`，不是数据库原子 CAS，并发编辑可能后写覆盖。
-- 已在原白名单内定向修复：修改评价增加学生/班级校区一致性与 `updatedAt` 原子 compare-and-set；完成补课增加当前班级、当前负责人和校区复核。新增并发 CAS、班级改派、跨校区反向行为测试。
-- 修复后实际 PASS：三个触及 JS 文件 `node --check`；`testProgressCreateOwnership.js`、V1 release contracts、ClassLessonRecord ownership、StudentLessonRecord contract、课堂主链静态 smoke `47/47`；Native core local guards、calendar、custom actions、draft `26/26`、growth、guided evaluation、R6 `27/27`、preclass `25/25`、private dormant compatibility、R7 `23/23`、slider、guidance、teaching memory；Native 页面 `7`、核心链 `92/92`、production origin 正向 `1/1` 与反向 `19/19`、`git diff --check`。
-- `testTransitionPublicApiGate.js` 当前因隔离 RC worktree 不含受保护的 `backend/.env.authz.local` 保持 `NOT_RUN`；只读复用同锁文件依赖后仍在读取 env 前停止，未复制或读取凭据。
-- `smokeLessonSnapshot.js` 需要飞书环境变量；本轮未读取或补造凭据，保持 `NOT_RUN`。其不依赖飞书的 Student/Class lesson contract 已独立 PASS。
-- 公共 DNS 通过 Cloudflare 与 Google DoH 均返回 `api.orpheusclass.cn` `NXDOMAIN`；正式 HTTPS health 尚不可达。该外部门不在本任务写权限内，真实设备 production API 闭环在 DNS/TLS/部署完成前不可执行。
-- DevTools 自动改写的 `miniprogram-webview-shell/project.config.json` 继续作为未归属本机配置保留，未纳入修复或候选。
-- 用户已于 `2026-07-29` 明确授权将本页登记的 7 个 RC Review 修复文件创建为一个本地 scoped candidate commit；不 tag、不 Push。
-- 本文件所在提交即修复 Candidate commit；提交身份以该提交上的 `git rev-parse HEAD` 为准，不在提交内容中自引用 SHA。
-- 当前停止点：`REVIEW_REPAIR_CANDIDATE=SELF`、`SELF_CHECKING=PASS_WITH_EXPLICIT_NOT_RUN`、`DEVTOOLS_REAL_DEVICE_ACCEPTANCE=NOT_RUN`、`NEXT=INDEPENDENT_GPT_REVIEW`。
+### B. 首次使用闭环
 
-### 下一动作
+1. 首次进入并创建或进入 staging 验收工作空间。
+2. 创建验收班级。
+3. 创建固定课次或进入明确课次。
+4. 进入班级课堂记录并记录 Task 6 课堂事实。
+5. 进入 Task 7 草稿确认。
+6. 到达“验证外部输出仍关闭”入口。
+7. 点击后进入 `WAITING_EXTERNAL_OUTPUT_GATE`，保持 `directUseApproved=false` 且未外部发送。
+8. 退出或刷新后重新进入，由服务端恢复上述状态。
+9. 若正式首次使用必经链包含邀请，则准备创建、撤销、重签发、旧邀请永久失效和新邀请由另一真实微信账号接受的最终物理步骤。
 
-在本文件所在的精确候选提交上运行 candidate validator，并执行独立 GPT Review。复审通过且正式 API DNS/TLS/Backend 部署及 `/api/health` 具备后，才在同一精确提交上运行微信开发者工具和真机回归。本任务不得自动进入上传、提审或发布。
+### C. 核心页面
+
+- 首页、课表或周日历、班级、学员、班级记录、学员评价、成长回读、我的/账号页面可达。
+- 无阻断白屏、主要按钮失效、安全区遮挡、关键越界或异常返回路径。
+- 请求失败反馈可理解；staging/fixture 不误标为 production 真实数据。
+
+## 自动验证与证据
+
+- 精确核对 `7210537...` 18 路径实现与当前基线；只移植当前 schema 和正式登录链真正需要的内容。
+- Native/Backend 触及 JS 语法检查。
+- 正式 AppID、staging HTTPS origin、loopback 拒绝和 request 合法域名静态/行为检查。
+- 真实微信登录、workspace/membership、邀请和状态恢复相关合同测试。
+- 首次使用、Task 6/7、外部输出关闭和 persistence 合同测试。
+- 注册 Native 页面静态检查、核心链与相关回归。
+- Backend 课堂主链 smoke 与触及合同测试。
+- DevTools 正式 AppID 编译/预览证据。
+- 远程 staging `/api/health`、Backend 日志和重启恢复证据。
+- `git diff --check`、显式 changed/untracked set 和 scoped commit 复核。
+- 自动结果、DevTools、服务器探测和用户真机验收分开陈述。
+
+## HARD_EXTERNAL_BLOCKER
+
+仅以下无法由本机、代码、服务器或现有登录状态解决的外部条件可提前停止：
+
+- 正式 AppID 不存在或当前微信账号无项目权限。
+- 微信公众平台合法域名必须由管理员人工确认。
+- HTTPS 域名或备案状态不允许微信真机请求。
+- 微信开发者工具登录失效且必须用户扫码。
+- 最终手机扫码或第二微信账号必须由用户本人完成。
+- 缺少无法从现有安全存储获得的凭据。
+
+出现时只返回一个最小人工动作；用户完成后继续本任务，不新建任务。
+
+## 下一动作
+
+重新运行 `task-bootstrap` 与 `task-start`，确认新任务卡、branch、worktree、Starting HEAD、授权范围和保护边界一致；随后只读盘点 RC、首次使用 18 路径、正式 AppID、登录链、staging 部署资产和当前运行状态，形成首批最小实现与验证切片并持续推进。
