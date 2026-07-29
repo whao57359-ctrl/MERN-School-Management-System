@@ -11,8 +11,12 @@ external-output providers, WeChat upload/review/release, or publication.
 - Node uses only `/opt/dance-school-staging` and
   `/etc/dance-school-staging/staging.env`.
 - systemd restarts only `dance-school-staging.service`.
-- MongoDB uses the dedicated persistent database
-  `dance-school-staging-acceptance` and its separately scoped database user.
+- MongoDB uses a dedicated process bound only to `127.0.0.1:27018`, the
+  persistent database `dance-school-staging-acceptance`, and separately scoped
+  admin/application users. Its data lives under `/var/lib/mongodb-staging`.
+- Provisioning does not read production Mongo credentials or production
+  documents. Existing staging Mongo state causes a fail-closed stop rather
+  than an implicit rotation.
 - Any existing staging database must be backed up before activation.
 - The staging environment file stays on the server with mode `600`; secrets
   must never be printed, committed, copied into evidence, or placed in shell
@@ -52,10 +56,11 @@ environment files and dependencies and prints the archive SHA-256.
    registration or terms acceptance remains its own execution gate.
 4. After action-time confirmation for persistent access, run
    `provision-staging-runtime.sh`. It requires a root-owned mode-`600`
-   AppSecret source file, creates a recoverable staging DB backup before any
-   staging DB change, creates a dedicated read/write staging user, writes the
-   mode-`600` staging environment, and enables only
-   `dance-school-staging.service`. It does not start production or staging.
+   AppSecret source file, creates an isolated Mongo service and dedicated
+   staging users, writes root-owned mode-`600` staging/application-admin
+   environments, starts only the isolated staging Mongo process, and enables
+   `dance-school-staging.service` without starting the API. Existing isolated
+   staging data is never changed by this first-provision workflow.
 5. Upload the archive, verify its SHA-256, and run `activate-release.sh` with a
    dependency directory whose package-lock hash matches.
 6. Run `install-staging-https.sh` only after the certificate and staging
