@@ -17,8 +17,8 @@ const installHttps = fs.readFileSync(path.join(root, "install-staging-https.sh")
 
 assert(nginx.includes("server_name staging-api.orpheusclass.cn"));
 assert(nginx.includes("listen 80"));
-assert(nginx.includes("listen 443 ssl http2"));
-assert(nginx.includes("listen [::]:443 ssl http2"));
+assert(nginx.includes("listen 172.25.52.117:443 ssl http2"));
+assert(!nginx.includes("listen [::]:443"));
 assert(!nginx.includes("http2 on;"));
 assert(nginx.includes("server 127.0.0.1:5002"));
 assert(nginx.includes("location /.well-known/acme-challenge/"));
@@ -128,7 +128,7 @@ assert(!provision.includes("systemctl restart dance-school.service"));
 assert(!/dropDatabase|deleteMany|mongorestore|mongodump/.test(provision));
 
 assert(installHttps.includes("staging-api.orpheusclass.cn/api/health"));
-assert(installHttps.includes('--resolve "staging-api.orpheusclass.cn:443:127.0.0.1"'));
+assert(installHttps.includes('--resolve "staging-api.orpheusclass.cn:443:172.25.52.117"'));
 assert(installHttps.includes("for attempt in 1 2 3 4 5 6 7 8 9 10"));
 assert(installHttps.includes('if [[ "$health_ok" != true ]]'));
 assert(installHttps.includes("releaseCommit"));

@@ -94,7 +94,7 @@ systemctl is-active --quiet dance-school-staging.service
 health_ok=false
 for attempt in 1 2 3 4 5 6 7 8 9 10; do
   if curl --fail --silent --show-error --max-time 10 \
-    --resolve "staging-api.orpheusclass.cn:443:127.0.0.1" \
+    --resolve "staging-api.orpheusclass.cn:443:172.25.52.117" \
     https://staging-api.orpheusclass.cn/api/health \
     | grep -F "\"releaseCommit\":\"$release_commit\"" >/dev/null; then
     health_ok=true
