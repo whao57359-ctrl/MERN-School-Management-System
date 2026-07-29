@@ -2,10 +2,11 @@ const {
   ERROR_CODES,
   getTeacherSession,
   getMatchingLessonContext,
+  requestExternalOutputAttempt,
   teacherRequest
 } = require("../../utils/teacher-request");
 const { buildPreclassMemory } = require("../../utils/preclass-memory");
-const { buildClassGroupDraft } = require("../../utils/teaching-memory");
+const { normalizeAiDraftTrace, isPendingAiDraft } = require("../../utils/ai-draft-trace");
 const {
   buildClassroomFactPayload,
   hasClassroomFact
@@ -56,6 +57,7 @@ const createEmptyClassRecordForm = () => ({
 });
 
 const getEntityId = (value) => String(value?._id || value?.id || value || "");
+const getErrorMessage = (error, fallback) => String(error?.message || "").trim() || fallback;
 
 const buildLessonKey = ({ classId, lessonDate, startTime, endTime } = {}) => (
   ["native-v1", classId, lessonDate, startTime, endTime].map((value) => String(value || "")).join("|")
@@ -200,6 +202,8 @@ Page({
     classRecordLoaded: false,
     classRecordContextConflict: false,
     classLessonRecordId: "",
+    classDraftTrace: null,
+    classDraftLoading: false,
     classRecordForm: createEmptyClassRecordForm(),
     contentBranches: BRANCHES,
     selectedContentBranch: "latin",
@@ -619,41 +623,93 @@ Page({
     }
   },
 
-  copyClassGroupCopy() {
+  async copyClassGroupCopy() {
     const text = String(this.data.classRecordForm.classGroupCopy || "").trim();
     if (!text) {
       this.setData({ copyStatus: "请先填写班级群文案。" });
       return;
     }
-    wx.setClipboardData({
-      data: text,
-      success: () => this.setData({ copyStatus: "班级群文案已复制，可粘贴到微信。" }),
-      fail: () => this.setData({ copyStatus: "复制失败，请长按文案手动复制。" })
-    });
+    try {
+      await requestExternalOutputAttempt("class_group_copy");
+      this.setData({ copyStatus: "安全异常：外部输出门未按预期关闭。" });
+    } catch (error) {
+      this.setData({
+        copyStatus: error && error.code === ERROR_CODES.OUTPUT_DISABLED
+          ? error.message
+          : "当前安全基线禁止复制或导出；草稿仍可在页面内预览。"
+      });
+    }
   },
 
-  generateClassGroupDraft() {
-    if (this.data.classRecordSaving) return;
-    const form = this.data.classRecordForm;
-    const { danceTypes, actions, fitnessItems } = buildLessonContentPayload(this.data.selectedCourseItems);
-    const draft = buildClassGroupDraft({
-      className: this.data.danceClass?.danceClassName || "",
-      danceTypes,
-      actions,
-      fitnessItems,
-      trainingFocus: form.trainingFocus,
-      classObservationText: form.classObservationText
-    });
-    if (!draft) {
-      this.setData({ copyStatus: "请先填写本节训练内容、训练重点或班级整体观察。" });
+  async generateClassGroupDraft() {
+    if (this.data.classRecordSaving || this.data.classDraftLoading) return;
+    const classLessonRecordId = String(this.data.classLessonRecordId || "");
+    if (!this.data.classRecordLoaded || !classLessonRecordId) {
+      this.setData({ copyStatus: "请先保存并确认本节班级课堂事实，再生成内部草稿。" });
       return;
     }
-    this.setData({
-      "classRecordForm.classGroupCopy": draft,
-      copyStatus: "已按当前本节事实生成草稿；可继续人工修改，事实字段不会被改写。",
-      classRecordError: "",
-      classRecordSuccess: ""
-    });
+    this.setData({ classDraftLoading: true, copyStatus: "" });
+    try {
+      const { data } = await teacherRequest({
+        path: "/Teacher/InternalAIDraft/ClassGroup",
+        method: "POST",
+        data: { classLessonRecordId }
+      });
+      if (classLessonRecordId !== String(this.data.classLessonRecordId || "")) return;
+      const trace = normalizeAiDraftTrace(data);
+      if (!trace.id || !trace.aiDraft) throw new Error("AI_DRAFT_TRACE_RESPONSE_INVALID");
+      this.setData({
+        classDraftLoading: false,
+        classDraftTrace: trace,
+        "classRecordForm.classGroupCopy": trace.aiDraft,
+        copyStatus: trace.contextLevel === "LOW_CONTEXT"
+          ? "AI 草稿仅使用最低课堂事实；未生成表现、变化或能力结论，请老师补充确认。"
+          : "AI 内部草稿已生成；可修改后由老师确认，外部复制仍关闭。",
+        classRecordError: "",
+        classRecordSuccess: ""
+      });
+    } catch (error) {
+      this.setData({
+        classDraftLoading: false,
+        copyStatus: getErrorMessage(error, "内部草稿暂时无法生成；未发送任何外部内容。")
+      });
+    }
+  },
+
+  async confirmClassGroupDraft() {
+    const trace = this.data.classDraftTrace;
+    if (!isPendingAiDraft(trace) || this.data.classDraftLoading) {
+      this.setData({ copyStatus: "请先生成一份待确认的内部 AI 草稿。" });
+      return;
+    }
+    const teacherEditedDraft = String(this.data.classRecordForm.classGroupCopy || "").trim();
+    if (!teacherEditedDraft) {
+      this.setData({ copyStatus: "老师确认稿不能为空。" });
+      return;
+    }
+    this.setData({ classDraftLoading: true, copyStatus: "" });
+    try {
+      const { data: edited } = await teacherRequest({
+        path: `/Teacher/InternalAIDraft/${encodeURIComponent(trace.id)}`,
+        method: "PATCH",
+        data: { teacherEditedDraft }
+      });
+      const editedTrace = normalizeAiDraftTrace(edited);
+      const { data: confirmed } = await teacherRequest({
+        path: `/Teacher/InternalAIDraft/${encodeURIComponent(trace.id)}/Confirm`,
+        method: "POST",
+        data: {}
+      });
+      const confirmedTrace = normalizeAiDraftTrace(confirmed);
+      this.setData({
+        classDraftLoading: false,
+        classDraftTrace: confirmedTrace.id ? confirmedTrace : editedTrace,
+        "classRecordForm.classGroupCopy": confirmedTrace.confirmedDraft || editedTrace.teacherEditedDraft || teacherEditedDraft,
+        copyStatus: "老师确认稿已在内部留痕；外部复制、导出和发送仍关闭。"
+      });
+    } catch (error) {
+      this.setData({ classDraftLoading: false, copyStatus: getErrorMessage(error, "内部草稿确认失败；当前页面文本未外发。") });
+    }
   },
 
   openStudentReviewList() {

@@ -112,10 +112,10 @@ const main = async () => {
 
     const definitions = routeSourceDefinitions();
     assertTransitionPolicyCoversRoutes([...definitions, { method: 'GET', path: '/health' }]);
-    if (definitions.length !== 133) throw new Error(`expected 133 mounted business routes, received ${definitions.length}`);
+    if (definitions.length !== 137) throw new Error(`expected 137 mounted business routes, received ${definitions.length}`);
 
     const stats = getTransitionPolicyStatistics();
-    if (TRANSITION_PUBLIC_API_POLICY.length !== 134 || stats.PUBLIC_AUTH !== 3 || stats.SECURED_CORE !== 31 || stats.RETIRED_410 !== 21 || stats.BLOCKED_TRANSITION !== 79) {
+    if (TRANSITION_PUBLIC_API_POLICY.length !== 138 || stats.PUBLIC_AUTH !== 3 || stats.SECURED_CORE !== 35 || stats.RETIRED_410 !== 21 || stats.BLOCKED_TRANSITION !== 79) {
         throw new Error(`unexpected transition policy statistics: ${JSON.stringify(stats)}`);
     }
 
@@ -183,6 +183,17 @@ const main = async () => {
         findTransitionPublicApiPolicy(method, route)?.status === TRANSITION_PUBLIC_API_STATUSES.SECURED_CORE
     ))) {
         throw new Error('workspace lifecycle routes must remain secured core');
+    }
+    const internalAiDraftRoutes = [
+        ['POST', '/Teacher/InternalAIDraft/ClassGroup'],
+        ['POST', '/Teacher/InternalAIDraft/IndividualParent'],
+        ['PATCH', `/Teacher/InternalAIDraft/${classA._id}`],
+        ['POST', `/Teacher/InternalAIDraft/${classA._id}/Confirm`],
+    ];
+    if (!internalAiDraftRoutes.every(([method, route]) => (
+        findTransitionPublicApiPolicy(method, route)?.status === TRANSITION_PUBLIC_API_STATUSES.SECURED_CORE
+    ))) {
+        throw new Error('internal AI draft routes must remain secured core');
     }
     await expectStatus('plural retired teacher route stays distinct', 410, () => request('GET', `/Teachers/${teacherA._id}`, { token: teacherLogin.token }));
     await expectStatus('method mismatch is blocked', 503, () => request('PUT', `/Teacher/${teacherA._id}`, { token: adminLogin.token, body: { name: 'ignored' } }));

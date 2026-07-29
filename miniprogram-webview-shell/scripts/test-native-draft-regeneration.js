@@ -6,22 +6,23 @@ const vm = require("vm");
 const ROOT = path.resolve(__dirname, "..");
 const pageSource = fs.readFileSync(path.join(ROOT, "pages/training-record/index.js"), "utf8");
 const pageWxml = fs.readFileSync(path.join(ROOT, "pages/training-record/index.wxml"), "utf8");
-const draftUtils = require(path.join(ROOT, "utils/parent-draft.js"));
+const aiDraftTraceUtils = require(path.join(ROOT, "utils/ai-draft-trace.js"));
 const guidedEvaluationUtils = require(path.join(ROOT, "utils/guided-evaluation.js"));
-const growthAnalysisUtils = require(path.join(ROOT, "utils/growth-analysis.js"));
-const lessonContentUtils = require(path.join(ROOT, "utils/lesson-content.js"));
-const orpheusUiUtils = require(path.join(ROOT, "utils/orpheus-ui.js"));
 const teacherGuidanceUtils = require(path.join(ROOT, "utils/teacher-guidance.js"));
+const lessonContentUtils = require(path.join(ROOT, "utils/lesson-content.js"));
+const growthAnalysisUtils = require(path.join(ROOT, "utils/growth-analysis.js"));
 const teachingMemoryUtils = require(path.join(ROOT, "utils/teaching-memory.js"));
+const classroomFactUtils = require(path.join(ROOT, "utils/classroom-fact-contract.js"));
+const orpheusUiUtils = require(path.join(ROOT, "utils/orpheus-ui.js"));
 
 const ERROR_CODES = {
   SESSION_EXPIRED: "SESSION_EXPIRED",
   FORBIDDEN: "FORBIDDEN",
-  NETWORK_ERROR: "NETWORK_ERROR"
+  NETWORK_ERROR: "NETWORK_ERROR",
+  OUTPUT_DISABLED: "OUTPUT_DISABLED"
 };
-
 let pageDefinition;
-let requestHandler = async () => ({ data: { source: "fallback", draftText: "server fallback" } });
+let requestHandler = async () => ({ data: {} });
 let requestCount = 0;
 
 vm.runInNewContext(pageSource, {
@@ -30,27 +31,32 @@ vm.runInNewContext(pageSource, {
       ERROR_CODES,
       getTeacherSession: () => ({ token: "test-token", teacher: { id: "teacher-a" } }),
       getMatchingLessonContext: () => null,
+      requestExternalOutputAttempt: async () => {
+        const error = new Error("当前安全基线禁止复制或导出；草稿仍可在页面内预览。");
+        error.code = ERROR_CODES.OUTPUT_DISABLED;
+        throw error;
+      },
       teacherRequest: (...args) => {
         requestCount += 1;
         return requestHandler(...args);
       }
     };
-    if (requestPath === "../../utils/parent-draft") return draftUtils;
+    if (requestPath === "../../utils/ai-draft-trace") return aiDraftTraceUtils;
     if (requestPath === "../../utils/guided-evaluation") return guidedEvaluationUtils;
-    if (requestPath === "../../utils/growth-analysis") return growthAnalysisUtils;
-    if (requestPath === "../../utils/lesson-content") return lessonContentUtils;
     if (requestPath === "../../utils/teacher-guidance") return teacherGuidanceUtils;
+    if (requestPath === "../../utils/lesson-content") return lessonContentUtils;
+    if (requestPath === "../../utils/growth-analysis") return growthAnalysisUtils;
     if (requestPath === "../../utils/teaching-memory") return teachingMemoryUtils;
-    if (requestPath === "../../utils/runtime-config") return {
-      getV1RuntimePolicy: () => ({ PARENT_FEEDBACK_AI_ENABLED: true })
-    };
+    if (requestPath === "../../utils/classroom-fact-contract") return classroomFactUtils;
     if (requestPath === "../../utils/orpheus-ui") return orpheusUiUtils;
+    if (requestPath === "../../utils/runtime-config") return {
+      getV1RuntimePolicy: () => ({ PARENT_FEEDBACK_AI_ENABLED: false })
+    };
     throw new Error(`unexpected require: ${requestPath}`);
   },
   Page: (definition) => { pageDefinition = definition; },
   wx: {
     setNavigationBarTitle() {},
-    setClipboardData() {},
     navigateBack() {},
     switchTab() {}
   },
@@ -79,72 +85,81 @@ const createPage = () => {
   page.setData({
     classId: "class-a",
     studentId: "student-a",
-    lessonDate: "2026-07-13",
+    lessonDate: "2026-07-26",
     startTime: "10:00",
     endTime: "11:00",
-    student: { name: "学生甲" },
-    danceClass: { danceClassName: "初级班" },
-    classLessonRecord: { danceTypes: ["伦巴"], actions: [{ name: "基本步" }], trainingFocus: "重心转换" },
-    teacherObservationText: "能够跟随口令完成动作",
-    visibleChange: "重心转换比上次稳定",
-    currentBlocker: "连续动作仍需放慢",
-    nextLessonFocus: "慢速连接动作",
-    parentSupportSuggestion: "每天慢速练习五分钟"
+    student: { name: "合成学生甲" },
+    danceClass: { danceClassName: "合成初级班" },
+    saved: true,
+    savedRecordId: "progress-a",
+    readBackVerified: true,
+    attendance: "present"
   });
   return page;
 };
 
+const syntheticTrace = (overrides = {}) => ({
+  id: "trace-a",
+  taskType: "INDIVIDUAL_PARENT_FEEDBACK",
+  aiDraft: "AI 内部草稿",
+  status: "DRAFT",
+  contextLevel: "NORMAL",
+  ...overrides
+});
 const errorWithCode = (code) => Object.assign(new Error(code), { code });
 
 const run = async () => {
-  assert.strictEqual(draftUtils.validateDraftFacts({ observation: "有观察" }), "请先填写并保存本节课班级共性内容。");
-  assert.strictEqual(draftUtils.validateDraftFacts({ trainingContent: "基本步" }), "请先填写学生个人观察。");
-  const firstBasic = draftUtils.buildBasicDraft({ studentName: "学生甲", trainingContent: "基本步", observation: "重心更稳定" }, 0);
-  const secondBasic = draftUtils.buildBasicDraft({ studentName: "学生甲", trainingContent: "基本步", observation: "重心更稳定" }, 1);
-  assert.notStrictEqual(firstBasic, secondBasic, "two local structures must differ");
+  const prerequisitePage = createPage();
+  prerequisitePage.data.readBackVerified = false;
+  requestCount = 0;
+  await prerequisitePage.generateParentDraft();
+  assert.equal(requestCount, 0);
+  assert.match(prerequisitePage.data.parentDraftNotice, /安全回读/);
 
-  const fallbackPage = createPage();
-  requestHandler = async () => ({ data: { source: "fallback", draftText: "deterministic server fallback" } });
-  await fallbackPage.generateParentDraft();
-  const fallbackOne = fallbackPage.data.parentWechatCopy;
-  await fallbackPage.generateParentDraft();
-  assert.notStrictEqual(fallbackPage.data.parentWechatCopy, fallbackOne, "fallback regeneration must change structure");
-  assert.strictEqual(fallbackPage.data.parentDraftSource, "fallback");
-  assert.match(fallbackPage.data.parentDraftNotice, /基础文案/);
+  const generatedPage = createPage();
+  let receivedRequest;
+  requestHandler = async (request) => {
+    receivedRequest = request;
+    return { data: syntheticTrace() };
+  };
+  await generatedPage.generateParentDraft();
+  assert.equal(receivedRequest.path, "/Teacher/InternalAIDraft/IndividualParent");
+  assert.deepEqual(receivedRequest.data, { studentProgressId: "progress-a" });
+  assert.equal(generatedPage.data.parentWechatCopy, "AI 内部草稿");
+  assert.equal(generatedPage.data.parentDraftTrace.id, "trace-a");
+  assert.equal(generatedPage.data.parentDraftSource, "internal_synthetic_rule");
+  assert.match(generatedPage.data.parentDraftNotice, /内部草稿/);
 
-  const savedPage = createPage();
-  savedPage.data.saved = true;
-  await savedPage.generateParentDraft();
-  assert.ok(savedPage.data.parentWechatCopy, "saved evaluation must still allow a separate editable draft");
-  savedPage.updateTextField({ currentTarget: { dataset: { field: "parentWechatCopy" } }, detail: { value: "老师修改后的草稿" } });
-  assert.strictEqual(savedPage.data.parentWechatCopy, "老师修改后的草稿");
-  assert.strictEqual(savedPage.data.teacherObservationText, "能够跟随口令完成动作", "formal evaluation facts must remain unchanged");
+  generatedPage.updateTextField({ currentTarget: { dataset: { field: "parentWechatCopy" } }, detail: { value: "老师修改后的草稿" } });
+  const confirmationRequests = [];
+  requestHandler = async (request) => {
+    confirmationRequests.push(request);
+    if (request.method === "PATCH") return { data: syntheticTrace({ teacherEditedDraft: request.data.teacherEditedDraft }) };
+    return { data: syntheticTrace({ status: "CONFIRMED", teacherEditedDraft: "老师修改后的草稿", confirmedDraft: "老师修改后的草稿" }) };
+  };
+  await generatedPage.confirmParentDraft();
+  assert.equal(confirmationRequests.length, 2);
+  assert.equal(confirmationRequests[0].method, "PATCH");
+  assert.deepEqual(confirmationRequests[0].data, { teacherEditedDraft: "老师修改后的草稿" });
+  assert.equal(confirmationRequests[1].method, "POST");
+  assert.equal(generatedPage.data.parentDraftTrace.status, "CONFIRMED");
+  assert.equal(generatedPage.data.parentWechatCopy, "老师修改后的草稿");
+  assert.equal(generatedPage.data.parentDraftTrace.aiDraft, "AI 内部草稿", "老师修改不得抹掉 AI 草稿来源");
 
-  const aiPage = createPage();
-  let aiVersion = 0;
-  requestHandler = async () => ({ data: { source: "ai", draftText: `AI 新草稿 ${++aiVersion}` } });
-  await aiPage.generateParentDraft();
-  const aiOne = aiPage.data.parentWechatCopy;
-  await aiPage.generateParentDraft();
-  assert.notStrictEqual(aiPage.data.parentWechatCopy, aiOne);
-  assert.strictEqual(aiPage.data.parentDraftSource, "ai");
+  const absentPage = createPage();
+  absentPage.data.attendance = "absent";
+  requestHandler = async () => ({ data: syntheticTrace({ contextLevel: "LOW_CONTEXT", aiDraft: "本节课为缺勤或请假状态，未生成课堂表现、变化或能力结论。" }) });
+  await absentPage.generateParentDraft();
+  assert.doesNotMatch(absentPage.data.parentWechatCopy, /孩子.*(?:表现|变化|能力)|能力有所/);
+  assert.match(absentPage.data.parentDraftNotice, /最低课堂事实/);
 
-  const networkPage = createPage();
+  const failurePage = createPage();
+  failurePage.data.parentWechatCopy = "保留的内部草稿";
   requestHandler = async () => { throw errorWithCode(ERROR_CODES.NETWORK_ERROR); };
-  await networkPage.generateParentDraft();
-  assert.ok(networkPage.data.parentWechatCopy);
-  assert.match(networkPage.data.parentDraftNotice, /网络异常/);
-  assert.strictEqual(networkPage.data.parentDraftLoading, false);
-
-  for (const [code, expected] of [[ERROR_CODES.SESSION_EXPIRED, /登录状态已失效/], [ERROR_CODES.FORBIDDEN, /无权/]]) {
-    const errorPage = createPage();
-    errorPage.data.parentWechatCopy = "保留的草稿";
-    requestHandler = async () => { throw errorWithCode(code); };
-    await errorPage.generateParentDraft();
-    assert.strictEqual(errorPage.data.parentWechatCopy, "保留的草稿");
-    assert.match(errorPage.data.parentDraftNotice, expected);
-    assert.strictEqual(errorPage.data.parentDraftLoading, false);
-  }
+  await failurePage.generateParentDraft();
+  assert.equal(failurePage.data.parentWechatCopy, "保留的内部草稿");
+  assert.equal(failurePage.data.parentDraftLoading, false);
+  assert.match(failurePage.data.parentDraftNotice, /网络连接失败/);
 
   const concurrentPage = createPage();
   requestCount = 0;
@@ -152,23 +167,26 @@ const run = async () => {
   requestHandler = () => new Promise((resolve) => { resolveRequest = resolve; });
   const firstRequest = concurrentPage.generateParentDraft();
   const blockedRequest = concurrentPage.generateParentDraft();
-  assert.strictEqual(requestCount, 1, "rapid clicks must not create concurrent requests");
-  resolveRequest({ data: { source: "ai", draftText: "单次请求草稿" } });
+  assert.equal(requestCount, 1, "rapid clicks must not create concurrent draft traces");
+  resolveRequest({ data: syntheticTrace() });
   await Promise.all([firstRequest, blockedRequest]);
-  assert.strictEqual(concurrentPage.data.parentDraftLoading, false);
+  assert.equal(concurrentPage.data.parentDraftLoading, false);
 
   const isolatedPage = createPage();
   requestHandler = () => new Promise((resolve) => { resolveRequest = resolve; });
   const isolatedRequest = isolatedPage.generateParentDraft();
-  isolatedPage.data.studentId = "student-b";
-  resolveRequest({ data: { source: "ai", draftText: "不应进入其他学生" } });
+  isolatedPage.data.savedRecordId = "progress-b";
+  resolveRequest({ data: syntheticTrace({ aiDraft: "不得写入其他记录" }) });
   await isolatedRequest;
-  assert.notStrictEqual(isolatedPage.data.parentWechatCopy, "不应进入其他学生");
+  assert.notEqual(isolatedPage.data.parentWechatCopy, "不得写入其他记录");
   assert.match(isolatedPage.data.parentDraftNotice, /上下文已变化/);
 
-  assert.ok(!pageWxml.includes("parentDraftLoading || saving || saved"), "saved state must not disable draft regeneration");
-  assert.ok(!pageWxml.includes('class="parent-copy-input" data-field="parentWechatCopy" value="{{parentWechatCopy}}" maxlength="2000" placeholder="可生成草稿，也可由老师手动填写。" disabled="{{saving || saved}}"'));
-  console.log("原生草稿重新生成 hotfix：PASS 26/26");
+  await generatedPage.copyParentWechatCopy();
+  assert.match(generatedPage.data.parentDraftNotice, /禁止复制或导出/);
+  assert.doesNotMatch(pageSource, /\/Teacher\/ParentFeedbackDraft/);
+  assert.match(pageSource, /\/Teacher\/InternalAIDraft\/IndividualParent/);
+  assert.match(pageWxml, /AI 草稿（内部合成规则，未确认）/);
+  console.log("Native internal draft regeneration contract: PASS");
 };
 
 run().catch((error) => {

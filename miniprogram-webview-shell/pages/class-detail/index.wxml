@@ -193,10 +193,12 @@
           <text class="field-label">班级群文案草稿（不作为课堂事实）</text>
           <textarea class="record-textarea copy-textarea" data-field="classGroupCopy" value="{{classRecordForm.classGroupCopy}}" maxlength="2000" placeholder="仅页面内预览；外部复制当前由安全策略关闭。" disabled="{{classRecordSaving}}" bindinput="updateClassRecordField" />
         </label>
+        <view wx:if="{{classDraftTrace}}" class="record-scope-note">AI 草稿（内部合成规则，未确认）｜{{classDraftTrace.contextLevel === 'LOW_CONTEXT' ? '最低事实上下文' : '已绑定本节课堂事实'}}｜不可外发</view>
 
         <view wx:if="{{copyStatus}}" class="copy-status">{{copyStatus}}</view>
         <view class="record-actions">
-          <button class="copy-button" disabled="{{classRecordSaving}}" bindtap="generateClassGroupDraft">按事实生成页面内草稿</button>
+          <button class="copy-button" loading="{{classDraftLoading}}" disabled="{{classRecordSaving || classDraftLoading}}" bindtap="generateClassGroupDraft">{{classDraftTrace ? '重新生成内部草稿' : '按已确认事实生成内部草稿'}}</button>
+          <button class="copy-button" wx:if="{{classDraftTrace && classDraftTrace.status === 'DRAFT'}}" disabled="{{classRecordSaving || classDraftLoading || !classRecordForm.classGroupCopy}}" bindtap="confirmClassGroupDraft">老师确认内部草稿</button>
           <button class="copy-button" disabled="{{classRecordSaving || !classRecordForm.classGroupCopy}}" bindtap="copyClassGroupCopy">尝试复制（安全策略关闭）</button>
           <button class="save-record-button" loading="{{classRecordSaving}}" disabled="{{classRecordSaving}}" bindtap="submitClassRecord">
             {{classRecordSaving ? '正在保存…' : classRecordLoaded ? '更新班级记录' : '保存班级记录'}}

@@ -99,8 +99,9 @@ const main = async () => {
     assert(!registeredSurface.includes('bindtap="goFeedback"'), 'unfinished feedback entry must be hidden in V1');
 
     const trainingWxml = read('miniprogram-webview-shell/pages/training-record/index.wxml');
-    assert(trainingWxml.includes('wx:if="{{parentDraftFeatureEnabled}}"'));
-    assert(trainingWxml.includes('发送前必须由老师确认'));
+    assert(trainingWxml.includes('!savedRecordId || !readBackVerified'));
+    assert(trainingWxml.includes('老师确认内部草稿'));
+    assert(trainingWxml.includes('外部输出保持关闭'));
 
     console.log(JSON.stringify({
         pass: true,

@@ -26,6 +26,12 @@ const { teacherRegister, teacherLogIn, teacherList, createTeacher, getTeacherDet
 const { getTeacherLessonSnapshots } = require('../controllers/lessonSnapshotController.js');
 const { getTeacherClassSessionReports, upsertTeacherClassSessionReport } = require('../controllers/classSessionReport-controller.js');
 const { generateTeacherParentFeedbackDraft } = require('../controllers/parentFeedbackDraft-controller.js');
+const {
+    createClassGroupDraft,
+    createIndividualParentDraft,
+    updateDraft: updateAiDraftTrace,
+    confirmDraft: confirmAiDraftTrace,
+} = require('../controllers/aiDraftTrace-controller.js');
 const { getTeacherPrivateLessonReports, getAdminPrivateLessonReports, createPrivateLessonReport, updatePrivateLessonReport, deletePrivateLessonReport } = require('../controllers/privateLessonReport-controller.js');
 const { getAdminPrivateLessonSchedules, getTeacherPrivateLessonSchedules, createPrivateLessonSchedule, updatePrivateLessonSchedule, deletePrivateLessonSchedule, createTeacherPrivateLessonSchedule, updateTeacherPrivateLessonSchedule, deleteTeacherPrivateLessonSchedule } = require('../controllers/privateLessonSchedule-controller.js');
 
@@ -156,6 +162,10 @@ router.post("/Teacher", createTeacher)
 router.get("/Teachers/:id", quarantineLegacyDestructiveRoute)
 router.get("/Teacher/LessonSnapshots", authenticateToken, requireRole("Teacher"), getTeacherLessonSnapshots)
 router.post("/Teacher/ParentFeedbackDraft", authenticateToken, requireRole("Teacher"), generateTeacherParentFeedbackDraft)
+router.post("/Teacher/InternalAIDraft/ClassGroup", authenticateToken, requireRole("Teacher"), createClassGroupDraft)
+router.post("/Teacher/InternalAIDraft/IndividualParent", authenticateToken, requireRole("Teacher"), createIndividualParentDraft)
+router.patch("/Teacher/InternalAIDraft/:traceId", authenticateToken, requireRole("Teacher"), updateAiDraftTrace)
+router.post("/Teacher/InternalAIDraft/:traceId/Confirm", authenticateToken, requireRole("Teacher"), confirmAiDraftTrace)
 router.get("/Teacher/ClassSessionReports/:teacherId", authenticateToken, requireRole("Teacher"), getTeacherClassSessionReports)
 router.put("/Teacher/ClassSessionReport", authenticateToken, requireRole("Teacher"), upsertTeacherClassSessionReport)
 router.get("/Teacher/PrivateLessonReports/:teacherId", authenticateToken, requireRole("Teacher"), getTeacherPrivateLessonReports)

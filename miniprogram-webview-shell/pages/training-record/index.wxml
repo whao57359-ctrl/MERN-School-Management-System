@@ -163,18 +163,17 @@
         </label>
       </view>
 
-      <view wx:if="{{attendance !== 'absent'}}" class="section-block parent-copy-card">
+      <view class="section-block parent-copy-card">
         <view class="section-title">个人家长微信文案</view>
-        <view class="draft-note">{{parentDraftFeatureEnabled ? '结合班级内容和学生个人观察生成；草稿必须由老师确认。' : '外部文案能力默认关闭；可手动填写，发送前必须由老师确认。'}}</view>
-        <button wx:if="{{parentDraftFeatureEnabled}}" class="draft-button" loading="{{parentDraftLoading}}" disabled="{{parentDraftLoading || saving || (saved && !editingSavedRecord)}}" bindtap="generateParentDraft">
+        <view class="draft-note">AI 草稿（内部合成规则，未确认）；只从已安全回读的课堂事实生成，外部输出保持关闭。</view>
+        <view wx:if="{{attendance === 'absent' || attendance === 'leave'}}" class="absence-parent-note">本节缺勤，未产生课堂表现评价或家长课堂表现文案；如需内部记录，只能生成不含表现结论的最低上下文草稿。</view>
+        <button class="draft-button" loading="{{parentDraftLoading}}" disabled="{{parentDraftLoading || saving || !savedRecordId || !readBackVerified}}" bindtap="generateParentDraft">
           {{parentDraftLoading ? '正在生成…' : parentDraftSource ? '重新生成草稿' : '生成家长文案草稿'}}
         </button>
-        <textarea class="parent-copy-input" data-field="parentWechatCopy" value="{{parentWechatCopy}}" maxlength="2000" placeholder="请由老师确认并手动填写；这里只保存草稿。" disabled="{{saving || (saved && !editingSavedRecord)}}" bindinput="updateTextField" />
+        <textarea class="parent-copy-input" data-field="parentWechatCopy" value="{{parentWechatCopy}}" maxlength="2000" placeholder="仅内部草稿；老师可修改后确认，不能外发。" disabled="{{saving || (saved && !editingSavedRecord && !(parentDraftTrace && parentDraftTrace.status === 'DRAFT'))}}" bindinput="updateTextField" />
         <view wx:if="{{parentDraftNotice}}" class="draft-status">{{parentDraftNotice}}</view>
+        <button class="draft-button" wx:if="{{parentDraftTrace && parentDraftTrace.status === 'DRAFT'}}" disabled="{{parentDraftLoading || !parentWechatCopy}}" bindtap="confirmParentDraft">老师确认内部草稿</button>
         <button class="copy-button" disabled="{{!parentWechatCopy}}" bindtap="copyParentWechatCopy">复制家长文案</button>
-      </view>
-      <view wx:else class="section-block absence-parent-note">
-        本节缺勤，未产生课堂表现评价或家长课堂表现文案。
       </view>
 
       <view wx:if="{{saveError}}" class="notice error">{{saveError}}</view>
