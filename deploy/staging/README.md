@@ -24,6 +24,10 @@ external-output providers, WeChat upload/review/release, or publication.
 node deploy/staging/testDeploymentTemplates.js
 bash -n deploy/staging/build-backend-release.sh
 bash -n deploy/staging/activate-release.sh
+bash -n deploy/staging/server-readonly-preflight.sh
+bash -n deploy/staging/install-staging-http-bootstrap.sh
+bash -n deploy/staging/provision-staging-runtime.sh
+bash -n deploy/staging/install-staging-https.sh
 ```
 
 ## Release artifact
@@ -39,17 +43,30 @@ environment files and dependencies and prints the archive SHA-256.
 
 ## Server activation order
 
-1. Inspect the staging-only target paths and create a recoverable staging DB
-   backup. Do not read or change production data.
-2. Add the HTTP bootstrap vhost, run `nginx -t`, reload Nginx, and issue the
-   staging hostname certificate.
-3. Create the dedicated staging MongoDB user/database and the mode-`600`
-   staging environment file without printing secrets.
-4. Install and enable only `dance-school-staging.service`.
+1. Run `server-readonly-preflight.sh`. It reports only key presence, Mongo
+   authorization state, and service state; it never prints configuration
+   values.
+2. Run `install-staging-http-bootstrap.sh` from the uploaded deployment source,
+   then confirm DNS before saving the staging A record.
+3. Issue the staging hostname certificate separately. Certificate-account
+   registration or terms acceptance remains its own execution gate.
+4. After action-time confirmation for persistent access, run
+   `provision-staging-runtime.sh`. It requires a root-owned mode-`600`
+   AppSecret source file, creates a recoverable staging DB backup before any
+   staging DB change, creates a dedicated read/write staging user, writes the
+   mode-`600` staging environment, and enables only
+   `dance-school-staging.service`. It does not start production or staging.
 5. Upload the archive, verify its SHA-256, and run `activate-release.sh` with a
    dependency directory whose package-lock hash matches.
-6. Replace the HTTP bootstrap vhost with the final staging TLS vhost, run
-   `nginx -t`, and reload Nginx.
+6. Run `install-staging-https.sh` only after the certificate and staging
+   service exist. It replaces the HTTP bootstrap with the final TLS vhost,
+   runs `nginx -t`, reloads Nginx, and requires the public health response to
+   report the exact release commit.
+
+All three server mutation scripts create staging-scoped backups or rollback
+the staging-specific file/user they created when a later step fails. They
+never modify `/etc/dance-school/production.env`, restart
+`dance-school.service`, or read production database documents.
 
 ## Separate evidence gates
 

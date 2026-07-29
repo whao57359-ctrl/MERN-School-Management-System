@@ -8,6 +8,10 @@ const nginxBootstrap = fs.readFileSync(path.join(root, "nginx-http-bootstrap.con
 const service = fs.readFileSync(path.join(root, "dance-school-staging.service.template"), "utf8");
 const activate = fs.readFileSync(path.join(root, "activate-release.sh"), "utf8");
 const build = fs.readFileSync(path.join(root, "build-backend-release.sh"), "utf8");
+const preflight = fs.readFileSync(path.join(root, "server-readonly-preflight.sh"), "utf8");
+const installHttp = fs.readFileSync(path.join(root, "install-staging-http-bootstrap.sh"), "utf8");
+const provision = fs.readFileSync(path.join(root, "provision-staging-runtime.sh"), "utf8");
+const installHttps = fs.readFileSync(path.join(root, "install-staging-https.sh"), "utf8");
 
 assert(nginx.includes("server_name staging-api.orpheusclass.cn"));
 assert(nginx.includes("listen 80"));
@@ -59,5 +63,46 @@ assert(build.includes("$release_commit:backend"));
 assert(build.includes("archive_sha256"));
 assert(!build.includes("node_modules"));
 assert(!build.includes(".env"));
+
+assert(preflight.includes("WECHAT_APP_SECRET"));
+assert(preflight.includes("=present"));
+assert(!preflight.includes("printenv"));
+assert(!preflight.includes("cat \"$env_file\""));
+
+assert(installHttp.includes("nginx-http-bootstrap.conf.template"));
+assert(installHttp.includes("nginx -t"));
+assert(installHttp.includes("systemctl reload nginx"));
+assert(installHttp.includes("trap rollback ERR"));
+assert(installHttp.includes("enabled_kind=missing"));
+assert(installHttp.includes('rm -f -- "$enabled"'));
+assert(!installHttp.includes("systemctl restart dance-school.service"));
+
+assert(provision.includes("dance-school-staging-acceptance"));
+assert(provision.includes("orpheus_staging_acceptance"));
+assert(provision.includes("mongodump"));
+assert(provision.includes('--config="$dump_config"'));
+assert(provision.includes("mongosh --nodb --norc --quiet"));
+assert(provision.includes("createUser"));
+assert(provision.includes("mode 600 and root ownership"));
+assert(provision.includes("PARENT_FEEDBACK_AI_ENABLED=false"));
+assert(provision.includes("WECHAT_IDENTITY_PROVIDER_MODE=wechat-jscode2session"));
+assert(provision.includes("STAGING_DISABLE_PUBLIC_REGISTER=true"));
+assert(provision.includes("STAGING_DISABLE_GUEST_LOGIN=true"));
+assert(provision.includes("refusing implicit rotation"));
+assert(provision.includes("systemctl enable dance-school-staging.service"));
+assert(provision.includes("staging service is already enabled"));
+assert(!provision.includes('mongosh "$admin_uri"'));
+assert(!provision.includes('--uri="$admin_uri"'));
+assert(!provision.includes("systemctl restart dance-school.service"));
+assert(!/dropDatabase|deleteMany|mongorestore/.test(provision));
+
+assert(installHttps.includes("staging-api.orpheusclass.cn/api/health"));
+assert(installHttps.includes("releaseCommit"));
+assert(installHttps.includes("nginx -t"));
+assert(installHttps.includes("trap rollback ERR"));
+assert(installHttps.includes("enabled_kind=missing"));
+assert(installHttps.includes('rm -f -- "$enabled"'));
+assert(!installHttps.includes("certbot"));
+assert(!installHttps.includes("systemctl restart dance-school.service"));
 
 console.log("Staging real-device deployment template checks passed.");
