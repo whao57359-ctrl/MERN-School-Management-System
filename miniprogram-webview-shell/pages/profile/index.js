@@ -249,14 +249,15 @@ Page({
     try {
       const { data } = await teacherRequest({ path: "/Workspace/MinorData/Declaration" });
       if (this._destroyed || !this._pageVisible || generation !== this._profileLoadGeneration) return;
-      const declarations = Array.isArray(data?.declarations) ? data.declarations : [];
+      const overview = data?.data && typeof data.data === "object" ? data.data : data;
+      const declarations = Array.isArray(overview?.declarations) ? overview.declarations : [];
       const activeDeclaration = declarations.find((item) => item?.status === "ACTIVE") || null;
       this.setData({
         complianceLoading: false,
         compliance: {
-          canConfirmOrHandle: Boolean(data?.canConfirmOrHandle),
+          canConfirmOrHandle: Boolean(overview?.canConfirmOrHandle),
           activeDeclaration,
-          activeDeclarationCount: Number(data?.activeDeclarationCount || 0)
+          activeDeclarationCount: Number(overview?.activeDeclarationCount || 0)
         }
       });
     } catch (error) {

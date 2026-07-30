@@ -516,10 +516,21 @@ const testPageSingleFlightQueues = async () => {
     page.onShow();
     if (requests.length !== 4) throw new Error("profile restarted while its composite reads were still pending");
     requests[2].resolve({ data: [] });
-    requests[3].resolve({ data: { canConfirmOrHandle: false, declarations: [], activeDeclarationCount: 0 } });
+    requests[3].resolve({
+      data: {
+        data: {
+          canConfirmOrHandle: true,
+          declarations: [],
+          activeDeclarationCount: 0
+        }
+      }
+    });
     await flush();
     if (page.data.profile?.name !== "Current Profile") {
       throw new Error("profile current response was not applied after the stale response was ignored");
+    }
+    if (!page.data.compliance?.canConfirmOrHandle) {
+      throw new Error("profile did not unwrap the minor-data overview envelope for an Owner");
     }
 
     if (typeof page.updateParentCopyTone === "function") {

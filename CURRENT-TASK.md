@@ -3,7 +3,7 @@
 ## P0-NATIVE-REAL-DEVICE-ACCEPTANCE-R1
 
 - 人话任务名：ORPHEUS Class 正式 AppID 远程 staging 真机验收准备
-- 当前状态：`SELF_CHECKING`
+- 当前状态：`IMPLEMENTING`
 - 最终人工门：`WAITING_REAL_DEVICE_ACCEPTANCE`
 - Starting HEAD：`eb4194fd6f94becd3088e7029ac0a0bdfcaf2b38`
 - Branch：`codex/p0-native-real-device-acceptance-r1`
@@ -145,8 +145,10 @@
 
 ## 下一动作
 
-用户在微信开发者工具当前的正式 AppID 预览二维码失效前，用真实手机扫码进入：
+Codex 完成 Owner 学生数据声明响应解包修复的精确自检后：
 
-1. Owner 微信确认可恢复 `ORPHEUS-REAL-DEVICE-UAT` 与 `Staging 验收拉丁舞班`，并保持 `directUseApproved=false`。
-2. 另一真实微信账号首次登录，记录页面显示的脱敏账号引用并交回 Owner 创建邀请。
-3. Codex 在用户完成真实身份动作后继续陪跑邀请接受、课堂事实、Task 7、外部输出关闭与退出重进恢复；不得上传、提审、发布或真实外发。
+1. 创建只包含 `CURRENT-TASK.md`、`miniprogram-webview-shell/pages/profile/index.js` 和 `miniprogram-webview-shell/scripts/test-native-core-api.js` 的 scoped commit。
+2. 将该精确 commit 部署到远程 staging，并确认 `/api/health` 回报同一 release commit、服务重启后保持健康。
+3. 在正式 AppID 微信开发者工具中重新编译，确认 Owner“我的”页正确显示学生数据声明确认入口；不得代替 Owner 虚构或提交监护授权依据。
+4. 上述自动与 DevTools 证据通过后转入 `WAITING_MANUAL_TEST`，由用户在真机使用已有、可核验的监护授权依据完成声明，再由第二微信账号复验课堂读取链。
+5. 不得上传、提审、发布、真实外发、production deploy 或迁移真实数据。
