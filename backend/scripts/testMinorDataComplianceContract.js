@@ -4,14 +4,21 @@ const Declaration = require("../models/minorDataAuthorizationDeclarationSchema.j
 const { createMinorDataComplianceController } = require("../controllers/minorDataCompliance-controller.js");
 const {
     CONTROLLED_EVIDENCE_REFERENCE,
+    DECLARATION_AUTHORIZATION_MODE,
     MinorDataComplianceError,
+    STAGING_SYNTHETIC_AUTHORIZATION_MODE,
     authorizeMinorDataResourceWithRepository,
     confirmDeclarationWithRepository,
     createMinorDataProtectionGate,
+    getDeclarationOverviewWithRepository,
     handleProcessingRequestWithRepository,
     recordProcessingRequestWithRepository,
     revokeDeclarationWithRepository,
 } = require("../services/minorDataComplianceService.js");
+const {
+    STAGING_ACCEPTANCE_SCHOOL_EMAIL,
+    STAGING_ACCEPTANCE_SCHOOL_NAME,
+} = require("../services/stagingAcceptanceProvisioningService.js");
 
 const ids = Object.freeze({
     workspaceA: "64a000000000000000000001",
@@ -41,6 +48,11 @@ const ids = Object.freeze({
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const idOf = (value) => String(value?._id || value?.id || value || "");
 const now = new Date("2026-07-27T00:00:00.000Z");
+const stagingSyntheticEnv = Object.freeze({
+    NODE_ENV: "staging",
+    STAGING_REAL_DEVICE_ACCEPTANCE: "true",
+    STAGING_SYNTHETIC_MINOR_DATA_BYPASS: "true",
+});
 
 const expectCode = async (code, action) => {
     await assert.rejects(action, (error) => error instanceof MinorDataComplianceError && error.code === code);
@@ -73,6 +85,18 @@ const createRepository = () => {
     let transactionTail = Promise.resolve();
     const state = {
         declarations: [], requests: [], audits: [], sequence: 0, failAudit: false,
+        schools: {
+            [ids.schoolA]: {
+                _id: ids.schoolA,
+                email: STAGING_ACCEPTANCE_SCHOOL_EMAIL,
+                schoolName: STAGING_ACCEPTANCE_SCHOOL_NAME,
+            },
+            [ids.schoolB]: {
+                _id: ids.schoolB,
+                email: "other-school@orpheus.invalid",
+                schoolName: "Other School",
+            },
+        },
         classes: {
             [ids.classA]: { _id: ids.classA, school: ids.schoolA, teacher: ids.teacherA },
             [ids.classB]: { _id: ids.classB, school: ids.schoolA, teacher: ids.teacherB },
@@ -100,6 +124,7 @@ const createRepository = () => {
     };
     const repository = {
         state,
+        getSchoolIdentity: async (id) => clone(state.schools[id] || null),
         getDanceClass: async (id) => clone(state.classes[id] || null),
         getStudent: async (id) => clone(state.students[id] || null),
         listStudentsByDanceClass: async (classId) => clone(Object.values(state.students).filter((student) => student.danceClass === String(classId))),
@@ -361,6 +386,76 @@ const invokeMountedRoute = ({ router, controllerReached }, { method, url, body =
     await expectCode("MINOR_DATA_RESOURCE_FORBIDDEN", () => authorizeMinorDataResourceWithRepository(scopeRepository, {
         context: owner, studentId: ids.studentOther,
     }));
+
+    // The acceptance bypass is deliberately narrower than a generic staging
+    // flag: all three environment gates plus the server-controlled school
+    // identity must match. Production, unmarked schools and restrictions stay
+    // fail-closed.
+    const stagingRepository = createRepository();
+    const stagingAuthorization = await authorizeMinorDataResourceWithRepository(stagingRepository, {
+        context: teacherA,
+        danceClassId: ids.classA,
+        env: stagingSyntheticEnv,
+        now,
+    });
+    assert.equal(stagingAuthorization.authorizationMode, STAGING_SYNTHETIC_AUTHORIZATION_MODE);
+    assert.equal(stagingAuthorization.syntheticAcceptance, true);
+    assert.equal(stagingAuthorization.declaration, null);
+    assert.equal(stagingRepository.state.declarations.length, 0);
+    const stagingOverview = await getDeclarationOverviewWithRepository(stagingRepository, {
+        context: teacherA,
+        env: stagingSyntheticEnv,
+        now,
+    });
+    assert.equal(stagingOverview.authorizationMode, STAGING_SYNTHETIC_AUTHORIZATION_MODE);
+    assert.equal(stagingOverview.syntheticAcceptance, true);
+    assert.equal(stagingOverview.declarationManagement, "ADMINISTRATIVE");
+
+    for (const env of [
+        { ...stagingSyntheticEnv, NODE_ENV: "production" },
+        { ...stagingSyntheticEnv, STAGING_REAL_DEVICE_ACCEPTANCE: "false" },
+        { ...stagingSyntheticEnv, STAGING_SYNTHETIC_MINOR_DATA_BYPASS: "false" },
+    ]) {
+        await expectCode("MINOR_DATA_AUTHORIZATION_REQUIRED", () => authorizeMinorDataResourceWithRepository(
+            createRepository(),
+            { context: teacherA, danceClassId: ids.classA, env, now }
+        ));
+    }
+    const unmarkedRepository = createRepository();
+    unmarkedRepository.state.schools[ids.schoolA].email = "unmarked@orpheus.invalid";
+    await expectCode("MINOR_DATA_AUTHORIZATION_REQUIRED", () => authorizeMinorDataResourceWithRepository(
+        unmarkedRepository,
+        { context: teacherA, danceClassId: ids.classA, env: stagingSyntheticEnv, now }
+    ));
+    const missingMarkerRepository = createRepository();
+    delete missingMarkerRepository.getSchoolIdentity;
+    await expectCode("MINOR_DATA_AUTHORIZATION_REQUIRED", () => authorizeMinorDataResourceWithRepository(
+        missingMarkerRepository,
+        { context: teacherA, danceClassId: ids.classA, env: stagingSyntheticEnv, now }
+    ));
+    await expectCode("MINOR_DATA_RESOURCE_FORBIDDEN", () => authorizeMinorDataResourceWithRepository(
+        createRepository(),
+        { context: teacherA, studentId: ids.studentOther, env: stagingSyntheticEnv, now }
+    ));
+    const restrictedSyntheticRepository = createRepository();
+    await recordProcessingRequestWithRepository(restrictedSyntheticRepository, {
+        context: teacherA,
+        payload: { studentId: ids.studentA, requestType: "STOP_PROCESSING" },
+        now,
+    });
+    await expectCode("MINOR_DATA_PROCESSING_RESTRICTED", () => authorizeMinorDataResourceWithRepository(
+        restrictedSyntheticRepository,
+        { context: teacherA, studentId: ids.studentA, env: stagingSyntheticEnv, now }
+    ));
+    const declaredOverviewRepository = createRepository();
+    await confirmWorkspace(declaredOverviewRepository, owner);
+    const declaredOverview = await getDeclarationOverviewWithRepository(declaredOverviewRepository, {
+        context: owner,
+        env: { NODE_ENV: "production" },
+        now,
+    });
+    assert.equal(declaredOverview.authorizationMode, DECLARATION_AUTHORIZATION_MODE);
+    assert.equal(declaredOverview.syntheticAcceptance, false);
 
     // A regular teacher can only register a request for their own real class;
     // same-school, other-teacher class scope is rejected while an Owner can act.

@@ -71,6 +71,7 @@ assert(activate.includes("dance-school-staging.service"));
 assert(activate.includes("127.0.0.1:5002/health"));
 assert(activate.includes("dance-school-staging-acceptance"));
 assert(activate.includes("WECHAT_APP_ID=wx98ca394b60483908"));
+assert(activate.includes('"STAGING_SYNTHETIC_MINOR_DATA_BYPASS=true"'));
 assert(activate.includes("release source") === false);
 assert(activate.includes("release archive SHA-256 mismatch"));
 assert(activate.includes("dependency package lock does not match the release"));
@@ -113,6 +114,7 @@ assert(provision.includes('roles: [{ role: "readWrite", db: process.env.STAGING_
 assert(provision.includes("mode 600 and root ownership"));
 assert(provision.includes("PARENT_FEEDBACK_AI_ENABLED=false"));
 assert(provision.includes("WECHAT_IDENTITY_PROVIDER_MODE=wechat-jscode2session"));
+assert(provision.includes("STAGING_SYNTHETIC_MINOR_DATA_BYPASS=true"));
 assert(provision.includes("STAGING_DISABLE_PUBLIC_REGISTER=true"));
 assert(provision.includes("STAGING_DISABLE_GUEST_LOGIN=true"));
 assert(provision.includes("refusing implicit rotation"));
@@ -128,6 +130,17 @@ assert(!provision.includes("/etc/dance-school/production.env"));
 assert(!provision.includes("27017"));
 assert(!provision.includes("systemctl restart dance-school.service"));
 assert(!/dropDatabase|deleteMany|mongorestore|mongodump/.test(provision));
+
+const enableSyntheticMinorData = fs.readFileSync(path.join(root, "enable-synthetic-minor-data-bypass.sh"), "utf8");
+assert(enableSyntheticMinorData.includes("/etc/dance-school-staging/staging.env"));
+assert(enableSyntheticMinorData.includes("STAGING_SYNTHETIC_MINOR_DATA_BYPASS=true"));
+assert(enableSyntheticMinorData.includes("dance-school-staging.service"));
+assert(enableSyntheticMinorData.includes("/var/backups/dance-school-staging"));
+assert(enableSyntheticMinorData.includes("NODE_ENV=staging"));
+assert(enableSyntheticMinorData.includes("STAGING_REAL_DEVICE_ACCEPTANCE=true"));
+assert(enableSyntheticMinorData.includes("dance-school-staging-acceptance"));
+assert(!enableSyntheticMinorData.includes("/etc/dance-school/production.env"));
+assert(!enableSyntheticMinorData.includes("dance-school.service"));
 
 assert(installHttps.includes("staging-api.orpheusclass.cn/api/health"));
 assert(installHttps.includes('--resolve "staging-api.orpheusclass.cn:443:172.25.52.117"'));

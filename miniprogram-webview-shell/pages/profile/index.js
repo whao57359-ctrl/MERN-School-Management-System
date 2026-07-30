@@ -85,16 +85,8 @@ Page({
     preferenceSaving: false,
     preferenceNotice: "",
     complianceLoading: false,
-    complianceSaving: false,
     complianceNotice: "",
     compliance: null,
-    complianceBasisOptions: [
-      { label: "纸质监护授权依据", value: "PAPER_GUARDIAN_AUTHORIZATION" },
-      { label: "电子监护授权依据", value: "ELECTRONIC_GUARDIAN_AUTHORIZATION" },
-      { label: "其他可核验授权依据", value: "OTHER_VERIFIABLE_GUARDIAN_AUTHORIZATION" }
-    ],
-    complianceBasisIndex: 0,
-    complianceExpiresAt: "",
     processingStudentId: "",
     processingRequestOptions: [
       { label: "停止处理请求", value: "STOP_PROCESSING" },
@@ -255,7 +247,8 @@ Page({
       this.setData({
         complianceLoading: false,
         compliance: {
-          canConfirmOrHandle: Boolean(overview?.canConfirmOrHandle),
+          authorizationMode: String(overview?.authorizationMode || "REQUIRED"),
+          syntheticAcceptance: Boolean(overview?.syntheticAcceptance),
           activeDeclaration,
           activeDeclarationCount: Number(overview?.activeDeclarationCount || 0)
         }
@@ -285,85 +278,12 @@ Page({
     navigateOnce(this, "reLaunch", "/pages/webview/index");
   },
 
-  updateComplianceBasis(event) {
-    this.setData({ complianceBasisIndex: Number(event.detail.value || 0), complianceNotice: "" });
-  },
-
-  updateComplianceExpiresAt(event) {
-    this.setData({ complianceExpiresAt: String(event.detail.value || "").trim(), complianceNotice: "" });
-  },
-
   updateProcessingStudentId(event) {
     this.setData({ processingStudentId: String(event.detail.value || "").trim(), complianceNotice: "" });
   },
 
   updateProcessingRequestType(event) {
     this.setData({ processingRequestIndex: Number(event.detail.value || 0), complianceNotice: "" });
-  },
-
-  async confirmMinorDataDeclaration() {
-    if (this.data.complianceSaving) return;
-    if (!this.data.compliance?.canConfirmOrHandle) {
-      this.setData({ complianceNotice: "仅当前工作空间 Owner 可以确认或撤回声明。" });
-      return;
-    }
-    const basis = this.data.complianceBasisOptions[this.data.complianceBasisIndex];
-    const expiresAt = this.data.complianceExpiresAt;
-    if (!basis?.value || !expiresAt) {
-      this.setData({ complianceNotice: "请选择已有授权依据类型并填写有效期；系统不会收集授权原件或个人信息。" });
-      return;
-    }
-    this.setData({ complianceSaving: true, complianceNotice: "" });
-    try {
-      await teacherRequest({
-        path: "/Workspace/MinorData/Declaration",
-        method: "PATCH",
-        data: {
-          action: "CONFIRM",
-          evidenceType: basis.value,
-          scopeType: "WORKSPACE",
-          expiresAt
-        }
-      });
-      if (this._destroyed || !this._pageVisible) return;
-      this.setData({ complianceNotice: "学生数据声明已记录。", complianceExpiresAt: "" });
-      await this.loadMinorDataCompliance();
-    } catch (error) {
-      if (this._destroyed || !this._pageVisible) return;
-      this.setData({ complianceNotice: error?.payload?.message || "学生数据声明暂时无法保存。" });
-    } finally {
-      if (!this._destroyed && this._pageVisible) this.setData({ complianceSaving: false });
-    }
-  },
-
-  revokeMinorDataDeclaration() {
-    const declarationId = this.data.compliance?.activeDeclaration?.id;
-    if (!declarationId || !this.data.compliance?.canConfirmOrHandle || this.data.complianceSaving) return;
-    wx.showModal({
-      title: "撤回学生数据声明",
-      content: "撤回后，相关学生数据处理会立即受限。确认继续吗？",
-      confirmText: "确认撤回",
-      confirmColor: COLORS.danger,
-      success: async ({ confirm }) => {
-        if (!confirm) return;
-        this.setData({ complianceSaving: true, complianceNotice: "" });
-        try {
-          await teacherRequest({
-            path: "/Workspace/MinorData/Declaration",
-            method: "PATCH",
-            data: { action: "REVOKE", declarationId }
-          });
-          if (this._destroyed || !this._pageVisible) return;
-          this.setData({ complianceNotice: "学生数据声明已撤回。" });
-          await this.loadMinorDataCompliance();
-        } catch (error) {
-          if (this._destroyed || !this._pageVisible) return;
-          this.setData({ complianceNotice: error?.payload?.message || "学生数据声明暂时无法撤回。" });
-        } finally {
-          if (!this._destroyed && this._pageVisible) this.setData({ complianceSaving: false });
-        }
-      }
-    });
   },
 
   async submitProcessingRequest() {

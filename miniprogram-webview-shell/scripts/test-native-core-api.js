@@ -166,11 +166,24 @@ const testPageRequestGuards = () => {
     throw new Error("home page does not guard or restart session restoration");
   }
   const profileSource = fs.readFileSync(path.join(__dirname, "../pages/profile/index.js"), "utf8");
+  const profileTemplate = fs.readFileSync(path.join(__dirname, "../pages/profile/index.wxml"), "utf8");
   if (!profileSource.includes("this.loadStats(session, generation)")
     || !profileSource.includes("this.loadMinorDataCompliance(generation)")
     || !profileSource.includes("/Workspace/MinorData/Declaration")
-    || !profileSource.includes("evidenceType: basis.value")) {
+    || !profileSource.includes("syntheticAcceptance: Boolean(overview?.syntheticAcceptance)")) {
     throw new Error("profile statistics and minor-data status are not part of the profile single-flight request");
+  }
+  if (profileSource.includes("confirmMinorDataDeclaration")
+    || profileSource.includes("revokeMinorDataDeclaration")
+    || profileSource.includes("evidenceType: basis.value")
+    || profileTemplate.includes("确认已有监护授权依据")
+    || profileTemplate.includes("撤回当前声明")) {
+    throw new Error("teacher profile still exposes guardian-authorization self-declaration controls");
+  }
+  if (!profileTemplate.includes("老师端不确认、上传或撤回监护授权依据")
+    || !profileTemplate.includes("Staging 合成验收数据")
+    || !profileTemplate.includes("production 与真实学生数据继续保持受限")) {
+    throw new Error("teacher profile does not explain the administrative and staging-synthetic boundary");
   }
   if (profileSource.includes("controlledEvidenceReference") || profileSource.includes("complianceEvidenceReference")) {
     throw new Error("profile must not collect or submit a client-controlled evidence reference");
@@ -519,7 +532,8 @@ const testPageSingleFlightQueues = async () => {
     requests[3].resolve({
       data: {
         data: {
-          canConfirmOrHandle: true,
+          authorizationMode: "STAGING_SYNTHETIC_ACCEPTANCE",
+          syntheticAcceptance: true,
           declarations: [],
           activeDeclarationCount: 0
         }
@@ -529,8 +543,9 @@ const testPageSingleFlightQueues = async () => {
     if (page.data.profile?.name !== "Current Profile") {
       throw new Error("profile current response was not applied after the stale response was ignored");
     }
-    if (!page.data.compliance?.canConfirmOrHandle) {
-      throw new Error("profile did not unwrap the minor-data overview envelope for an Owner");
+    if (!page.data.compliance?.syntheticAcceptance
+      || page.data.compliance?.authorizationMode !== "STAGING_SYNTHETIC_ACCEPTANCE") {
+      throw new Error("profile did not unwrap the staging synthetic minor-data overview envelope");
     }
 
     if (typeof page.updateParentCopyTone === "function") {

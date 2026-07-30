@@ -3,7 +3,7 @@
 ## P0-NATIVE-REAL-DEVICE-ACCEPTANCE-R1
 
 - 人话任务名：ORPHEUS Class 正式 AppID 远程 staging 真机验收准备
-- 当前状态：`IMPLEMENTING`
+- 当前状态：`SELF_CHECKING`
 - 最终人工门：`WAITING_REAL_DEVICE_ACCEPTANCE`
 - Starting HEAD：`eb4194fd6f94becd3088e7029ac0a0bdfcaf2b38`
 - Branch：`codex/p0-native-real-device-acceptance-r1`
@@ -14,6 +14,7 @@
 - 首次使用治理登记参考：`e06114c471e53f6f565d2718b83302c9cb5b1304`
 - Backend 部署参考：`79a0c52d5bc6e51fe38c9e570a78daca38c0eca7`
 - 授权来源：用户于 `2026-07-29` 明确启动本目标模式长任务，并授权独立 worktree/branch、范围内代码与测试修复、scoped commits、远程 staging 部署与数据、正式 AppID DevTools 编译及预览；production、真实外部发送、微信提审和正式发布继续禁止。
+- 本轮纠偏授权：用户于 `2026-07-30` 明确确认，仅为服务端明确标记的 staging 合成验收数据增加受控豁免；production 与真实未成年人数据继续 fail-closed；老师端不再承担监护授权自我声明。
 
 ## 唯一目标
 
@@ -145,10 +146,11 @@
 
 ## 下一动作
 
-Codex 完成 Owner 学生数据声明响应解包修复的精确自检后：
+Codex 完成 staging 合成验收数据受控豁免：
 
-1. 创建只包含 `CURRENT-TASK.md`、`miniprogram-webview-shell/pages/profile/index.js` 和 `miniprogram-webview-shell/scripts/test-native-core-api.js` 的 scoped commit。
-2. 将该精确 commit 部署到远程 staging，并确认 `/api/health` 回报同一 release commit、服务重启后保持健康。
-3. 在正式 AppID 微信开发者工具中重新编译，确认 Owner“我的”页正确显示学生数据声明确认入口；不得代替 Owner 虚构或提交监护授权依据。
-4. 上述自动与 DevTools 证据通过后转入 `WAITING_MANUAL_TEST`，由用户在真机使用已有、可核验的监护授权依据完成声明，再由第二微信账号复验课堂读取链。
-5. 不得上传、提审、发布、真实外发、production deploy 或迁移真实数据。
+1. 豁免必须同时满足 `NODE_ENV=staging`、真实设备验收开关、独立合成数据豁免开关，以及服务端创建的精确 staging 验收校区标记；任一条件缺失均继续要求有效声明。
+2. 豁免只跳过合成数据的监护授权声明检查；可信账号、workspace、membership、资源归属及停止处理/删除限制继续执行。
+3. 老师“我的”页只读显示管理员合规状态或 staging 合成验收状态，不再提供确认、撤回监护授权依据的控件。
+4. 运行 Backend 合同、Native 合同、部署模板、课堂主链与静态检查；复核 production、错误校区和缺少开关时均 fail-closed。
+5. 创建精确 scoped commit，备份并更新 staging 环境开关，部署同一 commit、确认健康与重启恢复，再用正式 AppID 重新生成真机入口。
+6. 不得上传、提审、发布、真实外发、production deploy 或迁移真实数据。

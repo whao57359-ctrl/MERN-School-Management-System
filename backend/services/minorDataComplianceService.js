@@ -12,11 +12,18 @@ const {
     PROCESSING_REQUEST_STATUSES,
     PROCESSING_REQUEST_TYPES,
 } = require("../models/minorDataProcessingRequestSchema.js");
+const {
+    STAGING_ACCEPTANCE_SCHOOL_EMAIL,
+    STAGING_ACCEPTANCE_SCHOOL_NAME,
+    enabled: stagingAcceptanceEnabled,
+} = require("./stagingAcceptanceProvisioningService.js");
 
 const ACTIVE_RESTRICTION_TYPES = new Set(["STOP_PROCESSING", "DELETE"]);
 const ACTIVE_RESTRICTION_STATUSES = new Set(["REQUESTED", "IN_REVIEW"]);
 const HANDLED_REQUEST_STATUSES = new Set(["IN_REVIEW", "RESOLVED", "REJECTED"]);
 const CONTROLLED_EVIDENCE_REFERENCE = /^AUTHREF_[A-Z0-9_-]{8,64}$/;
+const STAGING_SYNTHETIC_AUTHORIZATION_MODE = "STAGING_SYNTHETIC_ACCEPTANCE";
+const DECLARATION_AUTHORIZATION_MODE = "DECLARATION";
 
 class MinorDataComplianceError extends Error {
     constructor(code, message, statusCode = 403) {
@@ -138,6 +145,21 @@ const declarationCoversClass = (declaration, danceClassId) => (
     declaration?.scopeType === "WORKSPACE"
     || (declaration?.scopeType === "DANCE_CLASS" && sameId(declaration?.danceClass, danceClassId))
 );
+
+const stagingSyntheticBypassEnabled = (env = process.env) => (
+    stagingAcceptanceEnabled(env)
+    && env.STAGING_SYNTHETIC_MINOR_DATA_BYPASS === "true"
+);
+
+const isStagingSyntheticAcceptanceScope = async (repository, actor, env = process.env) => {
+    if (!stagingSyntheticBypassEnabled(env) || typeof repository?.getSchoolIdentity !== "function") return false;
+    const school = await repository.getSchoolIdentity(actor.schoolId);
+    return (
+        sameId(school, actor.schoolId)
+        && school?.email === STAGING_ACCEPTANCE_SCHOOL_EMAIL
+        && school?.schoolName === STAGING_ACCEPTANCE_SCHOOL_NAME
+    );
+};
 
 const activeDeclarationFor = async (repository, actor, danceClassId = "", now = new Date()) => {
     const declarations = await repository.listDeclarations({ workspaceId: actor.workspaceId, schoolId: actor.schoolId });
@@ -275,12 +297,18 @@ const revokeDeclarationWithRepository = async (repository, { context, declaratio
     });
 };
 
-const getDeclarationOverviewWithRepository = async (repository, { context, now = new Date() } = {}) => {
+const getDeclarationOverviewWithRepository = async (repository, { context, now = new Date(), env = process.env } = {}) => {
     const actor = assertTrustedContext(context);
+    const syntheticAcceptance = await isStagingSyntheticAcceptanceScope(repository, actor, env);
     const declarations = await repository.listDeclarations({ workspaceId: actor.workspaceId, schoolId: actor.schoolId });
     const active = declarations.filter((item) => item.status === "ACTIVE" && new Date(item.expiresAt).getTime() > now.getTime());
     return {
         canConfirmOrHandle: actor.membershipRole === "OWNER",
+        declarationManagement: "ADMINISTRATIVE",
+        authorizationMode: syntheticAcceptance
+            ? STAGING_SYNTHETIC_AUTHORIZATION_MODE
+            : (active.length ? DECLARATION_AUTHORIZATION_MODE : "REQUIRED"),
+        syntheticAcceptance,
         declarations: declarations.map(viewDeclaration),
         activeDeclarationCount: active.length,
     };
@@ -377,15 +405,26 @@ const resolveStudentsForScope = async (repository, actor, { danceClassId = "", s
     return { students, danceClassIds: unique(danceClassIds) };
 };
 
-const authorizeMinorDataResourceWithRepository = async (repository, { context, danceClassId = "", studentId = "", now = new Date() } = {}) => {
+const authorizeMinorDataResourceWithRepository = async (repository, {
+    context,
+    danceClassId = "",
+    studentId = "",
+    now = new Date(),
+    env = process.env,
+} = {}) => {
     const actor = assertTrustedContext(context);
     const scope = await resolveStudentsForScope(repository, actor, { danceClassId, studentId });
     const classIds = scope.danceClassIds.length ? scope.danceClassIds : [""];
-    const declarations = await Promise.all(classIds.map((classId) => activeDeclarationFor(repository, actor, classId, now)));
+    const syntheticAcceptance = await isStagingSyntheticAcceptanceScope(repository, actor, env);
+    const declarations = syntheticAcceptance
+        ? []
+        : await Promise.all(classIds.map((classId) => activeDeclarationFor(repository, actor, classId, now)));
     await assertNoProcessingRestrictions(repository, actor, scope.students.map((student) => idOf(student)));
     return {
         actor,
-        declaration: viewDeclaration(declarations[0]),
+        authorizationMode: syntheticAcceptance ? STAGING_SYNTHETIC_AUTHORIZATION_MODE : DECLARATION_AUTHORIZATION_MODE,
+        syntheticAcceptance,
+        declaration: syntheticAcceptance ? null : viewDeclaration(declarations[0]),
         student: scope.students.length === 1 ? scope.students[0] : null,
         danceClassId: classIds.length === 1 ? classIds[0] : "",
         studentScopeCount: scope.students.length,
@@ -423,12 +462,13 @@ const resolveGateTarget = async (repository, req, target) => {
     fail("MINOR_DATA_GATE_TARGET_INVALID", "学生数据保护目标无效。", 500);
 };
 
-const createMinorDataProtectionGate = ({ repository = null, target = "WORKSPACE" } = {}) => async (req, res, next) => {
+const createMinorDataProtectionGate = ({ repository = null, target = "WORKSPACE", env = process.env } = {}) => async (req, res, next) => {
     try {
         const activeRepository = repository || createMongooseRepository();
         const resource = await resolveGateTarget(activeRepository, req, target);
         const authorized = await authorizeMinorDataResourceWithRepository(activeRepository, {
             context: req.workspaceContext,
+            env,
             ...resource,
         });
         req.minorDataAuthorization = authorized;
@@ -446,6 +486,7 @@ const createMongooseRepository = ({ session = null } = {}) => {
     const Declaration = require("../models/minorDataAuthorizationDeclarationSchema.js");
     const ProcessingRequest = require("../models/minorDataProcessingRequestSchema.js");
     const AuditEvent = require("../models/minorDataComplianceAuditEventSchema.js");
+    const Admin = require("../models/adminSchema.js");
     const DanceClass = require("../models/danceClassSchema.js");
     const Student = require("../models/studentSchema.js");
     const ClassSessionReport = require("../models/classSessionReportSchema.js");
@@ -458,6 +499,7 @@ const createMongooseRepository = ({ session = null } = {}) => {
         return plain(created[0]);
     };
     return {
+        getSchoolIdentity: (id) => withSession(Admin.findById(id).select("email schoolName")).lean(),
         getDanceClass: (id) => withSession(DanceClass.findById(id)).lean(),
         getStudent: (id) => withSession(Student.findById(id).select("school danceClass")).lean(),
         listStudentsByDanceClass: (id) => withSession(Student.find({ danceClass: id }).select("school danceClass")).lean(),
@@ -507,7 +549,9 @@ module.exports = {
     ACTIVE_RESTRICTION_STATUSES,
     ACTIVE_RESTRICTION_TYPES,
     CONTROLLED_EVIDENCE_REFERENCE,
+    DECLARATION_AUTHORIZATION_MODE,
     MinorDataComplianceError,
+    STAGING_SYNTHETIC_AUTHORIZATION_MODE,
     assertTrustedContext,
     authorizeMinorDataResourceWithRepository,
     confirmDeclarationWithRepository,
@@ -515,6 +559,7 @@ module.exports = {
     createMongooseRepository,
     getDeclarationOverviewWithRepository,
     handleProcessingRequestWithRepository,
+    isStagingSyntheticAcceptanceScope,
     recordProcessingRequestWithRepository,
     revokeDeclarationWithRepository,
 };
