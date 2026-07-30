@@ -1,0 +1,10 @@
+{
+  "kind": "user-authorization",
+  "task_id": "P0-NATIVE-REAL-DEVICE-ACCEPTANCE-R1",
+  "recorded_at": "2026-07-30T09:44:26+08:00",
+  "authorized_actions": [
+    "deploy"
+  ],
+  "scope": "Remote staging Backend deployment and restart only",
+  "source": "User-provided goal explicitly authorizes staging deployment and restart; production deployment and production data remain prohibited."
+}
