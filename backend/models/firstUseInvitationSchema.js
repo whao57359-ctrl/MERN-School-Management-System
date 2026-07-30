@@ -13,6 +13,34 @@ const FIRST_USE_INVITATION_KINDS = Object.freeze([
     "ORGANIZATION_OWNER_SETUP",
     "INDEPENDENT_TEACHER_OWNER_SETUP",
 ]);
+const OWNER_SETUP_KINDS = new Set([
+    "ORGANIZATION_OWNER_SETUP",
+    "INDEPENDENT_TEACHER_OWNER_SETUP",
+]);
+
+const getInvitationKindFromValidationContext = (context) => {
+    if (typeof context?.kind === "string") return context.kind;
+
+    const update = typeof context?.getUpdate === "function"
+        ? context.getUpdate() || {}
+        : {};
+    const query = typeof context?.getQuery === "function"
+        ? context.getQuery() || {}
+        : {};
+    return [
+        update.kind,
+        update.$set?.kind,
+        update.$setOnInsert?.kind,
+        query.kind,
+    ].find((value) => typeof value === "string") || "";
+};
+
+const validateIssuedBy = function validateIssuedBy(value) {
+    const kind = getInvitationKindFromValidationContext(this);
+    if (OWNER_SETUP_KINDS.has(kind)) return value === "SERVER_CONTROLLED";
+    if (kind === "TEACHER_INVITATION") return value === "WORKSPACE_OWNER";
+    return false;
+};
 
 const firstUseInvitationSchema = new mongoose.Schema({
     workspace: {
@@ -77,12 +105,7 @@ const firstUseInvitationSchema = new mongoose.Schema({
         required: true,
         immutable: true,
         validate: {
-            validator(value) {
-                if (["ORGANIZATION_OWNER_SETUP", "INDEPENDENT_TEACHER_OWNER_SETUP"].includes(this.kind)) {
-                    return value === "SERVER_CONTROLLED";
-                }
-                return value === "WORKSPACE_OWNER";
-            },
+            validator: validateIssuedBy,
             message: "Owner 设置资格只能由 SERVER_CONTROLLED 签发。",
         },
     },
@@ -105,3 +128,4 @@ firstUseInvitationSchema.index(
 module.exports = mongoose.model("FirstUseInvitation", firstUseInvitationSchema);
 module.exports.FIRST_USE_INVITATION_STATUSES = FIRST_USE_INVITATION_STATUSES;
 module.exports.FIRST_USE_INVITATION_KINDS = FIRST_USE_INVITATION_KINDS;
+module.exports.validateIssuedBy = validateIssuedBy;

@@ -16,6 +16,7 @@ const {
     revokeFirstUseInvitationWithRepository,
 } = require("../services/firstUseOnboardingService.js");
 const FirstUseInvitation = require("../models/firstUseInvitationSchema.js");
+const { validateIssuedBy } = FirstUseInvitation;
 const FirstUseOnboardingAuditEvent = require("../models/firstUseOnboardingAuditEventSchema.js");
 const {
     TASK_TYPES,
@@ -512,6 +513,22 @@ const run = async () => {
         expiresAt: new Date("2099-01-01T00:00:00.000Z"),
     });
     await assert.rejects(() => invalidOwnerSetup.validate(), (error) => Boolean(error?.errors?.issuedBy));
+    assert.equal(validateIssuedBy.call({
+        getUpdate: () => ({
+            $setOnInsert: { kind: "INDEPENDENT_TEACHER_OWNER_SETUP" },
+        }),
+        getQuery: () => ({}),
+    }, "SERVER_CONTROLLED"), true, "owner setup upserts must validate against the inserted kind");
+    assert.equal(validateIssuedBy.call({
+        getUpdate: () => ({
+            $setOnInsert: { kind: "INDEPENDENT_TEACHER_OWNER_SETUP" },
+        }),
+        getQuery: () => ({}),
+    }, "WORKSPACE_OWNER"), false, "owner setup upserts must reject workspace-owner issuance");
+    assert.equal(validateIssuedBy.call({
+        getUpdate: () => ({}),
+        getQuery: () => ({ kind: "TEACHER_INVITATION" }),
+    }, "WORKSPACE_OWNER"), true, "teacher invitation query validators must accept owner issuance");
     const originalStartSession = mongoose.startSession;
     const syntheticSession = {
         async withTransaction(work) { return work(); },
