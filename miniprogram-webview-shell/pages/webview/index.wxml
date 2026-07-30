@@ -82,12 +82,14 @@
           <view class="invitation-actions">
             <button wx:if="{{item.status === 'INVITED'}}" class="first-use-small-button warning-button" data-reference="{{item.inviteReference}}" bindtap="revokeFirstUseInvitation">撤销旧邀请</button>
             <button wx:if="{{item.status === 'REVOKED' || item.status === 'EXPIRED'}}" class="first-use-small-button" data-reference="{{item.inviteReference}}" bindtap="reissueFirstUseInvitation">重新签发</button>
+            <button wx:if="{{item.status === 'ACCEPTED' && firstUse.canAssignAcceptedTeacher}}" class="first-use-small-button" data-reference="{{item.inviteReference}}" bindtap="assignFirstUseClassToAcceptedTeacher">将既有班级分配给此老师</button>
           </view>
         </view>
         <view class="first-use-action-title first-class-title">创建验收班级</view>
         <input class="first-use-input" value="{{firstClassName}}" placeholder="班级名称" disabled="{{firstUseActionLoading}}" bindinput="onFirstClassNameInput" />
         <view class="first-use-muted">固定课次：每周一 18:30–19:30；已接受邀请时自动分配给该老师。</view>
         <button wx:if="{{firstUse.status === 'WAITING_CLASS_ASSIGNMENT'}}" class="first-use-action-button" loading="{{firstUseActionLoading}}" disabled="{{firstUseActionLoading || !firstClassName}}" bindtap="createFirstUseClass">创建班级与固定课次</button>
+        <view wx:if="{{firstUse.canAssignAcceptedTeacher}}" class="first-use-muted">班级尚归 Owner；请在上方已接受的邀请中明确选择要分配的老师。</view>
       </view>
       <view wx:if="{{firstUse && firstUse.membershipRole === 'TEACHER'}}" class="first-use-actions">
         <view class="first-use-action-title">老师首次教学链</view>

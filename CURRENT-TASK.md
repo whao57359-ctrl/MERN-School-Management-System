@@ -3,7 +3,7 @@
 ## P0-NATIVE-REAL-DEVICE-ACCEPTANCE-R1
 
 - 人话任务名：ORPHEUS Class 正式 AppID 远程 staging 真机验收准备
-- 当前状态：`WAITING_MANUAL_TEST`
+- 当前状态：`SELF_CHECKING`
 - 最终人工门：`WAITING_REAL_DEVICE_ACCEPTANCE`
 - Starting HEAD：`eb4194fd6f94becd3088e7029ac0a0bdfcaf2b38`
 - Branch：`codex/p0-native-real-device-acceptance-r1`

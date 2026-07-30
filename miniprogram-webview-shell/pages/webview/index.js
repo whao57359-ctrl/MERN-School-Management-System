@@ -749,7 +749,8 @@ Page({
     try {
       const data = await firstUseTeacherRequest({ path: "/Workspace/FirstUse/Invitations" });
       if (this._destroyed || !this._pageVisible) return;
-      this.setData({ firstUseInvitations: Array.isArray(data) ? data : [] });
+      const invitations = Array.isArray(data) ? data : [];
+      this.setData({ firstUseInvitations: invitations });
     } catch (error) {
       if (error?.code === "FIRST_USE_OWNER_REQUIRED") return;
       this.setData({ firstUseActionNotice: error?.message || "邀请列表暂时无法读取。" });
@@ -847,6 +848,41 @@ Page({
       this.setData({ firstUseActionLoading: false, firstUseActionNotice: "验收班级和每周一 18:30 固定课次已创建。" });
     } catch (error) {
       this.setData({ firstUseActionLoading: false, firstUseActionNotice: error?.message || "验收班级创建失败。" });
+    }
+  },
+
+  async assignFirstUseClassToAcceptedTeacher(event) {
+    if (this.data.firstUseActionLoading) return;
+    const inviteReference = String(event?.currentTarget?.dataset?.reference || "");
+    if (!inviteReference) {
+      this.setData({ firstUseActionNotice: "请先等待受邀老师接受邀请，再执行班级分配。" });
+      return;
+    }
+    this.setData({ firstUseActionLoading: true, firstUseActionNotice: "" });
+    try {
+      await firstUseTeacherRequest({
+        path: "/Workspace/FirstUse/Classes",
+        method: "POST",
+        data: {
+          className: String(this.data.firstClassName || "Staging 验收拉丁舞班").trim(),
+          danceStyle: "拉丁舞",
+          level: "初级",
+          dayOfWeek: "周一",
+          startTime: "18:30",
+          endTime: "19:30",
+          inviteReference
+        }
+      });
+      await Promise.all([this.loadFirstUseState(), this.loadPlannedLessons()]);
+      this.setData({
+        firstUseActionLoading: false,
+        firstUseActionNotice: "既有验收班级已受控分配给接受邀请的老师。"
+      });
+    } catch (error) {
+      this.setData({
+        firstUseActionLoading: false,
+        firstUseActionNotice: error?.message || "验收班级分配失败。"
+      });
     }
   },
 

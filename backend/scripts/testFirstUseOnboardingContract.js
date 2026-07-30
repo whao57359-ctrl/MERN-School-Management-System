@@ -211,6 +211,14 @@ const createRepository = (box, inTransaction = false) => {
             data().classes.push(created);
             return created;
         },
+        reassignDanceClassTeacher: async ({ classId, schoolId, expectedTeacherId, nextTeacherId }) => {
+            const danceClass = data().classes.find((item) => idOf(item) === idOf(classId)
+                && idOf(item.school) === idOf(schoolId)
+                && idOf(item.teacher) === idOf(expectedTeacherId));
+            if (!danceClass) return null;
+            danceClass.teacher = nextTeacherId;
+            return danceClass;
+        },
         getDanceClass: async (classId) => data().classes.find((item) => idOf(item) === idOf(classId)) || null,
         getClassSessionReport: async (recordId) => data().reports.find((item) => idOf(item) === idOf(recordId)) || null,
         getStudentProgress: async () => null,
@@ -789,6 +797,109 @@ const run = async () => {
         "Owner retry must return the existing class without advancing lifecycleVersion, creating another class or writing another assignment audit"
     );
     assert.equal(box.data.classes.length, 1);
+
+    const ownerFirstBox = makeFixture();
+    const ownerFirstRepository = createRepository(ownerFirstBox);
+    const ownerFirstContext = contextFor(ownerFirstBox.data, {
+        accountId: "account-org-owner",
+        membershipId: "membership-org-owner",
+    });
+    const ownerFirstClassInput = {
+        className: "owner-first-class",
+        danceStyle: "拉丁舞",
+        level: "初级",
+        dayOfWeek: "周一",
+        startTime: "18:30",
+        endTime: "19:30",
+    };
+    const ownerAssignedState = await createFirstUseClassWithRepository(ownerFirstRepository, {
+        context: ownerFirstContext,
+        payload: ownerFirstClassInput,
+    });
+    assert.equal(ownerAssignedState.canAssignAcceptedTeacher, true);
+    assert.equal(idOf(ownerFirstBox.data.classes[0].teacher), "teacher-org-owner");
+    const ownerFirstInvitation = await createFirstUseInvitationWithRepository(ownerFirstRepository, {
+        context: ownerFirstContext,
+        payload: { targetAccountId: "account-invitee" },
+    });
+    await acceptFirstUseInvitationWithRepository(ownerFirstRepository, {
+        accountId: "account-invitee",
+        payload: { inviteReference: ownerFirstInvitation.inviteReference },
+    });
+    const ownerFirstMembership = ownerFirstBox.data.memberships.find((item) => idOf(item.account) === "account-invitee");
+    const ownerFirstInvitee = contextFor(ownerFirstBox.data, {
+        accountId: "account-invitee",
+        membershipId: idOf(ownerFirstMembership),
+    });
+    await expectCode(
+        () => getFirstUseStateWithRepository(ownerFirstRepository, { context: ownerFirstInvitee }),
+        "FIRST_USE_ASSIGNED_MEMBERSHIP_INVALID"
+    );
+    const recoveredState = await createFirstUseClassWithRepository(ownerFirstRepository, {
+        context: ownerFirstContext,
+        payload: { ...ownerFirstClassInput, inviteReference: ownerFirstInvitation.inviteReference },
+    });
+    assert.equal(recoveredState.canAssignAcceptedTeacher, false);
+    assert.equal(idOf(ownerFirstBox.data.classes[0].teacher), "teacher-invitee");
+    assert.equal(idOf(ownerFirstBox.data.states[0].assignedMembership), idOf(ownerFirstMembership));
+    assert.equal(
+        (await getFirstUseStateWithRepository(ownerFirstRepository, { context: ownerFirstInvitee })).firstClassId,
+        idOf(ownerFirstBox.data.classes[0])
+    );
+    assert.equal(
+        ownerFirstBox.data.audits.filter((item) => item.eventType === "FIRST_CLASS_REASSIGNED").length,
+        1
+    );
+    await createFirstUseClassWithRepository(ownerFirstRepository, {
+        context: ownerFirstContext,
+        payload: { ...ownerFirstClassInput, inviteReference: ownerFirstInvitation.inviteReference },
+    });
+    assert.equal(
+        ownerFirstBox.data.audits.filter((item) => item.eventType === "FIRST_CLASS_REASSIGNED").length,
+        1,
+        "repeated accepted-teacher assignment must be idempotent"
+    );
+    ownerFirstBox.data.states[0].firstClassLessonRecord = "record-already-linked";
+    await expectCode(() => createFirstUseClassWithRepository(ownerFirstRepository, {
+        context: ownerFirstContext,
+        payload: { ...ownerFirstClassInput, inviteReference: ownerFirstInvitation.inviteReference },
+    }), "FIRST_USE_CLASS_REASSIGNMENT_CLOSED");
+
+    const reassignmentRollbackBox = makeFixture();
+    const reassignmentRollbackRepository = createRepository(reassignmentRollbackBox);
+    const reassignmentRollbackOwner = contextFor(reassignmentRollbackBox.data, {
+        accountId: "account-org-owner",
+        membershipId: "membership-org-owner",
+    });
+    await createFirstUseClassWithRepository(reassignmentRollbackRepository, {
+        context: reassignmentRollbackOwner,
+        payload: ownerFirstClassInput,
+    });
+    const reassignmentRollbackInvitation = await createFirstUseInvitationWithRepository(
+        reassignmentRollbackRepository,
+        {
+            context: reassignmentRollbackOwner,
+            payload: { targetAccountId: "account-invitee" },
+        }
+    );
+    await acceptFirstUseInvitationWithRepository(reassignmentRollbackRepository, {
+        accountId: "account-invitee",
+        payload: { inviteReference: reassignmentRollbackInvitation.inviteReference },
+    });
+    const beforeReassignmentAuditFailure = clone(reassignmentRollbackBox.data);
+    reassignmentRollbackBox.failAudit = true;
+    await assert.rejects(() => createFirstUseClassWithRepository(reassignmentRollbackRepository, {
+        context: reassignmentRollbackOwner,
+        payload: {
+            ...ownerFirstClassInput,
+            inviteReference: reassignmentRollbackInvitation.inviteReference,
+        },
+    }));
+    assert.deepEqual(
+        reassignmentRollbackBox.data,
+        beforeReassignmentAuditFailure,
+        "reassignment audit failure must roll back both class teacher and onboarding assignedMembership"
+    );
 
     const overlappingBox = makeFixture();
     const overlappingInput = seedAcceptedTeacherAssignment(overlappingBox);

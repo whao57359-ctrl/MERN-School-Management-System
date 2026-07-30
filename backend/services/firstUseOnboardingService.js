@@ -221,6 +221,11 @@ const viewState = (state, actor) => ({
     firstClassId: idOf(state?.firstClass) || null,
     firstClassLessonRecordId: idOf(state?.firstClassLessonRecord) || null,
     confirmedTraceId: idOf(state?.confirmedTrace) || null,
+    canAssignAcceptedTeacher: actor.membershipRole === "OWNER"
+        && state?.status === "WAITING_FIRST_CLASSROOM_FACT"
+        && sameId(state?.assignedMembership, actor.membershipId)
+        && !idOf(state?.firstClassLessonRecord)
+        && !idOf(state?.confirmedTrace),
     directUseApproved: false,
     externalOutputPolicy: EXTERNAL_OUTPUT_POLICY,
     terminal: false,
@@ -643,6 +648,89 @@ const getOrCreateState = async (repository, actor) => {
     });
 };
 
+const resolveAcceptedTeacherAssignment = async (repository, currentActor, inviteReference) => {
+    const invitation = await repository.getInvitationByReference(inviteReference);
+    if (!invitation || invitation.kind !== INVITATION_KINDS.TEACHER || invitation.role !== "TEACHER"
+        || invitation.status !== "ACCEPTED" || !sameId(invitation.workspace, currentActor.workspaceId)
+        || !sameId(invitation.legacySchool, currentActor.schoolId)) {
+        fail("FIRST_USE_INVITATION_ASSIGNMENT_INVALID", "班级只能分配给当前工作空间已接受的邀请成员。", 409);
+    }
+    const assignedMembership = await repository.getMembership(idOf(invitation.membership));
+    if (!assignedMembership || assignedMembership.status !== "ACTIVE" || assignedMembership.role !== "TEACHER") {
+        fail("FIRST_USE_ASSIGNMENT_MEMBERSHIP_INVALID", "被分配老师当前不具备 ACTIVE Membership。", 409);
+    }
+    if (!sameId(invitation.targetAccount, assignedMembership.account)) {
+        fail("FIRST_USE_INVITATION_ASSIGNMENT_INVALID", "邀请账号与班级分配成员不一致。", 409);
+    }
+    const assignedAccount = await repository.getAccount(idOf(assignedMembership.account));
+    const assignedVerification = await repository.getVerification(idOf(assignedMembership.account));
+    if (!assignedAccount || assignedAccount.status !== "ACTIVE" || !assignedVerification || assignedVerification.status !== "APPROVED") {
+        fail("FIRST_USE_ASSIGNMENT_ACCOUNT_INVALID", "被分配老师账号当前不可用。", 409);
+    }
+    const assignedTeacher = await repository.getTeacher(idOf(assignedAccount.legacyTeacher));
+    if (!assignedTeacher || !sameId(assignedTeacher.school, currentActor.schoolId)) {
+        fail("FIRST_USE_ASSIGNMENT_TEACHER_MAPPING_INVALID", "被分配老师不属于当前校区。", 409);
+    }
+    return { assignedMembership, assignedTeacher };
+};
+
+const reassignExistingFirstUseClass = async (repository, state, currentActor, inviteReference) => {
+    if (!inviteReference) return readFirstUseStateWithCurrentActor(repository, currentActor);
+    if (state.status !== "WAITING_FIRST_CLASSROOM_FACT"
+        || idOf(state.firstClassLessonRecord)
+        || idOf(state.firstLessonKey)
+        || idOf(state.confirmedTrace)) {
+        fail("FIRST_USE_CLASS_REASSIGNMENT_CLOSED", "首次课堂事实开始后不能重新分配验收班级。", 409);
+    }
+    const { assignedMembership, assignedTeacher } = await resolveAcceptedTeacherAssignment(
+        repository,
+        currentActor,
+        inviteReference
+    );
+    if (sameId(state.assignedMembership, assignedMembership)) {
+        return readFirstUseStateWithCurrentActor(repository, currentActor);
+    }
+    if (!sameId(state.assignedMembership, currentActor.membershipId)) {
+        fail("FIRST_USE_CLASS_REASSIGNMENT_CONFLICT", "验收班级已分配给其他成员，不能覆盖。", 409);
+    }
+    const danceClass = await repository.getDanceClass(idOf(state.firstClass));
+    if (!danceClass || !sameId(danceClass.school, currentActor.schoolId)
+        || !sameId(danceClass.teacher, currentActor.teacherId)) {
+        fail("FIRST_USE_CLASS_REASSIGNMENT_CONFLICT", "验收班级当前归属已变化，不能重新分配。", 409);
+    }
+    if (typeof repository.reassignDanceClassTeacher !== "function") {
+        fail("FIRST_USE_CLASS_REPOSITORY_REQUIRED", "首次使用缺少班级受控分配能力。", 503);
+    }
+    const reassignedClass = await repository.reassignDanceClassTeacher({
+        classId: idOf(danceClass),
+        schoolId: currentActor.schoolId,
+        expectedTeacherId: currentActor.teacherId,
+        nextTeacherId: idOf(assignedTeacher),
+    });
+    if (!reassignedClass) {
+        fail("FIRST_USE_CLASS_REASSIGNMENT_CONFLICT", "验收班级归属已变化，请刷新后重试。", 409);
+    }
+    const updated = await repository.updateOnboardingState({
+        workspaceId: currentActor.workspaceId,
+        lifecycleVersion: state.lifecycleVersion || 0,
+        patch: { assignedMembership: idOf(assignedMembership) },
+    });
+    if (!updated) {
+        fail("FIRST_USE_CLASS_REASSIGNMENT_CONFLICT", "首次使用状态已变化，请刷新后重试。", 409);
+    }
+    await repository.createAuditEvent({
+        workspace: currentActor.workspaceId,
+        legacySchool: currentActor.schoolId,
+        actorAccount: currentActor.accountId,
+        actorMembership: currentActor.membershipId,
+        eventType: "FIRST_CLASS_REASSIGNED",
+        controlledReference: opaqueReference("ONB_CLASS"),
+        reasonCode: "ACCEPTED_TEACHER_ASSIGNED",
+        occurredAt: new Date(),
+    });
+    return readFirstUseStateWithCurrentActor(repository, currentActor);
+};
+
 const createFirstUseClassWithRepository = async (repository, { context, payload } = {}) => {
     const actor = assertOperationalContext(context);
     assertOwner(actor);
@@ -654,33 +742,14 @@ const createFirstUseClassWithRepository = async (repository, { context, payload 
             await assertOwnerTransferNotPending(transaction, currentActor);
             const state = await getOrCreateState(transaction, currentActor);
             if (idOf(state.firstClass)) {
-                return readFirstUseStateWithCurrentActor(transaction, currentActor);
+                return reassignExistingFirstUseClass(transaction, state, currentActor, input.inviteReference);
             }
             let assignedMembership = { _id: currentActor.membershipId, account: currentActor.accountId, status: "ACTIVE", role: "OWNER" };
             let assignedTeacherId = currentActor.teacherId;
             if (input.inviteReference) {
-                const invitation = await transaction.getInvitationByReference(input.inviteReference);
-                if (!invitation || invitation.kind !== INVITATION_KINDS.TEACHER || invitation.role !== "TEACHER"
-                    || invitation.status !== "ACCEPTED" || !sameId(invitation.workspace, currentActor.workspaceId)
-                    || !sameId(invitation.legacySchool, currentActor.schoolId)) {
-                    fail("FIRST_USE_INVITATION_ASSIGNMENT_INVALID", "班级只能分配给当前工作空间已接受的邀请成员。", 409);
-                }
-                assignedMembership = await transaction.getMembership(idOf(invitation.membership));
-                if (!assignedMembership || assignedMembership.status !== "ACTIVE" || assignedMembership.role !== "TEACHER") {
-                    fail("FIRST_USE_ASSIGNMENT_MEMBERSHIP_INVALID", "被分配老师当前不具备 ACTIVE Membership。", 409);
-                }
-                if (!sameId(invitation.targetAccount, assignedMembership.account)) {
-                    fail("FIRST_USE_INVITATION_ASSIGNMENT_INVALID", "邀请账号与班级分配成员不一致。", 409);
-                }
-                const assignedAccount = await transaction.getAccount(idOf(assignedMembership.account));
-                const assignedVerification = await transaction.getVerification(idOf(assignedMembership.account));
-                if (!assignedAccount || assignedAccount.status !== "ACTIVE" || !assignedVerification || assignedVerification.status !== "APPROVED") {
-                    fail("FIRST_USE_ASSIGNMENT_ACCOUNT_INVALID", "被分配老师账号当前不可用。", 409);
-                }
-                const assignedTeacher = await transaction.getTeacher(idOf(assignedAccount.legacyTeacher));
-                if (!assignedTeacher || !sameId(assignedTeacher.school, currentActor.schoolId)) {
-                    fail("FIRST_USE_ASSIGNMENT_TEACHER_MAPPING_INVALID", "被分配老师不属于当前校区。", 409);
-                }
+                const assignment = await resolveAcceptedTeacherAssignment(transaction, currentActor, input.inviteReference);
+                assignedMembership = assignment.assignedMembership;
+                const assignedTeacher = assignment.assignedTeacher;
                 assignedTeacherId = idOf(assignedTeacher);
             }
             const danceClass = await transaction.createDanceClass({
@@ -1123,6 +1192,11 @@ const createMongooseRepository = ({ session = null } = {}) => {
             { $set: patch, $inc: { lifecycleVersion: 1 } }, { new: true, runValidators: true }
         )).lean(),
         createDanceClass: (document) => create(DanceClass, document),
+        reassignDanceClassTeacher: ({ classId, schoolId, expectedTeacherId, nextTeacherId }) => withSession(DanceClass.findOneAndUpdate(
+            { _id: classId, school: schoolId, teacher: expectedTeacherId },
+            { $set: { teacher: nextTeacherId } },
+            { new: true, runValidators: true }
+        )).lean(),
         getDanceClass: (classId) => withSession(DanceClass.findById(classId)).lean(),
         getClassSessionReport: (recordId) => withSession(ClassSessionReport.findById(recordId)).lean(),
         getTrace: (traceId) => withSession(AiDraftTrace.findById(traceId)).lean(),
