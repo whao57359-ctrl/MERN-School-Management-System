@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0",
+  "kind": "user-authorization",
+  "task_id": "P0-NATIVE-REAL-DEVICE-ACCEPTANCE-R1",
+  "recorded_at": "2026-07-30T22:08:16+08:00",
+  "authorized_actions": [
+    "deploy"
+  ],
+  "environment": "staging",
+  "implementation_commit": "650f6be946b19a7a1b00edb508038c9df22d0a43",
+  "scope": [
+    "Enable the dedicated synthetic minor-data bypass only for the server-marked staging acceptance school.",
+    "Create a recoverable staging environment backup before changing the dedicated flag.",
+    "Deploy and restart only dance-school-staging.service.",
+    "Verify the exact release commit, staging health, and fail-closed production conditions."
+  ],
+  "user_confirmation": "确认退回 IMPLEMENTING：仅为明确标记的 staging 合成验收数据增加受控豁免；production 与真实未成年人数据继续 fail-closed；老师端不再承担授权自我声明。",
+  "forbidden_actions": [
+    "production deploy",
+    "production configuration or database changes",
+    "real minor data migration",
+    "external message sending",
+    "WeChat submission or publication"
+  ]
+}
