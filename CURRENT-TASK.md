@@ -3,7 +3,7 @@
 ## P0-NATIVE-REAL-DEVICE-ACCEPTANCE-R1
 
 - 人话任务名：ORPHEUS Class 正式 AppID 远程 staging 真机验收准备
-- 当前状态：`IMPLEMENTING`
+- 当前状态：`WAITING_MANUAL_TEST`
 - 最终人工门：`WAITING_REAL_DEVICE_ACCEPTANCE`
 - Starting HEAD：`eb4194fd6f94becd3088e7029ac0a0bdfcaf2b38`
 - Branch：`codex/p0-native-real-device-acceptance-r1`
@@ -145,4 +145,8 @@
 
 ## 下一动作
 
-重新运行 `task-bootstrap` 与 `task-start`，确认新任务卡、branch、worktree、Starting HEAD、授权范围和保护边界一致；随后只读盘点 RC、首次使用 18 路径、正式 AppID、登录链、staging 部署资产和当前运行状态，形成首批最小实现与验证切片并持续推进。
+用户在微信开发者工具当前的正式 AppID 预览二维码失效前，用真实手机扫码进入：
+
+1. Owner 微信确认可恢复 `ORPHEUS-REAL-DEVICE-UAT` 与 `Staging 验收拉丁舞班`，并保持 `directUseApproved=false`。
+2. 另一真实微信账号首次登录，记录页面显示的脱敏账号引用并交回 Owner 创建邀请。
+3. Codex 在用户完成真实身份动作后继续陪跑邀请接受、课堂事实、Task 7、外部输出关闭与退出重进恢复；不得上传、提审、发布或真实外发。
