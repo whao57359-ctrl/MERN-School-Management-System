@@ -1,6 +1,9 @@
 .page-shell {
   min-height: 100vh;
+  width: 100%;
+  max-width: 100%;
   box-sizing: border-box;
+  overflow-x: hidden;
   padding: 32rpx 24rpx 48rpx;
 }
 
@@ -51,7 +54,10 @@
 
 .schedule-card {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   box-sizing: border-box;
+  overflow-x: hidden;
 }
 
 .schedule-header {
@@ -182,7 +188,12 @@ input {
 }
 
 .first-use-card {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   margin-top: 28rpx;
+  box-sizing: border-box;
+  overflow-x: hidden;
   padding: 24rpx;
   border: 1rpx solid #cfe5ec;
   border-radius: 24rpx;
@@ -191,14 +202,19 @@ input {
 
 .identity-account-reference,
 .invitation-reference {
+  min-width: 0;
+  max-width: 100%;
   margin-top: 12rpx;
   overflow-wrap: anywhere;
+  word-break: break-all;
   color: #344054;
   font-family: monospace;
   font-size: 22rpx;
 }
 
 .first-use-actions {
+  min-width: 0;
+  max-width: 100%;
   margin-top: 22rpx;
   padding-top: 20rpx;
   border-top: 1rpx solid #cfe5ec;
@@ -228,12 +244,15 @@ input {
 
 .first-use-action-button,
 .first-use-small-button {
+  max-width: 100%;
   margin: 16rpx 0 0;
+  box-sizing: border-box;
   border-radius: 16rpx;
   background: #e8f6fa;
   color: #237f9e;
   font-size: 24rpx;
   font-weight: 800;
+  white-space: normal;
 }
 
 .first-use-small-button {
@@ -247,7 +266,12 @@ input {
 }
 
 .invitation-row {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   margin-top: 16rpx;
+  box-sizing: border-box;
+  overflow-x: hidden;
   padding: 18rpx;
   border: 1rpx solid #d8e7eb;
   border-radius: 16rpx;
@@ -256,8 +280,13 @@ input {
 
 .invitation-actions {
   display: flex;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
   gap: 14rpx;
   margin-top: 14rpx;
+  box-sizing: border-box;
 }
 
 .invitation-status,
@@ -278,6 +307,10 @@ input {
   align-items: center;
   justify-content: space-between;
   gap: 20rpx;
+}
+
+.first-use-card-header > view {
+  min-width: 0;
 }
 
 .first-use-card-title {
