@@ -166,6 +166,26 @@ Codex 已完成老师首页横向溢出热修复候选：
 3. 只修改老师首页 WXSS 和对应静态守卫；未改业务逻辑、Backend、API、schema、其他页面布局或颜色体系。
 4. Native R7 守卫 `24/24`、页面完整性 `7/7`、老师核心链 `93/93`、首次使用及真实设备首次使用合同、当前 V1 路由合同和 `git diff --check` 均通过。
 5. 历史 `validate-v1-release-candidate.js` 因未识别当前 `minorDataGate("PROGRESS_PARAM")` 安全中间件而失败；当前 V1 路由合同已确认相同路由仍存在且 `externalProviderCalls=0`，本热修复不修改该过期守卫。
-6. 下一步创建精确 scoped commit，并用正式 AppID 生成新预览，随后重新交给用户在两台真机复验。
+6. 热修复提交：`bf43950dd80e09eb7eb2577075883854c9f4d791`。
+7. 微信开发者工具使用正式 AppID `wx98ca394b60483908` 生成新预览成功，代码包约 `430.9 KB`；未上传、提审或发布。
+8. 用户用本轮最新二维码在两台真机打开老师首页，分别尝试左右拖动页面、上下滚动长内容，并确认不再出现横向空白或横向滚动条；只有用户明确通过后才继续剩余真机主链。
+
+用户于 `2026-08-01` 回报本轮真机结果：
+
+1. 正式 AppID 真机进入账号二已分配的 `Staging 验收拉丁舞班` 通过。
+2. 课前 Brief / 历史教学记录读取通过，未再出现授权错误。
+3. Task 6 因该班级当前没有学生而阻断；老师端没有新增学生或班级入口。老师端管理入口不在本任务扩展范围，继续保持 Admin / 服务端受控配置边界。
+4. 当前任务据此退回 `IMPLEMENTING`：先备份精确 staging 验收记录，再仅向上述明确标记的合成验收班级幂等补充去标识化合成学生；复核班级学员计数、老师归属和 `productionTouched=false` 后，交回真机刷新并继续 Task 6。
+
+Codex 于 `2026-08-01` 完成受控 staging 合成学员补充：
+
+1. 新增一次性 provision 脚本及独立合同守卫；脚本仅接受 `NODE_ENV=staging`、两个 staging 专用开关、精确 loopback MongoDB `dance-school-staging-acceptance` 和显式确认短语。
+2. 写入前 dry-run（命令 `c-hz06sotb69albls`，执行 `t-hz06soteq391rsw`）确认精确校区和班级各 `1` 条、老师已分配、班级及目标合成学员均为 `0`，未写入。
+3. apply（命令 `c-hz06sotv41wowsg`，执行 `t-hz06sotyt1k3474`）仅创建 `Staging 合成验收学员 01`：班级学员 `0 -> 1`、目标学员 `0 -> 1`、`changed=true`。
+4. 写入前备份引用为 `acceptance-student-20260801T143855Z-100289`；目录权限 `0700`，写前快照与回执权限 `0600`，均为 root 所有。
+5. apply 过程中 staging 服务未重启；production 服务状态和 PID 未变化；`externalProviderCalls=0`、`productionTouched=false`。
+6. 写入后 dry-run（执行 `t-hz06sou3c1ijke8`）确认班级和目标合成学员均稳定为 `1`、`changed=false`，证明重复运行不会新增第二条。
+7. 公开 HTTPS `/api/health` 继续返回 `environment=staging`、数据库已连接、`releaseCommit=72f459ac8c4876a69e504038fef4469f8e8e3db0`。
+8. 当前进入 `SELF_CHECKING`：完成本地脚本、合同、diff 和 scoped Git 复核后，交回账号二真机刷新班级并继续 Task 6；本轮没有改 Native 包，无需重新扫码。
 
 不得上传、提审、正式发布、真实外发、production deploy、迁移真实数据、创建 tag 或 Push。
