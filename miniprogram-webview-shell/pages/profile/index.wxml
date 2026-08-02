@@ -100,7 +100,7 @@
         <picker class="compliance-picker" range="{{processingRequestOptions}}" range-key="label" value="{{processingRequestIndex}}" disabled="{{processingSaving}}" bindchange="updateProcessingRequestType">
           <view class="compliance-input">{{processingRequestOptions[processingRequestIndex].label}} ›</view>
         </picker>
-        <button class="compliance-button secondary-compliance-button" loading="{{processingSaving}}" bindtap="submitProcessingRequest">登记处理请求</button>
+        <button class="compliance-button secondary-compliance-button" loading="{{processingSaving}}" disabled="{{processingSaving}}" bindtap="submitProcessingRequest">登记处理请求</button>
       </block>
       <view wx:if="{{complianceNotice}}" class="compliance-notice">{{complianceNotice}}</view>
       <button wx:if="{{!complianceLoading && !compliance}}" class="stats-retry" bindtap="retryCompliance">重试读取</button>

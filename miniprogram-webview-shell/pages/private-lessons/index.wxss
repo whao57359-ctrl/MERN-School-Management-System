@@ -344,6 +344,65 @@ page {
   overflow-wrap: anywhere;
 }
 
+/* P1: keep the confirmed three-level menu compact without removing any selectable content. */
+.form-card .content-step,
+.form-card .content-step.current-step,
+.form-card .content-step.progressive-step {
+  margin-top: 16rpx;
+  padding: 16rpx 0 0;
+  border: 0;
+  border-top: 1rpx solid var(--orpheus-border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.form-card .content-step.current-step {
+  margin-top: 14rpx;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.content-tabs,
+.content-filter-grid,
+.content-items {
+  gap: 10rpx 2%;
+}
+
+.content-tabs {
+  margin-top: 12rpx;
+}
+
+.content-filter-grid,
+.content-items {
+  margin-top: 12rpx;
+}
+
+.content-items {
+  max-height: 360rpx;
+}
+
+.content-tab,
+.content-filter,
+.content-item {
+  font-size: 28rpx;
+}
+
+.content-filter,
+.content-item {
+  padding-top: 8rpx;
+  padding-bottom: 8rpx;
+}
+
+.selected-summary {
+  margin-top: 16rpx;
+  padding: 14rpx;
+}
+
+.selected-summary-title {
+  margin-bottom: 8rpx;
+}
+
 /* Guided private-lesson evaluation uses explicit labels and full-size touch targets. */
 .private-assessment-section {
   margin-top: var(--orpheus-space-4);
@@ -387,12 +446,14 @@ page {
 }
 
 .assessment-meta {
-  flex: none;
+  min-width: 0;
+  flex: 1;
   max-width: 46%;
   color: var(--orpheus-text-muted);
-  font-size: 21rpx;
+  font-size: 24rpx;
   line-height: 1.45;
   text-align: right;
+  overflow-wrap: anywhere;
 }
 
 .assessment-status-grid,
@@ -425,7 +486,7 @@ page {
   border-radius: var(--orpheus-radius-small);
   background: var(--orpheus-surface);
   color: var(--orpheus-text-primary);
-  font-size: 22rpx;
+  font-size: 28rpx;
   font-weight: 600;
   line-height: 1.3;
 }
@@ -476,6 +537,7 @@ page {
 
 .memory-card {
   padding: 24rpx;
+  box-shadow: none;
 }
 
 .assessment-status-grid,
@@ -489,14 +551,43 @@ page {
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  overflow: hidden;
+  overflow: visible;
   padding-right: 6rpx;
   padding-left: 6rpx;
-  white-space: nowrap;
+  font-size: 28rpx;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .assessment-card {
   min-width: 0;
   padding: var(--orpheus-space-2) var(--orpheus-space-3);
   overflow: hidden;
+}
+
+.utility-actions {
+  flex-wrap: wrap;
+}
+
+.utility-actions button {
+  width: auto;
+  min-width: 160rpx;
+  flex: 1 1 30%;
+  border: 1rpx solid var(--orpheus-border);
+  background: var(--orpheus-surface);
+  box-shadow: none;
+  font-size: 28rpx;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 350px) {
+  .assessment-heading {
+    flex-direction: column;
+  }
+
+  .assessment-meta {
+    max-width: 100%;
+    text-align: left;
+  }
 }

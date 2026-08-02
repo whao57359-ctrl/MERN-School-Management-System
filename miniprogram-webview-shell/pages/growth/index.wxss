@@ -199,20 +199,27 @@ page {
 
 .detail-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
+  gap: 18rpx;
 }
 
 .detail-label {
+  flex: none;
   color: #667085;
   font-size: 24rpx;
   font-weight: 700;
 }
 
 .detail-value {
+  min-width: 0;
+  max-width: 70%;
   color: #237f9e;
   font-size: 26rpx;
   font-weight: 800;
+  line-height: 1.45;
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 
 .score-title {
@@ -452,6 +459,18 @@ page {
 .detail-value,
 .copy-status {
   color: var(--orpheus-brand-primary);
+}
+
+@media (max-width: 350px) {
+  .detail-row {
+    flex-direction: column;
+    gap: 6rpx;
+  }
+
+  .detail-value {
+    max-width: 100%;
+    text-align: left;
+  }
 }
 
 /* Evidence-first growth charts: text remains complete when color or canvas is unavailable. */

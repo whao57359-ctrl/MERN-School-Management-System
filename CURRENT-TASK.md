@@ -1,9 +1,226 @@
 # 当前唯一任务
 
+## P1-NATIVE-IMPECCABLE-FINAL-POLISH-01-R1
+
+- 人话任务名：ORPHEUS Class 原生小程序 Impeccable 上线前 UI 最终收口
+- 当前状态：`ACCEPTED`
+- Starting HEAD：`19ab2272752703fbeae300e3fbf328476a22a47a`
+- Branch：`codex/p0-native-real-device-acceptance-r1`
+- Worktree：`/Users/wanghao/Documents/舞蹈老师教务系统-native-real-device-acceptance-r1`
+- 授权来源：用户于 2026-08-02 明确表示上一轮三级菜单与学员课后评价真机“验收通过”，并明确授权项目级安装 Impeccable、读取既有 ORPHEUS Design System，按 `critique → distill → quieter → adapt → harden → polish` 完成上线前 UI 最终收口。
+- Impeccable 来源：官方 GitHub `https://github.com/pbakaus/impeccable`，下载 commit `c5e1ddd054dc093ef2546c36b82eddf2c4e84bb9`，技能版本 `4.0.4`；项目内副本已与该 commit 的 `.agents/skills/impeccable/` 逐文件核对一致。
+
+## 唯一目标
+
+在不改变现有产品框架、业务顺序、数据事实、保存协议和接口的前提下，为当前即将上线的原生小程序做一次受 ORPHEUS Design System 约束的 UI 终检与小步收口：降低层级堆砌和认知压力，压低过度突出的非主操作，验证 320/375/430 手机宽度、长中文、溢出与边界状态，并把结果推进到新的真实手机人工验收门。
+
+## 本轮范围
+
+- 从官方 GitHub 仓库 `pbakaus/impeccable` 的已核验 commit 安装完整 Codex 项目级技能到 `.agents/skills/impeccable/`；不运行 `init` 重建 Design System，不安装全局依赖或全局技能。
+- 既有 `docs/design-system/` 为权威设计约束，只读使用；Design System 1.0 锁定文件不修改。
+- 对 7 个已注册 Native 页面做 `critique / adapt / harden` 只读审查；只实施少量、可由现有 Design System 明确支持且不改变业务结构的高影响修正。
+- 重点收口当前长流程页面：班级详情、学员课后评价；私教源页面仅保持与已验收三级菜单样式一致，不新增路由或入口。
+- 不启动 Design System Phase 2/3，不拆路由、不重构页面职责、不创建新业务组件。
+
+## 允许修改
+
+- `CURRENT-TASK.md`
+- `.agents/skills/impeccable`
+- `.agents/skills/impeccable/**`
+- `.agents/skills/impeccable-design-polish/SKILL.md`（仅删除本轮误建的本机简化副本）
+- `.impeccable/critique/**`（仅官方 critique 生成的项目审查快照）
+- `.impeccable/critique`（仅创建上述快照目录）
+- `miniprogram-webview-shell/app.wxss`（仅现有 Design System 基础样式的必要收敛）
+- `miniprogram-webview-shell/pages/*/index.wxml`（仅已注册 Native 页的无业务视觉结构修正）
+- `miniprogram-webview-shell/pages/*/index.wxss`（仅 UI、响应式与边界状态）
+- `miniprogram-webview-shell/pages/private-lessons/index.wxml`
+- `miniprogram-webview-shell/pages/private-lessons/index.wxss`
+- `miniprogram-webview-shell/scripts/test-native-r7-ui.js`
+- `miniprogram-webview-shell/scripts/validate-native-pages.js`
+- `miniprogram-webview-shell/scripts/validate-native-core-chain.js`（仅现有 UI 守卫必须同步时）
+
+## 禁止修改与禁止动作
+
+- 不修改 JS 业务逻辑、backend、API、schema、数据库、保存协议、AI 提示词、文案生成、账号、权限、staging 数据或 production。
+- 不改变页面业务顺序、三级菜单业务含义、旧数据兼容、评价事实或现有入口；不扩大为 Design System 迁移或全产品重构。
+- 不引入新依赖，不改 `app.json`、路由、构建配置或包文件。
+- 不 commit、tag、push、上传、提审、发布、deploy 或 production 操作；“上线前收口”不等于授权上线。
+
+## 验证与人工门
+
+- 官方安装证据：从 `https://github.com/pbakaus/impeccable` 实际克隆 commit `c5e1ddd054dc093ef2546c36b82eddf2c4e84bb9`；项目内 `.agents/skills/impeccable/` 共 152 个文件，与下载源逐项一致，入口 `SKILL.md` SHA-256 一致；本轮误建的本机简化副本已删除，未运行 `impeccable init`，未重建或改写 ORPHEUS Design System。
+- 六步收口结果：
+  - `critique`：定位班级记录四操作挤压、评价页多主按钮竞争、卡片同权重与关键字号偏小；
+  - `distill / quieter`：保留全部业务事实与三级菜单，只压低草稿、复制、重试等非主操作，保存/确认继续作为唯一主操作；
+  - `adapt`：在微信开发者工具实测 iPhone 5（320）、iPhone 12/13 Pro（约 390）与 iPhone 14 Pro Max（430）；320 巡检发现班级页旧 `width: 0` 使底部按钮塌成竖条，已修为全宽窄屏纵排并复验；
+  - `harden`：补齐 88rpx 触控下限、长中文自然换行、状态项不裁字、成长详情异常文本换行、删除弹窗安全区/最大高度、处理中按钮禁用；
+  - `polish`：班级记录、学员评价与私教页只保留唯一强主操作，辅助卡片降噪，不改变路由、事实、保存或生成逻辑。
+- 自动验证：Native 页面完整性 `7/7`、核心链 `93/93`、Design System foundation `24/24`、R7 UI `33/33`，三级菜单、引导式评价、私教、首次使用、成长分析检查全部 PASS，`git diff --check` PASS。
+- 官方 Impeccable detector 输出 `[]`；该 detector 只覆盖其支持的源码扩展名，不能替代 WXML/WXSS、模拟器或真机证据。
+- 微信开发者工具证据：320 下三级状态文字完整，评价编辑态的复制/重试为次操作、确认保存为唯一品牌色主操作；320/约 390/430 未见本轮引入的横向溢出。模拟器仍显示既有首次使用状态接口 `409`，与本轮 UI 修改无关，未在本轮扩大处理。
+- 正式 AppID staging 预览：2026-08-02 13:00 +0800 使用 `wx98ca394b60483908` 生成最终新预览，代码包 `438.7 KB`（449226 bytes）；未上传、提审、发布或 deploy，二维码载荷不写入仓库或任务卡。
+- 2026-08-02 13:11–13:14 真机复验未通过，用户提供四张真实手机截图并要求同任务返工：
+  1. 顶部当前路径“组合与表现 › 组合”与一级“组合与表现”均发生换行，必须保持单行；
+  2. 三级长词条发生两行折行；`完整套路展示`只允许做展示层缩写为`完整套路`，真实菜单值、保存和旧数据不得改变；
+  3. “＋ 自定义”与“删除自定义”在最终级联中均呈白底，添加、危险删除及删除激活态必须视觉可辨；
+  4. “已选择 5 项”真机渲染为单列大按钮，必须改为与上方菜单一致的横向双列紧凑排列，并保留取消点选能力。
+- 上述反馈属于当前 Impeccable UI 收口的真机失败证据，不创建新任务；任务据此退回 `IMPLEMENTING`。仅允许修改班级详情 WXML/WXSS、对应 UI 静态守卫和本任务卡，不修改 JS、菜单数据、保存协议或其他页面业务。
+- 2026-08-02 返工已按上述四项完成：路径与一级标签强制单行；三级标签保持真实值不变，仅将 `完整套路展示` 在界面层缩写为 `完整套路` 并为异常长值保留单行省略兜底；添加自定义使用青蓝虚线浅底，删除自定义使用危险色实线并保留激活态；已选内容改为横向双列紧凑按钮，点击取消能力不变。
+- 微信开发者工具复验：iPhone 5（320）下一级、三级词条均保持单行，自定义添加/删除视觉可辨，已选 5 项为横向双列；iPhone 12/13 Pro（390）下路径 `组合与表现 › 组合`、一级与三级均保持单行；iPhone 14 Pro Max（430）下三级、自定义与已选双列无横向溢出。复验过程未保存或改写课堂数据。
+- 新正式 AppID staging 预览：2026-08-02 14:00 +0800 使用 `wx98ca394b60483908` 重新生成，代码包 `441.4 KB`（451969 bytes）；旧 13:00 二维码已被本轮修复版本取代，未上传、提审、发布或 deploy，二维码载荷不写入仓库或任务卡。
+- 2026-08-02 13:16 真机复验补充未通过：用户截图显示课后评价页白底次级按钮描边在真机出现断线/似被遮盖；同时明确要求降低文字输入压力，将“本节课可见变化”并入“学生个人观察”的输入入口，并在“当前卡点”与“下节课重点”中只保留一个。经只读链路核对，本轮保留参与家长文案、教学记忆和成长提示的“下节课重点”，隐藏“当前卡点”输入入口；仅修改评价页 WXML/WXSS 与 UI 静态守卫，JS 中旧字段、自动草稿、保存、回读、接口和 schema 全部保留不变。
+- 上述反馈仍属于当前 Impeccable UI 收口的真实手机失败证据，不创建新任务；任务据此再次退回 `IMPLEMENTING`。不修改 JS、backend、API、schema、数据库、AI 提示词、文案逻辑或 staging 数据。
+- 13:16 定向返工已完成：课后评价页仅保留“学生个人观察”“下节课重点”“家长配合建议”三个补充输入；“本节课可见变化”与“当前卡点”只从当前展示层隐藏。JS 中旧字段、旧数据载入、草稿、保存、回读、家长文案和成长提示链均未修改；旧数据仍可读取和参与原有内部生成链路。
+- 白底次级按钮使用 2rpx 稳定描边，并重置微信按钮默认 `::after` 伪元素描边；复制、重试、草稿与收起等按钮继续保持次级层级，确认保存仍是唯一品牌色主操作。
+- 最新自动验证：R7 UI `35/35`、Native 页面完整性 `7/7`、核心链 `93/93`、Design System foundation `24/24`、滑块草稿与引导式评价全部 PASS，`git diff --check` PASS。
+- 微信开发者工具最新复验：iPhone 5（320）、iPhone 12/13 Pro（390）和 iPhone 14 Pro Max（430）均只显示上述三个补充输入；复制与重试按钮四边描边连续，窄屏按钮纵向排列，无横向溢出。复验过程未点击保存，未改写课堂或评价数据。
+- 最新正式 AppID staging 预览：2026-08-02 14:40 +0800 使用 `wx98ca394b60483908` 生成，代码包 `440.7 KB`（451243 bytes）；旧 14:00 二维码已由本轮定向修复版本取代。未上传、提审、发布或 deploy，二维码载荷不写入仓库或任务卡。
+- 自动检查只证明代码与受控夹具；最终视觉层级、真机字号、触控、键盘、安全区和微信渲染仍需真实手机验收。
+- 完成后状态必须停在 `WAITING_MANUAL_TEST`；不得把本轮开始前的验收结果冒充本轮 Impeccable 收口验收。
+- 2026-08-02：用户明确回复“验收通过，收口”。据此仅记录本任务的真实手机验收为 `ACCEPTED`：三级菜单紧凑化、课后评价补充输入收敛、白底次级按钮描边修复及其当前正式 AppID staging 预览版本均在验收范围内。该结论不代表 commit、tag、本地冻结、push、上传、提审、发布、deploy 或 production 授权。
+
+## 下一动作
+
+该任务已结束，不自动开始下一任务；未经独立授权不 commit、tag、本地冻结、push、上传、提审、发布、deploy 或进入 production。
+
+---
+
+# 暂存任务档案（不执行）
+
+## P1-STAGING-ACCEPTANCE-TEACHER-ACCESS-01-R1
+
+- 人话任务名：为正式 AppID 真机验收补齐指定 staging 验收老师的最小班级与学员访问权限
+- 当前状态：`WAITING_MANUAL_TEST`
+- Starting HEAD：`19ab2272752703fbeae300e3fbf328476a22a47a`
+- Branch：`codex/p0-native-real-device-acceptance-r1`
+- Worktree：`/Users/wanghao/Documents/舞蹈老师教务系统-native-real-device-acceptance-r1`
+- 授权来源：用户明确授权“仅在 staging，将验收教师绑定到既有验收工作空间和验收班级，授予班级/学员读取及课堂记录、评价的保存回读权限；不授予全局 Admin，不改 production、schema、接口或真实数据。”用户随后确认已核验并授权登记 staging ED25519 主机密钥，并按 dry-run、备份、最小绑定、读回验证顺序继续。
+
+## 唯一目标
+
+在明确标记的 staging 验收工作空间与 `Staging 验收拉丁舞班` 中，将用户指定的现有验收老师账号安全地绑定为 `TEACHER` 成员，并将该班级精确指派给其既有 legacy Teacher；使其能读取该班级唯一的合成验收学员，并保存、重进回读课堂事实和评价。
+
+## 数据与权限边界
+
+- 目标账号选择器只在受控 staging 命令运行时传入，不写入任务卡、源码、测试输出或 Git。
+- 仅允许目标账号在既有验收工作空间内拥有 `TEACHER / ACTIVE` membership；不创建或提升为 `OWNER`、`Admin` 或任何全局角色。
+- 仅允许将既有验收班级的 `teacher` 指向该账号已绑定、且属于同一 staging 验收校区的 legacy Teacher。
+- 仅检查该班级的合成验收学员计数；不得读取、创建、修改、迁移或删除任何真实学员、家长、历史课堂或成长数据。
+- 若账号、membership、legacy Teacher、校区映射或班级标记不是唯一且完全匹配，必须 fail-closed，不做猜测性绑定。
+
+## 允许修改
+
+- `CURRENT-TASK.md`
+- `backend/scripts/grantStagingAcceptanceTeacherAccess.js`
+- `backend/scripts/testStagingAcceptanceTeacherAccess.js`
+
+## 已授权的 staging 外部副作用
+
+- 对精确 staging 数据库 `dance-school-staging-acceptance` 执行先 dry-run、再可恢复备份、再单次幂等绑定及读回校验。
+- 只允许使用现有 staging 服务端运行环境；不得重启服务、修改环境变量、部署新 release、读取或回显凭证。
+
+## 禁止修改与禁止动作
+
+- 不修改 production 配置、数据库、数据、服务或网络入口。
+- 不修改 API、schema、认证策略、角色枚举、前端、小程序、保存协议、AI 提示词或文案业务逻辑。
+- 不授予全局 Admin/Owner，不处理其他账号、校区、班级或学员，不创建真实或伪装真实的数据。
+- 不 commit、tag、push、上传、提审、发布、生产部署或真实外发；均需独立授权。
+
+## 验证与人工门
+
+- 自动验证：脚本语法、受控运行时拒绝、唯一匹配、membership / 班级映射、幂等性、无 production 触碰及 `git diff --check`。
+- staging 验证：dry-run、私有可恢复备份、apply、读回、重复 dry-run；输出只包含计数和布尔结果。
+- 人工门：老师需重新登录或刷新真机预览，确认班级、合成学员、课堂事实和评价的保存/回读；该人工门不会被脚本替代。
+
+## 当前外部安全阻断
+
+- 2026-08-02：已通过既有 staging SSH 入口完成只读主机/服务确认，staging health 正常，未触碰 production。
+- 验收账号 `a877a7` 已确认存在唯一 `OWNER / ACTIVE` workspace membership；该身份保留，不降权、不创建全局 Admin。
+- 既有 `Staging 验收拉丁舞班` 与唯一合成验收学员均已确认存在（1/1）；根因是班级原先指向其他 legacy Teacher。
+- 已完成写前可恢复备份，并仅将该唯一验收班级绑定到 `a877a7` 对应 legacy Teacher；写后读回 `classTeacherMatchesTarget=true`、`classStudentCount=1`、`syntheticStudentCount=1`，`productionTouched=false`。
+
+## 下一动作
+
+用户刷新或重新登录正式 AppID staging 真机预览，确认验收班级、合成学员和课堂记录保存/回读；不进入 production、部署、commit、tag 或 push。
+
+---
+
+# 三级菜单任务详细档案
+
+## P1-NATIVE-TRAINING-MENU-HIERARCHY-01-R1
+
+- 交接说明：用户于 2026-08-02 明确回复“验收通过”；本验收只覆盖三级菜单、学员课后评价三状态及其 staging 真机链路，不代表当前 Impeccable 收口、production、上线或 Git 冻结。
+
+- 人话任务名：ORPHEUS Class 训练内容三级菜单逐级展开与紧凑化
+- 当前状态：`ACCEPTED`
+- Starting HEAD：`19ab2272752703fbeae300e3fbf328476a22a47a`
+- Branch：`codex/p0-native-real-device-acceptance-r1`
+- Worktree：`/Users/wanghao/Documents/舞蹈老师教务系统-native-real-device-acceptance-r1`
+- 授权来源：用户明确确认视觉稿验收通过，并授权进入最新小程序版本实施；用户于 2026-08-02 进一步独立授权正式 AppID staging 预览与真机验收。此前正式 AppID staging 真机验收已通过，但 production、上传、提审、发布、commit、tag 与 push 继续未授权。
+
+## 唯一目标
+
+完整保留已有训练内容的三级可点选能力，将老师端课堂记录与私教记录中的训练内容菜单调整为“一级菜单 → 二级菜单 → 三级菜单”的逐级紧凑交互；不改变现有保存协议、后端接口、数据库字段、AI 提示词或文案生成业务逻辑。
+
+## 已确认产品边界
+
+- 一级菜单固定为：`身体基础`、`舞步`、`组合与表现`。
+- 二级菜单固定为：
+  - 身体基础：`站姿线条`、`手位`、`脚位`、`胯位`、`软开`、`体能`；
+  - 舞步：`伦巴`、`恰恰`、`牛仔`、`桑巴`、`斗牛`；
+  - 组合与表现：`组合`、`表演舞`、`音乐`、`表情`。
+- 只调整当前已存在的三级项；本轮唯一由用户明确补充的三级项为：胯位（`平胯`、`开式位`、`闭式位`）与软开（`肩`、`腰`、`腿`、`胯`）。
+- 旧值仍须由原有 `actions` / `fitnessItems` 读取、回显和进入原有文案流程；被移出新菜单的旧值只作历史兼容展示，不能重新作为新选项出现。
+- 切换一级或二级不得清空已选项；补充文字继续选填；无补充文字不得阻断保存或生成。
+
+## 本轮菜单纠偏
+
+- 组合：删除协调性与组合与成品舞来源；牛仔的`集体配合`替换为`规定组合完成`；删除伦巴的`亮相动作`。
+- 表演舞：将原组合与成品舞的三级项迁为`成品舞`；删除恰恰、桑巴、表达基础来源；`表现力与舞台感`为`身体打开`、`舞台站姿`、`结尾定格`、`自信展示`。
+- 表情：删除恰恰、伦巴、牛仔来源；`表现力与舞台感`为`敢发声`、`敢展示`、`敢看老师`、`敢表演`。
+- 站姿线条删除伦巴来源；手位删除恰恰、伦巴、桑巴来源；胯位删除恰恰、伦巴来源并显示用户确认的三项；体能删除恰恰、伦巴来源。
+
+## 允许修改
+
+- `CURRENT-TASK.md`
+- `miniprogram-webview-shell/utils/lesson-content.js`
+- `miniprogram-webview-shell/pages/class-detail/index.js`
+- `miniprogram-webview-shell/pages/class-detail/index.wxml`
+- `miniprogram-webview-shell/pages/class-detail/index.wxss`
+- `miniprogram-webview-shell/pages/private-lessons/index.js`
+- `miniprogram-webview-shell/pages/private-lessons/index.wxml`
+- `miniprogram-webview-shell/pages/private-lessons/index.wxss`
+- `miniprogram-webview-shell/scripts/test-native-training-menu-hierarchy.js`
+- `miniprogram-webview-shell/scripts/validate-native-core-chain.js`（仅在现有断言必须与本轮菜单语义同步时）
+- `miniprogram-webview-shell/scripts/test-native-private-lesson.js`（仅将默认旧菜单前置选择改为本轮逐级选择回归）
+
+## 禁止修改与禁止动作
+
+- 不修改 backend、API、schema、数据库、保存协议、AI 提示词、文案业务逻辑、生产配置或真实数据。
+- 不删除或迁移任何历史记录；不改变旧 `actions` / `fitnessItems` 格式。
+- 不扩大到课程、学员、成长报告、点评、登录或其他页面重构。
+- 不 commit、tag、push、部署、上传、提审、正式发布或 production 操作；均需独立授权。
+
+## 验证与人工门
+
+- 自动验证应覆盖三级菜单映射、删除项不可新选、旧数据兼容回显、切换不丢选、保存 payload 不变、原有文案输入可见继承与无横向溢出。
+- 最小静态验证：触及 JS 语法、Native 页面注册检查、相关核心链与 `git diff --check`。
+- 已完成自动验证：三级菜单映射与班级保存/重进回显、私教保存/回读、核心链（93/93）、Native 页面完整性、既有草稿/课堂事实链、R7 UI 与设计系统守卫、JS 语法和 `git diff --check` 均通过。
+- 已完成正式 AppID staging 预览：2026-08-02 已由微信开发者工具打开本 worktree 的 `miniprogram-webview-shell`，正式 AppID 非游客模式、staging 配置生效，二维码真机调试代码包已生成（434 KB）。编译提示仅列出忽略/无依赖文件，未见编译错误；二维码及其载荷不写入仓库或任务卡。
+- 用户已完成真实手机验收并于 2026-08-02 明确反馈“验收通过”；本结论不自动覆盖后续 UI 变更。
+
+## 下一动作
+
+该任务已结束，不自动冻结、commit、tag、push、上传、提审、发布或进入 production；后续仅按当前 Impeccable UI 收口任务执行。
+
+---
+
+# 历史任务档案
+
 ## P0-NATIVE-REAL-DEVICE-ACCEPTANCE-R1
 
 - 人话任务名：ORPHEUS Class 正式 AppID 远程 staging 真机验收准备
-- 当前状态：`SELF_CHECKING`
+- 最终状态：`ACCEPTED`（仅正式 AppID staging 真机验收；不代表 production、上线、tag、push 或真实数据迁移）
 - 最终人工门：`WAITING_REAL_DEVICE_ACCEPTANCE`
 - Starting HEAD：`eb4194fd6f94becd3088e7029ac0a0bdfcaf2b38`
 - Branch：`codex/p0-native-real-device-acceptance-r1`
@@ -186,6 +403,7 @@ Codex 于 `2026-08-01` 完成受控 staging 合成学员补充：
 5. apply 过程中 staging 服务未重启；production 服务状态和 PID 未变化；`externalProviderCalls=0`、`productionTouched=false`。
 6. 写入后 dry-run（执行 `t-hz06sou3c1ijke8`）确认班级和目标合成学员均稳定为 `1`、`changed=false`，证明重复运行不会新增第二条。
 7. 公开 HTTPS `/api/health` 继续返回 `environment=staging`、数据库已连接、`releaseCommit=72f459ac8c4876a69e504038fef4469f8e8e3db0`。
-8. 当前进入 `SELF_CHECKING`：完成本地脚本、合同、diff 和 scoped Git 复核后，交回账号二真机刷新班级并继续 Task 6；本轮没有改 Native 包，无需重新扫码。
+8. 本地脚本、合同、diff 和 scoped Git 复核通过，提交为 `19ab2272752703fbeae300e3fbf328476a22a47a`；当前进入 `WAITING_MANUAL_TEST`。本轮没有改 Native 包，无需重新扫码。
+9. 下一动作：账号二在真机重新进入或刷新 `Staging 验收拉丁舞班`，确认出现且仅出现 `Staging 合成验收学员 01`；随后完成 Task 6 的本节课班级事实和该学员评价，保存后退出并重新进入，核对两类记录均由服务端恢复。
 
 不得上传、提审、正式发布、真实外发、production deploy、迁移真实数据、创建 tag 或 Push。

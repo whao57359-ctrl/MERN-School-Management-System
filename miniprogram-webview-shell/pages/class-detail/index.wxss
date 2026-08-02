@@ -1023,29 +1023,42 @@ page {
 }
 
 .record-actions {
-  display: flex;
+  display: grid;
   width: 100%;
-  flex-direction: row;
-  align-items: stretch;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--orpheus-space-2);
 }
 
 .record-actions .copy-button,
 .record-actions .save-record-button {
   display: flex;
-  width: 0;
+  width: 100%;
   min-width: 0;
   min-height: var(--orpheus-touch-min);
-  flex: 1 1 0;
   align-items: center;
   justify-content: center;
   margin: 0;
-  padding: 0 14rpx;
+  padding: 12rpx 14rpx;
   box-sizing: border-box;
   border-radius: var(--orpheus-radius-medium);
-  font-size: 24rpx;
-  line-height: 1.3;
+  font-size: 28rpx;
+  line-height: 1.35;
   text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.record-actions .copy-button {
+  border: 1rpx solid var(--orpheus-border);
+  background: var(--orpheus-surface);
+  color: var(--orpheus-brand-primary-dark);
+}
+
+.record-actions .save-record-button {
+  grid-column: 1 / -1;
+  border: 0;
+  background: var(--orpheus-brand-primary);
+  color: var(--orpheus-surface);
 }
 
 .review-next-card {
@@ -1114,6 +1127,7 @@ page {
 .preclass-section {
   margin-top: 16rpx;
   padding: 24rpx;
+  box-shadow: none;
 }
 
 .preclass-class-card,
@@ -1132,4 +1146,239 @@ page {
 
 .memory-value {
   line-height: 1.5;
+}
+
+/* P1: keep the confirmed three-level menu compact without removing any selectable content. */
+.content-picker {
+  padding: 20rpx;
+}
+
+.content-step,
+.content-step.current-step,
+.content-step.progressive-step {
+  margin-top: 16rpx;
+  padding: 16rpx 0 0;
+  border: 0;
+  border-top: 1rpx solid var(--orpheus-border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.content-step.current-step {
+  margin-top: 14rpx;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.content-tabs,
+.content-filter-grid,
+.content-items {
+  gap: 10rpx 2%;
+}
+
+.content-tabs {
+  margin-top: 12rpx;
+}
+
+.content-filter-grid,
+.content-items {
+  margin-top: 12rpx;
+}
+
+.content-items {
+  max-height: 360rpx;
+}
+
+.content-tab,
+.content-filter,
+.content-item {
+  font-size: 28rpx;
+}
+
+.content-filter,
+.content-item {
+  padding-top: 8rpx;
+  padding-bottom: 8rpx;
+}
+
+.selected-content {
+  margin-top: 16rpx;
+  padding: 14rpx;
+}
+
+.selected-content-title {
+  margin-bottom: 8rpx;
+}
+
+/* Real-device repair: keep known menu labels horizontal without changing stored values. */
+.content-flow-header {
+  flex-wrap: wrap;
+}
+
+.content-flow-summary {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.content-path {
+  max-width: 100%;
+  flex: none;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.content-tab {
+  padding-right: 6rpx;
+  padding-left: 6rpx;
+  font-size: 28rpx;
+}
+
+.content-tab .selected-indicator,
+.content-action-list .action-check {
+  top: 8rpx;
+  left: 8rpx;
+  width: auto;
+  font-size: 18rpx;
+}
+
+.content-tab .content-option-label,
+.content-action-list .action-label {
+  width: 100%;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.content-action-list .content-item {
+  padding-right: 8rpx;
+  padding-left: 8rpx;
+  font-size: 28rpx;
+}
+
+.content-action-list .action-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.action-source {
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.custom-action-toolbar .add-custom-button {
+  border: 2rpx dashed var(--orpheus-brand-primary);
+  background: var(--orpheus-brand-primary-soft);
+  color: var(--orpheus-brand-primary-dark);
+}
+
+.custom-action-toolbar .delete-mode-button {
+  border: 2rpx solid var(--orpheus-danger);
+  background: var(--orpheus-surface);
+  color: var(--orpheus-danger);
+}
+
+.custom-action-toolbar .delete-mode-button.active {
+  border-color: var(--orpheus-danger);
+  background: var(--orpheus-danger);
+  color: var(--orpheus-surface);
+}
+
+.selected-content-list {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10rpx;
+}
+
+.selected-content-list .selected-chip {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--orpheus-touch-min);
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+  margin: 0;
+  padding: 0 12rpx;
+  border-color: var(--orpheus-brand-primary);
+  background: var(--orpheus-brand-primary-soft);
+  color: var(--orpheus-brand-primary-dark);
+  font-size: 28rpx;
+  line-height: 1.25;
+}
+
+.selected-chip-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selected-chip-remove {
+  flex: none;
+  font-size: 24rpx;
+  font-weight: 900;
+}
+
+@media (max-width: 350px) {
+  .record-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .record-actions .save-record-button {
+    grid-column: auto;
+  }
+
+  .content-flow-header {
+    flex-direction: column;
+  }
+
+  .content-path {
+    align-self: flex-start;
+    max-width: 100%;
+    text-align: left;
+  }
+
+  .content-picker {
+    padding: 12rpx;
+  }
+
+  .content-tabs {
+    gap: 8rpx 2%;
+  }
+
+  .content-tab {
+    padding-right: 2rpx;
+    padding-left: 2rpx;
+  }
+
+  .content-action-list {
+    gap: 8rpx 2%;
+  }
+
+  .content-action-list .content-item {
+    width: 49%;
+    flex-basis: 49%;
+    padding-right: 4rpx;
+    padding-left: 4rpx;
+  }
+
+  .review-next-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .review-next-copy-block,
+  .next-review-button {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .review-next-copy-block {
+    flex: none;
+  }
+
+  .next-review-button {
+    margin: 0;
+  }
 }

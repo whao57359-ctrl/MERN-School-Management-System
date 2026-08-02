@@ -71,7 +71,7 @@
 
       <view wx:if="{{actionAssessments.length && attendance !== 'absent' && attendance !== 'leave'}}" class="section-block action-evaluation-section">
         <view class="section-title">本节动作表现</view>
-        <view class="guided-help">先点掌握状态，再按需标记卡点或下节复习。默认先显示 7 项，所有状态都用文字和勾选共同表达。</view>
+        <view class="guided-help">请选择本节动作的掌握状态。默认先显示 7 项，三个状态都用文字和勾选共同表达。</view>
         <view class="action-assessment-list">
           <view wx:for="{{visibleActionAssessments}}" wx:for-item="assessment" wx:key="actionKey" class="action-assessment-card">
             <view class="action-assessment-heading">
@@ -90,10 +90,6 @@
                 catchtap="selectActionStatus"
                 aria-label="{{assessment.name}}：{{statusOption.label}}"
               >{{assessment.status === statusOption.value ? '✓ ' : ''}}{{statusOption.label}}</button>
-            </view>
-            <view class="action-flag-grid">
-              <button class="action-flag {{assessment.hasIssue ? 'selected' : ''}}" data-action-key="{{assessment.actionKey}}" data-field="hasIssue" disabled="{{saving || (saved && !editingSavedRecord)}}" catchtap="toggleActionFlag">{{assessment.hasIssue ? '✓ ' : ''}}有卡点</button>
-              <button class="action-flag {{assessment.needsReview ? 'selected' : ''}}" data-action-key="{{assessment.actionKey}}" data-field="needsReview" disabled="{{saving || (saved && !editingSavedRecord)}}" catchtap="toggleActionFlag">{{assessment.needsReview ? '✓ ' : ''}}下节复习</button>
             </view>
           </view>
         </view>
@@ -142,20 +138,9 @@
         </label>
 
         <label class="section-block">
-          <view class="section-title">本节课可见变化（选填）</view>
-          <textarea class="observation-input" data-field="visibleChange" value="{{visibleChange}}" maxlength="500" placeholder="例如：重心转换比上节课更稳定。" disabled="{{saving || (saved && !editingSavedRecord)}}" bindinput="updateTextField" />
+          <view class="section-title">下节课重点（选填）</view>
+          <textarea class="short-textarea" data-field="nextLessonFocus" value="{{nextLessonFocus}}" maxlength="300" placeholder="老师确认：下节课重点抓什么" disabled="{{saving || (saved && !editingSavedRecord)}}" bindinput="updateTextField" />
         </label>
-
-        <view class="section-block advice-grid">
-          <label>
-            <view class="section-title">当前卡点（选填）</view>
-            <textarea class="short-textarea" data-field="currentBlocker" value="{{currentBlocker}}" maxlength="300" placeholder="老师确认：现在主要卡在哪里" disabled="{{saving || (saved && !editingSavedRecord)}}" bindinput="updateTextField" />
-          </label>
-          <label>
-            <view class="section-title">下节课重点（选填）</view>
-            <textarea class="short-textarea" data-field="nextLessonFocus" value="{{nextLessonFocus}}" maxlength="300" placeholder="老师确认：下节课重点抓什么" disabled="{{saving || (saved && !editingSavedRecord)}}" bindinput="updateTextField" />
-          </label>
-        </view>
 
         <label class="section-block">
           <view class="section-title">家长配合建议（选填）</view>

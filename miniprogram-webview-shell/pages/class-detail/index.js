@@ -12,10 +12,12 @@ const {
   hasClassroomFact
 } = require("../../utils/classroom-fact-contract");
 const {
-  BRANCHES,
-  LATIN_DANCES,
-  getCategories,
-  getItems,
+  getMenuPrimaryOptions,
+  getMenuSecondaryOptions,
+  getMenuItems,
+  getMenuLabels,
+  getMenuCustomScope,
+  getMenuCustomScopes,
   buildSelectionFromRecord,
   buildLessonContentPayload
 } = require("../../utils/lesson-content");
@@ -109,10 +111,17 @@ const markSelectedCourseItems = (items, selectedItems) => {
   return (Array.isArray(items) ? items : []).map((item) => ({ ...item, selected: selectedKeys.has(courseItemKey(item)) }));
 };
 
-const getVisibleCourseItems = ({ branch, dance, category, selectedItems } = {}) => {
+const getVisibleCourseItems = ({ primary, secondary, selectedItems } = {}) => {
+  const scopes = getMenuCustomScopes(primary, secondary);
+  if (!scopes.length) return [];
   const teacherId = getTeacherSession()?.teacher?.id;
-  const presetItems = getItems(branch, dance, category);
-  const customItems = getCustomCourseActions({ teacherId, branch, dance, category });
+  const presetItems = getMenuItems(primary, secondary);
+  const customItems = scopes.flatMap((scope) => getCustomCourseActions({ teacherId, ...scope }).map((item) => ({
+    ...item,
+    primary,
+    secondary,
+    source: "自定义"
+  })));
   return markSelectedCourseItems([...presetItems, ...customItems], selectedItems);
 };
 
@@ -205,13 +214,13 @@ Page({
     classDraftTrace: null,
     classDraftLoading: false,
     classRecordForm: createEmptyClassRecordForm(),
-    contentBranches: BRANCHES,
-    selectedContentBranch: "latin",
-    danceOptions: LATIN_DANCES,
-    selectedDance: LATIN_DANCES[0],
-    categoryOptions: getCategories("latin"),
-    selectedCategory: getCategories("latin")[0],
-    visibleCourseItems: markSelectedCourseItems(getItems("latin", LATIN_DANCES[0], getCategories("latin")[0]), []),
+    contentBranches: getMenuPrimaryOptions(),
+    selectedContentBranch: "",
+    secondaryOptions: [],
+    selectedContentSecondary: "",
+    selectedContentPath: "",
+    selectedContentSecondaryLabel: "",
+    visibleCourseItems: [],
     selectedCourseItems: [],
     customActionOpen: false,
     customActionDraft: "",
@@ -256,9 +265,8 @@ Page({
       lessonTimeText: lessonContext ? `${lessonContext.startTime}-${lessonContext.endTime}` : "",
       classRecordDate: lessonContext?.lessonDate || "",
       visibleCourseItems: getVisibleCourseItems({
-        branch: this.data.selectedContentBranch,
-        dance: this.data.selectedDance,
-        category: this.data.selectedCategory,
+        primary: this.data.selectedContentBranch,
+        secondary: this.data.selectedContentSecondary,
         selectedItems: this.data.selectedCourseItems
       })
     });
@@ -349,9 +357,8 @@ Page({
         classRecordForm: record && !hasLessonConflict ? buildClassRecordForm(record) : createEmptyClassRecordForm(),
         selectedCourseItems,
         visibleCourseItems: getVisibleCourseItems({
-          branch: this.data.selectedContentBranch,
-          dance: this.data.selectedDance,
-          category: this.data.selectedCategory,
+          primary: this.data.selectedContentBranch,
+          secondary: this.data.selectedContentSecondary,
           selectedItems: selectedCourseItems
         }),
         classRecordError: hasLessonConflict
@@ -382,15 +389,16 @@ Page({
 
   selectContentBranch(event) {
     if (this.data.classRecordSaving) return;
-    const branch = String(event.currentTarget.dataset.branch || "");
-    if (!BRANCHES.some((item) => item.key === branch)) return;
-    const categoryOptions = getCategories(branch);
-    const selectedCategory = categoryOptions[0];
+    const primary = String(event.currentTarget.dataset.branch || "");
+    if (!getMenuPrimaryOptions().some((item) => item.key === primary)) return;
+    const labels = getMenuLabels(primary);
     this.setData({
-      selectedContentBranch: branch,
-      categoryOptions,
-      selectedCategory,
-      visibleCourseItems: getVisibleCourseItems({ branch, dance: this.data.selectedDance, category: selectedCategory, selectedItems: this.data.selectedCourseItems }),
+      selectedContentBranch: primary,
+      secondaryOptions: getMenuSecondaryOptions(primary),
+      selectedContentSecondary: "",
+      selectedContentPath: labels.primary,
+      selectedContentSecondaryLabel: "",
+      visibleCourseItems: [],
       customActionOpen: false,
       customActionDeleteMode: false,
       customActionError: "",
@@ -399,26 +407,16 @@ Page({
     });
   },
 
-  selectDance(event) {
+  selectContentSecondary(event) {
     if (this.data.classRecordSaving) return;
-    const dance = String(event.currentTarget.dataset.dance || "");
-    if (!LATIN_DANCES.includes(dance)) return;
+    const secondary = String(event.currentTarget.dataset.secondary || "");
+    if (!this.data.secondaryOptions.some((item) => item.key === secondary)) return;
+    const labels = getMenuLabels(this.data.selectedContentBranch, secondary);
     this.setData({
-      selectedDance: dance,
-      visibleCourseItems: getVisibleCourseItems({ branch: this.data.selectedContentBranch, dance, category: this.data.selectedCategory, selectedItems: this.data.selectedCourseItems }),
-      customActionOpen: false,
-      customActionDeleteMode: false,
-      customActionError: ""
-    });
-  },
-
-  selectContentCategory(event) {
-    if (this.data.classRecordSaving) return;
-    const category = String(event.currentTarget.dataset.category || "");
-    if (!this.data.categoryOptions.includes(category)) return;
-    this.setData({
-      selectedCategory: category,
-      visibleCourseItems: getVisibleCourseItems({ branch: this.data.selectedContentBranch, dance: this.data.selectedDance, category, selectedItems: this.data.selectedCourseItems }),
+      selectedContentSecondary: secondary,
+      selectedContentPath: [labels.primary, labels.secondary].filter(Boolean).join(" › "),
+      selectedContentSecondaryLabel: labels.secondary,
+      visibleCourseItems: getVisibleCourseItems({ primary: this.data.selectedContentBranch, secondary, selectedItems: this.data.selectedCourseItems }),
       customActionOpen: false,
       customActionDeleteMode: false,
       customActionError: ""
@@ -468,16 +466,13 @@ Page({
   addCustomAction() {
     if (this.data.classRecordSaving) return;
     const teacherId = getTeacherSession()?.teacher?.id;
-    const scope = {
-      teacherId,
-      branch: this.data.selectedContentBranch,
-      dance: this.data.selectedDance,
-      category: this.data.selectedCategory
-    };
+    const menuScope = getMenuCustomScope(this.data.selectedContentBranch, this.data.selectedContentSecondary);
+    if (!menuScope) return;
+    const scope = { teacherId, ...menuScope };
     const result = addCustomCourseAction({
       ...scope,
       name: this.data.customActionDraft,
-      presetNames: getItems(scope.branch, scope.dance, scope.category).map((item) => item.name)
+      presetNames: getMenuItems(this.data.selectedContentBranch, this.data.selectedContentSecondary).map((item) => item.name)
     });
     if (!result.ok) {
       const messages = {
@@ -493,7 +488,11 @@ Page({
       : [...this.data.selectedCourseItems, result.item];
     this.setData({
       selectedCourseItems,
-      visibleCourseItems: getVisibleCourseItems({ ...scope, selectedItems: selectedCourseItems }),
+      visibleCourseItems: getVisibleCourseItems({
+        primary: this.data.selectedContentBranch,
+        secondary: this.data.selectedContentSecondary,
+        selectedItems: selectedCourseItems
+      }),
       customActionOpen: false,
       customActionDraft: "",
       customActionError: "",
@@ -531,9 +530,9 @@ Page({
         if (!confirm) return;
         const scope = {
           teacherId: getTeacherSession()?.teacher?.id,
-          branch: this.data.selectedContentBranch,
-          dance: this.data.selectedDance,
-          category: this.data.selectedCategory
+          branch: item.branch,
+          dance: item.dance,
+          category: item.category
         };
         if (!deleteCustomCourseAction({ ...scope, itemId })) {
           wx.showToast({ title: "删除失败，请稍后重试", icon: "none" });
@@ -542,7 +541,11 @@ Page({
         const selectedCourseItems = this.data.selectedCourseItems.filter((candidate) => courseItemKey(candidate) !== courseItemKey(item));
         this.setData({
           selectedCourseItems,
-          visibleCourseItems: getVisibleCourseItems({ ...scope, selectedItems: selectedCourseItems }),
+          visibleCourseItems: getVisibleCourseItems({
+            primary: this.data.selectedContentBranch,
+            secondary: this.data.selectedContentSecondary,
+            selectedItems: selectedCourseItems
+          }),
           customActionDeleteMode: false,
           classRecordError: "",
           classRecordSuccess: ""
@@ -599,9 +602,8 @@ Page({
         classRecordForm: buildClassRecordForm(savedRecord),
         selectedCourseItems,
         visibleCourseItems: getVisibleCourseItems({
-          branch: this.data.selectedContentBranch,
-          dance: this.data.selectedDance,
-          category: this.data.selectedCategory,
+          primary: this.data.selectedContentBranch,
+          secondary: this.data.selectedContentSecondary,
           selectedItems: selectedCourseItems
         }),
         classRecordSuccess: "本节班级事实已保存，可供学员个人评价可见继承。"

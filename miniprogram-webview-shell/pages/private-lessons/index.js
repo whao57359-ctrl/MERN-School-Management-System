@@ -4,10 +4,12 @@ const {
   teacherRequest
 } = require("../../utils/teacher-request");
 const {
-  BRANCHES,
-  LATIN_DANCES,
-  getCategories,
-  getItems,
+  getMenuPrimaryOptions,
+  getMenuSecondaryOptions,
+  getMenuItems,
+  getMenuLabels,
+  getMenuCustomScope,
+  getMenuCustomScopes,
   buildSelectionFromRecord,
   buildLessonContentPayload
 } = require("../../utils/lesson-content");
@@ -70,11 +72,18 @@ const markSelected = (items, selected) => {
   const selectedKeys = new Set((selected || []).map(courseItemKey));
   return (items || []).map((item) => ({ ...item, selected: selectedKeys.has(courseItemKey(item)) }));
 };
-const getVisibleCourseItems = ({ branch, dance, category, selectedItems } = {}) => {
+const getVisibleCourseItems = ({ primary, secondary, selectedItems } = {}) => {
+  const scopes = getMenuCustomScopes(primary, secondary);
+  if (!scopes.length) return [];
   const teacherId = getTeacherSession()?.teacher?.id;
   return markSelected([
-    ...getItems(branch, dance, category),
-    ...getCustomCourseActions({ teacherId, branch, dance, category })
+    ...getMenuItems(primary, secondary),
+    ...scopes.flatMap((scope) => getCustomCourseActions({ teacherId, ...scope }).map((item) => ({
+      ...item,
+      primary,
+      secondary,
+      source: "自定义"
+    })))
   ], selectedItems);
 };
 const getDraftKey = (scheduleId) => scheduleId ? `${DRAFT_PREFIX}:${scheduleId}` : "";
@@ -203,13 +212,13 @@ Page({
     hiddenActionCount: 0,
     showAllActions: false,
     guidedSummary: null,
-    contentBranches: BRANCHES,
-    selectedContentBranch: "latin",
-    danceOptions: LATIN_DANCES,
-    selectedDance: LATIN_DANCES[0],
-    categoryOptions: getCategories("latin"),
-    selectedCategory: getCategories("latin")[0],
-    visibleCourseItems: markSelected(getItems("latin", LATIN_DANCES[0], getCategories("latin")[0]), []),
+    contentBranches: getMenuPrimaryOptions(),
+    selectedContentBranch: "",
+    secondaryOptions: [],
+    selectedContentSecondary: "",
+    selectedContentPath: "",
+    selectedContentSecondaryLabel: "",
+    visibleCourseItems: [],
     selectedCourseItems: [],
     customActionOpen: false,
     customActionDraft: "",
@@ -405,9 +414,8 @@ Page({
       showAllActions,
       guidedSummary: buildGuidedSummary({ studentName: selected.studentName, assessments: actionAssessments }),
       visibleCourseItems: getVisibleCourseItems({
-        branch: this.data.selectedContentBranch,
-        dance: this.data.selectedDance,
-        category: this.data.selectedCategory,
+        primary: this.data.selectedContentBranch,
+        secondary: this.data.selectedContentSecondary,
         selectedItems: courseItems
       }),
       customActionOpen: false,
@@ -430,21 +438,34 @@ Page({
   },
 
   selectContentBranch(event) {
-    const branch = String(event.currentTarget.dataset.branch || "");
-    if (!BRANCHES.some((item) => item.key === branch)) return;
-    const categoryOptions = getCategories(branch);
-    const selectedCategory = categoryOptions[0];
-    this.setData({ selectedContentBranch: branch, categoryOptions, selectedCategory, visibleCourseItems: getVisibleCourseItems({ branch, dance: this.data.selectedDance, category: selectedCategory, selectedItems: this.data.selectedCourseItems }), customActionOpen: false, customActionDeleteMode: false, customActionError: "" });
+    const primary = String(event.currentTarget.dataset.branch || "");
+    if (!getMenuPrimaryOptions().some((item) => item.key === primary)) return;
+    const labels = getMenuLabels(primary);
+    this.setData({
+      selectedContentBranch: primary,
+      secondaryOptions: getMenuSecondaryOptions(primary),
+      selectedContentSecondary: "",
+      selectedContentPath: labels.primary,
+      selectedContentSecondaryLabel: "",
+      visibleCourseItems: [],
+      customActionOpen: false,
+      customActionDeleteMode: false,
+      customActionError: ""
+    });
   },
-  selectDance(event) {
-    const selectedDance = String(event.currentTarget.dataset.dance || "");
-    if (!LATIN_DANCES.includes(selectedDance)) return;
-    this.setData({ selectedDance, visibleCourseItems: getVisibleCourseItems({ branch: this.data.selectedContentBranch, dance: selectedDance, category: this.data.selectedCategory, selectedItems: this.data.selectedCourseItems }), customActionOpen: false, customActionDeleteMode: false, customActionError: "" });
-  },
-  selectContentCategory(event) {
-    const selectedCategory = String(event.currentTarget.dataset.category || "");
-    if (!this.data.categoryOptions.includes(selectedCategory)) return;
-    this.setData({ selectedCategory, visibleCourseItems: getVisibleCourseItems({ branch: this.data.selectedContentBranch, dance: this.data.selectedDance, category: selectedCategory, selectedItems: this.data.selectedCourseItems }), customActionOpen: false, customActionDeleteMode: false, customActionError: "" });
+  selectContentSecondary(event) {
+    const secondary = String(event.currentTarget.dataset.secondary || "");
+    if (!this.data.secondaryOptions.some((item) => item.key === secondary)) return;
+    const labels = getMenuLabels(this.data.selectedContentBranch, secondary);
+    this.setData({
+      selectedContentSecondary: secondary,
+      selectedContentPath: [labels.primary, labels.secondary].filter(Boolean).join(" › "),
+      selectedContentSecondaryLabel: labels.secondary,
+      visibleCourseItems: getVisibleCourseItems({ primary: this.data.selectedContentBranch, secondary, selectedItems: this.data.selectedCourseItems }),
+      customActionOpen: false,
+      customActionDeleteMode: false,
+      customActionError: ""
+    });
   },
   toggleCourseItem(event) {
     const id = String(event.currentTarget.dataset.itemId || "");
@@ -468,16 +489,13 @@ Page({
   },
   addCustomAction() {
     if (this.data.reportSaving) return;
-    const scope = {
-      teacherId: getTeacherSession()?.teacher?.id,
-      branch: this.data.selectedContentBranch,
-      dance: this.data.selectedDance,
-      category: this.data.selectedCategory
-    };
+    const menuScope = getMenuCustomScope(this.data.selectedContentBranch, this.data.selectedContentSecondary);
+    if (!menuScope) return;
+    const scope = { teacherId: getTeacherSession()?.teacher?.id, ...menuScope };
     const result = addCustomCourseAction({
       ...scope,
       name: this.data.customActionDraft,
-      presetNames: getItems(scope.branch, scope.dance, scope.category).map((item) => item.name)
+      presetNames: getMenuItems(this.data.selectedContentBranch, this.data.selectedContentSecondary).map((item) => item.name)
     });
     if (!result.ok) {
       const messages = {
@@ -493,7 +511,11 @@ Page({
       : [...this.data.selectedCourseItems, result.item];
     this.setData({
       selectedCourseItems,
-      visibleCourseItems: getVisibleCourseItems({ ...scope, selectedItems: selectedCourseItems }),
+      visibleCourseItems: getVisibleCourseItems({
+        primary: this.data.selectedContentBranch,
+        secondary: this.data.selectedContentSecondary,
+        selectedItems: selectedCourseItems
+      }),
       customActionOpen: false,
       customActionDraft: "",
       customActionError: "",
@@ -522,9 +544,9 @@ Page({
         if (!confirm) return;
         const scope = {
           teacherId: getTeacherSession()?.teacher?.id,
-          branch: this.data.selectedContentBranch,
-          dance: this.data.selectedDance,
-          category: this.data.selectedCategory
+          branch: item.branch,
+          dance: item.dance,
+          category: item.category
         };
         if (!deleteCustomCourseAction({ ...scope, itemId })) {
           wx.showToast({ title: "删除失败，请稍后重试", icon: "none" });
@@ -533,7 +555,11 @@ Page({
         const selectedCourseItems = this.data.selectedCourseItems.filter((candidate) => courseItemKey(candidate) !== courseItemKey(item));
         this.setData({
           selectedCourseItems,
-          visibleCourseItems: getVisibleCourseItems({ ...scope, selectedItems: selectedCourseItems }),
+          visibleCourseItems: getVisibleCourseItems({
+            primary: this.data.selectedContentBranch,
+            secondary: this.data.selectedContentSecondary,
+            selectedItems: selectedCourseItems
+          }),
           customActionDeleteMode: false,
           notice: ""
         }, () => this.updatePrivateAssessments(selectedCourseItems, this.data.actionAssessments));

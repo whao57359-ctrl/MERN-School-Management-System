@@ -116,7 +116,9 @@ check("V1 calendar exposes class lessons only", homeWxml.includes("班课")
   && !homeSource.includes("/Teacher/PrivateLessonSchedules/")
   && !homeSource.includes("/pages/private-lessons/index"));
 check("three-stage content selection has progressive hierarchy", [classWxml, privateLessonWxml].every((source) => (
-  source.includes("训练方向") && source.includes("细分项目") && source.includes("具体动作")
+  source.includes("训练方向") && source.includes("细分项目") && source.includes("具体训练内容")
+  && source.includes('wx:if="{{selectedContentBranch}}"')
+  && source.includes('wx:if="{{selectedContentSecondary}}"')
   && source.includes("step-number") && source.includes("content-path")
 )));
 check("private lesson primary actions are explicit", privateLessonWxml.includes("＋ 新增排课")
@@ -134,7 +136,7 @@ check("private page mobile actions have bounded full-width layout", privateLesso
   && privateLessonWxss.includes("align-items: center; justify-content: center; margin: 22rpx 0 0;")
   && privateLessonWxss.includes(".card-actions button { display: flex; width: 0; min-width: 0; min-height: 88rpx; flex: 1 1 0; align-items: center; justify-content: center;"));
 check("class and private content buttons use direct separated centered flex layouts", [classWxml, privateLessonWxml].every((source) => (
-  source.includes('class="content-filter-grid"')
+  source.includes('class="content-filter-grid')
   && source.includes("content-action-list")
   && !source.includes("content-item-shell")
   && !/<scroll-view[^>]*class="content-scroll"/.test(source)

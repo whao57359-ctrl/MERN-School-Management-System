@@ -79,17 +79,15 @@
       </view>
     </view>
     <view class="card form-card">
-      <view class="content-flow-header"><view><view class="section-title">本节动作与训练内容</view><view class="content-flow-copy">按顺序选择训练方向、细分项目和具体动作。</view></view><view class="content-path">{{selectedContentBranch === 'latin' ? '拉丁舞' : selectedContentBranch === 'foundation' ? '舞蹈基础' : '素质训练'}}<text wx:if="{{selectedContentBranch === 'latin'}}"> › {{selectedDance}}</text><text> › {{selectedCategory}}</text></view></view>
-      <view class="content-step current-step"><view class="step-heading"><view class="step-number">1</view><view><view class="step-title">训练方向</view><view class="step-copy">先确定本节私教训练类型</view></view></view><view class="content-tabs"><button wx:for="{{contentBranches}}" wx:key="key" class="content-tab {{selectedContentBranch === item.key ? 'selected' : ''}}" data-branch="{{item.key}}" bindtap="selectContentBranch"><text class="selected-indicator">{{selectedContentBranch === item.key ? '✓' : ''}}</text><text class="content-option-label">{{item.label}}</text></button></view></view>
-      <view class="step-connector">↓</view>
-      <view class="content-step"><view class="step-heading"><view class="step-number">2</view><view><view class="step-title">细分项目</view><view class="step-copy">当前选择决定可选动作范围</view></view></view><view wx:if="{{selectedContentBranch === 'latin'}}" class="step-subgroup"><view class="subgroup-label">舞种</view><view class="content-filter-grid"><button wx:for="{{danceOptions}}" wx:key="*this" class="content-filter {{selectedDance === item ? 'selected' : ''}}" data-dance="{{item}}" bindtap="selectDance"><text class="selected-indicator">{{selectedDance === item ? '✓' : ''}}</text><text class="content-option-label">{{item}}</text></button></view></view><view class="step-subgroup"><view class="subgroup-label">训练类别</view><view class="content-filter-grid"><button wx:for="{{categoryOptions}}" wx:key="*this" class="content-filter {{selectedCategory === item ? 'selected' : ''}}" data-category="{{item}}" bindtap="selectContentCategory"><text class="selected-indicator">{{selectedCategory === item ? '✓' : ''}}</text><text class="content-option-label">{{item}}</text></button></view></view></view>
-      <view class="step-connector">↓</view>
-      <view class="content-step action-step">
-        <view class="step-heading"><view class="step-number">3</view><view><view class="step-title">具体动作</view><view class="step-copy">可多选；再次点击可取消</view></view></view>
+      <view class="content-flow-header"><view><view class="section-title">本节动作与训练内容</view><view class="content-flow-copy">逐级点选训练内容；已选项会保留，不需要全部填完。</view></view><view class="content-path">{{selectedContentPath || '请选择训练方向'}}</view></view>
+      <view class="content-step current-step"><view class="step-heading"><view class="step-number">1</view><view><view class="step-title">训练方向</view><view class="step-copy">先选一个方向</view></view></view><view class="content-tabs"><button wx:for="{{contentBranches}}" wx:key="key" class="content-tab {{selectedContentBranch === item.key ? 'selected' : ''}}" data-branch="{{item.key}}" bindtap="selectContentBranch"><text class="selected-indicator">{{selectedContentBranch === item.key ? '✓' : ''}}</text><text class="content-option-label">{{item.label}}</text></button></view></view>
+      <view wx:if="{{selectedContentBranch}}" class="content-step progressive-step"><view class="step-heading"><view class="step-number">2</view><view><view class="step-title">细分项目</view><view class="step-copy">再选一个项目</view></view></view><view class="content-filter-grid compact-grid"><button wx:for="{{secondaryOptions}}" wx:key="key" class="content-filter {{selectedContentSecondary === item.key ? 'selected' : ''}}" data-secondary="{{item.key}}" bindtap="selectContentSecondary"><text class="selected-indicator">{{selectedContentSecondary === item.key ? '✓' : ''}}</text><text class="content-option-label">{{item.label}}</text></button></view></view>
+      <view wx:if="{{selectedContentSecondary}}" class="content-step action-step progressive-step">
+        <view class="step-heading"><view class="step-number">3</view><view><view class="step-title">具体训练内容</view><view class="step-copy">可多选；再次点击可取消</view></view></view>
         <view class="content-items content-action-list">
           <block wx:for="{{visibleCourseItems}}" wx:key="id">
-            <button wx:if="{{customActionDeleteMode && item.custom}}" class="content-item delete-custom-item" data-item-id="{{item.id}}" bindtap="deleteCustomAction"><text class="delete-action-label">删除</text><text class="action-label">{{item.name}}</text></button>
-            <button wx:else class="content-item {{item.selected ? 'selected' : ''}}" data-item-id="{{item.id}}" bindtap="toggleCourseItem"><text class="action-check">{{item.selected ? '✓' : '+'}}</text><text class="action-label">{{item.name}}</text></button>
+            <button wx:if="{{customActionDeleteMode && item.custom}}" class="content-item delete-custom-item" data-item-id="{{item.id}}" bindtap="deleteCustomAction"><text class="delete-action-label">删除</text><text class="action-label">{{item.displayName || item.name}}</text></button>
+            <button wx:else class="content-item {{item.selected ? 'selected' : ''}}" data-item-id="{{item.id}}" bindtap="toggleCourseItem"><text class="action-check">{{item.selected ? '✓' : '+'}}</text><text class="action-label">{{item.displayName || item.name}}</text></button>
           </block>
         </view>
         <view class="custom-action-toolbar">
@@ -97,13 +95,13 @@
           <button class="custom-action-button delete-mode-button {{customActionDeleteMode ? 'active' : ''}}" bindtap="toggleCustomActionDeleteMode">{{customActionDeleteMode ? '完成删除' : '删除自定义'}}</button>
         </view>
         <view wx:if="{{customActionOpen}}" class="custom-action-form">
-          <view class="custom-action-form-title">添加到“{{selectedCategory}}”</view>
+          <view class="custom-action-form-title">添加到“{{selectedContentSecondaryLabel}}”</view>
           <input class="custom-action-input" value="{{customActionDraft}}" maxlength="12" placeholder="输入 2–12 个字的动作名称" focus bindinput="updateCustomActionDraft" />
           <view wx:if="{{customActionError}}" class="custom-action-error">{{customActionError}}</view>
           <view class="custom-action-form-buttons"><button class="custom-action-cancel" bindtap="closeCustomActionForm">取消</button><button class="custom-action-confirm" bindtap="addCustomAction">加入本节课</button></view>
         </view>
       </view>
-      <view class="selected-summary {{selectedCourseItems.length ? '' : 'empty'}}"><view class="selected-summary-title">已选择 {{selectedCourseItems.length}} 项</view><view wx:if="{{selectedCourseItems.length}}"><text wx:for="{{selectedCourseItems}}" wx:key="id">{{item.name}}{{index === selectedCourseItems.length - 1 ? '' : '、'}}</text></view><view wx:else class="selected-empty">还没有选择动作，请从上方第 3 步点选。</view></view>
+      <view class="selected-summary {{selectedCourseItems.length ? '' : 'empty'}}"><view class="selected-summary-title">已选择 {{selectedCourseItems.length}} 项</view><view wx:if="{{selectedCourseItems.length}}"><text wx:for="{{selectedCourseItems}}" wx:key="id">{{item.displayName || item.name}}{{index === selectedCourseItems.length - 1 ? '' : '、'}}</text></view><view wx:else class="selected-empty">还没有选择动作，请从上方第 3 步点选。</view></view>
       <view wx:if="{{actionAssessments.length}}" class="private-assessment-section">
         <view class="section-title sub-title">本节动作表现</view>
         <view class="assessment-help">先点掌握状态，再按需标记卡点或下节复习；默认先显示 7 项。</view>

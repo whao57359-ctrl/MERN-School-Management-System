@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 
 const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
 const {
   STATUS_OPTIONS,
   buildActionAssessments,
@@ -21,6 +23,13 @@ const assessments = buildActionAssessments(actions, [{
 }]);
 
 assert.equal(STATUS_OPTIONS.length, 3);
+const trainingRecordWxml = fs.readFileSync(
+  path.join(__dirname, "../pages/training-record/index.wxml"),
+  "utf8"
+);
+assert(!trainingRecordWxml.includes("action-flag-grid"));
+assert(!trainingRecordWxml.includes('data-field="hasIssue"'));
+assert(!trainingRecordWxml.includes('data-field="needsReview"'));
 assert.equal(assessments.length, 2);
 assert.equal(assessments[0].status, "achieved");
 assert.equal(assessments[1].status, "");

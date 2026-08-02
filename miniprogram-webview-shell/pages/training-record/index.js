@@ -1301,7 +1301,7 @@ Page({
       if (!hasScore) return "出勤或迟到时，请至少填写一项五维评分。";
       const assessmentPayload = buildAssessmentPayload(this.data.actionAssessments);
       if (this.data.actionAssessments.length && !assessmentPayload.length) {
-        return "请先点选至少一个本节动作的掌握状态，再按需标记卡点或下节复习。";
+        return "请先点选至少一个本节动作的掌握状态。";
       }
       if (!this.data.actionAssessments.length && !facts.teacherObservationText) {
         return "本节课没有动作清单，请补充一句学生个人观察。";
