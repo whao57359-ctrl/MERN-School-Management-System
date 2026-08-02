@@ -1,13 +1,16 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const dotenv = require('dotenv');
-const mongoose = require('mongoose');
 
 const backendRoot = path.resolve(__dirname, '..');
 const envPath = path.join(backendRoot, '.env.authz.local');
 const staticOnly = process.argv.includes('--static-only');
-const localEnv = fs.existsSync(envPath) ? dotenv.parse(fs.readFileSync(envPath)) : {};
+let localEnv = {};
+let mongoose = null;
+let Admin = null;
+let Teacher = null;
+let Student = null;
+let DanceClass = null;
 const baseUrl = 'http://127.0.0.1:5102';
 const SYNTHETIC_PREFIX = 'AUTHZ_SYNTHETIC_';
 const routePath = path.join(backendRoot, 'routes', 'route.js');
@@ -24,11 +27,6 @@ const {
     BLOCKED_TRANSITION_MESSAGE,
     getTransitionPublicApiGateEnabled,
 } = require('../middleware/transitionPublicApiGate.js');
-
-const Admin = require('../models/adminSchema.js');
-const Teacher = require('../models/teacherSchema.js');
-const Student = require('../models/studentSchema.js');
-const DanceClass = require('../models/danceClassSchema.js');
 
 const results = [];
 
@@ -102,8 +100,32 @@ const main = async () => {
     if (definitions.length !== 151) throw new Error(`expected 151 mounted business routes, received ${definitions.length}`);
 
     const stats = getTransitionPolicyStatistics();
-    if (TRANSITION_PUBLIC_API_POLICY.length !== 152 || stats.PUBLIC_AUTH !== 3 || stats.SECURED_CORE !== 49 || stats.RETIRED_410 !== 21 || stats.BLOCKED_TRANSITION !== 79) {
+    if (TRANSITION_PUBLIC_API_POLICY.length !== 152 || stats.PUBLIC_AUTH !== 3 || stats.SECURED_CORE !== 45 || stats.RETIRED_410 !== 21 || stats.BLOCKED_TRANSITION !== 83) {
         throw new Error(`unexpected transition policy statistics: ${JSON.stringify(stats)}`);
+    }
+
+    const betaTeacherWriteRoutes = [
+        ['POST', '/Teacher/DanceClasses'],
+        ['PUT', '/Teacher/DanceClasses/example/schedule'],
+        ['POST', '/Teacher/DanceClass/Students/example'],
+        ['PATCH', '/Teacher/DanceClasses/students/example'],
+    ];
+    if (!betaTeacherWriteRoutes.every(([method, route]) => (
+        findTransitionPublicApiPolicy(method, route)?.status === TRANSITION_PUBLIC_API_STATUSES.SECURED_CORE
+    ))) {
+        throw new Error('only the four approved teacher self-service write routes must be secured core');
+    }
+    const blockedPrivateRoutes = [
+        ['GET', '/Teacher/PrivateLessonReports/example'],
+        ['GET', '/Teacher/PrivateLessonSchedules/example'],
+        ['POST', '/Teacher/PrivateLessonSchedule'], ['PUT', '/Teacher/PrivateLessonSchedule/example'], ['DELETE', '/Teacher/PrivateLessonSchedule/example'],
+        ['POST', '/Teacher/PrivateLessonReport'], ['PUT', '/Teacher/PrivateLessonReport/example'], ['DELETE', '/Teacher/PrivateLessonReport/example'],
+    ];
+    if (findTransitionPublicApiPolicy('DELETE', '/Teacher/DanceClasses/example')?.status !== TRANSITION_PUBLIC_API_STATUSES.BLOCKED_TRANSITION
+        || !blockedPrivateRoutes.every(([method, route]) => (
+            findTransitionPublicApiPolicy(method, route)?.status === TRANSITION_PUBLIC_API_STATUSES.BLOCKED_TRANSITION
+        ))) {
+        throw new Error('class deletion and every private lesson route must remain blocked transition');
     }
 
     expectThrows('empty policy inventory', () => buildTransitionPublicApiPolicy([], {}));
@@ -133,6 +155,13 @@ const main = async () => {
         return;
     }
 
+    const dotenv = require('dotenv');
+    mongoose = require('mongoose');
+    Admin = require('../models/adminSchema.js');
+    Teacher = require('../models/teacherSchema.js');
+    Student = require('../models/studentSchema.js');
+    DanceClass = require('../models/danceClassSchema.js');
+    localEnv = fs.existsSync(envPath) ? dotenv.parse(fs.readFileSync(envPath)) : {};
     if (!fs.existsSync(envPath)) throw new Error('backend/.env.authz.local is required');
     if (!localEnv.JWT_SECRET || !localEnv.AUTHZ_SANDBOX_TEST_PASSWORD) throw new Error('sandbox credentials are incomplete');
     await mongoose.connect(localEnv.MONGO_URL, { serverSelectionTimeoutMS: 3000 });
@@ -164,15 +193,6 @@ const main = async () => {
         token: teacherLogin.token,
         body: { parentCopyTone: 'encouraging' },
     }));
-    const privateTeacherRoutes = [
-        ['GET', `/Teacher/PrivateLessonReports/${teacherA._id}`],
-        ['GET', `/Teacher/PrivateLessonSchedules/${teacherA._id}`],
-        ['POST', '/Teacher/PrivateLessonSchedule'], ['PUT', `/Teacher/PrivateLessonSchedule/${classA._id}`], ['DELETE', `/Teacher/PrivateLessonSchedule/${classA._id}`],
-        ['POST', '/Teacher/PrivateLessonReport'], ['PUT', `/Teacher/PrivateLessonReport/${classA._id}`], ['DELETE', `/Teacher/PrivateLessonReport/${classA._id}`],
-    ];
-    if (!privateTeacherRoutes.every(([method, route]) => findTransitionPublicApiPolicy(method, route)?.status === TRANSITION_PUBLIC_API_STATUSES.SECURED_CORE)) {
-        throw new Error('teacher private lesson routes are not fully classified as secured core');
-    }
     if (findTransitionPublicApiPolicy('GET', '/Teacher/LessonSnapshots')?.status !== TRANSITION_PUBLIC_API_STATUSES.BLOCKED_TRANSITION) {
         throw new Error('LessonSnapshots must remain blocked transition');
     }
@@ -272,6 +292,10 @@ const main = async () => {
         ['POST', '/DanceStudent'],
         ['PUT', `/DanceClass/${classA._id}/basic`],
         ['DELETE', `/Teacher/DanceClasses/${classA._id}`],
+        ['GET', `/Teacher/PrivateLessonReports/${teacherA._id}`],
+        ['GET', `/Teacher/PrivateLessonSchedules/${teacherA._id}`],
+        ['POST', '/Teacher/PrivateLessonSchedule'], ['PUT', `/Teacher/PrivateLessonSchedule/${classA._id}`], ['DELETE', `/Teacher/PrivateLessonSchedule/${classA._id}`],
+        ['POST', '/Teacher/PrivateLessonReport'], ['PUT', `/Teacher/PrivateLessonReport/${classA._id}`], ['DELETE', `/Teacher/PrivateLessonReport/${classA._id}`],
     ];
     for (const [method, route] of blockedMutationExamples) {
         await expectStatus(`blocked mutation ${method} ${route}`, 503, () => request(method, route, {
@@ -298,5 +322,5 @@ main()
         process.exitCode = 1;
     })
     .finally(async () => {
-        if (mongoose.connection.readyState !== 0) await mongoose.disconnect();
+        if (mongoose?.connection && mongoose.connection.readyState !== 0) await mongoose.disconnect();
     });

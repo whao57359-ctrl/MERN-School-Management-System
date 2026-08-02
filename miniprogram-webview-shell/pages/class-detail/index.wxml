@@ -216,13 +216,14 @@
       </view>
 
       <view wx:if="{{studentSaveSuccess}}" class="save-notice success">{{studentSaveSuccess}}</view>
+      <view wx:if="{{studentSaveError && !showStudentForm}}" class="save-notice error">{{studentSaveError}}</view>
       <view wx:if="{{lessonProgressError}}" class="progress-status-note">{{lessonProgressError}}</view>
 
       <form wx:if="{{showStudentForm}}" class="student-form" bindsubmit="submitStudent">
         <view class="form-title-row">
           <view>
             <view class="form-title">{{studentFormMode === 'edit' ? '编辑学生' : '添加学生'}}</view>
-            <view class="form-subtitle">{{studentFormMode === 'edit' ? '只修改当前授权班级中的学生资料。' : '姓名为必填，其余信息可稍后补充。'}}</view>
+            <view class="form-subtitle">{{studentFormMode === 'edit' ? '只修改当前授权班级中的学生资料。' : '姓名为必填；保存时会由服务端静默校验当前 Workspace 的学生数据授权声明。'}}</view>
           </view>
           <button class="form-close" type="button" disabled="{{studentSaving}}" bindtap="closeStudentForm">取消</button>
         </view>

@@ -170,23 +170,57 @@ const testPageRequestGuards = () => {
   if (!profileSource.includes("this.loadStats(session, generation)")
     || !profileSource.includes("this.loadMinorDataCompliance(generation)")
     || !profileSource.includes("/Workspace/MinorData/Declaration")
-    || !profileSource.includes("syntheticAcceptance: Boolean(overview?.syntheticAcceptance)")) {
+    || !profileSource.includes("syntheticAcceptance: Boolean(overview?.syntheticAcceptance)")
+    || !profileSource.includes("canConfirmOrHandle: Boolean(overview?.canConfirmOrHandle)")) {
     throw new Error("profile statistics and minor-data status are not part of the profile single-flight request");
   }
-  if (profileSource.includes("confirmMinorDataDeclaration")
-    || profileSource.includes("revokeMinorDataDeclaration")
-    || profileSource.includes("evidenceType: basis.value")
-    || profileTemplate.includes("确认已有监护授权依据")
-    || profileTemplate.includes("撤回当前声明")) {
-    throw new Error("teacher profile still exposes guardian-authorization self-declaration controls");
+  if (!profileSource.includes("confirmMinorDataDeclaration")
+    || !profileSource.includes("evidenceType: basis.value")
+    || !profileSource.includes("isEffectiveWorkspaceDeclaration")
+    || !profileSource.includes("isExpiredWorkspaceDeclaration")
+    || !profileSource.includes('data: { action: "REVOKE", declarationId: expiredDeclarationId }')
+    || !profileTemplate.includes("确认有效未成年人数据授权声明")
+    || !profileTemplate.includes("我有权管理所录入学员的教学数据")
+    || !profileTemplate.includes("不满十四周岁的学员")
+    || !profileTemplate.includes("完成教学服务所必需的信息")
+    || !profileTemplate.includes("普通 WORKSPACE_TEACHER 不能代替本 Workspace 或其他 Workspace 确认")) {
+    throw new Error("personal Workspace Owner declaration controls or required statements are missing");
   }
-  if (!profileTemplate.includes("老师端不确认、上传或撤回监护授权依据")
+  if (profileSource.includes("revokeMinorDataDeclaration")
+    || profileTemplate.includes("撤回当前声明")
     || !profileTemplate.includes("Staging 合成验收数据")
-    || !profileTemplate.includes("production 与真实学生数据继续保持受限")) {
-    throw new Error("teacher profile does not explain the administrative and staging-synthetic boundary");
+    || !profileTemplate.includes("不代表真实未成年人数据已获授权")) {
+    throw new Error("declaration UI exceeded the OWNER confirmation and synthetic-data boundary");
   }
   if (profileSource.includes("controlledEvidenceReference") || profileSource.includes("complianceEvidenceReference")) {
     throw new Error("profile must not collect or submit a client-controlled evidence reference");
+  }
+  const classDetailSource = fs.readFileSync(path.join(__dirname, "../pages/class-detail/index.js"), "utf8");
+  const classDetailTemplate = fs.readFileSync(path.join(__dirname, "../pages/class-detail/index.wxml"), "utf8");
+  const studentEntryStart = classDetailSource.indexOf("  async openStudentForm() {");
+  const studentEntryEnd = classDetailSource.indexOf("\n  },\n\n", studentEntryStart);
+  const studentEntrySource = studentEntryStart >= 0 && studentEntryEnd > studentEntryStart
+    ? classDetailSource.slice(studentEntryStart, studentEntryEnd)
+    : "";
+  if (!studentEntrySource.includes("/Workspace/MinorData/Declaration")
+    || !studentEntrySource.includes("getEffectiveWorkspaceDeclaration")
+    || !studentEntrySource.includes("getDeclarationAcknowledgement")
+    || !studentEntrySource.includes("syntheticAcceptance")
+    || !studentEntrySource.includes("wx.switchTab")
+    || !studentEntrySource.includes("不能添加学员")
+    || !classDetailTemplate.includes("studentSaveError && !showStudentForm")) {
+    throw new Error("student entry does not fail closed and guide an Owner to the declaration before the form opens");
+  }
+  const studentSubmitStart = classDetailSource.indexOf("  async submitStudent() {");
+  const studentSubmitEnd = classDetailSource.indexOf("\n  },\n\n", studentSubmitStart);
+  const studentSubmitSource = studentSubmitStart >= 0 && studentSubmitEnd > studentSubmitStart
+    ? classDetailSource.slice(studentSubmitStart, studentSubmitEnd)
+    : "";
+  if (!studentSubmitSource.includes("/Teacher/DanceClass/Students/")
+    || !studentSubmitSource.includes("/Teacher/DanceClasses/students/")
+    || !studentSubmitSource.includes("requiresMinorDataReconfirmation")
+    || /teacherId\s*:|teacherEmail\s*:|teacherName\s*:/.test(studentSubmitSource)) {
+    throw new Error("student create/edit requests must retain exact routes without client teacher identity fields");
   }
   if (!profileSource.includes("_preferenceSavePromise")) {
     throw new Error("profile preference save is not protected across tab switches");
@@ -417,6 +451,239 @@ const testPageNavigationLocks = () => {
     global.wx = originalWx;
     if (originalGetCurrentPages) global.getCurrentPages = originalGetCurrentPages;
     else delete global.getCurrentPages;
+  }
+};
+
+const testNativeSelfServiceRequests = async () => {
+  const originalPage = global.Page;
+  const originalWx = global.wx;
+  const requestModulePath = require.resolve("../utils/teacher-request");
+  const originalRequestModule = require.cache[requestModulePath];
+  const actualRequestModule = require(requestModulePath);
+  const session = createWorkspaceTeacherSession({
+    token: "synthetic-self-service-token",
+    teacherId: "teacher-self-service",
+    teacherName: "Self Service Teacher",
+    schoolId: "school-self-service",
+    schoolName: "Self Service School",
+  });
+  const calls = [];
+  let declarationOverview = {
+    activeDeclarationCount: 0,
+    canConfirmOrHandle: true,
+    syntheticAcceptance: false,
+    declarations: []
+  };
+  const switchTabs = [];
+  const localStorage = new Map();
+  let studentCreateError = null;
+  const teacherRequest = async (options) => {
+    calls.push(options);
+    if (options.path === "/Workspace/MinorData/Declaration" && options.method === "PATCH") {
+      return { data: { data: declarationOverview } };
+    }
+    if (options.path === "/Workspace/MinorData/Declaration") {
+      return { data: { data: declarationOverview } };
+    }
+    if (options.path.startsWith("/Teacher/DanceClass/Students/") && studentCreateError) {
+      throw studentCreateError;
+    }
+    return { data: [] };
+  };
+  const loadPage = (pageName) => {
+    require.cache[requestModulePath] = {
+      id: requestModulePath,
+      filename: requestModulePath,
+      loaded: true,
+      exports: {
+        ...actualRequestModule,
+        getTeacherSession: () => session,
+        teacherRequest,
+      }
+    };
+    let definition = null;
+    global.Page = (config) => { definition = config; };
+    global.wx = {
+      getStorageSync: (key) => localStorage.get(key),
+      setStorageSync: (key, value) => { localStorage.set(key, value); },
+      removeStorageSync: (key) => { localStorage.delete(key); },
+      setNavigationBarTitle: () => {},
+      navigateTo: () => {},
+      switchTab: ({ url }) => { switchTabs.push(url); },
+      reLaunch: () => {},
+    };
+    const pagePath = path.join(__dirname, `../pages/${pageName}/index.js`);
+    delete require.cache[require.resolve(pagePath)];
+    require(pagePath);
+    if (!definition) throw new Error(`${pageName} self-service page definition was not captured`);
+    const page = {
+      ...definition,
+      data: JSON.parse(JSON.stringify(definition.data || {})),
+      _destroyed: false,
+      _pageVisible: true,
+      setData(patch) {
+        Object.entries(patch || {}).forEach(([key, value]) => {
+          if (!key.includes(".")) {
+            this.data[key] = value;
+            return;
+          }
+          const parts = key.split(".");
+          let target = this.data;
+          parts.slice(0, -1).forEach((part) => {
+            target[part] = target[part] && typeof target[part] === "object" ? target[part] : {};
+            target = target[part];
+          });
+          target[parts.at(-1)] = value;
+        });
+      }
+    };
+    return page;
+  };
+
+  try {
+    let page = loadPage("classes");
+    page.openCreateForm();
+    page.setData({
+      createForm: { danceClassName: "合成首班", danceStyle: "拉丁舞", level: "初级" },
+      classCards: []
+    });
+    await page.submitCreateClass();
+    const createCall = calls.find((call) => call.path === "/Teacher/DanceClasses" && call.method === "POST");
+    if (!createCall || JSON.stringify(createCall.data) !== JSON.stringify({ danceClassName: "合成首班", danceStyle: "拉丁舞", level: "初级" })) {
+      throw new Error("class creation did not use the existing minimal identity-free payload");
+    }
+
+    calls.length = 0;
+    page.setData({
+      classCards: [{
+        id: "class-self-service",
+        name: "合成首班",
+        scheduleText: "暂未设置固定排课",
+        scheduleSlots: [{ dayOfWeek: "周一", startTime: "10:00", endTime: "11:00", dayIndex: 0 }]
+      }]
+    });
+    page.openScheduleForm({ currentTarget: { dataset: { classId: "class-self-service" } } });
+    await page.submitSchedule();
+    const scheduleCall = calls.find((call) => call.path === "/Teacher/DanceClasses/class-self-service/schedule" && call.method === "PUT");
+    if (!scheduleCall || JSON.stringify(scheduleCall.data) !== JSON.stringify({
+      weeklyScheduleSlots: [{ dayOfWeek: "周一", startTime: "10:00", endTime: "11:00" }]
+    })) {
+      throw new Error("fixed schedule did not use the existing minimal identity-free payload");
+    }
+
+    calls.length = 0;
+    page = loadPage("profile");
+    page._profileLoadGeneration = 1;
+    page.setData({ compliance: { canConfirmOrHandle: true, activeDeclaration: null } });
+    page.updateComplianceExpiresAt({ detail: { value: "2030-01-01" } });
+    await page.confirmMinorDataDeclaration();
+    const declarationCall = calls.find((call) => call.path === "/Workspace/MinorData/Declaration" && call.method === "PATCH");
+    const expectedDeclaration = {
+      action: "CONFIRM",
+      evidenceType: "PAPER_GUARDIAN_AUTHORIZATION",
+      scopeType: "WORKSPACE",
+      expiresAt: "2030-01-01"
+    };
+    if (!declarationCall || JSON.stringify(declarationCall.data) !== JSON.stringify(expectedDeclaration)) {
+      throw new Error("Owner declaration did not submit the existing minimal trusted-context-free payload");
+    }
+
+    calls.length = 0;
+    page = loadPage("profile");
+    page._profileLoadGeneration = 1;
+    page.setData({
+      compliance: {
+        canConfirmOrHandle: true,
+        activeDeclaration: null,
+        expiredDeclaration: { id: "expired-declaration" }
+      }
+    });
+    page.updateComplianceExpiresAt({ detail: { value: "2031-01-01" } });
+    await page.confirmMinorDataDeclaration();
+    const renewalCalls = calls.filter((call) => call.path === "/Workspace/MinorData/Declaration" && call.method === "PATCH");
+    if (JSON.stringify(renewalCalls.map((call) => call.data)) !== JSON.stringify([
+      { action: "REVOKE", declarationId: "expired-declaration" },
+      {
+        action: "CONFIRM",
+        evidenceType: "PAPER_GUARDIAN_AUTHORIZATION",
+        scopeType: "WORKSPACE",
+        expiresAt: "2031-01-01"
+      }
+    ])) {
+      throw new Error("an expired Workspace declaration did not use the existing revoke-then-reconfirm lifecycle");
+    }
+
+    calls.length = 0;
+    page.setData({ compliance: { canConfirmOrHandle: false, activeDeclaration: null } });
+    await page.confirmMinorDataDeclaration();
+    if (calls.some((call) => call.path === "/Workspace/MinorData/Declaration" && call.method === "PATCH")
+      || !page.data.complianceNotice.includes("Owner")) {
+      throw new Error("ordinary Workspace teacher could start a declaration confirmation request");
+    }
+
+    calls.length = 0;
+    switchTabs.length = 0;
+    declarationOverview = {
+      activeDeclarationCount: 0,
+      canConfirmOrHandle: true,
+      syntheticAcceptance: false,
+      declarations: []
+    };
+    page = loadPage("class-detail");
+    page.setData({ danceClass: { _id: "class-self-service" }, classId: "class-self-service" });
+    await page.openStudentForm();
+    if (page.data.showStudentForm
+      || !page.data.studentSaveError.includes("确认有效学生数据授权声明")
+      || !calls.some((call) => call.path === "/Workspace/MinorData/Declaration" && !call.method)
+      || JSON.stringify(switchTabs) !== JSON.stringify(["/pages/profile/index"])) {
+      throw new Error("an Owner without a declaration was not stopped and guided before the student form opened");
+    }
+
+    calls.length = 0;
+    switchTabs.length = 0;
+    declarationOverview = {
+      activeDeclarationCount: 1,
+      canConfirmOrHandle: false,
+      syntheticAcceptance: false,
+      declarations: [{
+        id: "declaration-self-service",
+        status: "ACTIVE",
+        scopeType: "WORKSPACE",
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+      }]
+    };
+    await page.openStudentForm();
+    if (!page.data.showStudentForm || switchTabs.length) {
+      throw new Error("an effective Workspace declaration did not allow the student form to open");
+    }
+
+    page.closeStudentForm();
+    calls.length = 0;
+    await page.openStudentForm();
+    if (!page.data.showStudentForm || calls.some((call) => call.path === "/Workspace/MinorData/Declaration")) {
+      throw new Error("a confirmed Workspace declaration caused a repeated pre-form declaration check");
+    }
+
+    const revokedDeclarationError = new Error("declaration revoked");
+    revokedDeclarationError.code = "FORBIDDEN";
+    revokedDeclarationError.payload = { code: "MINOR_DATA_DECLARATION_REVOKED" };
+    studentCreateError = revokedDeclarationError;
+    switchTabs.length = 0;
+    page.setData({ studentForm: { ...page.data.studentForm, name: "合成学员" } });
+    await page.submitStudent();
+    studentCreateError = null;
+    if (!page.data.studentSaveError.includes("已失效、撤回或更新")
+      || JSON.stringify(switchTabs) !== JSON.stringify(["/pages/profile/index"])
+      || [...localStorage.keys()].some((key) => key.startsWith("minorDataDeclarationAcknowledgement:v1:"))) {
+      throw new Error("a server declaration invalidation did not clear the acknowledgement and redirect to reconfirmation");
+    }
+  } finally {
+    if (originalRequestModule) require.cache[requestModulePath] = originalRequestModule;
+    else delete require.cache[requestModulePath];
+    if (originalPage === undefined) delete global.Page;
+    else global.Page = originalPage;
+    if (originalWx === undefined) delete global.wx;
+    else global.wx = originalWx;
   }
 };
 
@@ -913,6 +1180,7 @@ const main = async () => {
   testPageRequestGuards();
   testProgressOwnershipSelection();
   testPageNavigationLocks();
+  await testNativeSelfServiceRequests();
   await testPageSingleFlightQueues();
   if (stabilityOnly) {
     console.log("Native request redirect, stale-token and page guard checks passed.");

@@ -1,5 +1,67 @@
 # 当前唯一任务
 
+## ORPHEUS-BETA-TEACHER-SELF-SERVICE-01-R1
+
+- 人话任务名：Beta 新教师最小自助建班、固定课表、合成学员与未成年人数据声明恢复
+- 当前状态：`WAITING_MANUAL_TEST`
+- Starting HEAD：`0168f16539d6fb7150683c1f75293cc2e6fbaab1`
+- Branch：`DETACHED`
+- Worktree：`/Users/wanghao/Documents/舞蹈老师教务系统-beta-teacher-self-service-r1`
+- 授权来源：用户在本对话明确授权恢复第二位受邀教师从空状态完成首节课教学闭环，并于 2026-08-03 明确确认个人 Workspace OWNER 未成年人数据声明边界及 Transition Public API Gate 的四条精确教师写路由放行；不授权 commit、tag、push、deploy、生产或真实未成年人数据。
+
+## 唯一目标
+
+让个人教学 Workspace 的第二位受邀教师在空状态下，使用既有 Native handler 和既有后端能力创建自己的班级、设置固定课表，并在本人以 Workspace OWNER 身份完成既有未成年人数据授权声明后添加脱敏测试学员；保持课堂记录、学生评价、成长回读和退出重进恢复既有链路，以及跨教师、跨班级、跨 Workspace 的 fail-closed 保护。
+
+## 已确认实现边界
+
+- Native 仅恢复既有班级创建与固定课表入口，复用 `pages/classes/index.js` 的 `submitCreateClass`、`submitSchedule`；不恢复删除、归档、基础资料编辑、私教或完整排课。
+- 采用 Workspace 级、一次确认方式接入既有 `GET/PATCH /Workspace/MinorData/Declaration`：首次添加、切换 Workspace 或本机确认缓存失效时读取服务端状态；只有服务端已判定为当前个人 Workspace OWNER 的会话可确认。确认内容覆盖教学数据管理权、十四周岁以下监护人授权、最小必要信息；服务端既有记录保留 Account、Workspace、lifecycleVersion、确认时间和有效状态。已确认后的后续表单不重复弹窗或勾选，只由服务端 `minorDataGate` 静默复核；服务端返回声明撤回或失效时清除仅作 UX 用的本机确认提示并引导重新确认。过期的同范围既有声明只在 Owner 主动重新确认时复用既有 `REVOKE → CONFIRM` 生命周期，不暴露通用撤回入口。现有服务端没有独立于撤回/失效的“声明政策版本”信号；其现有 lifecycleVersion 在撤回时递增，若未来需要独立版本升级后强制重确认，必须另行授权服务端合同，不能在本轮推断或新建。
+- 未完成有效声明时，班级创建和课表设置继续可用，添加学员 fail-closed；普通 `WORKSPACE_TEACHER` 不能确认、不能替其他 Workspace 确认；不降低 `minorDataGate`。
+- Transition Public API Gate 仅将以下四条精确路由列为 `SECURED_CORE`：`POST /Teacher/DanceClasses`、`PUT /Teacher/DanceClasses/:id/schedule`、`POST /Teacher/DanceClass/Students/:id`、`PATCH /Teacher/DanceClasses/students/:id`。微信身份、Account、Membership、Workspace、legacyTeacher、minorDataGate 和 teacher ownership 均保留。
+- `DELETE /Teacher/DanceClasses/:id`、私教、移班、删除学员及其他非上述精确路由继续为 `BLOCKED_TRANSITION`。当前策略中既有误列为 `SECURED_CORE` 的八条私教路由将移回默认阻断，避免扩展本轮能力。
+- 新建班、课表、添加和编辑归属仅从服务端受信任 Workspace/Membership/legacyTeacher 上下文取得；不得使用请求体的 `teacherId`、`teacherEmail`、`teacherName`、Account 或 Workspace 字段。
+
+## 允许修改
+
+- `CURRENT-TASK.md`
+- `miniprogram-webview-shell/pages/classes/index.wxml`
+- `miniprogram-webview-shell/pages/classes/index.wxss`
+- `miniprogram-webview-shell/pages/class-detail/index.js`
+- `miniprogram-webview-shell/pages/class-detail/index.wxml`
+- `miniprogram-webview-shell/pages/profile/index.js`
+- `miniprogram-webview-shell/pages/profile/index.wxml`
+- `miniprogram-webview-shell/scripts/validate-native-core-chain.js`
+- `miniprogram-webview-shell/scripts/test-native-r7-ui.js`
+- `miniprogram-webview-shell/scripts/test-native-core-api.js`
+- `backend/controllers/danceClass-controller.js`
+- `backend/controllers/student_controller.js`
+- `backend/security/transitionPublicApiPolicy.js`
+- `backend/scripts/testTransitionPublicApiGate.js`
+- `backend/scripts/smokeClassroomMainlineGuard.js`
+- `backend/scripts/testTeacherSelfManagementControllerContract.js`
+
+## 禁止修改与禁止动作
+
+- 不修改声明 controller、service、route、schema、数据库、生产／staging 配置或数据；不连接 production；不使用真实未成年人数据、凭证、cookie 或 token。
+- 不恢复或实现校长端、校区管理、家长端、招生、缴费、课消、财务、教室/教师排班、私教、移班、删除学员、批量导入、公众注册或整体 UI 重构。
+- 不处理、使用、提交或清理任何其他 worktree 的 155 个 untracked 文件；不修改 DevTools 本地配置；不混入 Impeccable、critique 或 staging 运维脚本。
+- 不 commit、tag、push、上传、提审、发布或 deploy；不创建候选 commit 或验收副本，除非用户后续另行授权。
+
+## 最小验证与验收边界
+
+- 自动合同至少覆盖：空教师建班及受信任归属、本人固定课表、本人班添加合成学员、伪造教师字段无效、未登录/无 Membership/无有效声明/跨教师/跨 Workspace 拒绝、学生编辑暂停不回退、四条精确路由放行且删除和私教继续阻断、Native 无关入口静态守卫。
+- 自动检查只使用本地 mock、静态源码或合成/脱敏数据；不替代真机、真实微信账号或业务验收。
+- 完成自动检查后更新状态为 `WAITING_MANUAL_TEST`，停在第二个真实教师账号的人工链路：登录 → 个人 Workspace 声明 → 创建班级 → 设置课表 → 添加脱敏测试学员 → 课堂记录 → 评价 → 成长回读 → 退出重进 → 验证无法访问第一位教师数据。
+
+## 下一动作
+
+实现、离线合同和独立安全复核已完成，停在 `WAITING_MANUAL_TEST`。人工链路应由第二个真实教师账号使用脱敏学员执行；但“exact-commit 干净验收副本”仍需要用户单独授权创建候选 commit，当前不进行任何 Git 写操作。未获该授权前，不开始新的功能、staging、deploy 或下一阶段。
+
+---
+
+# 已验收任务档案
+
 ## P0-RC-STUDENT-PROGRESS-OWNERSHIP-HOTFIX-01-R1
 
 - 人话任务名：RC 课后评价历史老师归属最小修复与回归验收

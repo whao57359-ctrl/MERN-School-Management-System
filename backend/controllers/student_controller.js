@@ -13,6 +13,11 @@ const getId = (value) => {
     return value;
 };
 
+const getTrustedTeacherWorkspaceContext = (req) => ({
+    teacherId: String(getId(req.workspaceContext?.legacy?.teacherId) || '').trim(),
+    schoolId: String(getId(req.workspaceContext?.legacy?.schoolId) || '').trim(),
+});
+
 const getSafeDanceStudentFields = (body) => ({
     name: typeof body.name === 'string' ? body.name.trim() : '',
     gender: typeof body.gender === 'string' ? body.gender.trim() : '',
@@ -215,11 +220,15 @@ const updateDanceStudent = async (req, res) => {
 
 const teacherUpdateDanceStudent = async (req, res) => {
     try {
-        const teacherId = getId(req.user);
-        if (!teacherId || !req.params.id) return res.status(400).send({ message: '缺少教师或学生标识' });
+        const { teacherId, schoolId } = getTrustedTeacherWorkspaceContext(req);
+        if (!teacherId || !schoolId || !req.params.id) return res.status(401).send({ message: '教师身份或所属校区无效' });
         const student = await Student.findById(req.params.id).select('danceClass');
         if (!student?.danceClass) return res.status(404).send({ message: '未找到该舞蹈学员' });
-        const danceClass = await DanceClass.findOne({ _id: student.danceClass, teacher: teacherId });
+        const danceClass = await DanceClass.findOne({
+            _id: student.danceClass,
+            teacher: teacherId,
+            school: schoolId,
+        });
         if (!danceClass) return res.status(403).send({ message: '当前老师无权修改该学生' });
 
         const allowed = getSafeDanceStudentFields(req.body);

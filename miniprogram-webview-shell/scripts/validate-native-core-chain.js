@@ -51,6 +51,8 @@ const homeWxss = read("pages/webview/index.wxss");
 const classListSource = read("pages/classes/index.js");
 const classListWxml = read("pages/classes/index.wxml");
 const classListWxss = read("pages/classes/index.wxss");
+const profileSource = read("pages/profile/index.js");
+const profileWxml = read("pages/profile/index.wxml");
 const classSource = read("pages/class-detail/index.js");
 const classWxml = read("pages/class-detail/index.wxml");
 const classWxss = read("pages/class-detail/index.wxss");
@@ -105,10 +107,17 @@ check("card preferences are local, teacher scoped and R6 namespaced", cardPrefer
   && cardPreferenceSource.includes("storageKey(teacherId)")
   && cardPreferenceSource.includes("resetCardPreference")
   && !/teacherRequest|wx\.request/.test(cardPreferenceSource));
-check("V1 class cards expose read-only class entry", classListSource.includes('type: "class"')
+check("Beta class self-service exposes only creation and fixed schedules", classListSource.includes('type: "class"')
   && classListWxml.includes('bindtap="openClass"')
+  && classListWxml.includes('bindtap="openCreateForm"')
+  && classListWxml.includes('catchtap="openScheduleForm"')
   && !classListWxml.includes('bindtap="goPrivateLessons"')
-  && !classListWxml.includes('bindtap="openCreateForm"'));
+  && !classListWxml.includes('catchtap="openDeleteConfirm"')
+  && !classListWxml.includes('catchtap="toggleClassColorPicker"')
+  && !classListWxml.includes('class="private-schedule-button"')
+  && classListWxml.includes('url="/pages/profile/index" open-type="switchTab"')
+  && /\.header-actions \.add-class-button\s*\{[\s\S]*width:\s*100%;[\s\S]*flex:\s*0 0 100%;/.test(classListWxss)
+  && /\.card-actions \.schedule-button\s*\{[\s\S]*width:\s*100%;[\s\S]*flex:\s*0 0 100%;/.test(classListWxss));
 check("home refreshes private schedules and normalizes their dates", /async onShow\(\)[\s\S]*loadPlannedLessons\(\)/.test(homeSource)
   && homeSource.includes("normalizeDateKey(schedule?.lessonDate) === lessonDate"));
 check("V1 calendar exposes class lessons only", homeWxml.includes("班课")
@@ -162,9 +171,29 @@ check("class and private lessons share teacher-scoped custom course actions", cu
     && source.includes("删除自定义")
     && source.includes("加入本节课")
   )));
-check("V1 class management actions are hidden", !classListWxml.includes('class="card-actions"')
-  && !classListWxml.includes('catchtap="openDeleteConfirm"')
-  && !classListWxml.includes('catchtap="openScheduleForm"'));
+check("personal Workspace Owner declaration is limited to minimal confirmation", profileSource.includes("confirmMinorDataDeclaration")
+  && profileSource.includes("canConfirmOrHandle: Boolean(overview?.canConfirmOrHandle)")
+  && profileSource.includes('action: "CONFIRM"')
+  && profileSource.includes('scopeType: "WORKSPACE"')
+  && profileSource.includes("isEffectiveWorkspaceDeclaration")
+  && profileSource.includes("isExpiredWorkspaceDeclaration")
+  && profileSource.includes('data: { action: "REVOKE", declarationId: expiredDeclarationId }')
+  && !profileSource.includes("revokeMinorDataDeclaration")
+  && !profileSource.includes("controlledEvidenceReference")
+  && profileWxml.includes("我有权管理所录入学员的教学数据")
+  && profileWxml.includes("不满十四周岁的学员")
+  && profileWxml.includes("完成教学服务所必需的信息")
+  && profileWxml.includes("普通 WORKSPACE_TEACHER 不能代替本 Workspace 或其他 Workspace 确认"));
+check("student entry uses a Workspace-scoped one-time acknowledgement and server revalidation", classSource.includes("async openStudentForm()")
+  && classSource.includes('path: "/Workspace/MinorData/Declaration"')
+  && classSource.includes("getEffectiveWorkspaceDeclaration")
+  && classSource.includes("getDeclarationAcknowledgement")
+  && classSource.includes("clearDeclarationAcknowledgement")
+  && classSource.includes("requiresMinorDataReconfirmation")
+  && classSource.includes("syntheticAcceptance")
+  && classSource.includes('wx.switchTab({ url: "/pages/profile/index" })')
+  && classWxml.includes('studentSaveError && !showStudentForm')
+  && classWxml.includes("服务端静默校验当前 Workspace"));
 check("growth cards use compact preview footer", growthWxml.includes('class="record-preview-footer"')
   && growthWxml.includes("查看完整记录")
   && growthWxss.includes(".record-preview-footer")

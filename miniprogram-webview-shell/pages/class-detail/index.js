@@ -98,6 +98,64 @@ const createEmptyStudentForm = () => ({
   status: "active"
 });
 
+const DECLARATION_ACKNOWLEDGEMENT_KEY = "minorDataDeclarationAcknowledgement:v1";
+const MINOR_DATA_RECONFIRMATION_CODES = new Set([
+  "MINOR_DATA_AUTHORIZATION_REQUIRED",
+  "MINOR_DATA_DECLARATION_EXPIRED",
+  "MINOR_DATA_DECLARATION_REVOKED"
+]);
+
+const getDeclarationOverview = (payload) => (
+  payload?.data && typeof payload.data === "object" ? payload.data : payload
+);
+
+const getEffectiveWorkspaceDeclaration = (overview, now = Date.now()) => (
+  Array.isArray(overview?.declarations) ? overview.declarations.find((declaration) => (
+    declaration?.status === "ACTIVE"
+    && declaration?.scopeType === "WORKSPACE"
+    && new Date(declaration.expiresAt || "").getTime() > now
+  )) || null : null
+);
+
+const getDeclarationAcknowledgementKey = () => {
+  const session = getTeacherSession();
+  const accountId = String(session?.account?.id || "").trim();
+  const workspaceId = String(session?.workspace?.id || "").trim();
+  return accountId && workspaceId ? `${DECLARATION_ACKNOWLEDGEMENT_KEY}:${accountId}:${workspaceId}` : "";
+};
+
+const getDeclarationAcknowledgement = (now = Date.now()) => {
+  const key = getDeclarationAcknowledgementKey();
+  if (!key || typeof wx === "undefined" || typeof wx.getStorageSync !== "function") return null;
+  const acknowledgement = wx.getStorageSync(key);
+  if (!acknowledgement || typeof acknowledgement !== "object"
+    || new Date(acknowledgement.expiresAt || "").getTime() <= now) {
+    if (typeof wx.removeStorageSync === "function") wx.removeStorageSync(key);
+    return null;
+  }
+  return acknowledgement;
+};
+
+const saveDeclarationAcknowledgement = (declaration) => {
+  const key = getDeclarationAcknowledgementKey();
+  if (!key || !declaration?.id || typeof wx === "undefined" || typeof wx.setStorageSync !== "function") return;
+  wx.setStorageSync(key, {
+    declarationId: String(declaration.id),
+    expiresAt: declaration.expiresAt
+  });
+};
+
+const clearDeclarationAcknowledgement = () => {
+  const key = getDeclarationAcknowledgementKey();
+  if (key && typeof wx !== "undefined" && typeof wx.removeStorageSync === "function") {
+    wx.removeStorageSync(key);
+  }
+};
+
+const requiresMinorDataReconfirmation = (error) => (
+  MINOR_DATA_RECONFIRMATION_CODES.has(String(error?.payload?.code || ""))
+);
+
 const findOptionIndex = (options, value) => {
   const index = options.findIndex((option) => option.value === value);
   return index >= 0 ? index : 0;
@@ -950,8 +1008,32 @@ Page({
     this.loadClassRecord(this.data.classId);
   },
 
-  openStudentForm() {
+  async openStudentForm() {
     if (!this.data.danceClass || !this.data.classId) return;
+    this.setData({ studentSaveError: "", studentSaveSuccess: "" });
+    if (!getDeclarationAcknowledgement()) {
+      try {
+        const { data } = await teacherRequest({ path: "/Workspace/MinorData/Declaration" });
+        const overview = getDeclarationOverview(data);
+        const declaration = getEffectiveWorkspaceDeclaration(overview);
+        const canAddStudent = Boolean(overview?.syntheticAcceptance) || Boolean(declaration);
+        if (!canAddStudent) {
+          const canConfirm = Boolean(overview?.canConfirmOrHandle);
+          const message = canConfirm
+            ? "添加学员前，请先在“我的”确认有效学生数据授权声明。"
+            : "当前工作空间尚无有效学生数据授权声明；仅当前个人教学 Workspace 的 Owner 可以确认。";
+          this.setData({ studentSaveError: message });
+          if (canConfirm && typeof wx !== "undefined" && typeof wx.switchTab === "function") {
+            wx.switchTab({ url: "/pages/profile/index" });
+          }
+          return;
+        }
+        if (declaration) saveDeclarationAcknowledgement(declaration);
+      } catch (error) {
+        this.setData({ studentSaveError: "学生数据声明状态暂时无法读取，不能添加学员。" });
+        return;
+      }
+    }
     this.setData({
       showStudentForm: true,
       studentFormMode: "create",
@@ -1107,6 +1189,17 @@ Page({
       });
       await this.loadStudents(classId);
     } catch (error) {
+      if (!isEditing && requiresMinorDataReconfirmation(error)) {
+        clearDeclarationAcknowledgement();
+        this.setData({
+          studentSaving: false,
+          studentSaveError: "学生数据授权声明已失效、撤回或更新，请前往“我的”重新确认。"
+        });
+        if (typeof wx !== "undefined" && typeof wx.switchTab === "function") {
+          wx.switchTab({ url: "/pages/profile/index" });
+        }
+        return;
+      }
       const serverMessage = typeof error?.payload?.message === "string" ? error.payload.message : "";
       const message = {
         [ERROR_CODES.SESSION_EXPIRED]: "登录状态已失效，请返回老师首页重新登录。",

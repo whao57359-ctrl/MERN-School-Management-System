@@ -815,6 +815,32 @@ page {
   font-weight: 600;
 }
 
+/* Beta only exposes one class self-service action; private lessons stay unavailable. */
+.header-actions .add-class-button {
+  width: 100%;
+  flex: 0 0 100%;
+}
+
+.card-actions .schedule-button {
+  width: 100%;
+  flex: 0 0 100%;
+}
+
+.empty-state-action {
+  display: flex;
+  width: 100%;
+  min-height: var(--orpheus-touch-min);
+  align-items: center;
+  justify-content: center;
+  margin-top: var(--orpheus-space-3);
+  border: 2rpx solid var(--orpheus-brand-primary);
+  border-radius: var(--orpheus-radius-medium);
+  box-sizing: border-box;
+  color: var(--orpheus-brand-primary-dark);
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
 @media (max-width: 350px) {
   .delete-actions {
     grid-template-columns: 1fr;

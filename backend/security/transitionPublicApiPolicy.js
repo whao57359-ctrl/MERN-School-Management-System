@@ -68,10 +68,9 @@ const ROUTE_STATUS_ASSIGNMENTS = Object.freeze({
         'POST /Teacher/ExternalOutputAttempt',
         'GET /Teacher/ClassSessionReports/:teacherId', 'PUT /Teacher/ClassSessionReport',
         'GET /Teacher/StudentProgress', 'POST /Teacher/StudentProgress', 'PATCH /Teacher/StudentProgress/:id', 'PATCH /Progress/:id/Makeup', 'GET /Teacher/:id',
-        'GET /Teacher/PrivateLessonReports/:teacherId', 'GET /Teacher/PrivateLessonSchedules/:teacherId',
-        'POST /Teacher/PrivateLessonSchedule', 'PUT /Teacher/PrivateLessonSchedule/:id', 'DELETE /Teacher/PrivateLessonSchedule/:id',
-        'POST /Teacher/PrivateLessonReport', 'PUT /Teacher/PrivateLessonReport/:id', 'DELETE /Teacher/PrivateLessonReport/:id',
-        'GET /DanceClassListAll', 'GET /Teacher/DanceClasses/:teacherId', 'GET /DanceClass/Students/:id',
+        'GET /DanceClassListAll', 'GET /Teacher/DanceClasses/:teacherId', 'POST /Teacher/DanceClasses',
+        'PUT /Teacher/DanceClasses/:id/schedule', 'POST /Teacher/DanceClass/Students/:id',
+        'PATCH /Teacher/DanceClasses/students/:id', 'GET /DanceClass/Students/:id',
         'GET /DanceClass/:id', 'GET /Teacher/DanceClass/:classId/StudentProgress',
     ],
     [TRANSITION_PUBLIC_API_STATUSES.RETIRED_410]: [

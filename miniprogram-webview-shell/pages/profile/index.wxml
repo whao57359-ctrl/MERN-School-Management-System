@@ -80,19 +80,35 @@
     </view>
 
     <view class="section-card compliance-card">
-      <view class="section-title">学生数据状态</view>
-      <view class="compliance-copy">授权与合规配置由机构管理员统一维护；老师端不确认、上传或撤回监护授权依据。</view>
-      <view wx:if="{{complianceLoading}}" class="stats-state">正在读取学生数据状态…</view>
+      <view class="section-title">学生数据授权声明</view>
+      <view class="compliance-copy">仅用于教学和课后服务。系统不会收集监护人联系方式、授权原件或自由文本证据。</view>
+      <view wx:if="{{complianceLoading}}" class="stats-state">正在读取声明状态…</view>
       <block wx:elif="{{compliance}}">
         <view wx:if="{{compliance.syntheticAcceptance}}" class="compliance-status compliance-active">
           <view>Staging 合成验收数据</view>
-          <view class="compliance-meta">当前仅对服务端明确标记的 staging 合成验收空间开放；不代表 production 或真实学生数据已获授权。</view>
+          <view class="compliance-meta">仅用于自动和真机验收的合成／脱敏数据；不代表真实未成年人数据已获授权。</view>
         </view>
-        <view wx:elif="{{compliance.activeDeclaration}}" class="compliance-status compliance-active">
-          <view>机构管理员已配置有效依据</view>
+        <view wx:if="{{compliance.activeDeclaration}}" class="compliance-status compliance-active">
+          <view>当前个人教学 Workspace 已有有效声明</view>
           <view class="compliance-meta">适用范围：{{compliance.activeDeclaration.scopeType === 'WORKSPACE' ? '当前工作空间' : '指定班级'}}；有效至：{{compliance.activeDeclaration.expiresAt}}</view>
         </view>
-        <view wx:else class="compliance-status compliance-pending">机构管理员尚未配置有效依据；production 与真实学生数据继续保持受限。</view>
+        <view wx:else class="compliance-status compliance-pending">{{compliance.expiredDeclaration ? '当前 Workspace 的声明已失效；可以创建班级和设置课表，但需要重新确认后才能添加真实学员。' : '当前没有有效声明；可以创建班级和设置课表，但不能添加真实学员。'}}</view>
+
+        <block wx:if="{{compliance.canConfirmOrHandle && !compliance.activeDeclaration}}">
+          <view class="compliance-copy">作为当前个人教学 Workspace 的 Owner，请确认：</view>
+          <view class="compliance-copy">1. 我有权管理所录入学员的教学数据。</view>
+          <view class="compliance-copy">2. 对不满十四周岁的学员，我已取得父母或其他监护人的授权。</view>
+          <view class="compliance-copy">3. 我仅录入完成教学服务所必需的信息。</view>
+          <view class="compliance-copy">服务端将记录当前 Account、Workspace、声明版本、确认时间和有效状态。</view>
+          <picker class="compliance-picker" range="{{complianceBasisOptions}}" range-key="label" value="{{complianceBasisIndex}}" disabled="{{complianceSaving}}" bindchange="updateComplianceBasis">
+            <view class="compliance-input">{{complianceBasisOptions[complianceBasisIndex].label}} ›</view>
+          </picker>
+          <picker class="compliance-picker" mode="date" value="{{complianceExpiresAt}}" disabled="{{complianceSaving}}" bindchange="updateComplianceExpiresAt">
+            <view class="compliance-input">{{complianceExpiresAt || '选择声明有效期'}} ›</view>
+          </picker>
+          <button class="compliance-button" loading="{{complianceSaving}}" disabled="{{complianceSaving}}" bindtap="confirmMinorDataDeclaration">{{compliance.expiredDeclaration ? '重新确认有效未成年人数据授权声明' : '确认有效未成年人数据授权声明'}}</button>
+        </block>
+        <view wx:elif="{{!compliance.canConfirmOrHandle && !compliance.activeDeclaration}}" class="compliance-owner-note">仅当前个人教学 Workspace 的 Owner 可以确认声明；普通 WORKSPACE_TEACHER 不能代替本 Workspace 或其他 Workspace 确认。</view>
 
         <view class="processing-request-title">停止处理、更正或删除请求</view>
         <view class="compliance-copy">只填写受控业务页面提供的学生系统 ID；不要填写姓名、监护人或联系方式。</view>

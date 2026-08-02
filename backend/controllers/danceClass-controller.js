@@ -34,6 +34,11 @@ const normalizeIdentityText = (value) => (
     typeof value === 'string' ? value.trim() : ''
 );
 
+const getTrustedTeacherWorkspaceContext = (req) => ({
+    teacherId: normalizeIdentityText(getId(req.workspaceContext?.legacy?.teacherId)),
+    schoolId: normalizeIdentityText(getId(req.workspaceContext?.legacy?.schoolId)),
+});
+
 const resolveTeacherIdentityIds = async ({ id, email, name }) => {
     const teacherIds = new Set();
     const rawId = normalizeIdentityText(getId(id));
@@ -124,8 +129,7 @@ const danceClassCreate = async (req, res) => {
 
 const teacherDanceClassCreate = async (req, res) => {
     try {
-        const teacherId = getId(req.user);
-        const schoolId = normalizeIdentityText(req.user?.school);
+        const { teacherId, schoolId } = getTrustedTeacherWorkspaceContext(req);
         const danceClassName = normalizeIdentityText(req.body.danceClassName);
         const danceStyle = normalizeIdentityText(req.body.danceStyle);
         const level = normalizeIdentityText(req.body.level);
@@ -382,13 +386,9 @@ const createTeacherDanceClassStudent = async (req, res) => {
             return res.status(400).send({ message: '缺少班级ID' });
         }
 
-        const teacherIds = await resolveTeacherIdentityIds({
-            id: req.user?._id || req.user?.id || req.body.teacherId || req.body.teacher,
-            email: req.body.teacherEmail,
-            name: req.body.teacherName,
-        });
-        if (teacherIds.length === 0) {
-            return res.status(401).send({ message: '缺少教师身份' });
+        const { teacherId, schoolId } = getTrustedTeacherWorkspaceContext(req);
+        if (!mongoose.Types.ObjectId.isValid(teacherId) || !mongoose.Types.ObjectId.isValid(schoolId)) {
+            return res.status(401).send({ message: '教师身份或所属校区无效' });
         }
 
         const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
@@ -396,7 +396,11 @@ const createTeacherDanceClassStudent = async (req, res) => {
             return res.status(400).send({ message: '请填写学生姓名' });
         }
 
-        const danceClass = await DanceClass.findOne({ _id: req.params.id, teacher: { $in: teacherIds } });
+        const danceClass = await DanceClass.findOne({
+            _id: req.params.id,
+            teacher: teacherId,
+            school: schoolId,
+        });
         if (!danceClass) {
             return res.status(403).send({ message: '当前老师无权给该班级添加学生' });
         }
@@ -476,11 +480,14 @@ const updateDanceClassSchedule = async (req, res) => {
 
 const teacherUpdateDanceClassSchedule = async (req, res) => {
     try {
-        const teacherId = getId(req.user);
-        if (!mongoose.Types.ObjectId.isValid(teacherId) || !mongoose.Types.ObjectId.isValid(req.params.id)) {
-            return res.status(400).send({ message: '班级或教师标识格式非法' });
+        const { teacherId, schoolId } = getTrustedTeacherWorkspaceContext(req);
+        if (!mongoose.Types.ObjectId.isValid(teacherId) || !mongoose.Types.ObjectId.isValid(schoolId)) {
+            return res.status(401).send({ message: '教师身份或所属校区无效' });
         }
-        const danceClass = await DanceClass.findOne({ _id: req.params.id, teacher: teacherId });
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).send({ message: '班级标识格式非法' });
+        }
+        const danceClass = await DanceClass.findOne({ _id: req.params.id, teacher: teacherId, school: schoolId });
         if (!danceClass) return res.status(403).send({ message: '当前老师无权修改该班级课表' });
 
         const hasWeeklyScheduleSlots = Array.isArray(req.body.weeklyScheduleSlots);
@@ -498,9 +505,14 @@ const teacherUpdateDanceClassSchedule = async (req, res) => {
         const update = hasWeeklyScheduleSlots
             ? { weeklyScheduleSlots, scheduleDays: weeklyScheduleSlots.map((slot) => slot.dayOfWeek), startTime: weeklyScheduleSlots[0].startTime, endTime: weeklyScheduleSlots[0].endTime }
             : { scheduleDays, startTime, endTime };
-        const updated = await DanceClass.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true })
+        const updated = await DanceClass.findOneAndUpdate(
+            { _id: req.params.id, teacher: teacherId, school: schoolId },
+            update,
+            { new: true, runValidators: true }
+        )
             .populate('school', 'schoolName')
             .populate('teacher', 'name email school displayColor');
+        if (!updated) return res.status(403).send({ message: '当前老师无权修改该班级课表' });
         return res.send(updated);
     } catch (err) {
         return res.status(500).json({ message: '更新课表失败' });
