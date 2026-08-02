@@ -201,6 +201,23 @@ const isProgressRecordForLesson = (record, {
     && (!classLessonRecordId || getProgressClassLessonRecordId(record) === classLessonRecordId));
 };
 
+const selectOwnedLessonProgressRecord = (records, {
+  teacherId,
+  classLessonRecordId = ""
+} = {}) => {
+  const normalizedTeacherId = getEntityId(teacherId);
+  if (!normalizedTeacherId) return null;
+  const ownedRecords = (Array.isArray(records) ? records : []).filter((record) => (
+    getEntityId(record?.teacher)
+      ? getEntityId(record?.teacher) === normalizedTeacherId
+      : Boolean(classLessonRecordId
+        && getProgressClassLessonRecordId(record) === classLessonRecordId)
+  ));
+  return (classLessonRecordId
+    ? ownedRecords.find((record) => getProgressClassLessonRecordId(record) === classLessonRecordId)
+    : null) || ownedRecords[0] || null;
+};
+
 const hasCompleteBackendLessonContext = (record, contextRecord, {
   session,
   studentId,
@@ -685,6 +702,8 @@ Page({
     guidanceText: ""
   },
 
+  selectOwnedLessonProgressRecord,
+
   onLoad(options) {
     this._growthPreviewGeneration = 0;
     this.verifiedGrowthRecord = null;
@@ -777,10 +796,10 @@ Page({
         lessonKey,
         courseTime
       }));
-      const existingRecord = sameLessonRecords.find((record) => (
-        exactClassLessonRecordId
-        && getProgressClassLessonRecordId(record) === exactClassLessonRecordId
-      )) || sameLessonRecords[0] || null;
+      const existingRecord = this.selectOwnedLessonProgressRecord(sameLessonRecords, {
+        teacherId: getEntityId(session?.teacher),
+        classLessonRecordId: exactClassLessonRecordId
+      });
       const attendance = existingRecord?.attendanceStatus || "present";
       const attendanceIndex = Math.max(ATTENDANCE_OPTIONS.findIndex((item) => item.value === attendance), 0);
       const classLessonContextConflict = "";

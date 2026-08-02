@@ -200,6 +200,8 @@ const testPageRequestGuards = () => {
     "recordLessonKey === lessonKey",
     "contextRecord?.lessonKey === lessonKey",
     "contextRecord?.scheduleText === scheduleText",
+    "this.selectOwnedLessonProgressRecord(sameLessonRecords",
+    "teacherId: getEntityId(session?.teacher)",
     "本地草稿已保留"
   ];
   const missingReadBackMarkers = readBackContractMarkers.filter((marker) => !trainingRecordSource.includes(marker));
@@ -234,6 +236,97 @@ const testPageRequestGuards = () => {
   const missingSafeUpdateMarkers = safeUpdateMarkers.filter((marker) => !progressControllerSource.includes(marker));
   if (missingSafeUpdateMarkers.length) {
     throw new Error(`saved evaluation update contract is incomplete: ${missingSafeUpdateMarkers.join(", ")}`);
+  }
+};
+
+const testProgressOwnershipSelection = () => {
+  const originalPage = global.Page;
+  const originalWx = global.wx;
+  const pagePath = path.join(__dirname, "../pages/training-record/index.js");
+  let pageDefinition = null;
+  try {
+    global.Page = (definition) => { pageDefinition = definition; };
+    global.wx = {};
+    delete require.cache[require.resolve(pagePath)];
+    require(pagePath);
+    const selectRecord = pageDefinition?.selectOwnedLessonProgressRecord;
+    if (typeof selectRecord !== "function") {
+      throw new Error("training record ownership selector is unavailable");
+    }
+
+    const formerTeacherRecord = {
+      _id: "progress-former",
+      teacher: { _id: "teacher-former" },
+      classLessonRecordId: "lesson-current"
+    };
+    const currentTeacherFallback = {
+      _id: "progress-current-fallback",
+      teacher: "teacher-current",
+      classLessonRecordId: "lesson-older"
+    };
+    const currentTeacherExact = {
+      _id: "progress-current-exact",
+      teacher: { id: "teacher-current" },
+      classLessonRecordId: "lesson-current"
+    };
+    const contextBoundLegacyRecord = {
+      _id: "progress-context-bound-legacy",
+      teacher: { name: "legacy response without duplicated teacher id" },
+      classLessonRecordId: "lesson-current"
+    };
+    const unboundLegacyRecord = {
+      _id: "progress-unbound-legacy",
+      teacher: { name: "legacy response without duplicated teacher id" },
+      classLessonRecordId: "lesson-former"
+    };
+
+    const exactSelection = selectRecord([
+      formerTeacherRecord,
+      currentTeacherFallback,
+      currentTeacherExact
+    ], {
+      teacherId: "teacher-current",
+      classLessonRecordId: "lesson-current"
+    });
+    if (exactSelection?._id !== currentTeacherExact._id) {
+      throw new Error("training record did not prefer the current teacher's exact lesson record");
+    }
+
+    const formerOnlySelection = selectRecord([formerTeacherRecord], {
+      teacherId: "teacher-current",
+      classLessonRecordId: "lesson-current"
+    });
+    if (formerOnlySelection !== null) {
+      throw new Error("former teacher progress remained editable after class reassignment");
+    }
+
+    const ownedFallbackSelection = selectRecord([
+      formerTeacherRecord,
+      currentTeacherFallback
+    ], {
+      teacherId: "teacher-current",
+      classLessonRecordId: "lesson-current"
+    });
+    if (ownedFallbackSelection?._id !== currentTeacherFallback._id) {
+      throw new Error("training record did not retain the current teacher's legacy lesson fallback");
+    }
+
+    const contextBoundLegacySelection = selectRecord([
+      unboundLegacyRecord,
+      contextBoundLegacyRecord
+    ], {
+      teacherId: "teacher-current",
+      classLessonRecordId: "lesson-current"
+    });
+    if (contextBoundLegacySelection?._id !== contextBoundLegacyRecord._id) {
+      throw new Error("training record did not retain a teacher-id-free record bound to the current lesson context");
+    }
+  } finally {
+    delete require.cache[require.resolve(pagePath)];
+    if (originalPage === undefined) delete global.Page;
+    else global.Page = originalPage;
+    if (originalWx === undefined) delete global.wx;
+    else global.wx = originalWx;
   }
 };
 
@@ -818,6 +911,7 @@ const getOwnClass = async (login) => {
 const main = async () => {
   await testTeacherRequestRedirectLock();
   testPageRequestGuards();
+  testProgressOwnershipSelection();
   testPageNavigationLocks();
   await testPageSingleFlightQueues();
   if (stabilityOnly) {

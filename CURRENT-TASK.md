@@ -1,5 +1,68 @@
 # 当前唯一任务
 
+## P0-RC-STUDENT-PROGRESS-OWNERSHIP-HOTFIX-01-R1
+
+- 人话任务名：RC 课后评价历史老师归属最小修复与回归验收
+- 当前状态：`ACCEPTED`
+- Starting HEAD：`ab7f1a0c9dd1f86f4d069fd93cf272e0d602c7d9`
+- Branch：`codex/p0-native-real-device-acceptance-r1`
+- Worktree：`/Users/wanghao/Documents/舞蹈老师教务系统-native-real-device-acceptance-r1`
+- 授权来源：用户于 2026-08-02 明确授权将已结束旧任务切换为本任务；仅覆盖旧任务状态造成的 `TASK_STATE_READ_ONLY / IMPLEMENTATION_NOT_AUTHORIZED_BY_STATE` 治理阻断，不覆盖其他安全门。
+- 验收登记授权：用户于 2026-08-02 明确确认“人工验收通过”，随后再次确认仅将本任务登记为 `ACCEPTED`；只覆盖本次状态转换造成的 `TASK_STATE_READ_ONLY / IMPLEMENTATION_NOT_AUTHORIZED_BY_STATE` 阻断，不覆盖其他安全门。
+
+## 唯一目标
+
+修复班级从旧老师转交给当前老师后，小程序把旧老师提交的同课次学生评价误当成当前老师可编辑记录、继而发送跨老师 `PATCH` 并收到 403 的 RC 阻断。旧老师评价继续保持只读历史；当前老师只能编辑本人评价，没有本人评价时按既有 `POST` 协议创建本人记录。不得放宽后端所有权校验。
+
+## 已确认根因
+
+- 真机/开发者工具复现请求为 `PATCH /api/Teacher/StudentProgress/:id`，响应 `403`，后端原始消息为“只能修改本人提交的学生评价”；拒绝发生在写入前，旧评价未被覆盖。
+- staging 验收班级此前从其他 legacy Teacher 精确转交给当前验收老师；历史 `StudentProgress.teacher` 保留原提交人符合安全要求。
+- `progressListByTeacher` 按当前老师所带班级返回历史记录；评价页的同课次记录选择没有先限定 `record.teacher === 当前 session teacher`，导致旧老师记录进入修改态。
+
+## 允许修改
+
+- `CURRENT-TASK.md`
+- `miniprogram-webview-shell/pages/training-record/index.js`
+- `miniprogram-webview-shell/scripts/test-native-core-api.js`
+
+## 禁止修改与禁止动作
+
+- 不修改 backend、API、schema、数据库、权限策略、保存协议、登录、Workspace、Membership、其他页面或构建配置。
+- 不修改、删除或迁移 staging/production 数据；不连接 production，不放宽“只能修改本人提交评价”的后端保护。
+- 不处理或清理既有 155 个 untracked 文件，不做无关重构。
+- 不 commit、tag、push、上传、提审、发布或 deploy。
+
+## 最小实现与验证边界
+
+- 同课次可编辑记录只允许从当前 session teacher 本人提交的记录中选择；旧老师记录仍可作为历史教学记忆来源，但不得触发修改按钮或 `PATCH`。
+- 当前老师没有本人同课次评价时，页面沿用现有新建态和 `POST /Teacher/StudentProgress`，关联当前老师本人已确认的班级课堂事实。
+- 回归至少覆盖：旧老师同课次记录不能成为 `existingRecord`；当前老师本人记录仍可进入编辑；后端跨老师更新保护保持通过；Native 静态检查通过。
+- 自动检查通过后状态停在 `WAITING_MANUAL_TEST`；自动结果不代替真实手机重新保存、回读与退出重进验收。
+
+## 实现结果与自动验证
+
+- 评价页新增同课次记录所有权选择器：显式属于其他老师的记录不会成为 `existingRecord`；当前老师本人记录仍优先选择与当前班级课堂事实精确关联的一条。
+- 为兼容后端旧读回形状，评价记录未重复返回老师 ID 时，只有它精确关联当前老师已取得的本节班级课堂事实才可作为本人历史记录；其他无老师 ID 的历史记录也不会进入编辑态。
+- 全量历史记录仍保留给既有教学记忆读取；没有当前老师本人记录时，页面保持新建态并沿用既有 `POST /Teacher/StudentProgress`，未修改后端 `PATCH` 所有权保护。
+- `node --check`：两份修改 JS 均 PASS。
+- `node miniprogram-webview-shell/scripts/test-native-core-api.js --local-guards`：PASS，新增覆盖旧老师精确同课次记录拒绝、当前老师精确记录优先、本人 legacy fallback 与当前课次绑定旧响应兼容。
+- `node backend/scripts/testProgressCreateOwnership.js`：PASS，后端跨老师更新继续 fail-closed。
+- `validate-native-pages.js`：7/7 PASS；`validate-native-core-chain.js`：93/93 PASS；真实设备首次使用 fail-closed contract PASS。
+- 滑块/课次草稿与安全回读、内部草稿再生成、引导式评价、成长分析定向检查均 PASS；`git diff --check` PASS。
+- `test-native-teaching-memory.js` 在本任务分支和干净 `ab7f1a0` 副本均以同一既有断言失败，确认不是本轮三文件改动引入；本任务未扩大修改该基线外文件。
+- 2026-08-02 用户明确确认本任务人工真机验收通过：旧老师历史评价不再进入当前老师的修改态；当前老师可按新建流程保存、完成成长回读，并在退出重进后恢复本人评价，未再触发跨老师更新 403。
+- 本次 `ACCEPTED` 仅覆盖上述 RC 所有权 hotfix 及其当前正式 AppID staging 真机链路；不代表 production、上线、代码冻结、上传、提审、发布或部署验收。
+- Codex 未通过命令、脚本或工具修改 staging/production 数据；未 commit、tag、push、上传、提审、发布或 deploy。
+
+## 下一动作
+
+该任务已结束，不自动进入下一任务；未经独立授权不做代码冻结、commit、tag、push、上传、提审、发布、deploy 或 production 操作。
+
+---
+
+# 已验收任务档案
+
 ## P1-NATIVE-IMPECCABLE-FINAL-POLISH-01-R1
 
 - 人话任务名：ORPHEUS Class 原生小程序 Impeccable 上线前 UI 最终收口
