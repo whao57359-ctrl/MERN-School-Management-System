@@ -84,10 +84,6 @@
       <view class="compliance-copy">仅用于教学和课后服务。系统不会收集监护人联系方式、授权原件或自由文本证据。</view>
       <view wx:if="{{complianceLoading}}" class="stats-state">正在读取声明状态…</view>
       <block wx:elif="{{compliance}}">
-        <view wx:if="{{compliance.syntheticAcceptance}}" class="compliance-status compliance-active">
-          <view>Staging 合成验收数据</view>
-          <view class="compliance-meta">仅用于自动和真机验收的合成／脱敏数据；不代表真实未成年人数据已获授权。</view>
-        </view>
         <view wx:if="{{compliance.activeDeclaration}}" class="compliance-status compliance-active">
           <view>当前个人教学 Workspace 已有有效声明</view>
           <view class="compliance-meta">适用范围：{{compliance.activeDeclaration.scopeType === 'WORKSPACE' ? '当前工作空间' : '指定班级'}}；有效至：{{compliance.activeDeclaration.expiresAt}}</view>

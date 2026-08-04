@@ -1,5 +1,5 @@
 {
-  "description": "Dance teacher native Mini Program staging candidate.",
+  "description": "ORPHEUS Class production release candidate.",
   "packOptions": {
     "ignore": [
       {
@@ -25,8 +25,8 @@
     "newFeature": true
   },
   "compileType": "miniprogram",
-  "libVersion": "latest",
+  "libVersion": "3.16.2",
   "appid": "wx98ca394b60483908",
-  "projectname": "dance-teacher-native-staging",
+  "projectname": "orpheus-class-production-rc",
   "condition": {}
 }

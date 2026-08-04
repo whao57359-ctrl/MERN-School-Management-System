@@ -69,7 +69,6 @@ const privateLessonWxss = read("pages/private-lessons/index.wxss");
 const appConfig = JSON.parse(read("app.json"));
 const projectConfig = JSON.parse(read("project.config.json"));
 const productionApiOrigin = "https://api.orpheusclass.cn";
-const stagingApiOrigin = "https://staging-api.orpheusclass.cn";
 const packageIgnoreEntries = Array.isArray(projectConfig.packOptions?.ignore)
   ? projectConfig.packOptions.ignore
   : [];
@@ -80,14 +79,14 @@ check("historical shell name absent from runtime source", !/miniprogram-webview-
 check("login copy presents V1 native teacher product", homeWxml.includes("本人班级课与学生成长记录")
   && !/H5|web-view/.test(homeWxml));
 const urls = [...allSource.matchAll(/https?:\/\/[^\s"'`]+/g)].map((match) => match[0]);
-check("production and staging API origins are the only runtime URLs", urls.length === 2
-  && urls.includes(productionApiOrigin) && urls.includes(stagingApiOrigin), urls.join(", "));
-check("runtime config is immutable local source", runtimeConfigSource.includes(`const PRODUCTION_API_ORIGIN = "${productionApiOrigin}"`)
-  && runtimeConfigSource.includes(`const STAGING_API_ORIGIN = "${stagingApiOrigin}"`)
-  && runtimeConfigSource.includes('const NATIVE_RUNTIME_PROFILE = "staging-real-device-acceptance"')
+check("production API origin is the only runtime URL", urls.length === 1
+  && urls[0] === productionApiOrigin, urls.join(", "));
+check("production runtime config is immutable local source", runtimeConfigSource.includes(`const PRODUCTION_API_ORIGIN = "${productionApiOrigin}"`)
+  && runtimeConfigSource.includes('const NATIVE_RUNTIME_PROFILE = "production"')
+  && !runtimeConfigSource.includes("STAGING_API_ORIGIN")
   && !/\bwx\.|process\.env|getStorageSync|setStorageSync|removeStorageSync|remoteConfig/i.test(runtimeConfigSource));
 check("runtime URL literals have no local host fallback", !urls.some((url) => /(?:127\.0\.0\.1|0\.0\.0\.0|localhost|\[?::1\]?)/i.test(url)));
-check("runtime URL literals have no cpolar or test fallback", !urls.some((url) => /cpolar|(?:^|[.-])test(?:[.-]|$)/i.test(url)));
+check("runtime URL literals have no cpolar, staging or test fallback", !urls.some((url) => /cpolar|staging|(?:^|[.-])test(?:[.-]|$)/i.test(url)));
 check("runtime URL literals require HTTPS", urls.every((url) => url.startsWith("https://")));
 check("protected services absent", !/127\.0\.0\.1:(?:5001|27017)|localhost:(?:5001|27017)/.test(allSource));
 check("blocked lesson snapshot route absent", !/LessonSnapshots/.test(allSource));
@@ -107,7 +106,7 @@ check("card preferences are local, teacher scoped and R6 namespaced", cardPrefer
   && cardPreferenceSource.includes("storageKey(teacherId)")
   && cardPreferenceSource.includes("resetCardPreference")
   && !/teacherRequest|wx\.request/.test(cardPreferenceSource));
-check("Beta class self-service exposes only creation and fixed schedules", classListSource.includes('type: "class"')
+check("production class self-service exposes only creation and fixed schedules", classListSource.includes('type: "class"')
   && classListWxml.includes('bindtap="openClass"')
   && classListWxml.includes('bindtap="openCreateForm"')
   && classListWxml.includes('catchtap="openScheduleForm"')
@@ -118,6 +117,31 @@ check("Beta class self-service exposes only creation and fixed schedules", class
   && classListWxml.includes('url="/pages/profile/index" open-type="switchTab"')
   && /\.header-actions \.add-class-button\s*\{[\s\S]*width:\s*100%;[\s\S]*flex:\s*0 0 100%;/.test(classListWxss)
   && /\.card-actions \.schedule-button\s*\{[\s\S]*width:\s*100%;[\s\S]*flex:\s*0 0 100%;/.test(classListWxss));
+check("production first-use class setup accepts real editable class and schedule fields", [
+  "firstClassName",
+  "firstDanceStyle",
+  "firstClassLevel",
+  "scheduleDay",
+  "scheduleStartTime",
+  "scheduleEndTime",
+  "onFirstClassOptionChange",
+  "onFirstClassTimeChange"
+].every((fragment) => homeSource.includes(fragment))
+  && homeWxml.includes('data-field="danceStyle"')
+  && homeWxml.includes('data-field="level"')
+  && homeWxml.includes('data-field="dayOfWeek"')
+  && homeWxml.includes('data-field="startTime"')
+  && homeWxml.includes('data-field="endTime"')
+  && homeWxml.includes('maxlength="80"')
+  && homeWxss.includes(".first-use-field-grid")
+  && !/Staging|staging|验收/.test(`${homeSource}\n${homeWxml}`)
+  && !profileWxml.includes("compliance.syntheticAcceptance"));
+check("production first-use class creation never picks an accepted invite implicitly",
+  /async createFirstUseClass\(\)[\s\S]*normalizeFirstUseClassInput\(this\.data, ""\)/.test(homeSource)
+  && !/async createFirstUseClass\(\)[\s\S]*firstUseInvitations\.find/.test(
+    homeSource.slice(homeSource.indexOf("async createFirstUseClass()"), homeSource.indexOf("async assignFirstUseClassToAcceptedTeacher"))
+  )
+  && homeWxml.includes("明确选择一位已接受邀请的老师"));
 check("home refreshes private schedules and normalizes their dates", /async onShow\(\)[\s\S]*loadPlannedLessons\(\)/.test(homeSource)
   && homeSource.includes("normalizeDateKey(schedule?.lessonDate) === lessonDate"));
 check("V1 calendar exposes class lessons only", homeWxml.includes("班课")
@@ -214,7 +238,7 @@ check("business pages with API paths import unified request layer", pageJavaScri
 }));
 check("unified request layer adds production API path prefix", teacherRequestSource.includes('const API_PATH_PREFIX = "/api"')
   && teacherRequestSource.includes("`${apiBaseUrl}${API_PATH_PREFIX}${requestPath}`"));
-check("request validates selected remote HTTPS origin before wx.request", /const apiBaseUrl = getNativeApiOrigin\(\);[\s\S]*new Promise[\s\S]*wx\.request\(/.test(teacherRequestSource));
+check("request validates production-selected HTTPS origin before wx.request", /const apiBaseUrl = getNativeApiOrigin\(\);[\s\S]*new Promise[\s\S]*wx\.request\(/.test(teacherRequestSource));
 check("Bearer header centralized", /Authorization:\s*`Bearer \$\{session\.token\}`/.test(teacherRequestSource));
 check("401 403 410 and 503 remain fail-closed states", [
   "401: [ERROR_CODES.SESSION_EXPIRED",
@@ -311,7 +335,9 @@ check("private project config excluded", !changedFiles.split(/\r?\n/)
   .some((name) => name.endsWith("project.private.config.json")));
 check("shared project config enforces real-device domain validation", projectConfig.compileType === "miniprogram"
   && typeof projectConfig.appid === "string" && projectConfig.appid.trim().length > 0
-  && projectConfig.setting?.urlCheck === true);
+  && projectConfig.setting?.urlCheck === true
+  && !/staging/i.test(String(projectConfig.description || ""))
+  && !/staging/i.test(String(projectConfig.projectname || "")));
 check("preview package excludes developer-only files", [
   "folder:scripts",
   "file:README.md",
@@ -323,9 +349,10 @@ delete require.cache[require.resolve(runtimeConfigModulePath)];
 const runtimeConfigModule = require(runtimeConfigModulePath);
 check("valid production origin accepted", runtimeConfigModule.assertProductionApiOrigin(productionApiOrigin) === productionApiOrigin
   && runtimeConfigModule.getProductionApiOrigin() === productionApiOrigin);
-check("staging real-device origin selected", runtimeConfigModule.assertStagingApiOrigin(stagingApiOrigin) === stagingApiOrigin
-  && runtimeConfigModule.getNativeApiOrigin() === stagingApiOrigin
-  && runtimeConfigModule.NATIVE_RUNTIME_PROFILE === "staging-real-device-acceptance");
+check("production origin is the only selected Native runtime", runtimeConfigModule.getNativeApiOrigin() === productionApiOrigin
+  && runtimeConfigModule.NATIVE_RUNTIME_PROFILE === "production"
+  && !Object.prototype.hasOwnProperty.call(runtimeConfigModule, "STAGING_API_ORIGIN")
+  && !Object.prototype.hasOwnProperty.call(runtimeConfigModule, "assertStagingApiOrigin"));
 
 const rejectedOrigins = [
   ["missing configuration", undefined],

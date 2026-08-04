@@ -1,5 +1,6 @@
 const bcrypt = require('bcrypt');
 const generateToken = require('../utils/generateToken');
+const Account = require('../models/accountSchema.js');
 const Teacher = require('../models/teacherSchema.js');
 const Subject = require('../models/subjectSchema.js');
 const DanceClass = require('../models/danceClassSchema.js');
@@ -13,6 +14,10 @@ const {
     WechatIdentityError,
     exchangeWechatCode,
 } = require('../services/wechatIdentityService.js');
+const {
+    ProductionIdentityBootstrapError,
+    ensureProductionIdentityBootstrap,
+} = require('../services/productionIdentityBootstrapService.js');
 const { ensureStagingAcceptanceIdentity } = require('../services/stagingAcceptanceProvisioningService.js');
 const {
     FirstUseOnboardingError,
@@ -21,6 +26,25 @@ const {
     getAvailableOwnerSetup,
     hasPendingFirstUseInvitation,
 } = require('../services/firstUseOnboardingService.js');
+
+const TEACHER_LOGIN_UNAVAILABLE_CODE = 'TEACHER_LOGIN_UNAVAILABLE';
+const TEACHER_LOGIN_UNAVAILABLE_MESSAGE = '老师登录服务暂不可用，请稍后重试。';
+
+const sendTeacherLoginError = (res, error) => {
+    if (error instanceof WechatIdentityError
+        || error instanceof ProductionIdentityBootstrapError
+        || error instanceof WorkspaceContextError
+        || error instanceof FirstUseOnboardingError) {
+        return res.status(error.statusCode || 403).send({
+            code: error.code,
+            message: error.message,
+        });
+    }
+    return res.status(500).send({
+        code: TEACHER_LOGIN_UNAVAILABLE_CODE,
+        message: TEACHER_LOGIN_UNAVAILABLE_MESSAGE,
+    });
+};
 
 const sanitizeTeacher = (teacher) => {
     const teacherObj = teacher.toObject ? teacher.toObject() : { ...teacher };
@@ -37,6 +61,22 @@ const normalizeTeacherColor = (value) => {
 const getLegacyTeacherLoginEnabled = (env = process.env) => (
     env.NODE_ENV === 'authz-sandbox' && env.AUTHZ_SANDBOX === 'true'
 );
+
+const resolveAuthzSandboxWorkspaceContext = async (teacher) => {
+    if (!getLegacyTeacherLoginEnabled()) return null;
+    const account = await Account.findOne({
+        legacyTeacher: teacher?._id,
+        status: 'ACTIVE',
+    }).select('_id').lean();
+    if (!account) {
+        throw new WorkspaceContextError(
+            'AUTHZ_SANDBOX_ACCOUNT_MAPPING_MISSING',
+            '合成测试老师未映射到工作空间账号。',
+            500
+        );
+    }
+    return resolveWorkspaceContext({ accountId: account._id });
+};
 
 const teacherRegister = async (req, res) => {
     const { name, email, password, role, school, teachSubject, teachSclass } = req.body;
@@ -67,8 +107,17 @@ const teacherLogIn = async (req, res) => {
         if (Object.prototype.hasOwnProperty.call(req.body || {}, 'wxCode')) {
             assertNoTrustedContextFields(req.body);
             const identity = await exchangeWechatCode(req.body.wxCode);
-            let { account, verification } = await ensureWechatAccount(identity);
-            ({ account, verification } = await ensureStagingAcceptanceIdentity({ account, verification }));
+            let account;
+            let verification;
+            let productionEligibility = null;
+            if (process.env.NODE_ENV === 'production') {
+                const productionBootstrap = await ensureProductionIdentityBootstrap({ identity });
+                ({ account, verification } = productionBootstrap);
+                productionEligibility = productionBootstrap.eligibility;
+            } else {
+                ({ account, verification } = await ensureWechatAccount(identity));
+                ({ account, verification } = await ensureStagingAcceptanceIdentity({ account, verification }));
+            }
             const safeStatus = {
                 account: { id: String(account._id), status: account.status },
                 verification: {
@@ -118,9 +167,12 @@ const teacherLogIn = async (req, res) => {
                         const stagingJoinRequired = process.env.NODE_ENV === 'staging'
                             && process.env.STAGING_REAL_DEVICE_ACCEPTANCE === 'true'
                             && !ownerSetup;
+                        const productionJoinRequired = process.env.NODE_ENV === 'production'
+                            && productionEligibility?.kind !== 'OWNER'
+                            && !ownerSetup;
                         return res.send({
                             authorized: false,
-                            code: hasInvitation || stagingJoinRequired
+                            code: hasInvitation || stagingJoinRequired || productionJoinRequired
                                 ? 'WORKSPACE_INVITATION_REQUIRED'
                                 : 'WORKSPACE_BOOTSTRAP_REQUIRED',
                             ownerSetup,
@@ -167,7 +219,8 @@ const teacherLogIn = async (req, res) => {
             if (validated) {
                 teacher = await teacher.populate("teachSubject", "subName sessions")
                 teacher = await teacher.populate("school", "schoolName")
-                const token = generateToken(teacher, "Teacher");
+                const workspaceContext = await resolveAuthzSandboxWorkspaceContext(teacher);
+                const token = generateToken(teacher, "Teacher", workspaceContext);
                 const teacherObj = teacher.toObject();
                 delete teacherObj.password;
                 res.send({ ...teacherObj, token });
@@ -178,13 +231,7 @@ const teacherLogIn = async (req, res) => {
             res.send({ message: "Teacher not found" });
         }
     } catch (err) {
-        if (err instanceof WechatIdentityError || err instanceof WorkspaceContextError || err instanceof FirstUseOnboardingError) {
-            return res.status(err.statusCode || 403).send({
-                code: err.code,
-                message: err.message,
-            });
-        }
-        res.status(500).json(err);
+        return sendTeacherLoginError(res, err);
     }
 };
 
@@ -465,6 +512,8 @@ const updateTeacherPreferences = async (req, res) => {
 };
 
 module.exports = {
+    TEACHER_LOGIN_UNAVAILABLE_CODE,
+    TEACHER_LOGIN_UNAVAILABLE_MESSAGE,
     teacherRegister,
     teacherLogIn,
     getTeachers,
@@ -480,4 +529,5 @@ module.exports = {
     getTeacherProfile,
     updateTeacherPreferences,
     getLegacyTeacherLoginEnabled,
+    sendTeacherLoginError,
 };

@@ -14,6 +14,13 @@ const Parent = require("../models/parentSchema.js")
 const StudentProgress = require("../models/studentProgressSchema.js")
 const PrivateLessonSchedule = require("../models/privateLessonScheduleSchema.js")
 const PrivateLessonReport = require("../models/privateLessonReportSchema.js")
+const Account = require("../models/accountSchema.js")
+const AccountVerification = require("../models/accountVerificationSchema.js")
+const Workspace = require("../models/workspaceSchema.js")
+const WorkspaceMembership = require("../models/workspaceMembershipSchema.js")
+const WorkspaceLegacySchoolMapping = require("../models/workspaceLegacySchoolMappingSchema.js")
+const MinorDataAuthorizationDeclaration = require("../models/minorDataAuthorizationDeclarationSchema.js")
+const { hashProviderSubject } = require("../services/wechatIdentityService.js")
 
 const RESET_CONFIRMATION = "RESET_AUTHZ_SYNTHETIC_SANDBOX"
 const SYNTHETIC_PREFIX = "AUTHZ_SYNTHETIC_"
@@ -41,6 +48,12 @@ const countAllDocuments = async () => {
 }
 
 const readCounts = async () => ({
+    accounts: await Account.countDocuments(),
+    accountVerifications: await AccountVerification.countDocuments(),
+    workspaces: await Workspace.countDocuments(),
+    workspaceMemberships: await WorkspaceMembership.countDocuments(),
+    workspaceMappings: await WorkspaceLegacySchoolMapping.countDocuments(),
+    minorDataDeclarations: await MinorDataAuthorizationDeclaration.countDocuments(),
     schools: await Admin.countDocuments({ schoolName: new RegExp(`^${SYNTHETIC_PREFIX}`) }),
     admins: await Admin.countDocuments({ name: new RegExp(`^${SYNTHETIC_PREFIX}`) }),
     teachers: await Teacher.countDocuments({ name: new RegExp(`^${SYNTHETIC_PREFIX}`) }),
@@ -70,6 +83,72 @@ const seed = async () => {
         { name: `${SYNTHETIC_PREFIX}TEACHER_A1`, email: "authz-teacher-a1@example.invalid", password: passwordHash, school: schoolA._id },
         { name: `${SYNTHETIC_PREFIX}TEACHER_A2`, email: "authz-teacher-a2@example.invalid", password: passwordHash, school: schoolA._id },
         { name: `${SYNTHETIC_PREFIX}TEACHER_B1`, email: "authz-teacher-b1@example.invalid", password: passwordHash, school: schoolB._id },
+    ])
+    const [workspaceA, workspaceB] = await Workspace.create([
+        { name: `${SYNTHETIC_PREFIX}WORKSPACE_A`, type: "ORGANIZATION", status: "ACTIVE" },
+        { name: `${SYNTHETIC_PREFIX}WORKSPACE_B`, type: "ORGANIZATION", status: "ACTIVE" },
+    ])
+    const [accountA1, accountA2, accountB1] = await Account.create([
+        {
+            identityProvider: "WECHAT",
+            providerSubjectHash: hashProviderSubject("synthetic:authz-teacher-a1"),
+            status: "ACTIVE",
+            legacyTeacher: teacherA1._id,
+        },
+        {
+            identityProvider: "WECHAT",
+            providerSubjectHash: hashProviderSubject("synthetic:authz-teacher-a2"),
+            status: "ACTIVE",
+            legacyTeacher: teacherA2._id,
+        },
+        {
+            identityProvider: "WECHAT",
+            providerSubjectHash: hashProviderSubject("synthetic:authz-teacher-b1"),
+            status: "ACTIVE",
+            legacyTeacher: teacherB1._id,
+        },
+    ])
+    await AccountVerification.create([accountA1, accountA2, accountB1].map((account) => ({
+        account: account._id,
+        status: "APPROVED",
+        verifiedAt: new Date(),
+    })))
+    const [membershipA1, , membershipB1] = await WorkspaceMembership.create([
+        { account: accountA1._id, workspace: workspaceA._id, role: "OWNER", status: "ACTIVE" },
+        { account: accountA2._id, workspace: workspaceA._id, role: "TEACHER", status: "ACTIVE" },
+        { account: accountB1._id, workspace: workspaceB._id, role: "OWNER", status: "ACTIVE" },
+    ])
+    await WorkspaceLegacySchoolMapping.create([
+        { workspace: workspaceA._id, legacySchool: schoolA._id },
+        { workspace: workspaceB._id, legacySchool: schoolB._id },
+    ])
+    await MinorDataAuthorizationDeclaration.create([
+        {
+            workspace: workspaceA._id,
+            legacySchool: schoolA._id,
+            scopeType: "WORKSPACE",
+            purpose: "TEACHING_AND_AFTER_CLASS_SERVICE",
+            basisType: "ELECTRONIC_GUARDIAN_AUTHORIZATION",
+            controlledEvidenceReference: "AUTHREF_SYNTHETIC_WORKSPACE_A",
+            expiresAt: new Date("2099-12-31T23:59:59.000Z"),
+            status: "ACTIVE",
+            confirmedByAccount: accountA1._id,
+            confirmedByMembership: membershipA1._id,
+            confirmedAt: new Date(),
+        },
+        {
+            workspace: workspaceB._id,
+            legacySchool: schoolB._id,
+            scopeType: "WORKSPACE",
+            purpose: "TEACHING_AND_AFTER_CLASS_SERVICE",
+            basisType: "ELECTRONIC_GUARDIAN_AUTHORIZATION",
+            controlledEvidenceReference: "AUTHREF_SYNTHETIC_WORKSPACE_B",
+            expiresAt: new Date("2099-12-31T23:59:59.000Z"),
+            status: "ACTIVE",
+            confirmedByAccount: accountB1._id,
+            confirmedByMembership: membershipB1._id,
+            confirmedAt: new Date(),
+        },
     ])
     const [classA1, classA2, classB1] = await DanceClass.create([
         { danceClassName: `${SYNTHETIC_PREFIX}CLASS_A1`, danceStyle: "拉丁舞", level: "初级", scheduleDays: ["周一"], startTime: "10:00", endTime: "11:00", school: schoolA._id, teacher: teacherA1._id },

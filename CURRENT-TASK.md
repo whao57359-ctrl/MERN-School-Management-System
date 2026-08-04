@@ -1,5 +1,122 @@
 # 当前唯一任务
 
+## P0-ORPHEUS-PRODUCTION-RC-INTEGRATION-01-R1
+
+- 人话任务名：ORPHEUS Class 不迁移旧数据的 production RC 本地集成与验证
+- 当前状态：`IMPLEMENTING`
+- Starting HEAD：`86664fb81e6343848c200a008f77a91c6a50e00d`
+- Branch：`codex/p0-production-rc-integration-r1`
+- Worktree：`/Users/wanghao/Documents/舞蹈老师教务系统-production-rc-integration-r1`
+- Task run ID：`orpheus-production-rc-integration-20260804-r1`
+- 授权来源：用户明确接受不迁移旧数据，并于 2026-08-04 授权创建本分支及独立 worktree，按已确认范围实施本地 RC 集成与验证；用户随后明确要求持续推进至上线、授权真机测试前的每一步动作。该持续授权覆盖本任务在正式 Review 通过后所需的精确 RC commit、RC tag、Git push、post-commit attestation、受控 Linux 构建、production 配置／DNS／部署与正式 DevTools 编译；仍须逐门验证、失败即停，不覆盖真实业务数据迁移、微信上传／提审／正式发布或代替用户真机验收。本次退回只处理正式 Review 发现，不在发现关闭前执行上述高风险动作。
+
+## 唯一目标
+
+以已完成 staging 真机验收的 `86664fb` 为业务底座，形成一个可交给独立审查和后续 production 外部门验证的本地 ORPHEUS Class production release candidate：Native 实际选择 production API；Backend 具备 fail-closed production 运行合同、真实微信身份交换和邀请／预批准制账号启动合同；首次 Owner 可在服务端受控资格下完成全新 Workspace 建立；Admin H5 生产构建只开放 Admin；production 发布骨架、RC manifest、检查清单和验证器与当前代码一致。旧 production 数据不迁移、不读取、不核验。
+
+## 已确认实现边界
+
+- 生产微信登录只允许真实 provider；production 永久拒绝 synthetic、配置缺失、超时和异常响应，不记录或输出 code、AppSecret、openid、unionid、token 或环境变量值。
+- production 不开放公众自助注册。Teacher 采用服务端预批准／邀请资格；首次 Owner 采用一次性、服务端受控资格。资格只以不可逆身份摘要匹配，不把原始微信主体标识写入日志、文档或测试输出。
+- 新 production 从空数据开始；不迁移旧老师、班级、学生、课表、课堂、评价、家长或附件数据。首次 Owner 的正式生产执行属于后续独立生产写入门，本轮只实现并用合成数据验证合同。
+- 复用既有 Account、Verification、Workspace、Membership、legacy Teacher 和 first-use 原子事务，不复制 staging 自动批准逻辑；未预批准、资格重复／失效、跨主体、跨 Workspace 或事务能力不足均 fail-closed。
+- Native 首次建班改为真实可填写的班名、舞种、级别、星期和起止时间；移除 staging／验收专用文案和固定测试值，不改变已验收课堂反馈、成长回读与未成年人数据保护链。
+- production runtime 强制精确 HTTPS CORS、强 JWT、本地认证 Mongo、公共写入口保护、精确 release commit、数据库健康和事务能力合同；Admin email allowlist 与 Teacher 微信身份授权分离。
+- production 发布物在同一精确源码状态下包含 Backend 与 Admin H5，并保留可校验哈希、原子激活和回滚骨架；本轮只做本地语法、模板与构建验证，不部署。
+- RC validator/manifest/checklist 只记录当前本地证据；DevTools、真机、production 部署、上传、提审、发布和用户验收分别保留为未完成独立门。
+
+## 允许修改
+
+- `CURRENT-TASK.md`
+- `backend/.env.example`
+- `backend/index.js`
+- `backend/routes/route.js`
+- `backend/security/productionRuntimePolicy.js`
+- `backend/services/wechatIdentityService.js`
+- `backend/services/productionIdentityBootstrapService.js`
+- `backend/services/workspaceContextService.js`
+- `backend/controllers/teacher-controller.js`
+- `backend/scripts/testProductionRuntimePolicy.js`
+- `backend/scripts/testProductionWechatIdentityContract.js`
+- `backend/scripts/testProductionAccountBootstrapContract.js`
+- `backend/scripts/testAccountWorkspaceContract.js`
+- `backend/scripts/testFirstUseOnboardingContract.js`
+- `backend/scripts/authzSandboxData.js`（仅补齐当前 Account／Workspace 会话所需的合成 fixture，不改变 production 数据工具）
+- `backend/scripts/testTeacherWebAuthzCompat.js`（仅让合成写入先建立并绑定现行已确认班级课堂事实）
+- `backend/.env.authz.local`（仅由既有 guard 生成的 gitignored 本地合成测试配置；不得读取、回显、复制或提交其值）
+- `deploy/production/README.md`
+- `deploy/production/build-backend-release.sh`
+- `deploy/production/activate-release.sh`
+- `deploy/production/dance-school.service.template`
+- `deploy/production/nginx-http-bootstrap.conf.template`
+- `deploy/production/nginx.conf.template`
+- `deploy/production/testDeploymentTemplates.js`
+- `frontend/package.json`
+- `frontend/src/config/publicAuthEntry.js`
+- `frontend/src/App.js`
+- `frontend/scripts/testProductionAdminSurface.js`
+- `frontend/build-prod`、`frontend/build-prod/**`（仅 `build:prod` 生成的本地 ignored 验证产物，不纳入 Git payload）
+- `miniprogram-webview-shell/project.config.json`
+- `miniprogram-webview-shell/utils/runtime-config.js`
+- `miniprogram-webview-shell/pages/webview/index.js`
+- `miniprogram-webview-shell/pages/webview/index.wxml`
+- `miniprogram-webview-shell/pages/webview/index.wxss`
+- `miniprogram-webview-shell/pages/profile/index.wxml`
+- `miniprogram-webview-shell/scripts/validate-native-core-chain.js`
+- `miniprogram-webview-shell/scripts/test-native-real-device-first-use.js`
+- `miniprogram-webview-shell/scripts/validate-v1-release-candidate.js`
+- `docs/release/V1_RELEASE_CANDIDATE_MANIFEST.json`
+- `docs/release/V1_RELEASE_CHECKLIST.md`
+
+## 受控运行与发布授权
+
+- 允许使用既有 guard 创建本地 gitignored authz sandbox 配置，在固定 `127.0.0.1:27027`／`127.0.0.1:5102` 和全新合成数据库中完成集成合同；只允许合成数据，结束时必须确认端口关闭，配置值不得读取、回显、复制或提交。
+- 只有 fresh 独立 Review 明确 `PASS / NO_OPEN_P0_P1_P2` 且完整本地矩阵通过后，才允许显式暂存任务卡列出的精确路径并创建一个 RC commit；随后才允许创建非覆盖 RC tag、push 当前分支与该 tag，并生成仓库外 post-commit attestation。
+- 只有 clean exact commit 与 attestation 一致后，才允许在受控 Linux/glibc builder 生成双 archive／双 SHA-256，并在不回显凭据值的前提下检查和补齐本 RC 所需 production 配置、Admin DNS/TLS、systemd/Nginx 与发布目录。
+- production 只允许激活该 exact RC，并由服务启动创建／核验全新 `orpheus-class-production` 数据库的关键唯一索引；禁止读取、迁移、备份、恢复或改写旧 production 业务数据。部署后必须回读 `/api/health` 精确 commit、Admin H5 与回滚能力。
+- 部署与正式 DevTools 编译完成后，状态必须停在 `WAITING_MANUAL_TEST`，由用户执行同版本真机登录与业务闭环；本任务在用户真机验收前不执行微信上传、提审或正式发布。
+
+## 禁止修改与禁止动作
+
+- 不读取、不核验、不迁移、不备份、不恢复、不 seed 旧 production 数据；除上述全新专属数据库的服务启动索引合同外，不执行 production bootstrap 或人工生产数据写命令。
+- 不读取、回显、复制或保存连接串、用户名、密码、token、cookie、微信 code、AppSecret、openid、unionid、真实身份信息、真实教师／学生／家长正文或环境变量值。
+- 不恢复公众注册、Guest、旧 Teacher/Student/Parent H5 主线，不降低 Account、Verification、Membership、Workspace、ownership、minor-data 或 Transition Public API Gate。
+- 不复制 staging synthetic 身份、自动审批、自动绑老师或验收数据准备逻辑到 production；不把 allowlist 原始身份值提交到 Git。
+- 不处理 Harness 状态机、命令助手 shell、通用运维工具或新治理任务；SSH、sudo、systemd、Nginx 仅限上述 exact RC 的只读预检、受控激活、健康回读与失败回滚，不扩大为通用服务器管理。
+- 不修改未列入范围的业务模块、schema、依赖或本地私有配置；不清理其他 worktree 或未知 dirty/untracked。
+- 不 merge、rebase、改写历史、force push、删除旧 release、微信上传、提审或正式发布；commit、tag、push、deploy 只能在上述独立门通过后按持续授权顺序执行。
+
+## 最小验证与验收边界
+
+- Backend：production runtime、真实微信 provider、production 账号预批准／首个 Owner bootstrap、Account/Workspace、first-use、minor-data、V1 contract、classroom smoke 均使用静态、mock 或合成数据验证。
+- Native：页面注册、production runtime 实际选择、首次真实建班输入、登录／Workspace／课堂／评价／成长核心链静态和 mocked 合同通过；不得把 staging profile PASS 当作 production PASS。
+- Admin H5：`build:prod` 只产出 Admin surface，public Teacher/Student/Parent auth 路由在生产构建中不可达。
+- 发布骨架：shell 语法、发布合同与正／负行为夹具通过；exact-commit Backend + Admin H5 archive、双 digest 和目标平台兼容验证属于后续 post-freeze 外部门，本轮不生成、不触碰服务器。
+- RC 证据：manifest 与当前工作树 payload hash 一致；checklist 明确本地自动证据、缺失的 production/平台/真机/用户门；自动结果不冒充人工验收或上线。
+- 收口前运行最小相关语法/合同/构建、`git diff --check`、`git status --short --untracked-files=all` 和独立安全复核。
+
+## 实现结果与本地证据
+
+- Backend production runtime 已固定专属新数据库 `orpheus-class-production`，拒绝系统库、旧库、staging/smoke/test 目标、IP literal CORS 和微信占位配置；真实微信 provider、预批准／首 Owner、Account／Workspace、first-use、minor-data、V1、课堂主线与 ownership 适用合同均通过。
+- Native 实际选择 `https://api.orpheusclass.cn`；页面 `7/7`、核心链 `96/96`、production origin 正例 `1/1`／拒绝 `19/19`、mock 网络调用 `0`，production first-use、账号／Workspace、课堂／评价／成长适用合同通过。基础库固定为 `3.16.2`；正式 DevTools 兼容仍是外部门。
+- Admin H5 production build 在隔离临时源码中使用与当前 lockfile 一致的既有依赖完成，未安装或修改依赖；产物无 source map，bundle 仅保留 `/Adminlogin`，不含 `/Teacherlogin`、`/Studentlogin`、`/Parentlogin`。活动 worktree 的 `build-prod` 仅为 ignored 本地验证产物，不进 Git payload。
+- 发布骨架改为 exact-commit 临时 frontend + 最小环境构建、commit-bound Backend dependency archive、双 SHA-256、规范 tar 路径、root-owned 输入与 FD pin、commit/lock、Linux／arch／glibc／Node ABI、`bcrypt` service-user 加载、原子激活与回滚；shell 语法、正／负行为夹具和模板合同通过。因本轮无 commit 且本机非受控 Linux builder，未生成可部署 archive。
+- RC pre-freeze manifest 已刷新并复验：`payloadFiles=373`、`dirtyFiles=36`、staged `0`，payload mode + SHA-256 与当前源码一致；manifest 明确不充当 frozen commit attestation，未来 commit 后需独立外部 attestation。
+- 前一轮 Codex 三路独立 Review 已修复数据库隔离、微信占位/CORS、依赖 artifact、frontend 封闭构建、native dependency 平台、tar 规范化／TOCTOU 和基础库漂移等发现；但 2026-08-04 fresh 正式独立 Review 重新发现发布链 `P1 × 4`、行为证据 `P2 × 1`，以及 Backend index readiness／未知登录异常脱敏候选 `P2 × 2`，因此正式结论为 `REJECT`，任务已退回 `IMPLEMENTING`。
+- 当前明确待修：激活单飞锁；`/opt/dance-school`／`releases` 完整可信路径链；builder 输出目录所有权、权限、并发锁与无覆盖原子发布；exact-commit Admin-only bundle 校验进入打包门；补路径／锁／发布行为夹具；production 关键身份索引建成并核验后才监听／健康；`TeacherLogin` 未知异常统一脱敏。
+- fresh authz sandbox 首次真正运行后确认既有合成 fixture 仍只签发旧 Teacher token，现行 Workspace 中间件按设计以 401 拒绝，导致三个集成脚本无法验证预期的 200／403 分支；允许仅在 `NODE_ENV=authz-sandbox + AUTHZ_SANDBOX=true` 下为合成老师补齐 Account／Verification／Workspace／Membership／Mapping，并让既有 sandbox 登录签发实时解析后的 Workspace token。production 和 staging 的登录合同不得改变。
+- Workspace token 与声明补齐后，Teacher authz 集成继续推进到合法本人评价写入时因旧夹具未提交 `classLessonRecordId` 得到现行合同预期的 400；测试只能先通过受保护 API 建立已确认班级课堂事实，再用其服务端返回 ID 创建个人评价，不得放宽“个人评价必须关联已确认班级课堂事实”。
+- 已声明例外：staging 专用 `test-native-core-api.js --local-guards` 与 production 文案合同冲突，标记 `NOT_APPLICABLE_TO_PRODUCTION_RC`；`test-native-teaching-memory.js`、`test-native-orpheus-ui.js`、`testStudentLessonRecordContract.js` 在当前 RC 与干净 `86664fb` 均同样失败，登记为继承基线；Transition gate 仅运行 `--static-only`，完整 authz sandbox 集成未运行。详情见 `docs/release/V1_RELEASE_CHECKLIST.md`。
+- 本轮未连接、读取或写入 production；未读取或回显凭据／真实身份值；未 staging、commit、tag、push、deploy、微信上传、提审或发布。
+
+## 下一动作
+
+在本任务既有允许文件内定向关闭 fresh 正式 Review 的 `P1/P2`，补足行为夹具与 Backend 合同并重跑完整本地矩阵；再次提交独立 Review。只有 Review 明确 `PASS / NO_OPEN_P0_P1_P2` 后才进入精确 RC 冻结，随后依序完成 post-commit attestation、受控 Linux exact-artifact build、production 部署与 DevTools，最终停在用户真机测试门。
+
+---
+
+# 前序任务档案
+
 ## ORPHEUS-BETA-TEACHER-SELF-SERVICE-01-R1
 
 - 人话任务名：Beta 新教师最小自助建班、固定课表、合成学员与未成年人数据声明恢复

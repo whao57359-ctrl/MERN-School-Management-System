@@ -121,6 +121,18 @@ const main = async () => {
     }
 
     const marker = `${SYNTHETIC_PREFIX}TEACHER_WEB_COMPAT_${Date.now()}`;
+    const confirmedClassFact = await expectStatus('teacher A confirm own class fact', 200, () => request('PUT', '/Teacher/ClassSessionReport', {
+        token: loginA.token,
+        body: {
+            classId: classA._id,
+            teacherId: teacherB._id,
+            reportDate: '2099-01-01',
+            trainingFocus: marker,
+            classGroupCopy: marker,
+        },
+    }));
+    const classLessonRecordId = confirmedClassFact.data?.data?._id;
+    if (!classLessonRecordId) throw new Error('confirmed class fact did not return a record id');
     const legalBefore = await StudentProgress.countDocuments();
     const created = await expectStatus('teacher A create own progress', 200, () => request('POST', '/Teacher/StudentProgress', {
         token: loginA.token,
@@ -132,6 +144,7 @@ const main = async () => {
             studentName: studentA.name,
             className: classA.danceClassName,
             courseTime: new Date().toISOString(),
+            classLessonRecordId,
             attendance: { status: 'present' },
             scores: { physical: 71, flexibility: 72, coordination: 73, technique: 74, performance: 75 },
             growthFeedback: { trainingContent: marker, parentMessage: marker },
@@ -153,7 +166,7 @@ const main = async () => {
     await expectStatus('teacher A class report path mismatch', 403, () => request('GET', `/Teacher/ClassSessionReports/${teacherB._id}?reportDate=2099-01-01`, { token: loginA.token }));
     await expectStatus('teacher A save own class report', 200, () => request('PUT', '/Teacher/ClassSessionReport', {
         token: loginA.token,
-        body: { classId: classA._id, teacherId: teacherB._id, reportDate: '2099-01-01', classGroupCopy: marker },
+        body: { classId: classA._id, teacherId: teacherB._id, reportDate: '2099-01-01', trainingFocus: marker, classGroupCopy: marker },
     }));
     const reportReadBack = await expectStatus('teacher A read own class report', 200, () => request('GET', `/Teacher/ClassSessionReports/${teacherA._id}?reportDate=2099-01-01`, { token: loginA.token }));
     if (!reportReadBack.data?.data?.some((report) => report.classGroupCopy === marker && String(report.teacher) === String(teacherA._id))) {

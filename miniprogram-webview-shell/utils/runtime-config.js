@@ -1,8 +1,6 @@
 const PRODUCTION_API_ORIGIN = "https://api.orpheusclass.cn";
 const PRODUCTION_API_HOSTNAME = "api.orpheusclass.cn";
-const STAGING_API_ORIGIN = "https://staging-api.orpheusclass.cn";
-const STAGING_API_HOSTNAME = "staging-api.orpheusclass.cn";
-const NATIVE_RUNTIME_PROFILE = "staging-real-device-acceptance";
+const NATIVE_RUNTIME_PROFILE = "production";
 const V1_RUNTIME_POLICY = Object.freeze({
   EXTERNAL_AUTO_SEND: false,
   TEACHER_CONFIRMATION_REQUIRED: true,
@@ -54,34 +52,19 @@ const assertProductionApiOrigin = (origin) => {
 };
 
 const getProductionApiOrigin = () => assertProductionApiOrigin(PRODUCTION_API_ORIGIN);
-const assertStagingApiOrigin = (origin) => {
-  if (typeof origin !== "string" || origin !== origin.trim() || !origin.startsWith("https://")) {
-    throw new Error("Native staging API origin invalid: HTTPS configuration is required");
-  }
-  const authority = origin.slice("https://".length);
-  if (/[/?#@]/.test(authority) || authority.includes(":")
-    || /localhost|127\.0\.0\.1|0\.0\.0\.0|\[?::1\]?|cpolar/i.test(authority)
-    || authority !== STAGING_API_HOSTNAME
-    || origin !== STAGING_API_ORIGIN) {
-    throw new Error(`Native staging API origin invalid: expected ${STAGING_API_ORIGIN}`);
-  }
-  return origin;
-};
 const getNativeApiOrigin = () => {
-  if (NATIVE_RUNTIME_PROFILE !== "staging-real-device-acceptance") {
+  if (NATIVE_RUNTIME_PROFILE !== "production") {
     throw new Error("Native runtime profile invalid");
   }
-  return assertStagingApiOrigin(STAGING_API_ORIGIN);
+  return getProductionApiOrigin();
 };
 const getV1RuntimePolicy = () => V1_RUNTIME_POLICY;
 
 module.exports = {
   NATIVE_RUNTIME_PROFILE,
   PRODUCTION_API_ORIGIN,
-  STAGING_API_ORIGIN,
   V1_RUNTIME_POLICY,
   assertProductionApiOrigin,
-  assertStagingApiOrigin,
   getNativeApiOrigin,
   getProductionApiOrigin,
   getV1RuntimePolicy

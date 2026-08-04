@@ -242,6 +242,53 @@ input {
   font-size: 24rpx;
 }
 
+.first-use-field-grid {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  margin-top: 14rpx;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18rpx 14rpx;
+}
+
+.first-use-field {
+  display: block;
+  min-width: 0;
+}
+
+.first-use-field.full-field {
+  grid-column: 1 / -1;
+}
+
+.first-use-field-label {
+  display: block;
+  margin: 0 0 10rpx;
+  color: var(--orpheus-text-secondary);
+  font-size: 23rpx;
+  font-weight: 700;
+}
+
+.first-use-field .first-use-input {
+  min-height: var(--orpheus-touch-min);
+  margin-top: 0;
+}
+
+.first-use-picker-control {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--orpheus-touch-min);
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  padding: 0 20rpx;
+  border: 1rpx solid #cfe0e5;
+  border-radius: 14rpx;
+  background: #ffffff;
+  color: #344054;
+  font-size: 24rpx;
+}
+
 .first-use-action-button,
 .first-use-small-button {
   max-width: 100%;

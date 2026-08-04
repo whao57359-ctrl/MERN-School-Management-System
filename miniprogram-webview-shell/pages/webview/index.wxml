@@ -85,15 +85,50 @@
             <button wx:if="{{item.status === 'ACCEPTED' && firstUse.canAssignAcceptedTeacher}}" class="first-use-small-button" data-reference="{{item.inviteReference}}" bindtap="assignFirstUseClassToAcceptedTeacher">将既有班级分配给此老师</button>
           </view>
         </view>
-        <view class="first-use-action-title first-class-title">创建验收班级</view>
-        <input class="first-use-input" value="{{firstClassName}}" placeholder="班级名称" disabled="{{firstUseActionLoading}}" bindinput="onFirstClassNameInput" />
-        <view class="first-use-muted">固定课次：每周一 18:30–19:30；已接受邀请时自动分配给该老师。</view>
-        <button wx:if="{{firstUse.status === 'WAITING_CLASS_ASSIGNMENT'}}" class="first-use-action-button" loading="{{firstUseActionLoading}}" disabled="{{firstUseActionLoading || !firstClassName}}" bindtap="createFirstUseClass">创建班级与固定课次</button>
+        <view class="first-use-action-title first-class-title">创建首个班级与固定课次</view>
+        <view class="first-use-field-grid">
+          <label class="first-use-field full-field">
+            <text class="first-use-field-label">班级名称 *</text>
+            <input class="first-use-input" value="{{firstClassName}}" maxlength="80" placeholder="请输入真实班级名称" disabled="{{firstUseActionLoading}}" bindinput="onFirstClassNameInput" />
+          </label>
+          <label class="first-use-field">
+            <text class="first-use-field-label">舞种 *</text>
+            <picker data-field="danceStyle" range="{{firstDanceStyleOptions}}" value="{{firstDanceStyleIndex}}" disabled="{{firstUseActionLoading}}" bindchange="onFirstClassOptionChange">
+              <view class="first-use-picker-control">{{firstDanceStyle}}<text>⌄</text></view>
+            </picker>
+          </label>
+          <label class="first-use-field">
+            <text class="first-use-field-label">级别 *</text>
+            <picker data-field="level" range="{{firstClassLevelOptions}}" value="{{firstClassLevelIndex}}" disabled="{{firstUseActionLoading}}" bindchange="onFirstClassOptionChange">
+              <view class="first-use-picker-control">{{firstClassLevel}}<text>⌄</text></view>
+            </picker>
+          </label>
+          <label class="first-use-field full-field">
+            <text class="first-use-field-label">每周上课日 *</text>
+            <picker data-field="dayOfWeek" range="{{firstClassWeekdayOptions}}" value="{{firstClassWeekdayIndex}}" disabled="{{firstUseActionLoading}}" bindchange="onFirstClassOptionChange">
+              <view class="first-use-picker-control">{{scheduleDay}}<text>⌄</text></view>
+            </picker>
+          </label>
+          <label class="first-use-field">
+            <text class="first-use-field-label">开始时间 *</text>
+            <picker mode="time" data-field="startTime" value="{{scheduleStartTime}}" disabled="{{firstUseActionLoading}}" bindchange="onFirstClassTimeChange">
+              <view class="first-use-picker-control">{{scheduleStartTime || '选择时间'}}</view>
+            </picker>
+          </label>
+          <label class="first-use-field">
+            <text class="first-use-field-label">结束时间 *</text>
+            <picker mode="time" data-field="endTime" value="{{scheduleEndTime}}" disabled="{{firstUseActionLoading}}" bindchange="onFirstClassTimeChange">
+              <view class="first-use-picker-control">{{scheduleEndTime || '选择时间'}}</view>
+            </picker>
+          </label>
+        </view>
+        <view class="first-use-muted">班级、舞种、级别和固定上课时间将按此处填写内容保存；创建后如需分配，请在上方明确选择一位已接受邀请的老师。</view>
+        <button wx:if="{{firstUse.status === 'WAITING_CLASS_ASSIGNMENT'}}" class="first-use-action-button" loading="{{firstUseActionLoading}}" disabled="{{firstUseActionLoading || !firstClassName || !scheduleStartTime || !scheduleEndTime}}" bindtap="createFirstUseClass">创建班级与固定课次</button>
         <view wx:if="{{firstUse.canAssignAcceptedTeacher}}" class="first-use-muted">班级尚归 Owner；请在上方已接受的邀请中明确选择要分配的老师。</view>
       </view>
       <view wx:if="{{firstUse && firstUse.membershipRole === 'TEACHER'}}" class="first-use-actions">
         <view class="first-use-action-title">老师首次教学链</view>
-        <view class="first-use-muted">从下方课表进入验收班级，保存课堂事实和学生评价；系统会把服务端记录自动接入首次使用状态。</view>
+        <view class="first-use-muted">从下方课表进入已分配班级，保存课堂事实和学生评价；系统会把服务端记录自动接入首次使用状态。</view>
       </view>
       <view wx:if="{{firstUseActionNotice}}" class="first-use-action-notice">{{firstUseActionNotice}}</view>
     </view>
@@ -175,7 +210,7 @@
     </view>
     <view class="schedule-section-heading">
       <view class="schedule-section-title">{{selectedIsToday ? '今天' : selectedDateLabel}} {{selectedLessons.length}} 节课</view>
-      <view class="schedule-section-meta">已验收班级课</view>
+      <view class="schedule-section-meta">我的固定班级课</view>
     </view>
     <view class="today-panel">
       <view wx:if="{{loadingSchedule}}" class="muted">正在读取计划课程…</view>

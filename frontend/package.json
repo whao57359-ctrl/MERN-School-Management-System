@@ -26,7 +26,7 @@
   "scripts": {
     "start": "react-scripts start",
     "build": "react-scripts build",
-    "build:prod": "REACT_APP_BASE_URL=/api REACT_APP_DISABLE_PUBLIC_AUTH_ENTRY=false BUILD_PATH=build-prod react-scripts build",
+    "build:prod": "GENERATE_SOURCEMAP=false REACT_APP_BASE_URL=/api REACT_APP_DISABLE_PUBLIC_AUTH_ENTRY=true REACT_APP_PRODUCTION_ADMIN_ONLY=true BUILD_PATH=build-prod react-scripts build",
     "build:staging": "REACT_APP_BASE_URL=/api REACT_APP_DISABLE_PUBLIC_AUTH_ENTRY=true BUILD_PATH=build-staging react-scripts build",
     "serve:prod": "H5_PORT=8080 BACKEND_TARGET=http://127.0.0.1:5001 H5_STATIC_DIR=build-prod node scripts/localH5Proxy.js",
     "serve:staging": "H5_PORT=8081 BACKEND_TARGET=http://127.0.0.1:5002 H5_STATIC_DIR=build-staging node scripts/localH5Proxy.js",

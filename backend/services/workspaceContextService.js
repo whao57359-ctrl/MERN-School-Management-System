@@ -347,7 +347,19 @@ const createMongooseRepository = (session = null) => ({
     )[0].toObject(),
 });
 
-const ensureWechatAccount = async ({ identityProvider, providerSubjectHash }) => {
+const assertGenericWechatAccountEnvironment = (env = process.env) => {
+    if (env.NODE_ENV === "production") {
+        throw new WorkspaceContextError(
+            "PRODUCTION_IDENTITY_BOOTSTRAP_REQUIRED",
+            "正式环境微信身份必须通过服务端预批准启动合同。",
+            503
+        );
+    }
+    return true;
+};
+
+const ensureWechatAccount = async ({ identityProvider, providerSubjectHash }, { env = process.env } = {}) => {
+    assertGenericWechatAccountEnvironment(env);
     let account;
     try {
         account = await Account.findOneAndUpdate(
@@ -405,6 +417,7 @@ module.exports = {
     FORBIDDEN_CLIENT_FIELDS,
     WorkspaceContextError,
     assertAccountCanBootstrap,
+    assertGenericWechatAccountEnvironment,
     assertNoTrustedContextFields,
     assertSafeBootstrapPayload,
     bootstrapWorkspace,

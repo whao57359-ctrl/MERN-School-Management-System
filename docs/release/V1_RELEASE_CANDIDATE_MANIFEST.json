@@ -1,17 +1,29 @@
 {
-  "schema_version": "1.0",
-  "task_id": "P0-NATIVE-V1-RELEASE-CANDIDATE-R1",
-  "candidate_commit_resolution": "Use git rev-parse HEAD on the commit that contains this manifest.",
-  "starting_base": "72908676b52b1563cd83588fadf47d4c012e2481",
-  "accepted_inputs": {
-    "native": "2237db541981644825dc045e14c839201e65ef24",
-    "backend": "105eb1b72933bcb35b21a774c9dce1edb26612f3",
-    "production_endpoint_guard": "c43946e7fa58bf7b4b7bd74eb5e3ed2aecfebb2c"
+  "schema_version": "2.0",
+  "task_id": "P0-ORPHEUS-PRODUCTION-RC-INTEGRATION-01-R1",
+  "candidate_source": {
+    "branch": "codex/p0-production-rc-integration-r1",
+    "starting_head": "86664fb81e6343848c200a008f77a91c6a50e00d",
+    "head_resolution": "git rev-parse HEAD at validation time",
+    "commit_status": "UNCOMMITTED_LOCAL_REVIEW_CANDIDATE",
+    "freeze_authorization": "NOT_GRANTED",
+    "frozen_commit_attestation": "POST_COMMIT_EXTERNAL_ATTESTATION_REQUIRED_AFTER_SEPARATE_AUTHORIZATION"
   },
-  "excluded_commits": [
-    "eb9ecad5940e212da73e8877d565367e8d9f76d8",
-    "6aaaabdaa2e2da7cce5a561f7f013ed86764ed02"
-  ],
+  "data_strategy": {
+    "legacy_data_migration": "WAIVED_BY_OWNER",
+    "production_data_access": "NOT_PERFORMED",
+    "production_data_write": "NOT_AUTHORIZED",
+    "startup_model": "NEW_EMPTY_PRODUCTION_DATA"
+  },
+  "production_contract": {
+    "native_runtime": "PRODUCTION_ONLY",
+    "wechat_identity_provider": "REAL_JSCODE2SESSION_ONLY",
+    "teacher_access": "PREAPPROVED_OR_INVITED_ONLY",
+    "first_owner": "UNIQUE_SERVER_CONTROLLED_PREAPPROVAL",
+    "public_registration": "DISABLED",
+    "admin_h5": "ADMIN_ONLY",
+    "mongo_transactions": "REQUIRED_FAIL_CLOSED"
+  },
   "production_api_origin": "https://api.orpheusclass.cn",
   "page_allowlist": [
     "pages/webview/index",
@@ -28,52 +40,1898 @@
     "FEATURE_FLAG_DEFAULT": false,
     "PROVIDER_FAILURE_FAIL_CLOSED": true
   },
-  "manual_gates": {
-    "DEVTOOLS_REAL_DEVICE_ACCEPTANCE": "NOT_RUN",
-    "WECHAT_UPLOAD": "NOT_RUN",
-    "WECHAT_REVIEW_SUBMISSION": "NOT_RUN",
-    "PRODUCTION_DEPLOYMENT": "NOT_RUN"
+  "evidence_boundaries": {
+    "local_automated_verification": "PASS_SCOPED_WITH_DECLARED_EXCEPTIONS",
+    "codex_independent_review": "PASS_FINDINGS_RESOLVED",
+    "gpt_review": "READY_FOR_GPT_REVIEW",
+    "production_configuration": "NOT_VERIFIED_FOR_RC",
+    "production_deployment": "NOT_RUN",
+    "production_devtools": "NOT_RUN",
+    "production_real_device": "NOT_RUN",
+    "user_production_acceptance": "NOT_RUN",
+    "wechat_upload": "NOT_AUTHORIZED",
+    "wechat_review_submission": "NOT_AUTHORIZED",
+    "wechat_publication": "NOT_AUTHORIZED"
+  },
+  "payload_policy": {
+    "pathspecs": [
+      "backend",
+      "deploy/production",
+      "frontend/package.json",
+      "frontend/package-lock.json",
+      "frontend/public",
+      "frontend/src",
+      "miniprogram-webview-shell"
+    ],
+    "file_count": 373,
+    "mode": "posix-permissions",
+    "hash": "sha256"
   },
   "payload": [
-    {"path": "backend/controllers/miniappParentController.js", "sha256": "d78b78f297fdaeb397509b5aa051fc8b3f2bfc2773eb446c3e2aa62662218855"},
-    {"path": "backend/controllers/studentProgress-controller.js", "sha256": "44aa0ee9ff476086c1c4695f69f6de33473db9dc19bbd6900ee6462e6fddd271"},
-    {"path": "backend/models/studentProgressSchema.js", "sha256": "1e000b818da9c4ffa81ead5e82ee7ca69ed680d2134462c323d184483f0aea06"},
-    {"path": "backend/routes/route.js", "sha256": "67169100cbd541e183d69aa736feb3a15667e52839b1546dfd72e2ce386ad0be"},
-    {"path": "backend/scripts/testProgressCreateOwnership.js", "sha256": "8fe9f89e94f6c912ad2fa6d6cddb1718c28b96045a24c58b6e415c106400a579"},
-    {"path": "backend/scripts/testTransitionPublicApiGate.js", "sha256": "b8726568c05492c48ebee746f169535e45af191fe3c9d5aa771a2ca3f00e8541"},
-    {"path": "backend/scripts/testV1ReleaseContracts.js", "sha256": "c0b0c37913feed499cb868960a6ed52e35eb4a280f6ced087d72a31366cc1c8c"},
-    {"path": "backend/security/transitionPublicApiPolicy.js", "sha256": "813379d3c719a98956c804db09affbd35429df8456b08ffa367e93b07dc29dd2"},
-    {"path": "backend/services/parentFeedbackDraftService.js", "sha256": "ded6636877357185c3e8b77de745ce0e7e245e5004dc2a0a0ee8cb4ad3c7755b"},
-    {"path": "design-qa.md", "sha256": "bd9f78ea41de0f539606029fb748c5bc07d2e1113b9b3f9401880bede03bd618"},
-    {"path": "miniprogram-webview-shell/app.json", "sha256": "57bd71132255391d52c20162b6803ad45bcb037be100250f2e2ac774a12e3b6e"},
-    {"path": "miniprogram-webview-shell/pages/class-detail/index.wxml", "sha256": "043cca334eaded84f44214c9f76041dd2f7ae4cfa6b72451b71b4176e1331613"},
-    {"path": "miniprogram-webview-shell/pages/class-detail/index.wxss", "sha256": "250913c2d6b6af531b3f644dac275d1a41bbcf44915224fe922abecab2dc034f"},
-    {"path": "miniprogram-webview-shell/pages/classes/index.js", "sha256": "08f6b2e60d0e782d20f24dc36037714f8d39c279a186d6fdac0edb18157437f1"},
-    {"path": "miniprogram-webview-shell/pages/classes/index.wxml", "sha256": "2fa5c6010adadd28a2e43663b052f4b60e2634dac77d019f0c0f30a4cb20cc8f"},
-    {"path": "miniprogram-webview-shell/pages/growth/index.js", "sha256": "05d1c7bfd0a0843abeac455abc18fbc93b90c9ea4359480231dbf59759550c7c"},
-    {"path": "miniprogram-webview-shell/pages/growth/index.wxml", "sha256": "8945ff53c54490311f203a52c041bee3d79604c2038b5cdef1e145debf95cbff"},
-    {"path": "miniprogram-webview-shell/pages/growth/index.wxss", "sha256": "ff4469de5aab2a1888ebfbe3e321f9b9d2854be42e15e45e689c0b6de54b8d91"},
-    {"path": "miniprogram-webview-shell/pages/profile/index.js", "sha256": "ecbf1fd2c9f9b4787406bafca8e5f909c821c878947802a5078b58371aa0c516"},
-    {"path": "miniprogram-webview-shell/pages/profile/index.wxml", "sha256": "7559b12b5a21bdb82beeb66bf328b31e1a2d298fe4dd6952a17e6dbd8c9da00a"},
-    {"path": "miniprogram-webview-shell/pages/training-record/index.js", "sha256": "32ce16d82e58b8b389d689e1854a45274d691f87df7d628281b435ed94b1cc57"},
-    {"path": "miniprogram-webview-shell/pages/training-record/index.wxml", "sha256": "51161a5bed229806f2eb0cb52066ca11e5216a20bb9d3e1423f7a13d621b61d6"},
-    {"path": "miniprogram-webview-shell/pages/training-record/index.wxss", "sha256": "2229c419c07fe95484dd3cd4c7ad39d4a4bf4f04bf3eb4a36e6ab0af8688ec88"},
-    {"path": "miniprogram-webview-shell/pages/webview/index.js", "sha256": "4c4561acd063fd319e347272465b72308319b61d219c39235fc2b9353f4d9088"},
-    {"path": "miniprogram-webview-shell/pages/webview/index.wxml", "sha256": "ddce212a7a81500fc6444e89412b6f4dffa3b788821118049fd8760ad8f1eb0d"},
-    {"path": "miniprogram-webview-shell/scripts/test-native-core-api.js", "sha256": "40f734bc6e0aa8f6673bdef64b737f49857e89563a55178641c295b2c6aae566"},
-    {"path": "miniprogram-webview-shell/scripts/test-native-draft-regeneration.js", "sha256": "b145b81fa91f7683e37cd0d30a76a216f7b0e9b37dc33edcf9a534e320accc9d"},
-    {"path": "miniprogram-webview-shell/scripts/test-native-growth-analysis.js", "sha256": "53850d809756b302805a75109a75a90faaa2a2cf2992395c4f5b5f87e6b7aa56"},
-    {"path": "miniprogram-webview-shell/scripts/test-native-orpheus-ui.js", "sha256": "5f89bafba9fc033b9ff967c11a21d46e1c7e897476a8beeeeba9ba3123a16511"},
-    {"path": "miniprogram-webview-shell/scripts/test-native-preclass-memory.js", "sha256": "0277a1f68e53b8ac6cd2649a0f722335d1d6d25fbb0f748cbd24ee5eed79a185"},
-    {"path": "miniprogram-webview-shell/scripts/test-native-r7-ui.js", "sha256": "31439f469ba61fff13486080526607b9688bd7caa8b84d9e9a8370d2dbd8a4bb"},
-    {"path": "miniprogram-webview-shell/scripts/test-native-slider-draft.js", "sha256": "298c21b1541e3ea080fef15f72bcfcd49b90093c8598fc2e8828c4efb9699a9c"},
-    {"path": "miniprogram-webview-shell/scripts/validate-native-core-chain.js", "sha256": "2f6c9360207b0942e4ccaedf74ac7e0b7b4cc115f6ed2b3b5a203f7b6b46c2c6"},
-    {"path": "miniprogram-webview-shell/scripts/validate-v1-release-candidate.js", "sha256": "03161a033b95dcaeb1937603cb5bbf4f0ca47c2710429e64ff44ea255140fe3d"},
-    {"path": "miniprogram-webview-shell/utils/growth-analysis.js", "sha256": "3ed68befecfb442c12c9ab7326745393b8a9faa2de7e1f1c407679137984bdd2"},
-    {"path": "miniprogram-webview-shell/utils/lesson-content.js", "sha256": "cd7cd45226e2d51dbaf10eae978ebc61c458d49b1cb65993c2546c2169a4db26"},
-    {"path": "miniprogram-webview-shell/utils/preclass-memory.js", "sha256": "0093a1b8db9ff522c4c8cad909aabfdd2a5c8e9606b31f49b48db3aee2b6932f"},
-    {"path": "miniprogram-webview-shell/utils/runtime-config.js", "sha256": "114029fe3a795d3138fce9ce26c4ea075ebab735ab51047ea190b6403a75a1e2"},
-    {"path": "miniprogram-webview-shell/utils/teacher-request.js", "sha256": "5d5303eeea74874c9dfa3d0dcd35df8b87cd5011a33f9808ed7e235e67daeacb"},
-    {"path": "miniprogram-webview-shell/utils/teaching-memory.js", "sha256": "3e4be48556a1f31bc3f3dabf2f9484a33959cb9f41b937a87cf91a5c574bef49"}
+    {
+      "path": "backend/.env.example",
+      "mode": "0644",
+      "sha256": "d493ec0e3ce7b6e4bc153485e1521258532113e8f3f1729890b32467d537308d"
+    },
+    {
+      "path": "backend/.gitignore",
+      "mode": "0644",
+      "sha256": "3fe7a217475f64629595c44ad4de15edd34f89bbf3ccaef1890abd43aa039906"
+    },
+    {
+      "path": "backend/TEST_ACCOUNT_RUNBOOK.md",
+      "mode": "0644",
+      "sha256": "0b8d9d321ffa385566c0e3c3775ea396ba86e5f4f85c981d1afc0af3d5147981"
+    },
+    {
+      "path": "backend/config/feishuConfig.js",
+      "mode": "0644",
+      "sha256": "b6206794cab2e94fea08d98fdfef1fe9aeedea7d7b46770563377fc65bf51b63"
+    },
+    {
+      "path": "backend/controllers/admin-controller.js",
+      "mode": "0644",
+      "sha256": "a941c9669c66ffcd5ac33c174d5fd6f1110e1013b6d5f0f55ff39b1dee17132b"
+    },
+    {
+      "path": "backend/controllers/aiDraftTrace-controller.js",
+      "mode": "0644",
+      "sha256": "71a455872d2827fdbf400f4463ac429c5dcd033ab32753ce70704aee6e40dd4c"
+    },
+    {
+      "path": "backend/controllers/class-controller.js",
+      "mode": "0644",
+      "sha256": "1257a4f35f9657ef8e54cfe72eb5a80e744b1bc98d2c1001d652fbd54ae6e468"
+    },
+    {
+      "path": "backend/controllers/classSessionReport-controller.js",
+      "mode": "0644",
+      "sha256": "a3dfcb6716774889ab96e1ff4a6f3c826d4d056747fd0e0e43ab430f2da80094"
+    },
+    {
+      "path": "backend/controllers/complain-controller.js",
+      "mode": "0644",
+      "sha256": "1af96bb77cb17f8fdef5a5bb2ef0d7acd0ff16193f9d2683ef69e7e9b4abaa48"
+    },
+    {
+      "path": "backend/controllers/danceAction-controller.js",
+      "mode": "0644",
+      "sha256": "91d9524249449aa7b7ae390e23558c4f81174db769d6debf4a577f4843cfd314"
+    },
+    {
+      "path": "backend/controllers/danceClass-controller.js",
+      "mode": "0644",
+      "sha256": "1f3cb4071dedfa542313f7481a9c6f88378c842c425aa96e65c86ea2d19dac3a"
+    },
+    {
+      "path": "backend/controllers/externalOutput-controller.js",
+      "mode": "0644",
+      "sha256": "951c45e00aabc9004a856b00ed85a3509ab26226fade0f59efbe2555d288dc5f"
+    },
+    {
+      "path": "backend/controllers/firstUseOnboarding-controller.js",
+      "mode": "0644",
+      "sha256": "1b3fb3139ef3ceba42a5b3261e9d9f9cd3f090c1eb118fcd46e31314467fe03e"
+    },
+    {
+      "path": "backend/controllers/lessonSnapshotController.js",
+      "mode": "0644",
+      "sha256": "b0e6610667369fff62cc87177c4895fa0f6a020c6a108204f5fb82be29e63615"
+    },
+    {
+      "path": "backend/controllers/miniappDanceController.js",
+      "mode": "0644",
+      "sha256": "0c9444b72527119c7ef94cd5f0c7b4f77385194dd9451448f77247a1e081786b"
+    },
+    {
+      "path": "backend/controllers/miniappParentController.js",
+      "mode": "0644",
+      "sha256": "d78b78f297fdaeb397509b5aa051fc8b3f2bfc2773eb446c3e2aa62662218855"
+    },
+    {
+      "path": "backend/controllers/minorDataCompliance-controller.js",
+      "mode": "0644",
+      "sha256": "63b78c116e17e16236d009d5c8ffb13e4834ab53c97b16dd58f0c32018e5f08d"
+    },
+    {
+      "path": "backend/controllers/notice-controller.js",
+      "mode": "0644",
+      "sha256": "bfbef7b0829d92624adb18936dc442712eb2ed7ab6d21707cde0fc390080c8a8"
+    },
+    {
+      "path": "backend/controllers/parent-controller.js",
+      "mode": "0644",
+      "sha256": "87889d841f5069522dee05793497f1ec07de708ad4b5793d9b9a434082edf5db"
+    },
+    {
+      "path": "backend/controllers/parentFeedbackDraft-controller.js",
+      "mode": "0644",
+      "sha256": "fc3f6afc1aad76fcea1fb66c1f8e3356bf8ae111cddee3848870fa231f036f69"
+    },
+    {
+      "path": "backend/controllers/privateLessonReport-controller.js",
+      "mode": "0644",
+      "sha256": "7ca6e4d6764104012d4b9c6751fca6b82aa294e34ac1e7b2ccc8bf7a2a962f3f"
+    },
+    {
+      "path": "backend/controllers/privateLessonSchedule-controller.js",
+      "mode": "0644",
+      "sha256": "d2a2f52e04c54d559da6d065dd838b0dc72bb2fe258df2c0e2fa012d62f94b94"
+    },
+    {
+      "path": "backend/controllers/skillCategory-controller.js",
+      "mode": "0644",
+      "sha256": "cbf11c4bb0fe2cfaaea6a1d9259cb2cd6e6ea4b950eb61f6af1d1be559e1021e"
+    },
+    {
+      "path": "backend/controllers/studentProgress-controller.js",
+      "mode": "0644",
+      "sha256": "8bac1b51b9eae0cbb3869f93b31d6bbee8b55fa951eed8896a19c50de6666375"
+    },
+    {
+      "path": "backend/controllers/student_controller.js",
+      "mode": "0644",
+      "sha256": "eddc956b0290280c69f0c3a52895553af48b4885ba56efb014c11636edd32f64"
+    },
+    {
+      "path": "backend/controllers/subject-controller.js",
+      "mode": "0644",
+      "sha256": "273598d12fb6b6892e1dd7aaa62bb6405850d3517dceb6c2d1dde693e8d65b62"
+    },
+    {
+      "path": "backend/controllers/teacher-controller.js",
+      "mode": "0644",
+      "sha256": "c14ef8d70addcdf478431e157914626fa94eb56fbd68141d9b53bda98d196e87"
+    },
+    {
+      "path": "backend/controllers/workspace-lifecycle-controller.js",
+      "mode": "0644",
+      "sha256": "ff656ec6684e155030204e6108efcec44c3953699a13191dcef9597dd86570e3"
+    },
+    {
+      "path": "backend/fixtures/classStudentScheduleSnapshot.sample.json",
+      "mode": "0644",
+      "sha256": "735205007f541943c54a6de6ff645bf1c108f7fb7fa0ca4ce058d8f256d1cd63"
+    },
+    {
+      "path": "backend/fixtures/invalid/classStudentScheduleSnapshot.invalid.bad-date.sample.json",
+      "mode": "0644",
+      "sha256": "0e860516ef3e3d6dee12f339025a6dfcf2426be7c4caa677df8731fd855bafdb"
+    },
+    {
+      "path": "backend/fixtures/invalid/classStudentScheduleSnapshot.invalid.bad-status.sample.json",
+      "mode": "0644",
+      "sha256": "7c07522a387c17f26f92817ff68df92db07ee095a9695ed2d410840a025e44a9"
+    },
+    {
+      "path": "backend/fixtures/invalid/classStudentScheduleSnapshot.invalid.missing-required-field.sample.json",
+      "mode": "0644",
+      "sha256": "9d7abcec94b391a41032c96b454b0a79af274b2655b3c7a1987853499a771396"
+    },
+    {
+      "path": "backend/index.js",
+      "mode": "0644",
+      "sha256": "3b8b8a5fa889cacfa3c6067ee798e288ae290809c1494a5ae02ee3cf12fb8c4d"
+    },
+    {
+      "path": "backend/middleware/auth.js",
+      "mode": "0644",
+      "sha256": "d660bf2ed07b159baa468f14370e66eb7f75bd08168044da182d600ac0f7251e"
+    },
+    {
+      "path": "backend/middleware/miniappParentAuth.js",
+      "mode": "0644",
+      "sha256": "c355639be8c55ed5242d7429c4d9350c2fb57f7f09ba0bf5ac8f473b8086ab62"
+    },
+    {
+      "path": "backend/middleware/transitionPublicApiGate.js",
+      "mode": "0644",
+      "sha256": "dd7a8c949ee7abd320a81de80d026e9606a5846dcd3d9c402be307146cf16ac1"
+    },
+    {
+      "path": "backend/models/accountSchema.js",
+      "mode": "0644",
+      "sha256": "3c8977614048fbb45b8befc9b129e1880259bab448280b584cd5b4c55db63bf5"
+    },
+    {
+      "path": "backend/models/accountVerificationSchema.js",
+      "mode": "0644",
+      "sha256": "03a76339a107861efce29b3665aa7506d09c394bb30e97a6e2d65f01683f7ea1"
+    },
+    {
+      "path": "backend/models/adminSchema.js",
+      "mode": "0644",
+      "sha256": "53b425ac74814ba12238933f422916628db1fb92ad618b37047f14ef2d6a00c7"
+    },
+    {
+      "path": "backend/models/aiDraftTraceSchema.js",
+      "mode": "0644",
+      "sha256": "51f8c97c88fb0a3ab0b6331bdd1e36254e939339e456ddae8d994b6ca699717c"
+    },
+    {
+      "path": "backend/models/aiExternalOutputAuditEventSchema.js",
+      "mode": "0644",
+      "sha256": "31b5b4f7c20b368f5ddb36751ac494708010f04c241381d74af49532d7054c00"
+    },
+    {
+      "path": "backend/models/aiExternalOutputPolicySchema.js",
+      "mode": "0644",
+      "sha256": "f3d8f9c3896fb152b989281e6553822d0585bbe5087ea8b083201260a6222fcf"
+    },
+    {
+      "path": "backend/models/classSessionReportSchema.js",
+      "mode": "0644",
+      "sha256": "7bbf889b5edd428b253710bf77f02ccb1f5bb88bbdcb89eef7988ccae3c8beef"
+    },
+    {
+      "path": "backend/models/complainSchema.js",
+      "mode": "0644",
+      "sha256": "ca83b6f0e469de06596082244711d9b262713cc176b998b44d9628909746c9ec"
+    },
+    {
+      "path": "backend/models/danceActionSchema.js",
+      "mode": "0644",
+      "sha256": "440406e3c1125aecd977cb4d22de81016a909fb9ba7138b16c24474fc489ae92"
+    },
+    {
+      "path": "backend/models/danceClassSchema.js",
+      "mode": "0644",
+      "sha256": "e718bb158c030bc5632f5b93675ec54af736df2299d1b30fc1e99cff24e35291"
+    },
+    {
+      "path": "backend/models/firstUseInvitationSchema.js",
+      "mode": "0644",
+      "sha256": "000a5c9690581f1e49c42e43e4826638f9ea641d5695c28178b885c1230f727d"
+    },
+    {
+      "path": "backend/models/firstUseOnboardingAuditEventSchema.js",
+      "mode": "0644",
+      "sha256": "6085df38ab764e8d6185c8b9b9622c04450cf95e000a5c09e12cfe87ec4ad36b"
+    },
+    {
+      "path": "backend/models/firstUseOnboardingSchema.js",
+      "mode": "0644",
+      "sha256": "b7aef88d80b5321ff0adb83d9200d4e43821833c9094a779e7146cf757401589"
+    },
+    {
+      "path": "backend/models/minorDataAuthorizationDeclarationSchema.js",
+      "mode": "0644",
+      "sha256": "3937632620e652bc13e572b9f207c40ac8a81e9ce3fdbb73b50e7476dd8bfd08"
+    },
+    {
+      "path": "backend/models/minorDataComplianceAuditEventSchema.js",
+      "mode": "0644",
+      "sha256": "26fbf36dd90c9e3d23e85ac0fab280773823d7aad7ef35a507b0d8c295de5237"
+    },
+    {
+      "path": "backend/models/minorDataProcessingRequestSchema.js",
+      "mode": "0644",
+      "sha256": "bd1f7a605dc349e07ee836d0b74df250ee14c36be1cf0764c6e6539d56503514"
+    },
+    {
+      "path": "backend/models/noticeSchema.js",
+      "mode": "0644",
+      "sha256": "d14c7acc33ce80b2043ea0eba53695d910fb492642ca2ca6a816a17b3d745868"
+    },
+    {
+      "path": "backend/models/parentSchema.js",
+      "mode": "0644",
+      "sha256": "25a96ae10a78fb8c32673b24b98f63156f55322f4673bb4bb9db56e8a9a90663"
+    },
+    {
+      "path": "backend/models/privateLessonReportSchema.js",
+      "mode": "0644",
+      "sha256": "cc72f038443ad28f26ee08745d47958aaab53fa3d2e48918ec26577f5b7eafa4"
+    },
+    {
+      "path": "backend/models/privateLessonScheduleSchema.js",
+      "mode": "0644",
+      "sha256": "c7e65575396d7f5d3e87f0bfda834b77a889677b873a5e78a6a3d535af7661a1"
+    },
+    {
+      "path": "backend/models/sclassSchema.js",
+      "mode": "0644",
+      "sha256": "1a519ec03529f22761cd652724ca4285d1f6dcd6068e8d3541560d7628d464ca"
+    },
+    {
+      "path": "backend/models/skillCategorySchema.js",
+      "mode": "0644",
+      "sha256": "59478be20c7ade03bc9eea1e9936ce826cb881c5ea5cd9b32b4c0e3963800fca"
+    },
+    {
+      "path": "backend/models/studentProgressSchema.js",
+      "mode": "0644",
+      "sha256": "7a441ebb280dec92c6a622c399a3ace5199b4200d9663e9f765447b44a9d3243"
+    },
+    {
+      "path": "backend/models/studentSchema.js",
+      "mode": "0644",
+      "sha256": "5a4cf02cbac8117a35cc0fda5e376df2b417f7bc475d5a131e8b275b9048f84e"
+    },
+    {
+      "path": "backend/models/subjectSchema.js",
+      "mode": "0644",
+      "sha256": "6440cb1e165cb216f5dfc20075593dc4516c7a8b00ff7acffe03efdf72b68230"
+    },
+    {
+      "path": "backend/models/teacherSchema.js",
+      "mode": "0644",
+      "sha256": "86877042d8a3ce9681df5dbad1791d7e10d0fb5c66c480ee2d3b6ba24f15b414"
+    },
+    {
+      "path": "backend/models/workspaceLegacySchoolMappingSchema.js",
+      "mode": "0644",
+      "sha256": "f0678d75ba4cbc3fd3161497968118a5c69fe3835916f512cf6dc349ed609979"
+    },
+    {
+      "path": "backend/models/workspaceLifecycleAuditEventSchema.js",
+      "mode": "0644",
+      "sha256": "9b5b419bdf3b1a1eec9b786fabaa50e1bcaa83f53257469aed37dc9c766ce0b2"
+    },
+    {
+      "path": "backend/models/workspaceMembershipSchema.js",
+      "mode": "0644",
+      "sha256": "1133c763eb0212812c361e2aab0d6d66c75e6f1384ccfa7d54410441b7eb0356"
+    },
+    {
+      "path": "backend/models/workspaceOwnershipTransferSchema.js",
+      "mode": "0644",
+      "sha256": "88c90dea228cc11f3664e440ea241e86fedcfe63bea1b05358fa3e01cb4b2748"
+    },
+    {
+      "path": "backend/models/workspaceSchema.js",
+      "mode": "0644",
+      "sha256": "d0ffd07a0d67128ff37e3550b0a7be4b80503a2699f343fd2407c491d432d123"
+    },
+    {
+      "path": "backend/package-lock.json",
+      "mode": "0644",
+      "sha256": "a1e456665eb4df9e1c729eec3720ced03f5c0ddd923c3b1d29bc00aba33a17e5"
+    },
+    {
+      "path": "backend/package.json",
+      "mode": "0644",
+      "sha256": "07d6b86e6db6572ef509fbfd6c197bf8985ae07a54377364d74395b22770c0bf"
+    },
+    {
+      "path": "backend/routes/legacyDestructiveRouteQuarantine.js",
+      "mode": "0644",
+      "sha256": "3d96f2345dee091f07ecef76e5e0b8a6a3fa49bad2e1cdc2aa139b9a2a3d72bb"
+    },
+    {
+      "path": "backend/routes/route.js",
+      "mode": "0644",
+      "sha256": "6b14b8763a65e27628e8f94e760e74e1f480a559af9eec462b8bf7e5d45aa18c"
+    },
+    {
+      "path": "backend/scripts/authzSandboxData.js",
+      "mode": "0644",
+      "sha256": "cff7a0136d000fa5e43ceb0e66bfad572351ecab684384679e2ffdf5a8048733"
+    },
+    {
+      "path": "backend/scripts/authzSandboxGuard.js",
+      "mode": "0644",
+      "sha256": "2f200fa8dcc4e050956a2a7c1cdf3a82ef6a01156cc332935d48cebd92954ee7"
+    },
+    {
+      "path": "backend/scripts/migrateClassSessionLessonIdentity.js",
+      "mode": "0644",
+      "sha256": "dc8362a33183b40475ad5cca90cbfd19dd81f51f3fc25ab107f169de9c890d7b"
+    },
+    {
+      "path": "backend/scripts/provisionStagingAcceptanceStudent.js",
+      "mode": "0644",
+      "sha256": "22446f2ff80d4872ec8531fafdcf9e5cde6bfe72f299c93dfc1535ece7d98b9c"
+    },
+    {
+      "path": "backend/scripts/reconcileTestAccounts.js",
+      "mode": "0644",
+      "sha256": "a06960f2cfd3ac944079c38ce270d2d926b51bbd0946ab17895f6d9da0de59ee"
+    },
+    {
+      "path": "backend/scripts/resetTeacherPassword.js",
+      "mode": "0644",
+      "sha256": "35ac7afd49eb48ff6c101ede83da2f067301ee72c4fcbfe7cc70d51061b5a411"
+    },
+    {
+      "path": "backend/scripts/seed.js",
+      "mode": "0644",
+      "sha256": "a466555b527d6b349a1378ff66c8b483bf4da6a4ad47408ea765c4c7acd6bd6e"
+    },
+    {
+      "path": "backend/scripts/seedPublicSmokeData.js",
+      "mode": "0644",
+      "sha256": "06e30053cebddebd2cb184a34969efd8b043b9c3b9c4446c572c8a6fdc3e1502"
+    },
+    {
+      "path": "backend/scripts/seedStagingDemoData.js",
+      "mode": "0644",
+      "sha256": "63dab59c4213ec335cb050a0da64cef32303e81a52e51f54f0a15d7407998d2a"
+    },
+    {
+      "path": "backend/scripts/seedStagingTestData.js",
+      "mode": "0644",
+      "sha256": "1232f73ba29e8f85ccc606ef9d5db6280fbef4ee2ee3a51d133b29b2e22c28df"
+    },
+    {
+      "path": "backend/scripts/seedTestTeachers.js",
+      "mode": "0644",
+      "sha256": "09bbaba25fae1ecd283991b2081f5375c4dc62df2d9af4294eb025ca22f0087c"
+    },
+    {
+      "path": "backend/scripts/smokeAuthzSandbox.js",
+      "mode": "0644",
+      "sha256": "54efff4a4b1d17a0956b551c170fc3c1a39469e59b5c4f268b63ddda997db95e"
+    },
+    {
+      "path": "backend/scripts/smokeClassroomMainlineGuard.js",
+      "mode": "0644",
+      "sha256": "7d92379e0fbc194d1d3ffdb13d975706ff74e8ffd52ad9393e3a6c00cc32bdaa"
+    },
+    {
+      "path": "backend/scripts/smokeFeishuFactSource.js",
+      "mode": "0644",
+      "sha256": "b1c6c11282bdd624dcc8b26573d30f6762468e889e23aba2e8bd871c62b7f86b"
+    },
+    {
+      "path": "backend/scripts/smokeLessonSnapshot.js",
+      "mode": "0644",
+      "sha256": "3a4658e0b75581fcfbd1a9334dbdb4830afe66f40e31851d7f7bdb59f8d72073"
+    },
+    {
+      "path": "backend/scripts/testAccountRegistry.js",
+      "mode": "0644",
+      "sha256": "a8709d33a933e2dac611236b9d7699b20f0892f43a90fe4ebbfbd289427b6dbe"
+    },
+    {
+      "path": "backend/scripts/testAccountWorkspaceContract.js",
+      "mode": "0644",
+      "sha256": "0feabec2a3ddbc6a21f2ed7376a6cc17b07b394687c40e0c85456f17a6ec6c86"
+    },
+    {
+      "path": "backend/scripts/testAdminWebAuthnRead.js",
+      "mode": "0644",
+      "sha256": "a63d5c404a1c768d1afb515260e1536e49646eed07cceff00bf47f863b7e582f"
+    },
+    {
+      "path": "backend/scripts/testAiDraftTraceabilityContract.js",
+      "mode": "0644",
+      "sha256": "9ab8fb2afb13fbda2d716e3c9c460730a87ab21a1e9ed3ab3cf5a2ec5090e145"
+    },
+    {
+      "path": "backend/scripts/testAiExternalOutputTechnicalPreparationContract.js",
+      "mode": "0644",
+      "sha256": "8309a5c4d2420e09e8e14cfa62eb6be79082d8924eaeafea5597f583497766ec"
+    },
+    {
+      "path": "backend/scripts/testClassLessonRecordOwnership.js",
+      "mode": "0644",
+      "sha256": "0b01f1d2e55d4ec9e0f8a70f47fb28145c3a7086c096d3ab72e61e3ce5aa7918"
+    },
+    {
+      "path": "backend/scripts/testClassroomFactContract.js",
+      "mode": "0644",
+      "sha256": "938022c594b67fbbbe2104eac3de37eda4357e5154dcf4ce4c07fca5c969c380"
+    },
+    {
+      "path": "backend/scripts/testDataAccessLifecycleContract.js",
+      "mode": "0644",
+      "sha256": "c08adec5615235c0fec39466b3b2f0c327d214015fcca714cc1a09085e54ef37"
+    },
+    {
+      "path": "backend/scripts/testExternalOutputPolicy.js",
+      "mode": "0644",
+      "sha256": "4fd3a3a1d633ec59a575f6c23869de9f85824ce81cfe11680a4fdd20fc6b59d7"
+    },
+    {
+      "path": "backend/scripts/testFirstUseOnboardingContract.js",
+      "mode": "0644",
+      "sha256": "a4889bf74e54d1f027583dc26f727a3af80362e752ba369112cf758ee09e216f"
+    },
+    {
+      "path": "backend/scripts/testLegacyDestructiveRouteQuarantine.js",
+      "mode": "0644",
+      "sha256": "33ccc6dd2af94e36ca19f7d2ab39f33dddd79c6fbc9b088bc38ad0cdf053bfe3"
+    },
+    {
+      "path": "backend/scripts/testMinorDataComplianceContract.js",
+      "mode": "0644",
+      "sha256": "06d70378c1b25300a4abb47e45608de45dad42dd747894b5c275ae888d5aa418"
+    },
+    {
+      "path": "backend/scripts/testPrivateLessonReportOwnership.js",
+      "mode": "0644",
+      "sha256": "50502d33560f2c9245241c98ee5e199eecb3a764869baaf3e35f3e824f1bf85c"
+    },
+    {
+      "path": "backend/scripts/testProductionAccountBootstrapContract.js",
+      "mode": "0644",
+      "sha256": "abfb8ac07755769a392df4a8961b6ddae3dfa983cd1990c26f44f98c2e01dd20"
+    },
+    {
+      "path": "backend/scripts/testProductionRuntimePolicy.js",
+      "mode": "0644",
+      "sha256": "6eb11be6d2f169ad464f0b9c9c5c43275407287bddd28571d4365637b22d0492"
+    },
+    {
+      "path": "backend/scripts/testProductionWechatIdentityContract.js",
+      "mode": "0644",
+      "sha256": "c6a08d3142281ac6bc58277fe956614f9f00e45244c45a2801e8bedc7b0106cb"
+    },
+    {
+      "path": "backend/scripts/testProgressCreateOwnership.js",
+      "mode": "0644",
+      "sha256": "c1a229dfa4745d88dbae67c69e09c174c033a69c4d77b91055f7870c7cef9cae"
+    },
+    {
+      "path": "backend/scripts/testPublicSensitiveReadClosure.js",
+      "mode": "0644",
+      "sha256": "0033c8fb4fd9b8f4260bad609988dd2a5b03dc07c316b4a902f7cb5b1b7e5633"
+    },
+    {
+      "path": "backend/scripts/testStagingAcceptanceStudentProvisionContract.js",
+      "mode": "0644",
+      "sha256": "d1d355846f2484b91570fe8f4609644ca225ce0371dc87b2357064fa80ccce0b"
+    },
+    {
+      "path": "backend/scripts/testStudentLessonRecordContract.js",
+      "mode": "0644",
+      "sha256": "f8692fd8ffb155db93d966f99450d5b0cee1a02f827367624d03f949831e2a18"
+    },
+    {
+      "path": "backend/scripts/testTeacherSelfManagementControllerContract.js",
+      "mode": "0644",
+      "sha256": "a20cab4ba22c7f1d4dde2be9a456a637a0d36fd8bf7959f7df8020eebf943647"
+    },
+    {
+      "path": "backend/scripts/testTeacherWebAuthzCompat.js",
+      "mode": "0644",
+      "sha256": "f35b9ddd17c30d01af40fab32e300e7ae01891c46f813df9bcf8e4080a8c60d4"
+    },
+    {
+      "path": "backend/scripts/testTransitionPublicApiGate.js",
+      "mode": "0644",
+      "sha256": "3b721adc16ccc523ccb537188838691e5aa72f7a3e65e056ba21332d75725631"
+    },
+    {
+      "path": "backend/scripts/testV1ReleaseContracts.js",
+      "mode": "0644",
+      "sha256": "02fab090f4d7a92b5d58cadcfa3b97b06a4616a1c24fea4a8190ca72599cfe62"
+    },
+    {
+      "path": "backend/scripts/validateClassStudentScheduleSnapshotFixture.js",
+      "mode": "0644",
+      "sha256": "f6fcf865b57978e7a649ada4b83bbee73c363116b31774fb0b05ed4e5d5125a4"
+    },
+    {
+      "path": "backend/scripts/verifyPublicSmokeDataSafety.js",
+      "mode": "0644",
+      "sha256": "310bf4ea5fea2c73bf6539bddac95bab08bba8b3858b73f76e9f1989f7558ea5"
+    },
+    {
+      "path": "backend/security/externalOutputPolicy.js",
+      "mode": "0644",
+      "sha256": "f09b75ebb3f1bc287c75626b4ab4d73900aadfa6ccee36eb319bece6cf061297"
+    },
+    {
+      "path": "backend/security/productionRuntimePolicy.js",
+      "mode": "0644",
+      "sha256": "e609265a2348655f5ee93402339856b5c51eb282538e8c119c3e4d8c5b258e29"
+    },
+    {
+      "path": "backend/security/transitionPublicApiPolicy.js",
+      "mode": "0644",
+      "sha256": "ddbf42aff602f3eb1c4f620f45af862729eaa514a42963282adb514c5bfe4607"
+    },
+    {
+      "path": "backend/services/aiDraftTraceService.js",
+      "mode": "0644",
+      "sha256": "c019b4341a8096daaf32c995d69876901287b30b8c4805986686cec5abcbd1e7"
+    },
+    {
+      "path": "backend/services/aiExternalOutputTechnicalPreparationService.js",
+      "mode": "0644",
+      "sha256": "cd57362847ac321567a21ac8e55c0f046a33c2e84df78b658c4921b4171be6e8"
+    },
+    {
+      "path": "backend/services/classroomFactContractService.js",
+      "mode": "0644",
+      "sha256": "232c6492c20d3c1201c6c8a8e6f07f59d6cc5763f92e2d18ad72568236d5737a"
+    },
+    {
+      "path": "backend/services/feishuBitableService.js",
+      "mode": "0644",
+      "sha256": "98a43b0bec52986f0e5b4fe7433cf18ab9f175adedec1b4ab74f452dcb003b60"
+    },
+    {
+      "path": "backend/services/feishuFactSourceMapper.js",
+      "mode": "0644",
+      "sha256": "8fa03bbb761413c55c13e46bf474c17d4c3bf2b3e6fb897e7a9ae57a14df099c"
+    },
+    {
+      "path": "backend/services/firstUseOnboardingService.js",
+      "mode": "0644",
+      "sha256": "df43f66a96e32185a9dad9f6ef0299053d21ca74700629cf9d943299778da581"
+    },
+    {
+      "path": "backend/services/lessonSnapshotService.js",
+      "mode": "0644",
+      "sha256": "f9770ea638eff3328ffb7a02d47233a585c28ed4fb3e99551263c67d8b90b20c"
+    },
+    {
+      "path": "backend/services/minorDataComplianceService.js",
+      "mode": "0644",
+      "sha256": "cc204f57c4116051a0ff5c8fa47c2b8ab4eea3c6b06def4f5a11a04bec198bf3"
+    },
+    {
+      "path": "backend/services/parentFeedbackDraftService.js",
+      "mode": "0644",
+      "sha256": "ded6636877357185c3e8b77de745ce0e7e245e5004dc2a0a0ee8cb4ad3c7755b"
+    },
+    {
+      "path": "backend/services/productionIdentityBootstrapService.js",
+      "mode": "0644",
+      "sha256": "d53ce59ecb98b0e75198c85f079fb1fc1674c19ecd056e15596b90be0488b27b"
+    },
+    {
+      "path": "backend/services/stagingAcceptanceProvisioningService.js",
+      "mode": "0644",
+      "sha256": "5b031ac14bbcbcc159467eaa9ee0f4264d62d514ef9c05bfcdbcb522297c1242"
+    },
+    {
+      "path": "backend/services/wechatIdentityService.js",
+      "mode": "0644",
+      "sha256": "b8f267aaceff5cedb684583b342f1c5b8a09b63fd36bb383741880603c3be65d"
+    },
+    {
+      "path": "backend/services/workspaceContextService.js",
+      "mode": "0644",
+      "sha256": "4d8fecdc3e036e988f4da36d0cce191a67f3376232f22cfc53b919164288786d"
+    },
+    {
+      "path": "backend/services/workspaceLifecycleService.js",
+      "mode": "0644",
+      "sha256": "02940bce3f456fff02af8a72075162b217f3e012eeb5fcc82de8cbfe934bcc0f"
+    },
+    {
+      "path": "backend/utils/classStudentScheduleSnapshotFixtureValidator.js",
+      "mode": "0644",
+      "sha256": "52d248df5f7e6d0830626fe5cb94380a2553939462c17e7d520533be14ccdb20"
+    },
+    {
+      "path": "backend/utils/generateToken.js",
+      "mode": "0644",
+      "sha256": "384995301c18d38091d42567e7b665541fc5bce35e274e70e6487bcaed5efc67"
+    },
+    {
+      "path": "deploy/production/README.md",
+      "mode": "0644",
+      "sha256": "98e9ea990d036378939f5ede7a10080e51b6a0f38575f84ba9a87ba31607d79e"
+    },
+    {
+      "path": "deploy/production/activate-release.sh",
+      "mode": "0755",
+      "sha256": "a3567c24819706a223ed316ddccf631d080ff93dcf932b41ec14c6f7b28404b2"
+    },
+    {
+      "path": "deploy/production/build-backend-release.sh",
+      "mode": "0755",
+      "sha256": "0c63e1c12ea72fce71b7f94368a07fee872fc603ccab1a8de0f3ce59d9c5519f"
+    },
+    {
+      "path": "deploy/production/dance-school.service.template",
+      "mode": "0644",
+      "sha256": "8a8722414b85293cacad8c2f61651ad227fefb62c2b0f3dac9451ad5426835e0"
+    },
+    {
+      "path": "deploy/production/nginx-http-bootstrap.conf.template",
+      "mode": "0644",
+      "sha256": "ea7e00c8c5ac9b45ff6cc1f194657c99ccf85e549efbe3283fbb41a05f4921b7"
+    },
+    {
+      "path": "deploy/production/nginx.conf.template",
+      "mode": "0644",
+      "sha256": "a663f682156c3de0dc60ca25ca0ff1ca5aefa60dc023526c8ee08999f9ef60ff"
+    },
+    {
+      "path": "deploy/production/testDeploymentTemplates.js",
+      "mode": "0644",
+      "sha256": "3fc12384f468eda270301c80a59ea499b9827ba60e1b02fbabe8349a85c43a63"
+    },
+    {
+      "path": "frontend/package-lock.json",
+      "mode": "0644",
+      "sha256": "2a4b99fb8f37b99d480633fbb7ae1f85790a92451bffdf2e80141fe5a12ff5e6"
+    },
+    {
+      "path": "frontend/package.json",
+      "mode": "0644",
+      "sha256": "8c1ad63dc9362f833b6969a3cdd9435c3ecb5300895176c0dbd41ea8786123d1"
+    },
+    {
+      "path": "frontend/public/favicon.ico",
+      "mode": "0644",
+      "sha256": "3d10f7da6c603178340081668c4ac5b3ae9743ca9a262ab0fcd312fbb9f48bdd"
+    },
+    {
+      "path": "frontend/public/index.html",
+      "mode": "0644",
+      "sha256": "8084cd7edec990c26f3e6fecd01b173095f6dd9d7d38d46cf4d0cde7d23de31e"
+    },
+    {
+      "path": "frontend/src/App.js",
+      "mode": "0644",
+      "sha256": "7d20eb611894469fc4ede73cbc545b755e3279ab789eb0828d577a01d22ec251"
+    },
+    {
+      "path": "frontend/src/assets/assignment.svg",
+      "mode": "0644",
+      "sha256": "beaf25d6da205496cdf3316375529003d01a456fcf16a58c2486e8e42fa0c91e"
+    },
+    {
+      "path": "frontend/src/assets/backg.jpg",
+      "mode": "0644",
+      "sha256": "1c1f6f0ecf8cb0c58dd942dcf111540aab5fb77cd41f789e037d5831219b1cae"
+    },
+    {
+      "path": "frontend/src/assets/classroom.png",
+      "mode": "0644",
+      "sha256": "db6f84d86416031860ed56eb3976f440fad6345e2c4277c2eff804091e2631bd"
+    },
+    {
+      "path": "frontend/src/assets/designlogin.jpg",
+      "mode": "0644",
+      "sha256": "68c98339dc64ceaf02c7fb56a37e331f17b9240491621ca0b987b790b65690ed"
+    },
+    {
+      "path": "frontend/src/assets/img1.png",
+      "mode": "0644",
+      "sha256": "a5d0b731b07d9367013ed5b289accea78748cf02a1f156f7b6edf834299b782c"
+    },
+    {
+      "path": "frontend/src/assets/img2.png",
+      "mode": "0644",
+      "sha256": "6f3e6b3308ae511ab9eda8706fe4e5b891efecf5f0c4bb8413c770e863bcb9c9"
+    },
+    {
+      "path": "frontend/src/assets/img3.png",
+      "mode": "0644",
+      "sha256": "01c00a083f187a968ae8b88a407cfd463ec58c37c049818ca6ba258deec0833a"
+    },
+    {
+      "path": "frontend/src/assets/img4.png",
+      "mode": "0644",
+      "sha256": "e61ed74960128b79b8200ceb85a97f2458559aa96d3c17d39fb01307e3390d0e"
+    },
+    {
+      "path": "frontend/src/assets/students.svg",
+      "mode": "0644",
+      "sha256": "cbee8a6c1772ad30bf3dafa04301c49509d1bc7501766f1361fdef11e7e9bc0f"
+    },
+    {
+      "path": "frontend/src/assets/subjects.svg",
+      "mode": "0644",
+      "sha256": "d8ed7c8637a15e88f95be8d5d7eb28900c9c28da1ea109c7a9e3f304c80d8107"
+    },
+    {
+      "path": "frontend/src/assets/time.svg",
+      "mode": "0644",
+      "sha256": "cca6e50b8353b3b807a86c924a42493cd42a63a5b6f77835bfba4088ed7dc23a"
+    },
+    {
+      "path": "frontend/src/components/AccountMenu.js",
+      "mode": "0644",
+      "sha256": "14d16ad99f5b34ec4d4d8bb2381e35691c8893aaa21dd00ea15e717611f8dd86"
+    },
+    {
+      "path": "frontend/src/components/CustomBarChart.js",
+      "mode": "0644",
+      "sha256": "cdc0b3cf347d4e79c8e02d82c3aa280a12b65f2a74eaee19c6766cb6a247d854"
+    },
+    {
+      "path": "frontend/src/components/CustomPieChart.js",
+      "mode": "0644",
+      "sha256": "f5b1e6eb2ab7e5aae7bdc6c0dbdb4df0651f1ba37273abaee20c22a03b63dd94"
+    },
+    {
+      "path": "frontend/src/components/DanceWeeklyScheduleBoard.js",
+      "mode": "0644",
+      "sha256": "b985bc119507ada824813f62147c2e1bb6dbd56fd6ea9d11bf572c63c1261ffd"
+    },
+    {
+      "path": "frontend/src/components/ErrorPage.js",
+      "mode": "0644",
+      "sha256": "4db3fbe22678b6387e68bd3c256ac2e58ae3699027516abe5dd86d4a5eca77b7"
+    },
+    {
+      "path": "frontend/src/components/Popup.js",
+      "mode": "0644",
+      "sha256": "ea12378b0f0a299d3359a6ec9adaf971e527a2ebede293ff00b6d14dbf58cb04"
+    },
+    {
+      "path": "frontend/src/components/PrivateLessonReportManager.js",
+      "mode": "0644",
+      "sha256": "2b4989e3c63cda67433248e7b80d5230fb82a2fcbbd3f833dda69df312d55989"
+    },
+    {
+      "path": "frontend/src/components/SeeNotice.js",
+      "mode": "0644",
+      "sha256": "2da46233a34f53e81ffb861ad94dbac8de397414a6cbc20d46269952cc6ba87f"
+    },
+    {
+      "path": "frontend/src/components/SpeedDialTemplate.js",
+      "mode": "0644",
+      "sha256": "ae91802f64ae660cfa72cc38543615429143290ae5bc30500e8d967a70ea3492"
+    },
+    {
+      "path": "frontend/src/components/TableTemplate.js",
+      "mode": "0644",
+      "sha256": "fa3cfc8dae61ba9c0cc890b60aec453552dc40c6417e20d47c8e470dd4156d6d"
+    },
+    {
+      "path": "frontend/src/components/TableViewTemplate.js",
+      "mode": "0644",
+      "sha256": "5c127195fb6d8b187efe82cc67bc5be75ed9a6c63ad32f1aaf267f751cc494ac"
+    },
+    {
+      "path": "frontend/src/components/attendanceCalculator.js",
+      "mode": "0644",
+      "sha256": "3c3b3185d2612168448d5eeea4cff29e56513b6052d18659ca1217fb8d9dc38e"
+    },
+    {
+      "path": "frontend/src/components/buttonStyles.js",
+      "mode": "0644",
+      "sha256": "3aaeecbbe6323e87b77032277e1d5105522bee0ff5dd4e4b1557e1be65178f90"
+    },
+    {
+      "path": "frontend/src/components/mobileChecker.js",
+      "mode": "0644",
+      "sha256": "8326d1045a7ec845d5760245fbfe24ce3fc7b9dbd49e1e0ebd05341562277bbd"
+    },
+    {
+      "path": "frontend/src/components/styles.js",
+      "mode": "0644",
+      "sha256": "2e9db8403059ba1a47d9c256ae2fcebf5afadaeac2c000ad87c8b5b9b0e44da6"
+    },
+    {
+      "path": "frontend/src/config/adminApi.js",
+      "mode": "0644",
+      "sha256": "3bebb50931866b2835b15ce193be6df9c61aa9d022dacf7a4a1a6b3b69b59baf"
+    },
+    {
+      "path": "frontend/src/config/api.js",
+      "mode": "0644",
+      "sha256": "1258d831529428cfb8a839b44cb2f8b614fec030a4283b25ad5a0f4c7c60f0b1"
+    },
+    {
+      "path": "frontend/src/config/publicAuthEntry.js",
+      "mode": "0644",
+      "sha256": "21bd174ac84113c73670f2be4776b3bc97187a4cd6e3a3bc1bec62403de0d1c0"
+    },
+    {
+      "path": "frontend/src/index.css",
+      "mode": "0644",
+      "sha256": "bc25fa40545ad8777ede3aaf77f825ad6e6a65f752c8c832377ffe31baceb963"
+    },
+    {
+      "path": "frontend/src/index.js",
+      "mode": "0644",
+      "sha256": "3185d99deb63ffb6130347db1a106867394caaa92d57ef188e4cde1c16936ad1"
+    },
+    {
+      "path": "frontend/src/pages/ChooseUser.js",
+      "mode": "0644",
+      "sha256": "c520416c0e65b8b3d36d4c2d4a09caf8b3c03d49119cee353258ec0acddcd4be"
+    },
+    {
+      "path": "frontend/src/pages/Homepage.js",
+      "mode": "0644",
+      "sha256": "86f4fe8f2d968366e72ac55ea6fb19a9764c9b5c20a16e37834c3d025456c6fe"
+    },
+    {
+      "path": "frontend/src/pages/LoginPage.js",
+      "mode": "0644",
+      "sha256": "9ab2e73eac83a9c3a6c33a8f6409280fa8ed6e207a400728e12ef2f14033b04b"
+    },
+    {
+      "path": "frontend/src/pages/Logout.js",
+      "mode": "0644",
+      "sha256": "a8b93246b1488511070df65ba98e7b521d40abd0cbf02771afbf04ebb8c5ddee"
+    },
+    {
+      "path": "frontend/src/pages/admin/AdminDashboard.js",
+      "mode": "0644",
+      "sha256": "8e87c9de20291837b55e97753a9e0a9de85d93d26b586facf59387643dd6e053"
+    },
+    {
+      "path": "frontend/src/pages/admin/AdminHomePage.js",
+      "mode": "0644",
+      "sha256": "b5cd47ae204f90ad3de733238b91128cb41a5793bea285935d151cfa3f1a9bab"
+    },
+    {
+      "path": "frontend/src/pages/admin/AdminProfile.js",
+      "mode": "0644",
+      "sha256": "63a47c666c8f1a73747a17aa0fe891fd2d978b98a6e8a40fe49d16745ee16255"
+    },
+    {
+      "path": "frontend/src/pages/admin/AdminRegisterPage.js",
+      "mode": "0644",
+      "sha256": "0a8eb757fdb518e200e2348a9f8dd8d62496f81de596283b61fc17d0e78557f9"
+    },
+    {
+      "path": "frontend/src/pages/admin/ComingSoon.js",
+      "mode": "0644",
+      "sha256": "9ae175cd54ceeb23dde5870f021363a47e9b6dabe18f99b341c06a964174b53c"
+    },
+    {
+      "path": "frontend/src/pages/admin/SideBar.js",
+      "mode": "0644",
+      "sha256": "fc0cb1fcfefb46b50d7e147d8c887d2ab5a5749284b72f446b7a1d8bdad3fbb0"
+    },
+    {
+      "path": "frontend/src/pages/admin/campusRelated/ShowCampuses.js",
+      "mode": "0644",
+      "sha256": "f81b5d92b6fd8012e24287d26c39b615e51bab6fd03c3309b404fa91c331c8e7"
+    },
+    {
+      "path": "frontend/src/pages/admin/classRelated/AddClass.js",
+      "mode": "0644",
+      "sha256": "aac98924a3db7f2d6037b0558aa65b0c4c0da51540e3434732a0ac7d9552d24b"
+    },
+    {
+      "path": "frontend/src/pages/admin/classRelated/ClassDetails.js",
+      "mode": "0644",
+      "sha256": "da918bd8fb7e35e964dc6ed92f72e08516630050d542107f8cf10616dcc590c2"
+    },
+    {
+      "path": "frontend/src/pages/admin/classRelated/ShowClasses.js",
+      "mode": "0644",
+      "sha256": "ee813fecdba31741e8c50652f52e2558df56896a6d1ebedf62dd899f952b0868"
+    },
+    {
+      "path": "frontend/src/pages/admin/danceActionRelated/AddDanceAction.js",
+      "mode": "0644",
+      "sha256": "3e8223285e365dd7b68248c82ae0a9a71bda5889d57d1306c8698099af2d91d7"
+    },
+    {
+      "path": "frontend/src/pages/admin/danceClassRelated/AddDanceClass.js",
+      "mode": "0644",
+      "sha256": "d797d4976d8d7492275722052ed67b45e4f9c08308cf3e49150d372ccb631058"
+    },
+    {
+      "path": "frontend/src/pages/admin/danceClassRelated/DanceClassDetails.js",
+      "mode": "0644",
+      "sha256": "8ca008aa660d6366a9c61db62becd8efcdbca1844496c7b26307951c0207b217"
+    },
+    {
+      "path": "frontend/src/pages/admin/danceClassRelated/ShowDanceClasses.js",
+      "mode": "0644",
+      "sha256": "7ae048b3dea54ee17e5646b114eb99ec37d736265075775e2c79e47f3431a60b"
+    },
+    {
+      "path": "frontend/src/pages/admin/noticeRelated/AddNotice.js",
+      "mode": "0644",
+      "sha256": "c3e5c5dafddca7b261a7ce06d7d80efb0911541252bbf1f1ecad2790d015503e"
+    },
+    {
+      "path": "frontend/src/pages/admin/noticeRelated/ShowNotices.js",
+      "mode": "0644",
+      "sha256": "d65a8c5a22bf0e9a131458cdd23b2057e935e129eba1ad9d89d5c074144c9e3e"
+    },
+    {
+      "path": "frontend/src/pages/admin/skillCategoryRelated/AddSkillCategory.js",
+      "mode": "0644",
+      "sha256": "5d1b4acbc5a012b017fd5fbe1b7f912c75aee083ab29916a05200857bcdec53c"
+    },
+    {
+      "path": "frontend/src/pages/admin/studentRelated/AddStudent.js",
+      "mode": "0644",
+      "sha256": "a9d2520348b66c45557078b9b7fffd1f92078dfa96348742ac033d79ad926bef"
+    },
+    {
+      "path": "frontend/src/pages/admin/studentRelated/SeeComplains.js",
+      "mode": "0644",
+      "sha256": "da8daafc9d25b6325e12bcd9b89aca00bfbcc8eeb2e7f845a037db65d08e8209"
+    },
+    {
+      "path": "frontend/src/pages/admin/studentRelated/ShowStudents.js",
+      "mode": "0644",
+      "sha256": "bd72eebdb4e26e1a527877271cd23cf104af8cb7c00d3b393d3cbe8e31d5a7af"
+    },
+    {
+      "path": "frontend/src/pages/admin/studentRelated/StudentAttendance.js",
+      "mode": "0644",
+      "sha256": "4fdbbc0d89b358b002e788e3f114d136bb26d2fe10a72c8c6ac5a69044703b9c"
+    },
+    {
+      "path": "frontend/src/pages/admin/studentRelated/StudentExamMarks.js",
+      "mode": "0644",
+      "sha256": "5dfd20548810a18c829f98ad80090560638fa5f50ee1b61a294f669e9a22f518"
+    },
+    {
+      "path": "frontend/src/pages/admin/studentRelated/ViewStudent.js",
+      "mode": "0644",
+      "sha256": "ddd2cdac2b69d573cb61a4a3d411ee937e9e77c6650db391075ae09f9d99caba"
+    },
+    {
+      "path": "frontend/src/pages/admin/subjectRelated/ShowSubjects.js",
+      "mode": "0644",
+      "sha256": "12436fb8344a5ca5772ca5133aceb7c6825713a2f3cc80efe881470e55ccaa69"
+    },
+    {
+      "path": "frontend/src/pages/admin/subjectRelated/SubjectForm.js",
+      "mode": "0644",
+      "sha256": "a74ada7568a6cbc0f2111d1e5b873ee7e4385a3c30dd93d31cb4ad5d44005746"
+    },
+    {
+      "path": "frontend/src/pages/admin/subjectRelated/ViewSubject.js",
+      "mode": "0644",
+      "sha256": "0688f779c10d7eb50473bb628f00514bb63888ef0a7a84807dc2b002cef0ac72"
+    },
+    {
+      "path": "frontend/src/pages/admin/teacherRelated/AddTeacher.js",
+      "mode": "0644",
+      "sha256": "3c45da9c778bb06b4ea040e7bc442b07542f90f7fcea20e36d1ac4bdc001e3b8"
+    },
+    {
+      "path": "frontend/src/pages/admin/teacherRelated/ChooseClass.js",
+      "mode": "0644",
+      "sha256": "55b12b89475900fafd203c0d532f84bf0e8c3cc1deb36d0ed8c7f9016c97f214"
+    },
+    {
+      "path": "frontend/src/pages/admin/teacherRelated/ChooseSubject.js",
+      "mode": "0644",
+      "sha256": "b439a75a5c13c62182b3b3c6ff7eec4205794b776d77ab5a4d09c1258db91c2b"
+    },
+    {
+      "path": "frontend/src/pages/admin/teacherRelated/ShowTeachers.js",
+      "mode": "0644",
+      "sha256": "a6ead7c1529d9d47ae45b6ceda5e7e9a1704a9f79ff728ab7dfce1c6d0e84e2c"
+    },
+    {
+      "path": "frontend/src/pages/admin/teacherRelated/TeacherDetails.js",
+      "mode": "0644",
+      "sha256": "c468245141caa6d6fb31bf77eea733156d0a3abe9e5d7049e10555a7356bdf70"
+    },
+    {
+      "path": "frontend/src/pages/parent/ActionProgress.js",
+      "mode": "0644",
+      "sha256": "5e8013638bec92a24fe1465c96e13ecb97432c6e3d8026055c2fe00d8323eee2"
+    },
+    {
+      "path": "frontend/src/pages/parent/AttendanceChart.js",
+      "mode": "0644",
+      "sha256": "a9b89f130c8f0a1d6be798230491e6293838f618c88db738b7baa075834bffb9"
+    },
+    {
+      "path": "frontend/src/pages/parent/ParentDashboard.js",
+      "mode": "0644",
+      "sha256": "a55086bbb8a56fe57b0c93de36af11b6184de34ccebda9f85c9f97de0b3c528e"
+    },
+    {
+      "path": "frontend/src/pages/parent/ParentHomePage.js",
+      "mode": "0644",
+      "sha256": "2475dd69950aa57755b9b960d33a690c35758a536e214054a36a44b2113d6703"
+    },
+    {
+      "path": "frontend/src/pages/parent/ParentLogin.js",
+      "mode": "0644",
+      "sha256": "48640bebb58e27c1f14a5e999a11f007e7d0ddf9af5a127f302f4e073ec2fbb1"
+    },
+    {
+      "path": "frontend/src/pages/parent/ParentSideBar.js",
+      "mode": "0644",
+      "sha256": "9656d85a79c7c0742f9e3f0506c0ab4138aa66c88822791d34e55309a5ddfdf2"
+    },
+    {
+      "path": "frontend/src/pages/parent/SkillReport.js",
+      "mode": "0644",
+      "sha256": "da29475ad8596f8ade09a02929a1d03234ea647f27a0450f061f054229a54d62"
+    },
+    {
+      "path": "frontend/src/pages/student/StudentComplain.js",
+      "mode": "0644",
+      "sha256": "0c2e7dc90637b6849d89d6c73124d7eb1ca4bc35e062a7abb5f989b119693bc2"
+    },
+    {
+      "path": "frontend/src/pages/student/StudentDashboard.js",
+      "mode": "0644",
+      "sha256": "7888bb3162ee207f9e7487df33ff88013559cc9379ec9d1c41ff863bc80d2afe"
+    },
+    {
+      "path": "frontend/src/pages/student/StudentHomePage.js",
+      "mode": "0644",
+      "sha256": "8063362af530c696d17c9cc9971796adfd4db75fc83189095922bfda9bc38edf"
+    },
+    {
+      "path": "frontend/src/pages/student/StudentProfile.js",
+      "mode": "0644",
+      "sha256": "8ed37d1fca174751dc9a3f1396a79f67749659761aee005f47a93b97bf46780e"
+    },
+    {
+      "path": "frontend/src/pages/student/StudentSideBar.js",
+      "mode": "0644",
+      "sha256": "1013804726e20db5a2a5e155ae813dd37c448d59e36ce49ce3a7c8ebe4285490"
+    },
+    {
+      "path": "frontend/src/pages/student/StudentSubjects.js",
+      "mode": "0644",
+      "sha256": "4985d8026ed0282aba04b533d15af5d7b5d25f300ae2b27a60c61d00f0633086"
+    },
+    {
+      "path": "frontend/src/pages/student/ViewStdAttendance.js",
+      "mode": "0644",
+      "sha256": "a922aa239d9bdf9198d22b06d023cc828f9faf3ae3d8b468250733c16f6d2cd9"
+    },
+    {
+      "path": "frontend/src/pages/teacher/TeacherClassDetails.js",
+      "mode": "0644",
+      "sha256": "425aef83157d29ba224018d26f7bb258f512912ab10bc4287f6cac318103b6f3"
+    },
+    {
+      "path": "frontend/src/pages/teacher/TeacherClassesPage.js",
+      "mode": "0644",
+      "sha256": "3318deea49140c21da8358deb37f82ec706c453c40a6760c240e785a001b32a2"
+    },
+    {
+      "path": "frontend/src/pages/teacher/TeacherComplain.js",
+      "mode": "0644",
+      "sha256": "dcc5b2f19ccef38bcc2f4d1edb6a832c6f12ae67cf5f8a2a5401f820eb709f6d"
+    },
+    {
+      "path": "frontend/src/pages/teacher/TeacherDashboard.js",
+      "mode": "0644",
+      "sha256": "a34bf10929eaafce15763ced582667c253161718889cd6b6b4203b69f0874b22"
+    },
+    {
+      "path": "frontend/src/pages/teacher/TeacherHomePage.js",
+      "mode": "0644",
+      "sha256": "60868bb85d94943f10056b1f9d677c093d1ef83d012bf585b0d0155dd2bcdd70"
+    },
+    {
+      "path": "frontend/src/pages/teacher/TeacherMobileShell.js",
+      "mode": "0644",
+      "sha256": "12037d95831fe87f5ac8ae52581ffb13e4c04b33ce139da8a3be030f84512e83"
+    },
+    {
+      "path": "frontend/src/pages/teacher/TeacherProfile.js",
+      "mode": "0644",
+      "sha256": "f870c2adebd8b477203028c39e8d43b8ad5767ef05de3c0409019ccd1853636b"
+    },
+    {
+      "path": "frontend/src/pages/teacher/TeacherSideBar.js",
+      "mode": "0644",
+      "sha256": "5a9f6092d25c8d2a8d92d9a270f533d85ffbbdd7c32d875980996097342bac4d"
+    },
+    {
+      "path": "frontend/src/pages/teacher/TeacherViewStudent.js",
+      "mode": "0644",
+      "sha256": "fe0ae600f1a9487862fef230c1084ce01cd11e83e3ee529b7899d0040df2a8df"
+    },
+    {
+      "path": "frontend/src/pages/teacher/TrainingRecord.js",
+      "mode": "0644",
+      "sha256": "35f7511681bf859068519116bca40782e8eabe761383a9f8e560336dbe2221cc"
+    },
+    {
+      "path": "frontend/src/redux/complainRelated/complainHandle.js",
+      "mode": "0644",
+      "sha256": "effd490449d4b8d193ff812a6405bf7320dbfbd8d0f7d37e5e67c539ab986aa9"
+    },
+    {
+      "path": "frontend/src/redux/complainRelated/complainSlice.js",
+      "mode": "0644",
+      "sha256": "41ec97fcc027855133e5ebfe6a4e054c42059d979597833bec3be4a3623bc050"
+    },
+    {
+      "path": "frontend/src/redux/danceActionRelated/danceActionHandle.js",
+      "mode": "0644",
+      "sha256": "90aa7e358ec053b4580c419b1d1227c78d99f229b0b88ab7c2350a4b1d978d89"
+    },
+    {
+      "path": "frontend/src/redux/danceActionRelated/danceActionSlice.js",
+      "mode": "0644",
+      "sha256": "7e1dd0d8e6742d56f436492326cdf4a413b26af01bfe4939648d25112fdf9109"
+    },
+    {
+      "path": "frontend/src/redux/danceClassRelated/danceClassHandle.js",
+      "mode": "0644",
+      "sha256": "64ae5e25bc5b846f8fb15cc4b673fae01d85e7ac50c7076f6901a94c5101bcd3"
+    },
+    {
+      "path": "frontend/src/redux/danceClassRelated/danceClassSlice.js",
+      "mode": "0644",
+      "sha256": "9014fe1ec58561ab932fda30d52f5531a52a8b65e30696aad736024c6795c586"
+    },
+    {
+      "path": "frontend/src/redux/noticeRelated/noticeHandle.js",
+      "mode": "0644",
+      "sha256": "5a355872ea6efdb0152e62772253a1fecea2deddce6eebefc12a0b235f04a774"
+    },
+    {
+      "path": "frontend/src/redux/noticeRelated/noticeSlice.js",
+      "mode": "0644",
+      "sha256": "3f8a86ee940613fbf1c36b0721a0966d5695d64e4cfe93faf67fc01924c56897"
+    },
+    {
+      "path": "frontend/src/redux/parentRelated/parentHandle.js",
+      "mode": "0644",
+      "sha256": "161ab128353dc9a803302864d5997f51d44351ec5eefd1e41ad32ae21a98dd3d"
+    },
+    {
+      "path": "frontend/src/redux/parentRelated/parentSlice.js",
+      "mode": "0644",
+      "sha256": "ab8f799c0f455810f649a62fa3efe96e252c59114d954e7f9912e8d58a1a72b6"
+    },
+    {
+      "path": "frontend/src/redux/sclassRelated/sclassHandle.js",
+      "mode": "0644",
+      "sha256": "81db760d68406e86ec7c83ae9061966bf4bc403892a731304129a23194f76403"
+    },
+    {
+      "path": "frontend/src/redux/sclassRelated/sclassSlice.js",
+      "mode": "0644",
+      "sha256": "940cc0baf266bc06a4c150589814516e3b4d7e1255eb61667b2575abb1819019"
+    },
+    {
+      "path": "frontend/src/redux/skillCategoryRelated/skillCategoryHandle.js",
+      "mode": "0644",
+      "sha256": "6dab75dd9c18ecc958c9f3aa19beb96dd1276a4e89111ec6670c21ca9bef93de"
+    },
+    {
+      "path": "frontend/src/redux/skillCategoryRelated/skillCategorySlice.js",
+      "mode": "0644",
+      "sha256": "1e794c1cc505d627159398c1f5fd93f1b3b294544a906aa908a3f4aa670880c9"
+    },
+    {
+      "path": "frontend/src/redux/store.js",
+      "mode": "0644",
+      "sha256": "d282bcf1231a68b301ca585670e6053ec1d0ac8bc2e48127bfddee425304eff9"
+    },
+    {
+      "path": "frontend/src/redux/studentProgressRelated/studentProgressHandle.js",
+      "mode": "0644",
+      "sha256": "5cc5c0f396013177155a8c5ef8ad65617907b7b570761906789ca41717582e20"
+    },
+    {
+      "path": "frontend/src/redux/studentProgressRelated/studentProgressSlice.js",
+      "mode": "0644",
+      "sha256": "db845a89dfdb4ad36625f1167756c1af7f1de34c7ec7b2e03e32a9604746b5d5"
+    },
+    {
+      "path": "frontend/src/redux/studentRelated/studentHandle.js",
+      "mode": "0644",
+      "sha256": "b285402665cefb9eca4299c03eade562eaf271aba18cc88fed703e2d0393ce8e"
+    },
+    {
+      "path": "frontend/src/redux/studentRelated/studentSlice.js",
+      "mode": "0644",
+      "sha256": "5dd316d0b57cddcb5a2b16eea2a12cb5fadac8258e85bacfc9dbe47efbe17db9"
+    },
+    {
+      "path": "frontend/src/redux/teacherRelated/teacherHandle.js",
+      "mode": "0644",
+      "sha256": "7df8963b7a677b740d1053a20c5fd5417deb77f848e0912fa938a1a1a3c3a39a"
+    },
+    {
+      "path": "frontend/src/redux/teacherRelated/teacherSlice.js",
+      "mode": "0644",
+      "sha256": "f41db03e2dc933d5bae01c5f854ce45b95664b1e5a854452cf944844031dc458"
+    },
+    {
+      "path": "frontend/src/redux/userRelated/userHandle.js",
+      "mode": "0644",
+      "sha256": "719d3db6d4d5424d1d8da0751adf36d90f400ad2a6b22296ba316a9219a382e4"
+    },
+    {
+      "path": "frontend/src/redux/userRelated/userSlice.js",
+      "mode": "0644",
+      "sha256": "f6f5c00e028736cdad12cd5a4c517af11b899bba0b8f752470cff12a0f2632fb"
+    },
+    {
+      "path": "miniprogram-webview-shell/README.md",
+      "mode": "0644",
+      "sha256": "d24bfd4b40da46d43f0acb2025e34fc4bbaa341a9d875f83cdf9a927a0d29df1"
+    },
+    {
+      "path": "miniprogram-webview-shell/app.js",
+      "mode": "0644",
+      "sha256": "d814a0466bd6df377180ec1f110be48b59761ea41cbc5aba0b27dea0034e0043"
+    },
+    {
+      "path": "miniprogram-webview-shell/app.json",
+      "mode": "0644",
+      "sha256": "57bd71132255391d52c20162b6803ad45bcb037be100250f2e2ac774a12e3b6e"
+    },
+    {
+      "path": "miniprogram-webview-shell/app.wxss",
+      "mode": "0644",
+      "sha256": "44445a3aa65d08b622e480051d847ce8ddccf7fe71d4a6e0015af52f7832f166"
+    },
+    {
+      "path": "miniprogram-webview-shell/assets/orpheus/A2_brand-teal.svg",
+      "mode": "0644",
+      "sha256": "dc5b23ec17477d28af7480dad67f1eaf256a8e9861c6a1ad8b38696227bebefe"
+    },
+    {
+      "path": "miniprogram-webview-shell/assets/orpheus/A2_brand-teal_180.png",
+      "mode": "0644",
+      "sha256": "ef734b2140f236fda3cceb46fc5459f40358fd67dc885d0b50ad0ff71376fd1d"
+    },
+    {
+      "path": "miniprogram-webview-shell/assets/orpheus/A2_brand-teal_64.png",
+      "mode": "0644",
+      "sha256": "7c4be4261d9df04f5563c7b5084181f60eb1c342f1165d6fb9fe0617782b12b5"
+    },
+    {
+      "path": "miniprogram-webview-shell/assets/tabbar/classes-selected.png",
+      "mode": "0644",
+      "sha256": "9465d0b849479f602bc82bb084e3c0b86b4bb677fc026a82d97c92ff97018a19"
+    },
+    {
+      "path": "miniprogram-webview-shell/assets/tabbar/classes.png",
+      "mode": "0644",
+      "sha256": "f3f7aec0c5e75a94f6e82b581c55bf5e7fc5591c38fa44662f53dec2de66d4d3"
+    },
+    {
+      "path": "miniprogram-webview-shell/assets/tabbar/growth-selected.png",
+      "mode": "0644",
+      "sha256": "564ba075fc7ad6b4dd1508baa05cc2023d08cfa2b3fc8dc49c35005194160b73"
+    },
+    {
+      "path": "miniprogram-webview-shell/assets/tabbar/growth.png",
+      "mode": "0644",
+      "sha256": "ffc31da4ef76b9421bbaeaff44713e3cf244acbd9a7ad3aa9e45ad70e79994a4"
+    },
+    {
+      "path": "miniprogram-webview-shell/assets/tabbar/profile-selected.png",
+      "mode": "0644",
+      "sha256": "76b76244d185310ad793cba2933c6d801e0600fa58336ad35d2a69a719a82411"
+    },
+    {
+      "path": "miniprogram-webview-shell/assets/tabbar/profile.png",
+      "mode": "0644",
+      "sha256": "c117dec461cb58c53ba4668dff72a6ef8714148d674c14807520f57a2c7080cf"
+    },
+    {
+      "path": "miniprogram-webview-shell/assets/tabbar/schedule-selected.png",
+      "mode": "0644",
+      "sha256": "e5787aa43a1fddb554faa86bcd3b09305b15d633b8d9e5add70e2ed312a7985c"
+    },
+    {
+      "path": "miniprogram-webview-shell/assets/tabbar/schedule.png",
+      "mode": "0644",
+      "sha256": "2cfb787bd6c2a721c755e9996cecfa885995c9759ca63bc687760e9d8cbed8a1"
+    },
+    {
+      "path": "miniprogram-webview-shell/components/orpheus-action-bar/index.js",
+      "mode": "0644",
+      "sha256": "20a3c0402d5e8418b52e746b0349567baddf82b0d7f6c1fd5b8f0c39e134c8c3"
+    },
+    {
+      "path": "miniprogram-webview-shell/components/orpheus-action-bar/index.json",
+      "mode": "0644",
+      "sha256": "4defa77d9edc0b1bed6a092427efdac0a55647e61c33ef7d90c18f239d702a89"
+    },
+    {
+      "path": "miniprogram-webview-shell/components/orpheus-action-bar/index.wxml",
+      "mode": "0644",
+      "sha256": "f407f2997b956670dc4594d1908358167b3bd9037f9e6568f3db10b5131e4c3b"
+    },
+    {
+      "path": "miniprogram-webview-shell/components/orpheus-action-bar/index.wxss",
+      "mode": "0644",
+      "sha256": "a8bc9521dc44051664f5feb27111bb23eea8764a6958975ca301877198b045e6"
+    },
+    {
+      "path": "miniprogram-webview-shell/components/orpheus-button/index.js",
+      "mode": "0644",
+      "sha256": "e6fe714d5e7e1af320805b950d8b1cbe1e299c81aa8b4a127a5fbbfc870488d7"
+    },
+    {
+      "path": "miniprogram-webview-shell/components/orpheus-button/index.json",
+      "mode": "0644",
+      "sha256": "dcd04eaf580f07ff886e476c2e6c786be20f8334b99247ef5afc64b7947b295d"
+    },
+    {
+      "path": "miniprogram-webview-shell/components/orpheus-button/index.wxml",
+      "mode": "0644",
+      "sha256": "fc7749aecf693cef12fc0cbf317c22e792708866a57e7535167deb658ca8a042"
+    },
+    {
+      "path": "miniprogram-webview-shell/components/orpheus-button/index.wxss",
+      "mode": "0644",
+      "sha256": "1f2bb5695e1e9be5e87991d83c09fca0a4b82aed90a3527e8a9f4f36d2dbc964"
+    },
+    {
+      "path": "miniprogram-webview-shell/components/orpheus-guidance-orb/index.js",
+      "mode": "0644",
+      "sha256": "b4718a80888c7cbe063a12c3305cf01e323b2e85eba083d3c294cb379ab68570"
+    },
+    {
+      "path": "miniprogram-webview-shell/components/orpheus-guidance-orb/index.json",
+      "mode": "0644",
+      "sha256": "dcd04eaf580f07ff886e476c2e6c786be20f8334b99247ef5afc64b7947b295d"
+    },
+    {
+      "path": "miniprogram-webview-shell/components/orpheus-guidance-orb/index.wxml",
+      "mode": "0644",
+      "sha256": "95d805c788c5bcb6b417860ea4d0e3c85043bcc7ae539908d6e3581f8dd60461"
+    },
+    {
+      "path": "miniprogram-webview-shell/components/orpheus-guidance-orb/index.wxss",
+      "mode": "0644",
+      "sha256": "fb106f26eaf31d5f7f0cea18df7771ac7353558ec7886f173672f85a40af96d6"
+    },
+    {
+      "path": "miniprogram-webview-shell/components/orpheus-page-header/index.js",
+      "mode": "0644",
+      "sha256": "8a757d614881c861e786a1dc8f448f2f9efdb9802319ce345b2727bc91b78029"
+    },
+    {
+      "path": "miniprogram-webview-shell/components/orpheus-page-header/index.json",
+      "mode": "0644",
+      "sha256": "dcd04eaf580f07ff886e476c2e6c786be20f8334b99247ef5afc64b7947b295d"
+    },
+    {
+      "path": "miniprogram-webview-shell/components/orpheus-page-header/index.wxml",
+      "mode": "0644",
+      "sha256": "b86dc0ea4a9b15e94657b39bd479875d42346726a512006f5857bc31cbe718d7"
+    },
+    {
+      "path": "miniprogram-webview-shell/components/orpheus-page-header/index.wxss",
+      "mode": "0644",
+      "sha256": "9318063c37050f6c670e57753394d0f6ebaf8d39042dd21b95448bdcabd80c1b"
+    },
+    {
+      "path": "miniprogram-webview-shell/components/orpheus-state/index.js",
+      "mode": "0644",
+      "sha256": "952de6e7e44aed9f7977f07e04efb3c75480f92aaec3f4ce6d662648e3b21abf"
+    },
+    {
+      "path": "miniprogram-webview-shell/components/orpheus-state/index.json",
+      "mode": "0644",
+      "sha256": "4defa77d9edc0b1bed6a092427efdac0a55647e61c33ef7d90c18f239d702a89"
+    },
+    {
+      "path": "miniprogram-webview-shell/components/orpheus-state/index.wxml",
+      "mode": "0644",
+      "sha256": "75c79e63ba0b5757709fc3838653cc70c4668ab7ea0a8a7e9a16c75ca330fcd4"
+    },
+    {
+      "path": "miniprogram-webview-shell/components/orpheus-state/index.wxss",
+      "mode": "0644",
+      "sha256": "71140e7ce21649e6549ec75d71af956c5072c62ed5a0d96140040211dc74d4d7"
+    },
+    {
+      "path": "miniprogram-webview-shell/components/progress-ring/index.js",
+      "mode": "0644",
+      "sha256": "2fabcb3d3680c07685ef3c59223d4d79cd5783e52576451c11697a671398ce98"
+    },
+    {
+      "path": "miniprogram-webview-shell/components/progress-ring/index.json",
+      "mode": "0644",
+      "sha256": "dcd04eaf580f07ff886e476c2e6c786be20f8334b99247ef5afc64b7947b295d"
+    },
+    {
+      "path": "miniprogram-webview-shell/components/progress-ring/index.wxml",
+      "mode": "0644",
+      "sha256": "cf1b5b09884883c63bc9fafbaa38524d74ce3c16ce973f01f1385e0be30fa099"
+    },
+    {
+      "path": "miniprogram-webview-shell/components/progress-ring/index.wxss",
+      "mode": "0644",
+      "sha256": "fa0b712962095ef3eba8cb9636e189e1a053357fd621db7f030b7e2940e66d43"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/class-detail/index.js",
+      "mode": "0644",
+      "sha256": "edb6978b2ca57dcbafc1be13af2b674a0e56cc5a02569b788f125cdfb1c2a678"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/class-detail/index.json",
+      "mode": "0644",
+      "sha256": "77c9ba17080c95ba2079f160869e85e7061448743859416db50e562d7a79f26b"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/class-detail/index.wxml",
+      "mode": "0644",
+      "sha256": "5682bbf461ba7231b8e5a54a12f22b03652053a68442d7b0c59f7e25152df9c1"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/class-detail/index.wxss",
+      "mode": "0644",
+      "sha256": "2795678dafcf63fd70e5f88cce4752d932563c0d99dca6583db2d8ca7d764342"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/classes/index.js",
+      "mode": "0644",
+      "sha256": "08f6b2e60d0e782d20f24dc36037714f8d39c279a186d6fdac0edb18157437f1"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/classes/index.json",
+      "mode": "0644",
+      "sha256": "77c9ba17080c95ba2079f160869e85e7061448743859416db50e562d7a79f26b"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/classes/index.wxml",
+      "mode": "0644",
+      "sha256": "e7059fb70f030ff8f07980639a1c228b63f75132aadd93808f8bfa0ff1d974c6"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/classes/index.wxss",
+      "mode": "0644",
+      "sha256": "5ba83477869cdf289d5ca79abfab05a46bcd2e7d516933e3af15245ded1cf29f"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/feedback/index.js",
+      "mode": "0644",
+      "sha256": "df0bd30b11b8319b506e5c6fbe71eff925d618d720376f1f9923faa26ae2e396"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/feedback/index.json",
+      "mode": "0644",
+      "sha256": "77c9ba17080c95ba2079f160869e85e7061448743859416db50e562d7a79f26b"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/feedback/index.wxml",
+      "mode": "0644",
+      "sha256": "d41c6418539a89f51cf8afed5c8587663b3c50bc205dec516abe614f8b6fac86"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/feedback/index.wxss",
+      "mode": "0644",
+      "sha256": "b4bbc99b3f0989518b919d2a84e028d32dac638730202683edbdc4aef326eedd"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/growth/index.js",
+      "mode": "0644",
+      "sha256": "05d1c7bfd0a0843abeac455abc18fbc93b90c9ea4359480231dbf59759550c7c"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/growth/index.json",
+      "mode": "0644",
+      "sha256": "77c9ba17080c95ba2079f160869e85e7061448743859416db50e562d7a79f26b"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/growth/index.wxml",
+      "mode": "0644",
+      "sha256": "8945ff53c54490311f203a52c041bee3d79604c2038b5cdef1e145debf95cbff"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/growth/index.wxss",
+      "mode": "0644",
+      "sha256": "7273d3637360592689cdf5c9fee4f26cd0b6e573032b5293bc6993be2afae9de"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/private-lessons/index.js",
+      "mode": "0644",
+      "sha256": "514965305852527e5aa6d26b3da2579d28805cd362a48a2e0c8a00c782064789"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/private-lessons/index.json",
+      "mode": "0644",
+      "sha256": "77c9ba17080c95ba2079f160869e85e7061448743859416db50e562d7a79f26b"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/private-lessons/index.wxml",
+      "mode": "0644",
+      "sha256": "fb02687d4f8eeab83d33b88cc168fb51fde45a36a78d57e98f5444419ab75ace"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/private-lessons/index.wxss",
+      "mode": "0644",
+      "sha256": "97f2c109ded596ffcff88fa9ed519466fcb8eade8bc6e485fd669817bfdd7002"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/profile/index.js",
+      "mode": "0644",
+      "sha256": "5551cccefbd87cb517e435ebaedc15a42c55b34a9cb11f9a23b4e58866e20e7a"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/profile/index.json",
+      "mode": "0644",
+      "sha256": "77c9ba17080c95ba2079f160869e85e7061448743859416db50e562d7a79f26b"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/profile/index.wxml",
+      "mode": "0644",
+      "sha256": "6c6af7e7f11ee3ef2b4e0a8b42fc238e0795bdffb174d9541b8781a5b087d314"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/profile/index.wxss",
+      "mode": "0644",
+      "sha256": "ecaf9b8aa82c85ba1c3dc444b3b03e9d954e68a029636824a1a305fef5b24238"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/student-review-list/index.js",
+      "mode": "0644",
+      "sha256": "41ceaf66e476e94211dc9a1829df025c412e18ce9deb853aef537190ce90f087"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/student-review-list/index.json",
+      "mode": "0644",
+      "sha256": "77c9ba17080c95ba2079f160869e85e7061448743859416db50e562d7a79f26b"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/student-review-list/index.wxml",
+      "mode": "0644",
+      "sha256": "bf50772f2ef0e6d5926ec96476c22799f7971133a9cb544f3881a694d4d216bb"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/student-review-list/index.wxss",
+      "mode": "0644",
+      "sha256": "ac8674a7cc15658d4795086513dc4b9b1a9827aab7a7d6040e29baf25dcb96a9"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/training-record/index.js",
+      "mode": "0644",
+      "sha256": "4333f4546b619a51c20b233e5ae07773fec7dfb157fd8602696678a4582e6a3c"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/training-record/index.json",
+      "mode": "0644",
+      "sha256": "77c9ba17080c95ba2079f160869e85e7061448743859416db50e562d7a79f26b"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/training-record/index.wxml",
+      "mode": "0644",
+      "sha256": "acb49f37d8ff80b5ba34dec7797fe33138dc30d45cdad55c82418a519c4f462c"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/training-record/index.wxss",
+      "mode": "0644",
+      "sha256": "a7f5a893cf07ded1535018f713bf56a16ead3ceb61818bea2021fbc8c9f31c8e"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/webview/index.js",
+      "mode": "0644",
+      "sha256": "f211b8c9964c159655a0daabba7e40f406b899d2b03cc852b769a687c6e787b8"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/webview/index.json",
+      "mode": "0644",
+      "sha256": "4b3e92a479c58cbe606cae635579b6c4b83944290458c8fe180641b37efa1caa"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/webview/index.wxml",
+      "mode": "0644",
+      "sha256": "f4a4631318c986a378787ff452b70496103cdf6312a16ef2f6d97759338b1b11"
+    },
+    {
+      "path": "miniprogram-webview-shell/pages/webview/index.wxss",
+      "mode": "0644",
+      "sha256": "f74d41dc2a13f42877ed5855c85a432328a38a0c4adfff46d3f186adc1dd0ffa"
+    },
+    {
+      "path": "miniprogram-webview-shell/project.config.json",
+      "mode": "0644",
+      "sha256": "675ab64170a552e3128a3122b2c1f0478a0b1fb5a5312e3951935a262be9363b"
+    },
+    {
+      "path": "miniprogram-webview-shell/scripts/generate-design-tokens.js",
+      "mode": "0644",
+      "sha256": "1be3bed2bd4361552310a6f31ab6abf1b831abdc35005bd971074eb8df851976"
+    },
+    {
+      "path": "miniprogram-webview-shell/scripts/test-native-account-workspace.js",
+      "mode": "0644",
+      "sha256": "cbd690a261e4b2a063472b6d77b8029daf84e67645abf94079fc1cf5199bddd6"
+    },
+    {
+      "path": "miniprogram-webview-shell/scripts/test-native-ai-draft-traceability.js",
+      "mode": "0644",
+      "sha256": "9b9434df772c579d16ab5d077a9fc3334ab3c3a92f5ad5e3cccba31e2f18bdff"
+    },
+    {
+      "path": "miniprogram-webview-shell/scripts/test-native-calendar-colors.js",
+      "mode": "0644",
+      "sha256": "6de21b081e521f1ea3eb0000bf3a4b4011541989d26cd7a8113b8beb4417fe04"
+    },
+    {
+      "path": "miniprogram-webview-shell/scripts/test-native-classroom-fact-contract.js",
+      "mode": "0644",
+      "sha256": "6b5023ca365966abf0fe5d6563d80ad2ceee5934b7caa2a1f11c8de70be71a0f"
+    },
+    {
+      "path": "miniprogram-webview-shell/scripts/test-native-core-api.js",
+      "mode": "0644",
+      "sha256": "2f3ca52459f28ebd6121ee998b2a15df941179d24cde1b477508760ac7c208a8"
+    },
+    {
+      "path": "miniprogram-webview-shell/scripts/test-native-custom-course-actions.js",
+      "mode": "0644",
+      "sha256": "eddd2e062aa3fecdbd28f1f958d36c3c27c770843c396e584f8411b1c723d61d"
+    },
+    {
+      "path": "miniprogram-webview-shell/scripts/test-native-draft-regeneration.js",
+      "mode": "0644",
+      "sha256": "4fa16cacdf79ae0df902aad610dfbefc9d73373dfc97ada2b4cfd0ed0493a47a"
+    },
+    {
+      "path": "miniprogram-webview-shell/scripts/test-native-first-use.js",
+      "mode": "0644",
+      "sha256": "793eba703cad64f295735b34fa8fbc12e924b5a2b6a5d6394cd42ba5f410888b"
+    },
+    {
+      "path": "miniprogram-webview-shell/scripts/test-native-growth-analysis.js",
+      "mode": "0644",
+      "sha256": "53850d809756b302805a75109a75a90faaa2a2cf2992395c4f5b5f87e6b7aa56"
+    },
+    {
+      "path": "miniprogram-webview-shell/scripts/test-native-guided-evaluation.js",
+      "mode": "0644",
+      "sha256": "6547669c5540f98bb1fb42326c9ee6a73ad30357d30d0222df5f1c8aedd7c003"
+    },
+    {
+      "path": "miniprogram-webview-shell/scripts/test-native-orpheus-ui.js",
+      "mode": "0644",
+      "sha256": "5f89bafba9fc033b9ff967c11a21d46e1c7e897476a8beeeeba9ba3123a16511"
+    },
+    {
+      "path": "miniprogram-webview-shell/scripts/test-native-preclass-memory.js",
+      "mode": "0644",
+      "sha256": "0277a1f68e53b8ac6cd2649a0f722335d1d6d25fbb0f748cbd24ee5eed79a185"
+    },
+    {
+      "path": "miniprogram-webview-shell/scripts/test-native-private-lesson.js",
+      "mode": "0644",
+      "sha256": "5ed88c65295c10c1420e3498034fb0141db9ca2ac79c99a1f70420ffe606681e"
+    },
+    {
+      "path": "miniprogram-webview-shell/scripts/test-native-r7-ui.js",
+      "mode": "0644",
+      "sha256": "0758c135f448a5ed6e5b8ee9c6341e50c114d4c02650d2aed8308c421085db3a"
+    },
+    {
+      "path": "miniprogram-webview-shell/scripts/test-native-real-device-first-use.js",
+      "mode": "0644",
+      "sha256": "7da4ab41d63c0b873496ff9593d6aa6df4e366be15674161b2578cbed481b03f"
+    },
+    {
+      "path": "miniprogram-webview-shell/scripts/test-native-slider-draft.js",
+      "mode": "0644",
+      "sha256": "298c21b1541e3ea080fef15f72bcfcd49b90093c8598fc2e8828c4efb9699a9c"
+    },
+    {
+      "path": "miniprogram-webview-shell/scripts/test-native-teacher-guidance.js",
+      "mode": "0644",
+      "sha256": "da01e71a77182fe13360fee38aff1788f3be6b13ed3d4d4bb70973190cd92366"
+    },
+    {
+      "path": "miniprogram-webview-shell/scripts/test-native-teaching-memory.js",
+      "mode": "0644",
+      "sha256": "c92434a38b29a5efb79b9f5c2915cfe1e7d4441788231cd1eb41efc1400b45f8"
+    },
+    {
+      "path": "miniprogram-webview-shell/scripts/test-native-training-menu-hierarchy.js",
+      "mode": "0644",
+      "sha256": "a4aa25d0f343cf300eae9f01618a82c0198c4ca2a2719d38e7e3b8212fada08e"
+    },
+    {
+      "path": "miniprogram-webview-shell/scripts/validate-design-system-foundation.js",
+      "mode": "0644",
+      "sha256": "ad73651adf96d78ba632c8edf72aaa2cfacc9b5745094a0a9bb404356618c16c"
+    },
+    {
+      "path": "miniprogram-webview-shell/scripts/validate-native-core-chain.js",
+      "mode": "0644",
+      "sha256": "7c7deabf4f95dd3c2b10befb0e2faf37dcc4d9877ada9e2ca976fded1f96cb28"
+    },
+    {
+      "path": "miniprogram-webview-shell/scripts/validate-native-pages.js",
+      "mode": "0644",
+      "sha256": "5daf58bad8dde254509c40942e49fdcfa768d4e732f897d02b24dbefd8c186c5"
+    },
+    {
+      "path": "miniprogram-webview-shell/scripts/validate-v1-release-candidate.js",
+      "mode": "0644",
+      "sha256": "c0666d339d577cdbbe25e948a22483c7774016e8ea562311c2a98783e9804443"
+    },
+    {
+      "path": "miniprogram-webview-shell/sitemap.json",
+      "mode": "0644",
+      "sha256": "3552173b6e45a4127d0377edd9262bbbac300490f9af3dca75f22029f0b120be"
+    },
+    {
+      "path": "miniprogram-webview-shell/styles/design-system.wxss",
+      "mode": "0644",
+      "sha256": "1bdfc27f6426493439e15d47823ea70f4a807360e6300753183b19c2ea135a05"
+    },
+    {
+      "path": "miniprogram-webview-shell/styles/design-tokens.wxss",
+      "mode": "0644",
+      "sha256": "650119bdc6c653d5559727c65067ec4230b0d09b3d947b5afb81511564f3f812"
+    },
+    {
+      "path": "miniprogram-webview-shell/utils/ai-draft-trace.js",
+      "mode": "0644",
+      "sha256": "58decf4776a7288fd5227e292bfe1b878240560c490a79b60ab0f03b83e93a5a"
+    },
+    {
+      "path": "miniprogram-webview-shell/utils/card-preferences.js",
+      "mode": "0644",
+      "sha256": "cf802d05bc34b329ca7af9c51210d807c3f5b82be9c7e731aae6e5c18122cc8b"
+    },
+    {
+      "path": "miniprogram-webview-shell/utils/classroom-fact-contract.js",
+      "mode": "0644",
+      "sha256": "4a0c522c40c9c95bd2c014cad86d5727087bae9fa0a22e61f542ade7ce0e6c20"
+    },
+    {
+      "path": "miniprogram-webview-shell/utils/custom-course-actions.js",
+      "mode": "0644",
+      "sha256": "d1c96c4885ce79016815675a373e4cd6ca1552b0cd7ab7beac1b852cda67c15f"
+    },
+    {
+      "path": "miniprogram-webview-shell/utils/growth-analysis.js",
+      "mode": "0644",
+      "sha256": "3ed68befecfb442c12c9ab7326745393b8a9faa2de7e1f1c407679137984bdd2"
+    },
+    {
+      "path": "miniprogram-webview-shell/utils/guided-evaluation.js",
+      "mode": "0644",
+      "sha256": "1562d4305573b4d3715e7bc5deac1c1e33e4faac1ac7225ec40b0f12ae278bb2"
+    },
+    {
+      "path": "miniprogram-webview-shell/utils/lesson-content.js",
+      "mode": "0644",
+      "sha256": "3a5b3cb1124b2d03d505299704eedb87acc65bdf1c7c51d533250695b8b93768"
+    },
+    {
+      "path": "miniprogram-webview-shell/utils/orpheus-ui.js",
+      "mode": "0644",
+      "sha256": "978852954502c45661cefb6930313811881a75ba251467330d9f7bff1b3034c4"
+    },
+    {
+      "path": "miniprogram-webview-shell/utils/parent-draft.js",
+      "mode": "0644",
+      "sha256": "e65ccff74ed942ca197e8c673d6ef1e11a8b926c5c393dd40efbc9af911fd7d1"
+    },
+    {
+      "path": "miniprogram-webview-shell/utils/preclass-memory.js",
+      "mode": "0644",
+      "sha256": "0093a1b8db9ff522c4c8cad909aabfdd2a5c8e9606b31f49b48db3aee2b6932f"
+    },
+    {
+      "path": "miniprogram-webview-shell/utils/runtime-config.js",
+      "mode": "0644",
+      "sha256": "490e5f096779e8bbd3dbc32681729fc6f5f11dd5a51c4bde95c9face7df7a188"
+    },
+    {
+      "path": "miniprogram-webview-shell/utils/teacher-guidance.js",
+      "mode": "0644",
+      "sha256": "672abdf64376b5afdbfdf5dc65d61457d89772f23ae897f953841efdd107bfc5"
+    },
+    {
+      "path": "miniprogram-webview-shell/utils/teacher-request.js",
+      "mode": "0644",
+      "sha256": "d0a36573de7d9c45e1fd14bda7a01e1d133254c8bda03fd2d1d0c7c0b7d27a41"
+    },
+    {
+      "path": "miniprogram-webview-shell/utils/teaching-memory.js",
+      "mode": "0644",
+      "sha256": "3e4be48556a1f31bc3f3dabf2f9484a33959cb9f41b937a87cf91a5c574bef49"
+    }
   ]
 }

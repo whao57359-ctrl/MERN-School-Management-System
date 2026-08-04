@@ -10,7 +10,7 @@ import ParentLogin from './pages/parent/ParentLogin';
 import LoginPage from './pages/LoginPage';
 import AdminRegisterPage from './pages/admin/AdminRegisterPage';
 import ChooseUser from './pages/ChooseUser';
-import { isPublicAuthEntryDisabled } from './config/publicAuthEntry';
+import { isProductionAdminOnly, isPublicAuthEntryDisabled } from './config/publicAuthEntry';
 
 const App = () => {
   const { currentRole } = useSelector(state => state.user);
@@ -19,22 +19,25 @@ const App = () => {
     <Router>
       {currentRole === null &&
         <Routes>
-          <Route path="/" element={<Homepage />} />
-          <Route path="/choose" element={<ChooseUser visitor="normal" />} />
-          {!isPublicAuthEntryDisabled &&
+          <Route path="/" element={isProductionAdminOnly ? <Navigate to="/Adminlogin" replace /> : <Homepage />} />
+          {!isProductionAdminOnly &&
+            <Route path="/choose" element={<ChooseUser visitor="normal" />} />}
+          {!isProductionAdminOnly && !isPublicAuthEntryDisabled &&
             <Route path="/chooseasguest" element={<ChooseUser visitor="guest" />} />}
 
           <Route path="/Adminlogin" element={<LoginPage role="Admin" />} />
-          <Route path="/Studentlogin" element={<LoginPage role="Student" />} />
-          <Route path="/Teacherlogin" element={<LoginPage role="Teacher" />} />
-          {!isPublicAuthEntryDisabled &&
+          {!isProductionAdminOnly &&
+            <Route path="/Studentlogin" element={<LoginPage role="Student" />} />}
+          {!isProductionAdminOnly &&
+            <Route path="/Teacherlogin" element={<LoginPage role="Teacher" />} />}
+          {!isProductionAdminOnly && !isPublicAuthEntryDisabled &&
             <Route path="/Parentlogin" element={<ParentLogin />} />}
 
-          {!isPublicAuthEntryDisabled &&
+          {!isProductionAdminOnly && !isPublicAuthEntryDisabled &&
             <Route path="/Adminregister" element={<AdminRegisterPage />} />}
 
           <Route path="/Admin/*" element={<Navigate to="/Adminlogin" replace />} />
-          <Route path='*' element={<Navigate to="/" />} />
+          <Route path='*' element={<Navigate to={isProductionAdminOnly ? "/Adminlogin" : "/"} replace />} />
         </Routes>}
 
       {currentRole === "Admin" &&
@@ -43,22 +46,28 @@ const App = () => {
         </>
       }
 
-      {currentRole === "Student" &&
+      {currentRole === "Student" && !isProductionAdminOnly &&
         <>
           <StudentDashboard />
         </>
       }
 
-      {currentRole === "Parent" &&
+      {currentRole === "Parent" && !isProductionAdminOnly &&
         <>
           <ParentDashboard />
         </>
       }
 
-      {currentRole === "Teacher" &&
+      {currentRole === "Teacher" && !isProductionAdminOnly &&
         <>
           <TeacherDashboard />
         </>
+      }
+
+      {isProductionAdminOnly && currentRole !== null && currentRole !== "Admin" &&
+        <Routes>
+          <Route path="*" element={<LoginPage role="Admin" />} />
+        </Routes>
       }
     </Router>
   )

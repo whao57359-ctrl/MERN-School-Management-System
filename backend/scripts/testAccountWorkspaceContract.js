@@ -16,6 +16,7 @@ const {
 } = require("../middleware/auth.js");
 const {
     WorkspaceContextError,
+    assertGenericWechatAccountEnvironment,
     assertNoTrustedContextFields,
     assertSafeBootstrapPayload,
     bootstrapWorkspaceWithRepository,
@@ -214,7 +215,11 @@ const run = async () => {
             WECHAT_IDENTITY_PROVIDER_MODE: "sandbox-synthetic",
             ALLOW_SYNTHETIC_WECHAT_CODE_EXCHANGE: "true",
         }),
-        (error) => error.code === "WECHAT_PROVIDER_UNAVAILABLE"
+        (error) => error.code === "SYNTHETIC_WECHAT_CODE_REJECTED"
+    );
+    assert.throws(
+        () => assertGenericWechatAccountEnvironment({ NODE_ENV: "production" }),
+        (error) => error.code === "PRODUCTION_IDENTITY_BOOTSTRAP_REQUIRED"
     );
     const syntheticIdentity = await exchangeWechatCode("synthetic:owner-1", {
         NODE_ENV: "test",
@@ -241,6 +246,29 @@ const run = async () => {
     assert.match(realIdentity.providerSubjectHash, /^[a-f0-9]{64}$/);
     assert.match(realProviderRequest, /^https:\/\/api\.weixin\.qq\.com\/sns\/jscode2session\?/);
     assert(realProviderRequest.includes("appid=wx-staging-app-id"));
+    const productionIdentity = await exchangeWechatCode("production-real-wechat-code", {
+        NODE_ENV: "production",
+        WECHAT_IDENTITY_PROVIDER_MODE: "wechat-jscode2session",
+        PRODUCTION_WECHAT_PREAPPROVED_ONLY: "true",
+        WECHAT_APP_ID: "wx-production-contract-app-id",
+        WECHAT_APP_SECRET: "production-contract-secret",
+    }, async () => ({
+        ok: true,
+        json: async () => ({
+            openid: "production-contract-openid",
+            unionid: "production-contract-unionid",
+        }),
+    }));
+    assert.deepEqual(Object.keys(productionIdentity).sort(), [
+        "identityProvider",
+        "providerSubjectHash",
+        "synthetic",
+    ]);
+    assert.equal(productionIdentity.synthetic, false);
+    assert.match(productionIdentity.providerSubjectHash, /^[a-f0-9]{64}$/);
+    const serializedProductionIdentity = JSON.stringify(productionIdentity);
+    assert.equal(serializedProductionIdentity.includes("production-contract-openid"), false);
+    assert.equal(serializedProductionIdentity.includes("production-contract-unionid"), false);
     await assert.rejects(
         () => exchangeWechatCode("real-wechat-code", {
             NODE_ENV: "staging",

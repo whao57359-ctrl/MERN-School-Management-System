@@ -46,6 +46,7 @@ const { progressCreate, updateTeacherStudentProgress, progressReport, progressLi
 const { parentAuth, requireRole, authenticateToken } = require('../middleware/auth.js');
 const { requireParent, requireParentOwnedStudent } = require('../middleware/miniappParentAuth.js');
 const { quarantineLegacyDestructiveRoute } = require('./legacyDestructiveRouteQuarantine.js');
+const { createProductionAdminLoginAllowlistGate } = require('../security/productionRuntimePolicy.js');
 const {
     confirmOwnershipTransferByTarget,
     createOwnershipTransfer,
@@ -73,8 +74,16 @@ const {
 const { createMinorDataProtectionGate } = require('../services/minorDataComplianceService.js');
 
 const isStaging = process.env.NODE_ENV === 'staging';
-const isPublicRegisterDisabled = isStaging && process.env.STAGING_DISABLE_PUBLIC_REGISTER === 'true';
-const isGuestLoginDisabled = isStaging && process.env.STAGING_DISABLE_GUEST_LOGIN === 'true';
+const isProduction = process.env.NODE_ENV === 'production';
+const isPublicRegisterDisabled = (
+    (isStaging && process.env.STAGING_DISABLE_PUBLIC_REGISTER === 'true')
+    || (isProduction && process.env.PUBLIC_REGISTER_DISABLED === 'true')
+);
+const isGuestLoginDisabled = (
+    (isStaging && process.env.STAGING_DISABLE_GUEST_LOGIN === 'true')
+    || (isProduction && process.env.GUEST_LOGIN_DISABLED === 'true')
+);
+const requireApprovedAdminLogin = createProductionAdminLoginAllowlistGate();
 const minorDataGate = (target) => createMinorDataProtectionGate({ target });
 
 const rejectPublicRegister = (req, res, next) => {
@@ -83,7 +92,7 @@ const rejectPublicRegister = (req, res, next) => {
         return;
     }
 
-    res.status(403).json({ message: 'Public registration is disabled for staging smoke.' });
+    res.status(403).json({ message: 'Public registration is disabled.' });
 };
 
 const normalizeValue = (value) => (
@@ -113,12 +122,12 @@ const rejectGuestLogin = (role) => (req, res, next) => {
         return;
     }
 
-    res.status(403).json({ message: 'Guest login is disabled for staging smoke.' });
+    res.status(403).json({ message: 'Guest login is disabled.' });
 };
 
 // Admin
 router.post('/AdminReg', quarantineLegacyDestructiveRoute);
-router.post('/AdminLogin', rejectGuestLogin('Admin'), adminLogIn);
+router.post('/AdminLogin', rejectGuestLogin('Admin'), requireApprovedAdminLogin, adminLogIn);
 
 router.get("/AdminList", quarantineLegacyDestructiveRoute)
 router.post("/AdminCampus", quarantineLegacyDestructiveRoute)

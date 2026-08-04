@@ -23,16 +23,43 @@ if (authzSandboxRequested) {
 // const bodyParser = require("body-parser")
 const app = express()
 const Routes = require("./routes/route.js")
+const Account = require("./models/accountSchema.js")
+const AccountVerification = require("./models/accountVerificationSchema.js")
+const Admin = require("./models/adminSchema.js")
+const Teacher = require("./models/teacherSchema.js")
+const WorkspaceMembership = require("./models/workspaceMembershipSchema.js")
+const WorkspaceLegacySchoolMapping = require("./models/workspaceLegacySchoolMappingSchema.js")
+const FirstUseInvitation = require("./models/firstUseInvitationSchema.js")
+const FirstUseOnboarding = require("./models/firstUseOnboardingSchema.js")
 const {
     assertTransitionPolicyCoversRoutes,
 } = require("./security/transitionPublicApiPolicy.js")
 const {
     createTransitionPublicApiGate,
 } = require("./middleware/transitionPublicApiGate.js")
+const {
+    assertProductionRuntimeEnvironment,
+    checkProductionDatabaseHealth,
+    initializeProductionDatabaseContracts,
+    startProductionServerWithDatabaseContracts,
+    waitForServerListening,
+} = require("./security/productionRuntimePolicy.js")
 
 const PORT = process.env.PORT || 5001
 const HOST = process.env.HOST
 const NODE_ENV = process.env.NODE_ENV || "development"
+const productionRuntime = assertProductionRuntimeEnvironment(process.env)
+const productionDatabaseModels = [
+    Account,
+    AccountVerification,
+    Admin,
+    Teacher,
+    WorkspaceMembership,
+    WorkspaceLegacySchoolMapping,
+    FirstUseInvitation,
+    FirstUseOnboarding,
+]
+let productionDatabaseContractsReady = !productionRuntime.active
 const PRODUCTION_LIKE_ENVS = ["staging", "production"]
 const DEFAULT_LOCAL_CORS_ORIGINS = [
     "http://localhost:3000",
@@ -46,9 +73,11 @@ const parseCorsOrigins = (value) => (
 )
 
 const configuredCorsOrigins = parseCorsOrigins(process.env.CORS_ORIGIN)
-const allowedCorsOrigins = configuredCorsOrigins.length > 0
-    ? configuredCorsOrigins
-    : DEFAULT_LOCAL_CORS_ORIGINS
+const allowedCorsOrigins = productionRuntime.active
+    ? productionRuntime.corsOrigins
+    : configuredCorsOrigins.length > 0
+        ? configuredCorsOrigins
+        : DEFAULT_LOCAL_CORS_ORIGINS
 
 if (PRODUCTION_LIKE_ENVS.includes(NODE_ENV) && configuredCorsOrigins.length === 0) {
     throw new Error("CORS_ORIGIN is required when NODE_ENV is staging or production")
@@ -85,16 +114,19 @@ assertTransitionPolicyCoversRoutes([
 ])
 app.use(createTransitionPublicApiGate())
 
-mongoose
-    .connect(process.env.MONGO_URL, {
-        useNewUrlParser: true,
-        useUnifiedTopology: true
+app.get('/health', async (req, res) => {
+    const databaseReady = await checkProductionDatabaseHealth({
+        productionActive: productionRuntime.active,
+        getReadyState: () => mongoose.connection.readyState,
+        contractsReady: productionDatabaseContractsReady,
+        ping: (options) => {
+            const admin = mongoose.connection.db?.admin?.()
+            if (!admin || typeof admin.ping !== 'function') {
+                return Promise.reject(new Error('database ping is unavailable'))
+            }
+            return admin.ping(options)
+        },
     })
-    .then(() => console.log("Connected to MongoDB"))
-    .catch((err) => console.error("MongoDB connection failed", err?.name || "Error"))
-
-app.get('/health', (req, res) => {
-    const databaseReady = mongoose.connection.readyState === 1
     const readyStateLabels = ["disconnected", "connected", "connecting", "disconnecting"]
     const databaseState = readyStateLabels[mongoose.connection.readyState] || "unknown"
     res.status(databaseReady ? 200 : 503).json({
@@ -104,7 +136,9 @@ app.get('/health', (req, res) => {
             ready: databaseReady,
             state: databaseState,
         },
-        releaseCommit: process.env.RELEASE_COMMIT || "",
+        releaseCommit: productionRuntime.active
+            ? productionRuntime.releaseCommit
+            : process.env.RELEASE_COMMIT || "",
     })
 })
 
@@ -114,8 +148,45 @@ const onListening = () => {
     console.log(`Server started at ${HOST || "default host"}:${PORT}`)
 }
 
-if (HOST) {
-    app.listen(PORT, HOST, onListening)
+const listen = async () => {
+    const server = HOST
+        ? app.listen(PORT, HOST)
+        : app.listen(PORT)
+    await waitForServerListening(server)
+    onListening()
+    return server
+}
+
+const connect = () => mongoose.connect(process.env.MONGO_URL, {
+    useNewUrlParser: true,
+    useUnifiedTopology: true
+})
+
+if (productionRuntime.active) {
+    startProductionServerWithDatabaseContracts({
+        connect,
+        initializeContracts: async () => {
+            const readiness = await initializeProductionDatabaseContracts({
+                runtimeConfig: productionRuntime,
+                models: productionDatabaseModels,
+            })
+            productionDatabaseContractsReady = readiness.ready
+        },
+        listen,
+        close: async () => {
+            if (mongoose.connection.readyState !== 0) await mongoose.disconnect()
+        },
+    }).then(({ ready }) => {
+        if (ready) {
+            console.log("Production database identity contracts ready")
+            return
+        }
+        productionDatabaseContractsReady = false
+        process.exitCode = 1
+    })
 } else {
-    app.listen(PORT, onListening)
+    connect()
+        .then(() => console.log("Connected to MongoDB"))
+        .catch((err) => console.error("MongoDB connection failed", err?.name || "Error"))
+    listen()
 }

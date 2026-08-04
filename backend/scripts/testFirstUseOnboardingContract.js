@@ -25,6 +25,11 @@ const {
     updateAiDraftTraceWithRepository,
 } = require("../services/aiDraftTraceService.js");
 const { createFirstUseOnboardingController } = require("../controllers/firstUseOnboarding-controller.js");
+const {
+    buildProductionOwnerSetupReference,
+} = require("../services/productionIdentityBootstrapService.js");
+
+const PRODUCTION_OWNER_SETUP_REFERENCE = buildProductionOwnerSetupReference("d".repeat(64));
 
 const clone = (value) => structuredClone(value);
 const idOf = (value) => String(value?._id || value?.id || value || "");
@@ -322,7 +327,7 @@ const makeFixture = () => ({
             _id: "independent-owner-setup",
             kind: "INDEPENDENT_TEACHER_OWNER_SETUP",
             targetAccount: "account-independent",
-            inviteReference: "ONB_IND_SYNTHETIC_00000001",
+            inviteReference: PRODUCTION_OWNER_SETUP_REFERENCE,
             role: "OWNER",
             status: "ISSUED",
             issuedBy: "SERVER_CONTROLLED",
@@ -559,7 +564,7 @@ const run = async () => {
             assert.equal(typeof transaction.listInvitationsByWorkspace, "function", "real repository must expose Owner-scoped invitation reads");
             assert.equal(transaction.getAccount("64a000000000000000000001").getOptions().session, syntheticSession, "real repository account reads must bind the transaction session");
             assert.equal(transaction.getOnboardingState("64a000000000000000000001").getOptions().session, syntheticSession, "first-use state reads must bind the transaction session");
-            assert.equal(transaction.getOwnerSetup("ONB_IND_SYNTHETIC_00000001").getOptions().session, syntheticSession, "owner setup reads must bind the transaction session");
+            assert.equal(transaction.getOwnerSetup(PRODUCTION_OWNER_SETUP_REFERENCE).getOptions().session, syntheticSession, "owner setup reads must bind the transaction session");
             assert.equal(transaction.getMembershipForAccountWorkspace("64a000000000000000000001", "64a000000000000000000002").getOptions().session, syntheticSession, "membership lifecycle reads must bind the transaction session");
         });
     } finally {
@@ -603,11 +608,11 @@ const run = async () => {
     const independentResults = await Promise.allSettled([
         bootstrapFirstUseWorkspaceWithRepository(repository, {
             accountId: "account-independent",
-            payload: { name: "synthetic-independent", organizationOwnerSetupReference: "ONB_IND_SYNTHETIC_00000001" },
+            payload: { name: "synthetic-independent", organizationOwnerSetupReference: PRODUCTION_OWNER_SETUP_REFERENCE },
         }),
         bootstrapFirstUseWorkspaceWithRepository(repository, {
             accountId: "account-independent",
-            payload: { name: "synthetic-independent-replay", organizationOwnerSetupReference: "ONB_IND_SYNTHETIC_00000001" },
+            payload: { name: "synthetic-independent-replay", organizationOwnerSetupReference: PRODUCTION_OWNER_SETUP_REFERENCE },
         }),
     ]);
     assert.equal(independentResults.filter((result) => result.status === "fulfilled").length, 1, "concurrent independent bootstrap must create only one workspace");
@@ -615,6 +620,18 @@ const run = async () => {
     const independent = independentResults.find((result) => result.status === "fulfilled").value;
     assert.equal(independent.membership.role, "OWNER");
     assert.equal(independent.workspace.type, "INDEPENDENT_TEACHER");
+    const productionOwnerSetup = box.data.invitations.find(
+        (item) => item.inviteReference === PRODUCTION_OWNER_SETUP_REFERENCE
+    );
+    assert.equal(productionOwnerSetup.status, "CONSUMED");
+    assert.equal(productionOwnerSetup.lifecycleVersion, 1);
+    assert.equal(
+        box.data.invitations.filter(
+            (item) => item.inviteReference === PRODUCTION_OWNER_SETUP_REFERENCE
+        ).length,
+        1,
+        "production-derived Owner setup must be consumed exactly once"
+    );
 
     await expectCode(() => bootstrapFirstUseWorkspaceWithRepository(repository, {
         accountId: "account-ordinary",
@@ -670,7 +687,7 @@ const run = async () => {
     }), invitation);
     await expectCode(() => bootstrapFirstUseWorkspaceWithRepository(repository, {
         accountId: "account-invitee",
-        payload: { name: "forbidden", organizationOwnerSetupReference: "ONB_IND_SYNTHETIC_00000001" },
+        payload: { name: "forbidden", organizationOwnerSetupReference: PRODUCTION_OWNER_SETUP_REFERENCE },
     }), "FIRST_USE_INVITATION_JOIN_REQUIRED");
     await expectCode(() => createFirstUseInvitationWithRepository(repository, {
         context: orgOwner,

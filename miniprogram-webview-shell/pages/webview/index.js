@@ -17,8 +17,77 @@ const { getCardPalette } = require("../../utils/card-preferences");
 const { buildTeacherGuidance } = require("../../utils/teacher-guidance");
 const WEEKDAY_LABELS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 const PRIVATE_STATUS_LABELS = { scheduled: "已排课", report_pending: "待填写记录", review_pending: "待审核", approved: "已确认" };
+const DANCE_STYLE_OPTIONS = ["拉丁舞", "芭蕾", "街舞", "中国舞", "爵士舞", "其他"];
+const LEVEL_OPTIONS = ["初级", "中级", "高级"];
+const FIRST_USE_WEEKDAY_OPTIONS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
 const hasOwn = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 const isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+
+const normalizeFirstUseClassInput = (data = {}, inviteReference = "") => {
+  const className = String(data.firstClassName || "").trim();
+  const danceStyle = String(data.firstDanceStyle || "").trim();
+  const level = String(data.firstClassLevel || "").trim();
+  const dayOfWeek = String(data.scheduleDay || "").trim();
+  const startTime = String(data.scheduleStartTime || "").trim();
+  const endTime = String(data.scheduleEndTime || "").trim();
+
+  if (!className || className.length > 80) return { error: "请填写不超过 80 个字符的班级名称。" };
+  if (!DANCE_STYLE_OPTIONS.includes(danceStyle) || !LEVEL_OPTIONS.includes(level)) {
+    return { error: "请选择有效的舞种和级别。" };
+  }
+  if (!FIRST_USE_WEEKDAY_OPTIONS.includes(dayOfWeek)) {
+    return { error: "请选择固定上课星期。" };
+  }
+  if (!/^\d{2}:\d{2}$/.test(startTime) || !/^\d{2}:\d{2}$/.test(endTime)) {
+    return { error: "请选择固定课次的开始和结束时间。" };
+  }
+  if (startTime >= endTime) {
+    return { error: "结束时间必须晚于开始时间。" };
+  }
+  return {
+    payload: {
+      className,
+      danceStyle,
+      level,
+      dayOfWeek,
+      startTime,
+      endTime,
+      inviteReference: String(inviteReference || "").trim()
+    }
+  };
+};
+
+const normalizeFirstUseId = (value) => (
+  String(value && typeof value === "object" ? (value._id || value.id || "") : (value || "")).trim()
+);
+
+const buildExistingFirstUseClassInput = (firstUse, danceClasses) => {
+  const firstClassId = normalizeFirstUseId(firstUse?.firstClassId);
+  const danceClass = (Array.isArray(danceClasses) ? danceClasses : []).find((item) => (
+    normalizeFirstUseId(item) === firstClassId
+  ));
+  if (!danceClass) return null;
+  const weeklySlot = (Array.isArray(danceClass.weeklyScheduleSlots) ? danceClass.weeklyScheduleSlots : [])
+    .find((slot) => slot?.dayOfWeek && slot?.startTime && slot?.endTime) || {};
+  const danceStyle = String(danceClass.danceStyle || "").trim();
+  const level = String(danceClass.level || "").trim();
+  const dayOfWeek = String(weeklySlot.dayOfWeek || danceClass.scheduleDays?.[0] || "").trim();
+  const startTime = String(weeklySlot.startTime || danceClass.startTime || "").trim();
+  const endTime = String(weeklySlot.endTime || danceClass.endTime || "").trim();
+  if (!DANCE_STYLE_OPTIONS.includes(danceStyle) || !LEVEL_OPTIONS.includes(level)
+    || !FIRST_USE_WEEKDAY_OPTIONS.includes(dayOfWeek) || !startTime || !endTime) return null;
+  return {
+    firstClassName: String(danceClass.danceClassName || "").trim(),
+    firstDanceStyle: danceStyle,
+    firstDanceStyleIndex: DANCE_STYLE_OPTIONS.indexOf(danceStyle),
+    firstClassLevel: level,
+    firstClassLevelIndex: LEVEL_OPTIONS.indexOf(level),
+    scheduleDay: dayOfWeek,
+    firstClassWeekdayIndex: FIRST_USE_WEEKDAY_OPTIONS.indexOf(dayOfWeek),
+    scheduleStartTime: startTime,
+    scheduleEndTime: endTime
+  };
+};
 
 const normalizeFirstUseResponsePayload = (response) => {
   const isRequestResponse = isPlainObject(response)
@@ -279,7 +348,18 @@ Page({
     firstUseActionLoading: false,
     firstUseActionNotice: "",
     invitationTargetAccountReference: "",
-    firstClassName: "Staging 验收拉丁舞班",
+    firstClassName: "",
+    firstDanceStyleOptions: DANCE_STYLE_OPTIONS,
+    firstDanceStyleIndex: 0,
+    firstDanceStyle: DANCE_STYLE_OPTIONS[0],
+    firstClassLevelOptions: LEVEL_OPTIONS,
+    firstClassLevelIndex: 0,
+    firstClassLevel: LEVEL_OPTIONS[0],
+    firstClassWeekdayOptions: FIRST_USE_WEEKDAY_OPTIONS,
+    firstClassWeekdayIndex: 0,
+    scheduleDay: FIRST_USE_WEEKDAY_OPTIONS[0],
+    scheduleStartTime: "",
+    scheduleEndTime: "",
     teacher: null,
     teacherInitial: "师",
     danceClasses: [],
@@ -389,6 +469,52 @@ Page({
       firstClassName: String(event?.detail?.value || ""),
       firstUseActionNotice: ""
     });
+  },
+
+  onFirstClassOptionChange(event) {
+    const field = String(event?.currentTarget?.dataset?.field || "");
+    const optionConfig = {
+      danceStyle: {
+        options: DANCE_STYLE_OPTIONS,
+        indexKey: "firstDanceStyleIndex",
+        valueKey: "firstDanceStyle"
+      },
+      level: {
+        options: LEVEL_OPTIONS,
+        indexKey: "firstClassLevelIndex",
+        valueKey: "firstClassLevel"
+      },
+      dayOfWeek: {
+        options: FIRST_USE_WEEKDAY_OPTIONS,
+        indexKey: "firstClassWeekdayIndex",
+        valueKey: "scheduleDay"
+      }
+    }[field];
+    const index = Number(event?.detail?.value);
+    if (!optionConfig || !Number.isInteger(index) || !optionConfig.options[index]) return;
+    this.setData({
+      [optionConfig.indexKey]: index,
+      [optionConfig.valueKey]: optionConfig.options[index],
+      firstUseActionNotice: ""
+    });
+  },
+
+  onFirstClassTimeChange(event) {
+    const field = String(event?.currentTarget?.dataset?.field || "");
+    const key = field === "startTime"
+      ? "scheduleStartTime"
+      : (field === "endTime" ? "scheduleEndTime" : "");
+    if (!key) return;
+    this.setData({
+      [key]: String(event?.detail?.value || ""),
+      firstUseActionNotice: ""
+    });
+  },
+
+  hydrateExistingFirstUseClassInput(firstUse = this.data.firstUse, danceClasses = this.data.danceClasses) {
+    if (this.data.firstClassName || this.data.scheduleStartTime || this.data.scheduleEndTime) return;
+    const restored = buildExistingFirstUseClassInput(firstUse, danceClasses);
+    if (restored?.firstClassName) this.setData(restored);
   },
 
   async activateWorkspaceSession(data) {
@@ -657,6 +783,7 @@ Page({
           loadingSchedule: false,
           scheduleError: ""
         });
+        this.hydrateExistingFirstUseClassInput(this.data.firstUse, danceClasses);
         return;
       }
       this.setData({
@@ -722,6 +849,7 @@ Page({
           firstUseLoading: false,
           firstUseNotice: ""
         });
+        this.hydrateExistingFirstUseClassInput(data, this.data.danceClasses);
         if (data?.membershipRole === "OWNER") await this.loadFirstUseInvitations();
       } catch (error) {
         if (this._destroyed || !this._pageVisible) return;
@@ -823,10 +951,9 @@ Page({
 
   async createFirstUseClass() {
     if (this.data.firstUseActionLoading) return;
-    const className = String(this.data.firstClassName || "").trim();
-    const accepted = this.data.firstUseInvitations.find((item) => item.status === "ACCEPTED");
-    if (!className) {
-      this.setData({ firstUseActionNotice: "请填写验收班级名称。" });
+    const input = normalizeFirstUseClassInput(this.data, "");
+    if (input.error) {
+      this.setData({ firstUseActionNotice: input.error });
       return;
     }
     this.setData({ firstUseActionLoading: true, firstUseActionNotice: "" });
@@ -834,20 +961,15 @@ Page({
       await firstUseTeacherRequest({
         path: "/Workspace/FirstUse/Classes",
         method: "POST",
-        data: {
-          className,
-          danceStyle: "拉丁舞",
-          level: "初级",
-          dayOfWeek: "周一",
-          startTime: "18:30",
-          endTime: "19:30",
-          inviteReference: accepted?.inviteReference || ""
-        }
+        data: input.payload
       });
       await Promise.all([this.loadFirstUseState(), this.loadPlannedLessons()]);
-      this.setData({ firstUseActionLoading: false, firstUseActionNotice: "验收班级和每周一 18:30 固定课次已创建。" });
+      this.setData({
+        firstUseActionLoading: false,
+        firstUseActionNotice: `${input.payload.className}及${input.payload.dayOfWeek} ${input.payload.startTime}–${input.payload.endTime}固定课次已创建；如需分配，请明确选择一位已接受邀请的老师。`
+      });
     } catch (error) {
-      this.setData({ firstUseActionLoading: false, firstUseActionNotice: error?.message || "验收班级创建失败。" });
+      this.setData({ firstUseActionLoading: false, firstUseActionNotice: error?.message || "班级创建失败。" });
     }
   },
 
@@ -858,30 +980,27 @@ Page({
       this.setData({ firstUseActionNotice: "请先等待受邀老师接受邀请，再执行班级分配。" });
       return;
     }
+    const input = normalizeFirstUseClassInput(this.data, inviteReference);
+    if (input.error) {
+      this.setData({ firstUseActionNotice: input.error });
+      return;
+    }
     this.setData({ firstUseActionLoading: true, firstUseActionNotice: "" });
     try {
       await firstUseTeacherRequest({
         path: "/Workspace/FirstUse/Classes",
         method: "POST",
-        data: {
-          className: String(this.data.firstClassName || "Staging 验收拉丁舞班").trim(),
-          danceStyle: "拉丁舞",
-          level: "初级",
-          dayOfWeek: "周一",
-          startTime: "18:30",
-          endTime: "19:30",
-          inviteReference
-        }
+        data: input.payload
       });
       await Promise.all([this.loadFirstUseState(), this.loadPlannedLessons()]);
       this.setData({
         firstUseActionLoading: false,
-        firstUseActionNotice: "既有验收班级已受控分配给接受邀请的老师。"
+        firstUseActionNotice: "既有班级已受控分配给接受邀请的老师。"
       });
     } catch (error) {
       this.setData({
         firstUseActionLoading: false,
-        firstUseActionNotice: error?.message || "验收班级分配失败。"
+        firstUseActionNotice: error?.message || "班级分配失败。"
       });
     }
   },
